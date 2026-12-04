@@ -108,7 +108,7 @@ export function World() {
       <color attach="background" args={['#b8c9d4']} />
       <fog attach="fog" args={['#b8c9d4', 160, 520]} />
       <Sky distance={4500} sunPosition={sunPos as [number, number, number]} turbidity={6} rayleigh={1.2} mieCoefficient={0.004} mieDirectionalG={0.8} />
-      <Environment resolution={128} frames={1}>
+      <Environment resolution={128} frames={1} environmentIntensity={0.55}>
         <Sky sunPosition={sunPos as [number, number, number]} turbidity={6} rayleigh={1.2} />
         <mesh rotation-x={-Math.PI / 2} position-y={-5}>
           <planeGeometry args={[400, 400]} />

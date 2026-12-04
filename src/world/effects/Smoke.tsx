@@ -1,50 +1,86 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import * as THREE from 'three';
 import { useStore } from '../../game/state/store';
 import { buildingTransform } from '../Buildings';
 import { getTemplate, modelKey } from '../models';
 
-const PUFFS = 7;
-const MAX = 420;
-const dummy = new THREE.Object3D();
+const PUFFS = 8;
+const MAX_EMITTERS = 60;
 
-/** Chimney smoke drawn as a single instanced mesh of soft puffs. */
+const vert = /* glsl */ `
+uniform float uTime;
+uniform float uScale;
+attribute vec3 aEmitter;
+attribute float aSeed;
+varying float vAlpha;
+void main() {
+  float life = fract(uTime * 0.16 + aSeed);
+  vec3 p = aEmitter + vec3(life * 1.8 + sin(uTime * 0.7 + aSeed * 20.0) * 0.18, life * 3.4, life * 0.7);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float size = (0.35 + life * 1.9);
+  gl_PointSize = size * uScale / -mv.z;
+  vAlpha = smoothstep(0.0, 0.12, life) * (1.0 - life) * 0.42;
+}
+`;
+
+const frag = /* glsl */ `
+varying float vAlpha;
+void main() {
+  vec2 c = gl_PointCoord - 0.5;
+  float d = length(c);
+  float a = smoothstep(0.5, 0.1, d) * vAlpha;
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(vec3(0.82, 0.8, 0.77), a);
+}
+`;
+
+/** Soft chimney smoke rendered as GPU-animated point sprites (one draw call). */
 export function Smoke() {
   const buildings = useStore((s) => s.game.buildings);
-  const mesh = useRef<THREE.InstancedMesh>(null);
-  const emitters = useMemo(() => {
-    const out: THREE.Vector3[] = [];
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: vert,
+        fragmentShader: frag,
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uTime: { value: 0 }, uScale: { value: 600 } },
+      }),
+    [],
+  );
+  const geometry = useMemo(() => {
+    const emitters: THREE.Vector3[] = [];
     for (const b of buildings) {
       const pts = getTemplate(modelKey(b.type, b.level, b.variant)).userData.smoke as THREE.Vector3[] | undefined;
       if (!pts?.length) continue;
       const t = buildingTransform(b);
-      for (const p of pts) out.push(p.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), t.ry).add(new THREE.Vector3(t.x, t.y, t.z)));
+      for (const p of pts) emitters.push(p.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), t.ry).add(new THREE.Vector3(t.x, t.y, t.z)));
     }
-    return out.slice(0, Math.floor(MAX / PUFFS));
-  }, [buildings]);
-  const geo = useMemo(() => new THREE.IcosahedronGeometry(0.25, 1), []);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#cfcac2', transparent: true, opacity: 0.35, depthWrite: false, roughness: 1 }), []);
-
-  useFrame((s) => {
-    const m = mesh.current;
-    if (!m) return;
-    const time = s.clock.elapsedTime;
-    let i = 0;
-    for (let e = 0; e < emitters.length; e++) {
-      const p = emitters[e];
+    const list = emitters.slice(0, MAX_EMITTERS);
+    const n = list.length * PUFFS;
+    const em = new Float32Array(n * 3);
+    const seed = new Float32Array(n);
+    list.forEach((p, e) => {
       for (let k = 0; k < PUFFS; k++) {
-        const life = (time * 0.25 + k / PUFFS + e * 0.37) % 1;
-        dummy.position.set(p.x + life * 1.6 + Math.sin(time + k + e) * 0.15, p.y + life * 3.2, p.z + life * 0.6);
-        const sc = 0.5 + life * 2.2;
-        dummy.scale.setScalar(life < 0.08 ? sc * (life / 0.08) : sc * (1 - Math.max(0, life - 0.8) * 4));
-        dummy.updateMatrix();
-        m.setMatrixAt(i++, dummy.matrix);
+        const i = e * PUFFS + k;
+        em.set([p.x, p.y, p.z], i * 3);
+        seed[i] = k / PUFFS + ((e * 0.37) % 1);
       }
-    }
-    m.count = i;
-    m.instanceMatrix.needsUpdate = true;
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(em.slice(), 3));
+    g.setAttribute('aEmitter', new THREE.BufferAttribute(em, 3));
+    g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    return g;
+  }, [buildings]);
+
+  useFrame((s, dt) => {
+    material.uniforms.uTime.value += dt;
+    const fov = (s.camera as THREE.PerspectiveCamera).fov ?? 38;
+    material.uniforms.uScale.value = (s.size.height * s.gl.getPixelRatio()) / (2 * Math.tan((fov * Math.PI) / 360));
   });
 
-  return <instancedMesh ref={mesh} args={[geo, mat, MAX]} frustumCulled={false} raycast={() => null} />;
+  return <points geometry={geometry} material={material} frustumCulled={false} raycast={() => null} renderOrder={5} />;
 }

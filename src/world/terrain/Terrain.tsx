@@ -19,9 +19,9 @@ function bakeColorMap(): THREE.CanvasTexture {
   const clamp = (x: number) => Math.min(1, Math.max(0, x));
   const sandWet = [118, 104, 82];
   const sand = [196, 178, 140];
-  const grassA = [74, 94, 46];
-  const grassB = [98, 112, 56];
-  const meadow = [122, 124, 68];
+  const grassA = [62, 80, 38];
+  const grassB = [88, 98, 50];
+  const meadow = [118, 112, 66];
   const dirt = [104, 86, 62];
   const rock = [112, 108, 100];
   const rockDark = [78, 76, 72];
@@ -128,7 +128,7 @@ export function Terrain() {
           `#include <map_fragment>
           float d1 = texture2D(uDetail, vWorldPos.xz * 0.45).r;
           float d2 = texture2D(uDetail, vWorldPos.xz * 0.11).r;
-          diffuseColor.rgb *= 0.55 + d1 * 0.5 + d2 * 0.4;
+          diffuseColor.rgb *= 0.5 + d1 * 0.55 + d2 * 0.45;
           float inside = 0.0;
           float edge = 0.0;
           for (int i = 0; i < 3; i++) {
@@ -139,11 +139,11 @@ export function Terrain() {
           }
           if (uGrid > 0.5 && vWorldPos.y > 0.15) {
             vec2 g = abs(fract(vWorldPos.xz / 2.0 - 0.5) - 0.5) * 2.0;
-            float line = 1.0 - smoothstep(0.0, 0.05, min(g.x, g.y));
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.92, 0.8), line * 0.35 * inside);
+            float line = 1.0 - smoothstep(0.0, 0.035, min(g.x, g.y));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.86, 0.66), line * 0.22 * inside);
             diffuseColor.rgb *= mix(0.55, 1.0, inside);
           }
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.85, 0.45), edge * (0.35 + uGrid * 0.4) * step(0.15, vWorldPos.y));`,
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.85, 0.45), edge * (0.12 + uGrid * 0.5) * step(0.15, vWorldPos.y));`,
         );
     };
     return { geometry: g, material: m, uniforms };

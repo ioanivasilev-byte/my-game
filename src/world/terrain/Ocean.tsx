@@ -88,17 +88,17 @@ void main() {
   vec3 water = mix(uShallow, uDeep, smoothstep(0.0, 4.5, depth));
   // sea bed visible through shallow water
   water = mix(vec3(0.55, 0.52, 0.4), water, smoothstep(0.0, 1.2, depth));
-  vec3 col = mix(water, uSky, clamp(fres * 0.85, 0.0, 0.85));
+  vec3 col = mix(water, uSky, clamp(fres * 0.7 + 0.06, 0.0, 0.8));
 
   vec3 h = normalize(uSunDir + view);
   float spec = pow(max(dot(n, h), 0.0), 220.0) * 2.2;
   col += vec3(1.0, 0.95, 0.85) * spec;
 
   // shore foam
-  float foamBand = 1.0 - smoothstep(0.0, 0.75, depth);
-  float foamNoise = noise(vWorld.xz * 2.5 + uTime * 0.6);
-  float pulse = 0.5 + 0.5 * sin(uTime * 1.3 - depth * 6.0 + foamNoise * 3.0);
-  float foam = foamBand * smoothstep(0.35, 0.75, foamNoise * 0.6 + pulse * 0.6);
+  float foamBand = 1.0 - smoothstep(0.0, 0.45, depth);
+  float foamNoise = noise(vWorld.xz * 3.0 + uTime * 0.5) * 0.6 + noise(vWorld.xz * 9.0 - uTime * 0.3) * 0.4;
+  float pulse = 0.5 + 0.5 * sin(uTime * 1.2 - depth * 9.0 + foamNoise * 3.0);
+  float foam = foamBand * smoothstep(0.55, 0.85, foamNoise * 0.7 + pulse * 0.45) * 0.85;
   col = mix(col, vec3(0.93, 0.95, 0.95), clamp(foam, 0.0, 0.9));
 
   float alpha = mix(0.55, 0.95, smoothstep(0.0, 2.5, depth));
@@ -123,8 +123,8 @@ export function Ocean({ sunDir }: { sunDir: THREE.Vector3 }) {
           uHeight: { value: heightTexture() },
           uHalf: { value: WORLD_HALF },
           uSunDir: { value: sunDir.clone().normalize() },
-          uDeep: { value: new THREE.Color('#0f3a4a').convertSRGBToLinear() },
-          uShallow: { value: new THREE.Color('#2f7d80').convertSRGBToLinear() },
+          uDeep: { value: new THREE.Color('#1a4d5e').convertSRGBToLinear() },
+          uShallow: { value: new THREE.Color('#3f9a94').convertSRGBToLinear() },
           uSky: { value: new THREE.Color('#9fc0d6').convertSRGBToLinear() },
           uFogColor: { value: new THREE.Color('#b8c9d4').convertSRGBToLinear() },
           uFogNear: { value: 160 },

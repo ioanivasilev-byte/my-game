@@ -38,6 +38,106 @@ function lumpy(g: THREE.BufferGeometry, amount: number, freq: number, seed: numb
   return g;
 }
 
+/** Painted cluster of leaves with alpha, used on crown cards. */
+function leafTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const r = rng(21);
+  // opaque swatch in the corner, used by the solid crown cores
+  ctx.fillStyle = '#26331c';
+  ctx.fillRect(0, 0, 14, 14);
+  for (let i = 0; i < 260; i++) {
+    const a = r() * Math.PI * 2;
+    const d = Math.sqrt(r()) * 105;
+    const x = 128 + Math.cos(a) * d;
+    const y = 128 + Math.sin(a) * d;
+    const l = 22 + r() * 26;
+    ctx.fillStyle = `hsl(${88 + r() * 25}, ${35 + r() * 25}%, ${l}%)`;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(r() * Math.PI * 2);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 5 + r() * 5, 10 + r() * 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(20,30,10,0.35)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(0, 12);
+    ctx.stroke();
+    ctx.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/**
+ * Crown made of a dark core plus many alpha-tested leaf cards spread over the
+ * blob surfaces. Card normals point away from the blob centre so the crown is
+ * lit like a soft volume rather than flat polygons.
+ */
+function cardCrown(spots: number[][], cardsPerUnit: number, seed: number, stretchY = 1) {
+  const r = rng(seed);
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const uv: number[] = [];
+  const col: number[] = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  for (const [cx, cy, cz, s] of spots) {
+    const n = Math.round(cardsPerUnit * s * s * 10);
+    for (let i = 0; i < n; i++) {
+      const d = new THREE.Vector3(r() * 2 - 1, (r() * 2 - 1) * 0.9 + 0.15, r() * 2 - 1).normalize();
+      const centre = new THREE.Vector3(cx + d.x * s * 0.8, cy + d.y * s * 0.8 * stretchY, cz + d.z * s * 0.8);
+      const size = s * (0.75 + r() * 0.35);
+      // card plane roughly tangent to the sphere, randomly twisted
+      const t1 = new THREE.Vector3().crossVectors(d, Math.abs(d.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : up).normalize();
+      t1.applyAxisAngle(d, r() * Math.PI);
+      const t2 = new THREE.Vector3().crossVectors(d, t1).normalize();
+      // tilt the card so it is not perfectly tangent
+      t2.lerp(d, 0.35).normalize();
+      const lo = 0.07;
+      const corners = [
+        [-1, -1, lo, lo],
+        [1, -1, 1, lo],
+        [1, 1, 1, 1],
+        [-1, -1, lo, lo],
+        [1, 1, 1, 1],
+        [-1, 1, lo, 1],
+      ];
+      const shade = 0.55 + Math.max(0, d.y) * 0.45 + r() * 0.15;
+      for (const [a, b, u, v] of corners) {
+        const p = centre.clone().addScaledVector(t1, a * size * 0.5).addScaledVector(t2, b * size * 0.5);
+        pos.push(p.x, p.y, p.z);
+        const nn = p.clone().sub(new THREE.Vector3(cx, cy, cz)).normalize().lerp(d, 0.5).normalize();
+        nor.push(nn.x, nn.y, nn.z);
+        uv.push(u, v);
+        col.push(shade, shade, shade);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
+/** UVs pointing at the opaque swatch of the leaf texture. */
+function solidUV(g: THREE.BufferGeometry) {
+  const n = g.attributes.position.count;
+  const uv = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    uv[i * 2] = 0.02;
+    uv[i * 2 + 1] = 0.98;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
 function prep(g: THREE.BufferGeometry) {
   const out = g.index ? g.toNonIndexed() : g;
   for (const k of Object.keys(out.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) out.deleteAttribute(k);
@@ -64,16 +164,13 @@ function oakGeometry() {
     [0.3, 3.15, -0.1, 0.7],
   ];
   for (const [x, y, z, s] of spots) {
-    const g = lumpy(new THREE.IcosahedronGeometry(s, 2), 0.28, 1.8, r() * 50);
+    const g = lumpy(new THREE.IcosahedronGeometry(s * 0.78, 1), 0.25, 1.8, r() * 50);
     g.translate(x, y, z);
     blobs.push(prep(g));
   }
-  const crown = colorize(mergeGeometries(blobs)!, (p) => {
-    const t = Math.min(1, Math.max(0, (p.y - 1.6) / 2.0));
-    const v = 0.55 + t * 0.55 + noise2(p.x * 3, p.z * 3, 3) * 0.15;
-    return [v, v, v];
-  });
-  return { wood, crown };
+  const core = colorize(mergeGeometries(blobs)!, () => [0.35, 0.38, 0.3]);
+  const cards = cardCrown(spots, 4.2, 11);
+  return { wood, crown: mergeGeometries([solidUV(core), cards])! };
 }
 
 function pineGeometry() {
@@ -113,22 +210,21 @@ function birchGeometry() {
   const trunk = new THREE.CylinderGeometry(0.06, 0.11, 2.8, 6);
   trunk.translate(0, 1.4, 0);
   const blobs: THREE.BufferGeometry[] = [];
-  for (const [x, y, z, s] of [
+  const spots = [
     [0, 2.9, 0, 0.75],
     [0.35, 2.4, 0.1, 0.55],
     [-0.3, 2.5, -0.2, 0.55],
     [0, 3.4, 0, 0.5],
-  ]) {
-    const g = lumpy(new THREE.IcosahedronGeometry(s, 2), 0.3, 2.2, r() * 50);
+  ];
+  for (const [x, y, z, s] of spots) {
+    const g = lumpy(new THREE.IcosahedronGeometry(s * 0.75, 1), 0.3, 2.2, r() * 50);
     g.scale(1, 1.3, 1);
     g.translate(x, y, z);
     blobs.push(prep(g));
   }
-  const crown = colorize(mergeGeometries(blobs)!, (p) => {
-    const v = 0.6 + Math.min(1, (p.y - 1.8) / 2) * 0.5;
-    return [v, v, v];
-  });
-  return { wood: prep(trunk), crown };
+  const core = colorize(mergeGeometries(blobs)!, () => [0.4, 0.42, 0.32]);
+  solidUV(core);
+  return { wood: prep(trunk), crown: mergeGeometries([core, cardCrown(spots, 5, 13, 1.3)])! };
 }
 
 function rockGeometry(seed: number) {
@@ -154,8 +250,14 @@ function rockGeometry(seed: number) {
 
 const windUniform = { value: 0 };
 
-function swayMaterial(color: string, amount: number) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.88, vertexColors: true });
+let leafTex: THREE.Texture | null = null;
+function swayMaterial(color: string, amount: number, cards = false) {
+  if (cards && !leafTex) leafTex = leafTexture();
+  const m = new THREE.MeshStandardMaterial(
+    cards
+      ? { color, roughness: 0.85, vertexColors: true, map: leafTex, alphaTest: 0.45, side: THREE.DoubleSide }
+      : { color, roughness: 0.88, vertexColors: true },
+  );
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = windUniform;
     shader.vertexShader = shader.vertexShader
@@ -220,17 +322,25 @@ export function Nature() {
       pine: pineGeometry(),
       birch: birchGeometry(),
       rock: rockGeometry(7),
-      bush: colorize(lumpy(new THREE.IcosahedronGeometry(0.6, 2), 0.3, 2.5, 4), (p) => {
-        const v = 0.55 + p.y * 0.6;
-        return [v, v, v];
-      }),
+      bush: (() => {
+        const spots = [
+          [0, 0.45, 0, 0.6],
+          [0.4, 0.35, 0.2, 0.42],
+          [-0.35, 0.35, -0.15, 0.45],
+        ];
+        const core = colorize(lumpy(new THREE.IcosahedronGeometry(0.5, 1), 0.3, 2.5, 4), () => [0.35, 0.38, 0.3]);
+        core.translate(0, 0.4, 0);
+        solidUV(core);
+        return mergeGeometries([core, cardCrown(spots, 6, 31)])!;
+      })(),
       bark,
       birchBark,
       rockMat,
-      oakLeaves: swayMaterial('#4c6a2c', 0.035),
-      pineLeaves: swayMaterial('#2f4a2a', 0.02),
-      birchLeaves: swayMaterial('#7f9440', 0.05),
-      bushMat: swayMaterial('#4a6630', 0.03),
+      oakLeaves: swayMaterial('#b8c8a0', 0.035, true),
+      pineLeaves: swayMaterial('#2c4228', 0.02),
+      birchLeaves: swayMaterial('#d8e0a0', 0.05, true),
+      bushMat: swayMaterial('#a8b890', 0.03, true),
+      leafDepth: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaTest: 0.45, map: leafTex }),
       grassMat: new THREE.MeshStandardMaterial({ map: grassBladeTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 }),
     };
   }, []);
@@ -354,13 +464,13 @@ export function Nature() {
   return (
     <group>
       <instancedMesh ref={refs.oakWood} args={[assets.oak.wood, assets.bark, counts.oak]} castShadow receiveShadow />
-      <instancedMesh ref={refs.oakCrown} args={[assets.oak.crown, assets.oakLeaves, counts.oak]} castShadow receiveShadow />
+      <instancedMesh customDepthMaterial={assets.leafDepth} ref={refs.oakCrown} args={[assets.oak.crown, assets.oakLeaves, counts.oak]} castShadow receiveShadow />
       <instancedMesh ref={refs.pineWood} args={[assets.pine.wood, assets.bark, counts.pine]} castShadow />
       <instancedMesh ref={refs.pineCrown} args={[assets.pine.crown, assets.pineLeaves, counts.pine]} castShadow receiveShadow />
       <instancedMesh ref={refs.birchWood} args={[assets.birch.wood, assets.birchBark, counts.birch]} castShadow />
-      <instancedMesh ref={refs.birchCrown} args={[assets.birch.crown, assets.birchLeaves, counts.birch]} castShadow receiveShadow />
+      <instancedMesh customDepthMaterial={assets.leafDepth} ref={refs.birchCrown} args={[assets.birch.crown, assets.birchLeaves, counts.birch]} castShadow receiveShadow />
       <instancedMesh ref={refs.rocks} args={[assets.rock, assets.rockMat, NATURE.rocks.length]} castShadow receiveShadow />
-      <instancedMesh ref={refs.bushes} args={[assets.bush, assets.bushMat, NATURE.bushes.length]} castShadow receiveShadow />
+      <instancedMesh customDepthMaterial={assets.leafDepth} ref={refs.bushes} args={[assets.bush, assets.bushMat, NATURE.bushes.length]} castShadow receiveShadow />
       {grassCount > 0 && (
         <instancedMesh key={grassCount} ref={refs.grass} args={[grassGeo, assets.grassMat, grassCount]} receiveShadow />
       )}

@@ -301,7 +301,7 @@ function paintSlate(seed: number): Painted {
     while (x < SIZE) {
       const w = 40 + r() * 30;
       const l = 30 + r() * 14;
-      ctx.fillStyle = hsl(215 + r() * 15, 6 + r() * 6, l);
+      ctx.fillStyle = hsl(210 + r() * 20, 3 + r() * 4, l - 6);
       ctx.fillRect(x + 1.5, row * th, w - 3, th + 3);
       ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.fillRect(x + 1.5, row * th, w - 3, 3);
