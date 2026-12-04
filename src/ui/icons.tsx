@@ -78,6 +78,7 @@ const B: Partial<Record<BuildingType, string>> = {
   fence: 'M5 6v14M12 6v14M19 6v14M3 10h18M3 16h18',
   stall: 'M3 9l2-4h14l2 4zM5 9v11M19 9v11M5 14h14',
   fountain: 'M3 16h18v4H3zM6 16c0-3 2-4 6-4s6 1 6 4M12 12V5M9 7c1-2 5-2 6 0',
+  bridge: 'M2 10h20M2 10v8M22 10v8M6 18c0-4 3-6 6-6s6 2 6 6M2 7h20',
 };
 
 export function BuildingIcon({ type, size = 26 }: { type: BuildingType } & P) {

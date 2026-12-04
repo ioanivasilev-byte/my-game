@@ -5,7 +5,7 @@ import { TERRITORY } from '../../game/config/progression';
 import { heightAt, slopeAt, WORLD_HALF } from './heightmap';
 import { fbm } from './noise';
 
-const SEGMENTS = 300;
+const SEGMENTS = 220;
 const COLOR_RES = 1024;
 
 /** Bakes a colour map (sand / grass / meadow / dirt / rock) from height and slope. */

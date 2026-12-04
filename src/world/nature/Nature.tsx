@@ -164,12 +164,12 @@ function oakGeometry() {
     [0.3, 3.15, -0.1, 0.7],
   ];
   for (const [x, y, z, s] of spots) {
-    const g = lumpy(new THREE.IcosahedronGeometry(s * 0.78, 1), 0.25, 1.8, r() * 50);
+    const g = lumpy(new THREE.IcosahedronGeometry(s * 0.78, 0), 0.2, 1.8, r() * 50);
     g.translate(x, y, z);
     blobs.push(prep(g));
   }
   const core = colorize(mergeGeometries(blobs)!, () => [0.35, 0.38, 0.3]);
-  const cards = cardCrown(spots, 4.2, 11);
+  const cards = cardCrown(spots, 3.2, 11);
   return { wood, crown: mergeGeometries([solidUV(core), cards])! };
 }
 
@@ -217,14 +217,14 @@ function birchGeometry() {
     [0, 3.4, 0, 0.5],
   ];
   for (const [x, y, z, s] of spots) {
-    const g = lumpy(new THREE.IcosahedronGeometry(s * 0.75, 1), 0.3, 2.2, r() * 50);
+    const g = lumpy(new THREE.IcosahedronGeometry(s * 0.75, 0), 0.2, 2.2, r() * 50);
     g.scale(1, 1.3, 1);
     g.translate(x, y, z);
     blobs.push(prep(g));
   }
   const core = colorize(mergeGeometries(blobs)!, () => [0.4, 0.42, 0.32]);
   solidUV(core);
-  return { wood: prep(trunk), crown: mergeGeometries([core, cardCrown(spots, 5, 13, 1.3)])! };
+  return { wood: prep(trunk), crown: mergeGeometries([core, cardCrown(spots, 4, 13, 1.3)])! };
 }
 
 function rockGeometry(seed: number) {
@@ -328,7 +328,7 @@ export function Nature() {
           [0.4, 0.35, 0.2, 0.42],
           [-0.35, 0.35, -0.15, 0.45],
         ];
-        const core = colorize(lumpy(new THREE.IcosahedronGeometry(0.5, 1), 0.3, 2.5, 4), () => [0.35, 0.38, 0.3]);
+        const core = colorize(lumpy(new THREE.IcosahedronGeometry(0.5, 0), 0.2, 2.5, 4), () => [0.35, 0.38, 0.3]);
         core.translate(0, 0.4, 0);
         solidUV(core);
         return mergeGeometries([core, cardCrown(spots, 6, 31)])!;
@@ -470,7 +470,7 @@ export function Nature() {
       <instancedMesh ref={refs.birchWood} args={[assets.birch.wood, assets.birchBark, counts.birch]} castShadow />
       <instancedMesh customDepthMaterial={assets.leafDepth} ref={refs.birchCrown} args={[assets.birch.crown, assets.birchLeaves, counts.birch]} castShadow receiveShadow />
       <instancedMesh ref={refs.rocks} args={[assets.rock, assets.rockMat, NATURE.rocks.length]} castShadow receiveShadow />
-      <instancedMesh customDepthMaterial={assets.leafDepth} ref={refs.bushes} args={[assets.bush, assets.bushMat, NATURE.bushes.length]} castShadow receiveShadow />
+      <instancedMesh customDepthMaterial={assets.leafDepth} ref={refs.bushes} args={[assets.bush, assets.bushMat, NATURE.bushes.length]} receiveShadow />
       {grassCount > 0 && (
         <instancedMesh key={grassCount} ref={refs.grass} args={[grassGeo, assets.grassMat, grassCount]} receiveShadow />
       )}

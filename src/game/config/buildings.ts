@@ -28,6 +28,8 @@ export interface BuildingDef {
   coastal?: boolean;
   /** Can be painted by dragging (roads). */
   paintable?: boolean;
+  /** Spans water: both ends on land, water in between. */
+  bridge?: boolean;
   /** Cannot be demolished. */
   permanent?: boolean;
   /** Does not block villagers / small decor. */
@@ -273,6 +275,18 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     maxLevel: 1,
     appeal: 0.8,
   },
+  bridge: {
+    type: 'bridge',
+    name: 'Каменен мост',
+    category: 'decor',
+    description: 'Каменен сводест мост над реката. Двата края трябва да са на сушата, средата – над водата.',
+    footprint: [1, 5],
+    cost: { stone: 60, coins: 40 },
+    stage: 1,
+    maxLevel: 1,
+    appeal: 1.5,
+    bridge: true,
+  },
   fountain: {
     type: 'fountain',
     name: 'Фонтан',
@@ -295,7 +309,7 @@ export const BUILD_MENU: { category: BuildingCategory; label: string; types: Bui
   },
   { category: 'public', label: 'Обществени', types: ['market', 'school'] },
   { category: 'special', label: 'Специални', types: ['port', 'castle'] },
-  { category: 'decor', label: 'Улици и декор', types: ['road', 'plaza', 'well', 'lantern', 'fence', 'stall', 'fountain'] },
+  { category: 'decor', label: 'Улици и декор', types: ['road', 'plaza', 'well', 'lantern', 'fence', 'stall', 'bridge', 'fountain'] },
 ];
 
 export const LEVEL_MULT = [1, 1.6, 2.3, 3];

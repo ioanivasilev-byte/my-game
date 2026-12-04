@@ -99,10 +99,11 @@ function SelectionMarker() {
 
 export function Buildings() {
   const buildings = useStore((s) => s.game.buildings);
+  const models = useStore((s) => s.modelsVersion);
   return (
     <group>
       {buildings.map((b) => (
-        <BuildingObject key={`${b.id}:${modelKey(b.type, b.level, b.variant)}`} b={b} />
+        <BuildingObject key={`${b.id}:${modelKey(b.type, b.level, b.variant)}:${models}`} b={b} />
       ))}
       <SelectionMarker />
     </group>

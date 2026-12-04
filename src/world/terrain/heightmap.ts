@@ -19,8 +19,41 @@ function islandMask(x: number, z: number, cx: number, cz: number, radius: number
   return 1 - smooth(0.72, 1.0, d);
 }
 
+/** A small river flowing from a pond west of the valley to the sea. */
+export const RIVER: [number, number][] = [
+  [-13, 19],
+  [-20, 23],
+  [-28, 26],
+  [-36, 31],
+  [-44, 37],
+  [-52, 43],
+  [-62, 50],
+];
+
+function riverDistance(x: number, z: number): number {
+  let best = Math.hypot(x - RIVER[0][0], z - RIVER[0][1]) - 1.6; // pond
+  for (let i = 0; i < RIVER.length - 1; i++) {
+    const [ax, az] = RIVER[i];
+    const [bx, bz] = RIVER[i + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - (ax + dx * t), z - (az + dz * t)));
+  }
+  return best;
+}
+
 /** Raw terrain height in world units. Sea level is 0. */
 export function heightAt(x: number, z: number): number {
+  const h = baseHeightAt(x, z);
+  const d = riverDistance(x, z) + fbm(x * 0.2, z * 0.2, 2, 31) * 0.5;
+  if (d > 6) return h;
+  const bed = -1.1;
+  const t = smooth(0.6, 4.2, d);
+  return Math.min(h, bed + (h - bed) * t);
+}
+
+function baseHeightAt(x: number, z: number): number {
   const m1 = islandMask(x, z, 0, 0, 50, 3);
   const m2 = islandMask(x, z, 78, 14, 23, 9);
   const mask = Math.max(m1, m2);

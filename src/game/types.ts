@@ -22,7 +22,8 @@ export type BuildingType =
   | 'fountain'
   | 'lantern'
   | 'fence'
-  | 'stall';
+  | 'stall'
+  | 'bridge';
 
 export type BuildingCategory = 'housing' | 'production' | 'public' | 'special' | 'decor';
 

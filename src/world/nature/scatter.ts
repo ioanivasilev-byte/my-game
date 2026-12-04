@@ -54,7 +54,7 @@ function generate() {
     if (density < 0.08 || r() > density * 1.6) continue;
     const kind: TreeSpot['kind'] = h > 5.5 || (forest > 0.35 && r() < 0.6) ? 'pine' : r() < 0.18 ? 'birch' : 'oak';
     trees.push({ x, z, y: h, scale: 0.75 + r() * 0.6, rot: r() * Math.PI * 2, kind, cell: cellId(x, z) });
-    if (trees.length > 1400) break;
+    if (trees.length > 1100) break;
   }
 
   // Rocks on steep or high ground and scattered on beaches.
@@ -74,7 +74,7 @@ function generate() {
   }
 
   // Bushes and undergrowth.
-  for (let i = 0; i < 5000 && bushes.length < 900; i++) {
+  for (let i = 0; i < 5000 && bushes.length < 650; i++) {
     const x = (r() - 0.5) * 200;
     const z = (r() - 0.5) * 200;
     const h = heightAt(x, z);

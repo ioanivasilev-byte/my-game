@@ -8,7 +8,7 @@ import { useStore } from '../game/state/store';
 import { Buildings } from './Buildings';
 import { CameraRig, cameraGoal } from './CameraRig';
 import { Smoke } from './effects/Smoke';
-import { prewarm } from './models';
+import { loadModelOverrides, prewarm } from './models';
 import { Nature } from './nature/Nature';
 import { interaction } from './interaction';
 import { Ghost, GroundPicker } from './Placement';
@@ -82,8 +82,19 @@ function Effects() {
   );
 }
 
+/** Exposes renderer statistics for automated performance checks (dev only). */
+function DevStats() {
+  useFrame(({ gl }) => {
+    if (import.meta.env.DEV) (window as unknown as { __gl: object }).__gl = { ...gl.info.render, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures };
+  });
+  return null;
+}
+
 function Prewarm() {
   useEffect(() => {
+    loadModelOverrides().then((n) => {
+      if (n > 0) useStore.setState((s) => ({ modelsVersion: s.modelsVersion + 1 }));
+    });
     prewarm(['house-0', 'house-1', 'house-2', 'farm', 'sawmill', 'quarry', 'warehouse', 'road', 'well', 'lantern', 'fence', 'market', 'bakery', 'workshop', 'school-1', 'windmill', 'house-town', 'plaza', 'port', 'fountain', 'house-manor', 'castle-1']);
   }, []);
   return null;
@@ -130,6 +141,7 @@ export function World() {
         <Ghost />
       </Suspense>
       <Prewarm />
+      <DevStats />
       <Effects />
     </Canvas>
   );

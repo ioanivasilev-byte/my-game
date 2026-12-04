@@ -1,0 +1,3 @@
+{
+  "_comment": "Map a model key or building type to a GLB file in this folder, e.g. \"house-0\": \"stone_cottage.glb\" or \"farm\": { \"file\": \"farm.glb\", \"scale\": 1, \"y\": 0 }. Empty = procedural models are used."
+}

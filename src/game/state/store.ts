@@ -37,6 +37,8 @@ interface Store {
   settings: Settings;
   /** Incremented when the world should snap the camera home. */
   cameraReset: number;
+  /** Incremented when external GLB models finish loading. */
+  modelsVersion: number;
 
   startNew: () => void;
   continueGame: () => boolean;
@@ -101,6 +103,7 @@ export const useStore = create<Store>((set, get) => {
     toasts: [],
     settings: loadSettings(),
     cameraReset: 0,
+    modelsVersion: 0,
 
     startNew: () => {
       const g = newGame();

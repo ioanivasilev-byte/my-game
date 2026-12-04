@@ -163,6 +163,7 @@ kbd {
 }
 .res-val small {
   font-size: 11px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .top-actions {

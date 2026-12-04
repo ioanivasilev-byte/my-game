@@ -563,3 +563,35 @@ export function fountain(b: ModelBuilder) {
     b.box('water', 0.05, 1.1, 0.05, Math.cos(a) * 0.68, 1.15, Math.sin(a) * 0.68);
   }
 }
+
+// ---------------------------------------------------------------- Stone bridge
+export function bridge(b: ModelBuilder) {
+  const L = 10, W = 1.9, top = 0.3, R = 2.7, cy = -2.5;
+  // side profile with an arch, extruded across the width
+  const shape = new THREE.Shape();
+  shape.moveTo(-L / 2, -2.8);
+  shape.lineTo(L / 2, -2.8);
+  shape.lineTo(L / 2, top);
+  shape.lineTo(-L / 2, top);
+  shape.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(R, -2.5);
+  hole.absarc(0, cy, R, 0, Math.PI, false);
+  hole.closePath();
+  shape.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: W, bevelEnabled: false, curveSegments: 18 });
+  g.translate(0, 0, -W / 2);
+  g.rotateY(Math.PI / 2);
+  b.add('stone', g, undefined, 'world');
+  // voussoirs (arch ring)
+  for (let i = 1; i < 14; i++) {
+    const a = (i / 14) * Math.PI;
+    for (const sx of [-1, 1]) b.box('stoneLight', 0.12, 0.34, 0.5, sx * (W / 2 + 0.03), cy + Math.sin(a) * (R + 0.15), Math.cos(a) * (R + 0.15), { rx: -a + Math.PI / 2, uv: 'local' });
+  }
+  b.block('cobble', W - 0.1, 0.08, L, 0, top, 0);
+  for (const sx of [-1, 1]) {
+    b.block('stone', 0.2, 0.42, L, sx * (W / 2 - 0.1), top, 0);
+    b.block('stoneLight', 0.26, 0.08, L + 0.05, sx * (W / 2 - 0.1), top + 0.42, 0);
+  }
+  for (const sz of [-1, 1]) for (const sx of [-1, 1]) b.block('stoneLight', 0.3, 0.7, 0.3, sx * (W / 2 - 0.1), top, sz * (L / 2 - 0.15));
+}

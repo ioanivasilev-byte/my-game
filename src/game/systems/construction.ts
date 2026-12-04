@@ -26,6 +26,10 @@ export function baseHeight(type: BuildingType, gx: number, gz: number, rot: numb
     for (const [x, z] of cells) land = Math.max(land, cellInfo(x, z).max);
     return Math.max(0.9, land + 0.1);
   }
+  if (BUILDINGS[type].bridge) {
+    const ends = [cells[0], cells[cells.length - 1]];
+    return Math.max(0.5, ...ends.map(([x, z]) => cellInfo(x, z).max)) + 0.05;
+  }
   if (BUILDINGS[type].flat) {
     let s = 0;
     for (const [x, z] of cells) s += cellInfo(x, z).avg;
@@ -80,7 +84,13 @@ export function checkPlacement(s: GameState, type: BuildingType, gx: number, gz:
     min = Math.min(min, c.min);
     max = Math.max(max, c.max);
   }
-  if (def.coastal) {
+  if (def.bridge) {
+    const ends = [cells[0], cells[cells.length - 1]].map(([x, z]) => cellInfo(x, z));
+    const middle = cells.slice(1, -1).map(([x, z]) => cellInfo(x, z));
+    if (ends.some((c) => c.avg < 0.15)) return { ok: false, reason: 'Краищата трябва да са на брега', y };
+    if (!middle.some((c) => c.max < 0.15)) return { ok: false, reason: 'Мостът трябва да е над вода', y };
+    if (ends.some((c) => c.max > 3)) return { ok: false, reason: 'Брегът е твърде висок', y };
+  } else if (def.coastal) {
     if (water < 2 || land < 1) return { ok: false, reason: 'Трябва да е на брега (суша + вода)', y };
     if (max > 3) return { ok: false, reason: 'Брегът е твърде стръмен', y };
   } else {

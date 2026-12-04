@@ -135,7 +135,7 @@ export function Ocean({ sunDir }: { sunDir: THREE.Vector3 }) {
   );
   const geometry = useMemo(() => {
     // Dense near the island, coarse far away.
-    const g = new THREE.PlaneGeometry(WORLD_HALF * 2 + 40, WORLD_HALF * 2 + 40, 220, 220);
+    const g = new THREE.PlaneGeometry(WORLD_HALF * 2 + 40, WORLD_HALF * 2 + 40, 160, 160);
     g.rotateX(-Math.PI / 2);
     return g;
   }, []);

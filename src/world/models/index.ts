@@ -89,6 +89,9 @@ function buildTemplate(key: string): THREE.Group {
     case 'fountain':
       S.fountain(b);
       break;
+    case 'bridge':
+      S.bridge(b);
+      break;
     default:
       b.block('stone', 1, 1, 1, 0, 0, 0);
   }
@@ -97,8 +100,51 @@ function buildTemplate(key: string): THREE.Group {
 }
 
 const templates = new Map<string, THREE.Group>();
+/** GLB models exported from Blender that replace procedural ones (see public/models/README.md). */
+const overrides = new Map<string, THREE.Group>();
+
+/**
+ * Lazily loads `public/models/manifest.json` and the GLB files it lists.
+ * Keys are model keys (e.g. "house-0", "townhall-2") or building types ("farm").
+ * Resolves to the number of models loaded.
+ */
+export async function loadModelOverrides(): Promise<number> {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}models/manifest.json`);
+    if (!res.ok) return 0;
+    const manifest = (await res.json()) as Record<string, string | { file: string; scale?: number; y?: number }>;
+    const entries = Object.entries(manifest).filter(([k]) => !k.startsWith('_'));
+    if (!entries.length) return 0;
+    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+    const loader = new GLTFLoader();
+    for (const [key, spec] of entries) {
+      const o = typeof spec === 'string' ? { file: spec } : spec;
+      try {
+        const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${o.file}`);
+        const g = new THREE.Group();
+        gltf.scene.scale.setScalar(o.scale ?? 1);
+        gltf.scene.position.y = o.y ?? 0;
+        gltf.scene.traverse((m) => {
+          if ((m as THREE.Mesh).isMesh) m.castShadow = m.receiveShadow = true;
+        });
+        g.add(gltf.scene);
+        const box = new THREE.Box3().setFromObject(g);
+        g.userData = { smoke: [], lamps: [], top: box.max.y };
+        overrides.set(key, g);
+        templates.delete(key);
+      } catch (e) {
+        console.warn(`Model ${o.file} could not be loaded`, e);
+      }
+    }
+    return overrides.size;
+  } catch {
+    return 0;
+  }
+}
 
 export function getTemplate(key: string): THREE.Group {
+  const o = overrides.get(key) ?? overrides.get(key.split('-')[0]);
+  if (o) return o;
   let t = templates.get(key);
   if (!t) {
     t = buildTemplate(key);
