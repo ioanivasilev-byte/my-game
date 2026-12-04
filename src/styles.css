@@ -39,6 +39,7 @@ canvas {
 }
 
 button {
+  touch-action: manipulation;
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -51,7 +52,7 @@ h1,
 h3,
 h4,
 .brand-title {
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Cormorant SC', Georgia, serif;
   letter-spacing: 0.04em;
 }
 h3 {
@@ -434,7 +435,7 @@ button.small {
   border: 0;
   padding: 9px 16px;
   border-radius: 8px;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant SC', Georgia, serif;
   font-weight: 600;
   color: var(--text);
 }
@@ -725,7 +726,7 @@ table.trade button {
   right: 50%;
   transform: translateX(50%);
   margin-top: 0;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant SC', Georgia, serif;
   color: var(--gold-2);
   background: var(--bg);
   padding: 4px 16px;
@@ -820,5 +821,146 @@ button.big small {
   .stages,
   .techs {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+.build-head {
+  display: flex;
+  align-items: center;
+}
+.build-fab {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #e2bf73, #b98d3f);
+  border: 1px solid #f1d48f;
+  color: #241a0c;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  max-width: calc(100% - 24px);
+}
+.fab-cancel {
+  font-size: 20px;
+  line-height: 1;
+  padding: 0 4px;
+}
+
+/* ---------------- phones */
+@media (max-width: 700px) {
+  html,
+  body {
+    font-size: 13px;
+  }
+  .topbar {
+    height: auto;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) 6px max(8px, env(safe-area-inset-left, 0px));
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .resources {
+    order: 2;
+    flex: 1 0 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    overflow: visible;
+  }
+  .res {
+    min-width: 0;
+    padding: 4px 7px;
+    gap: 5px;
+    overflow: hidden;
+  }
+  .res-val {
+    min-width: 0;
+  }
+  .res-val small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .res-val b {
+    font-size: 13px;
+  }
+  .res-val small {
+    font-size: 10px;
+  }
+  .top-actions {
+    order: 1;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .speed button {
+    padding: 8px 10px;
+  }
+  .btn-ghost {
+    padding: 7px 10px;
+  }
+  .buildmenu,
+  .info {
+    top: auto;
+    left: max(8px, env(safe-area-inset-left, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-height: 48vh;
+  }
+  .buildmenu {
+    padding: 10px;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .card {
+    padding: 6px;
+    gap: 6px;
+  }
+  .card-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .bottombar {
+    left: max(8px, env(safe-area-inset-left, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    transform: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .bottombar button {
+    padding: 9px 10px;
+    flex: 1 0 auto;
+  }
+  .window,
+  .window.wide {
+    left: max(8px, env(safe-area-inset-left, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    width: auto;
+    transform: none;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    max-height: 62vh;
+    animation: none;
+  }
+  .stages,
+  .techs {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .mission-reward {
+    width: 110px;
+  }
+  .toasts {
+    top: 110px;
+    width: calc(100% - 24px);
+  }
+  .paused {
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+  }
+  .menu h1 {
+    font-size: 38px;
   }
 }

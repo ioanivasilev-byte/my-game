@@ -83,15 +83,44 @@ export function TopBar() {
   );
 }
 
+const isNarrow = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 700px)').matches;
+
 export function BuildMenu() {
   const [cat, setCat] = useState<BuildingCategory>('housing');
+  const [open, setOpen] = useState(() => !isNarrow());
   const game = useStore((s) => s.game);
   const placing = useStore((s) => s.placing);
+  const selected = useStore((s) => s.selectedId);
+  const panel = useStore((s) => s.panel);
   const startPlacing = useStore((s) => s.startPlacing);
   const group = BUILD_MENU.find((g) => g.category === cat)!;
+  if (isNarrow() && (selected || panel)) return null;
+  if (!open) {
+    return (
+      <button className="build-fab" onClick={() => setOpen(true)}>
+        {placing ? `${BUILDINGS[placing].name}: докоснете терена` : 'Строителство'}
+        {placing && (
+          <span
+            className="fab-cancel"
+            onClick={(e) => {
+              e.stopPropagation();
+              startPlacing(null);
+            }}
+          >
+            ×
+          </span>
+        )}
+      </button>
+    );
+  }
   return (
     <div className="panel buildmenu">
-      <h3>Строителство</h3>
+      <div className="build-head">
+        <h3>Строителство</h3>
+        <button className="close" onClick={() => setOpen(false)} aria-label="Скрий">
+          ×
+        </button>
+      </div>
       <div className="tabs">
         {BUILD_MENU.map((g) => (
           <button key={g.category} className={cat === g.category ? 'on' : ''} onClick={() => setCat(g.category)}>
@@ -111,7 +140,11 @@ export function BuildMenu() {
               key={t}
               className={`card ${placing === t ? 'active' : ''} ${locked || maxed ? 'locked' : ''} ${!afford ? 'poor' : ''}`}
               disabled={locked || maxed}
-              onClick={() => startPlacing(placing === t ? null : t)}
+              onClick={() => {
+                startPlacing(placing === t ? null : t);
+                // on phones hide the sheet so the island is visible for placing
+                if (isNarrow() && placing !== t) setOpen(false);
+              }}
               title={def.description}
             >
               <div className="card-icon">
@@ -128,7 +161,7 @@ export function BuildMenu() {
           );
         })}
       </div>
-      {placing && (
+      {placing && !isNarrow() && (
         <div className="hint">
           <b>{BUILDINGS[placing].name}</b>: кликнете на терена.{' '}
           {BUILDINGS[placing].paintable ? 'Задръжте и плъзнете за поредица. ' : ''}

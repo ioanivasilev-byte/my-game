@@ -66,7 +66,9 @@ interface Store {
 
 const SETTINGS_KEY = 'tiny-empire.settings';
 function loadSettings(): Settings {
-  const def: Settings = { quality: 'high', autosave: true, showGrid: false, edgeScroll: false };
+  // Phones and tablets start on medium quality (lighter AO, smaller shadow maps).
+  const touch = typeof window !== 'undefined' && (navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)').matches);
+  const def: Settings = { quality: touch ? 'medium' : 'high', autosave: true, showGrid: false, edgeScroll: false };
   try {
     return { ...def, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') };
   } catch {
@@ -176,7 +178,11 @@ export const useStore = create<Store>((set, get) => {
     dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
     updateSettings: (p) => {
       const settings = { ...get().settings, ...p };
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      } catch {
+        /* storage unavailable: keep settings for this session only */
+      }
       set({ settings });
     },
   };
