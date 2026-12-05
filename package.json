@@ -1,0 +1,7 @@
+{
+  "name": "patyat-kam-vitleem",
+  "private": true,
+  "type": "module",
+  "description": "3D адвентска игра по Библията",
+  "scripts": { "verses": "node scripts/fetch-verses.mjs" }
+}

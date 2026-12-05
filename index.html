@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Пътят към Витлеем</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Philosopher:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- Зареждане -->
+<div id="boot" class="screen show">
+  <div class="star-mark"></div>
+  <h1>Пътят към Витлеем</h1>
+  <p id="boot-msg">Зареждане…</p>
+</div>
+
+<!-- Главно меню -->
+<div id="menu" class="screen">
+  <div class="menu-sky"><div class="star-mark big"></div></div>
+  <div class="menu-card">
+    <h1>Пътят към Витлеем</h1>
+    <p class="sub">Адвентски календар: от 5 до 24 декември</p>
+    <div class="menu-btns">
+      <button id="btn-calendar" class="primary">Към календара</button>
+      <button id="btn-settings">Настройки</button>
+      <button id="btn-book-menu">Моят свитък</button>
+    </div>
+  </div>
+</div>
+
+<!-- Настройки / първо пускане -->
+<div id="settings" class="screen">
+  <div class="panel wide">
+    <h2 id="settings-title">Преди да тръгнем</h2>
+    <div class="field">
+      <span class="label">Кой ще пътува?</span>
+      <div class="choice-row" id="hero-choice">
+        <button data-v="boy" class="hero-card"><span class="hero-ico boy"></span><b>Момче</b></button>
+        <button data-v="girl" class="hero-card"><span class="hero-ico girl"></span><b>Момиче</b></button>
+      </div>
+    </div>
+    <label class="field">
+      <span class="label">Име на героя</span>
+      <input id="hero-name" maxlength="16" autocomplete="off">
+    </label>
+    <div class="field">
+      <span class="label">Възраст на играча</span>
+      <div class="choice-row" id="age-choice">
+        <button data-v="k"><b>Деца</b><small>7–11 г. Кратко и просто</small></button>
+        <button data-v="t"><b>Тийнейджъри</b><small>12–17 г. Повече история</small></button>
+        <button data-v="f"><b>Семейство</b><small>Всички заедно</small></button>
+      </div>
+    </div>
+    <label class="field">
+      <span class="label">Превод на Библията</span>
+      <select id="translation"></select>
+      <small id="translation-note" class="note"></small>
+    </label>
+    <div class="row-end">
+      <button id="btn-settings-ok" class="primary">Готово</button>
+    </div>
+  </div>
+</div>
+
+<!-- Адвентски календар -->
+<div id="calendar" class="screen">
+  <div class="cal-head">
+    <button id="btn-cal-back" class="ghost">← Меню</button>
+    <h2>Адвентски календар</h2>
+    <span id="cal-count"></span>
+  </div>
+  <div id="doors"></div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="objectives"><div class="obj-title" id="day-title"></div><ul id="obj-list"></ul></div>
+  <div id="hud-btns">
+    <button id="btn-book" title="Моят свитък (Q)">Свитък <kbd>Q</kbd></button>
+    <button id="btn-pause" title="Пауза (Esc)">Пауза</button>
+  </div>
+  <div id="crosshair"></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="toast" class="hidden"></div>
+  <div id="click-hint" class="hidden">Кликни, за да се разхождаш. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> за движение, мишката за оглеждане, <kbd>E</kbd> за разговор.</div>
+  <div id="touch" class="hidden">
+    <div id="stick"><div id="knob"></div></div>
+    <button id="btn-act">Говори</button>
+  </div>
+</div>
+
+<!-- Диалог -->
+<div id="dialog" class="hidden">
+  <div class="dlg-box">
+    <div class="dlg-name" id="dlg-name"></div>
+    <div class="dlg-text" id="dlg-text"></div>
+    <div class="dlg-choices" id="dlg-choices"></div>
+  </div>
+</div>
+
+<!-- Стих -->
+<div id="verse" class="overlay hidden">
+  <div class="scroll-card">
+    <div class="v-kicker" id="v-kicker">Нов стих в свитъка ти</div>
+    <blockquote id="v-text"></blockquote>
+    <div class="v-ref" id="v-ref"></div>
+    <p class="v-explain" id="v-explain"></p>
+    <button id="btn-verse-ok" class="primary">Запази в свитъка</button>
+  </div>
+</div>
+
+<!-- Моят свитък -->
+<div id="book" class="overlay hidden">
+  <div class="panel wide book">
+    <div class="book-head"><h2>Моят свитък</h2><button id="btn-book-close" class="ghost">Затвори ✕</button></div>
+    <p class="note" id="book-count"></p>
+    <div id="book-list"></div>
+  </div>
+</div>
+
+<!-- Викторина -->
+<div id="quiz" class="overlay hidden">
+  <div class="panel">
+    <div class="v-kicker" id="quiz-step"></div>
+    <h2 id="quiz-q"></h2>
+    <div id="quiz-a" class="quiz-a"></div>
+    <p id="quiz-fb" class="note"></p>
+    <div class="row-end"><button id="btn-quiz-next" class="primary hidden">Напред</button></div>
+  </div>
+</div>
+
+<!-- Пауза / край на деня -->
+<div id="pause" class="overlay hidden">
+  <div class="panel">
+    <h2 id="pause-title">Пауза</h2>
+    <p id="pause-text" class="note"></p>
+    <div class="menu-btns">
+      <button id="btn-resume" class="primary">Продължи</button>
+      <button id="btn-to-cal">Към календара</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

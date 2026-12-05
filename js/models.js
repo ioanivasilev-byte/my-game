@@ -1,0 +1,169 @@
+// Low-poly модели, построени с код: хора, камили, дървета, свитъци.
+import * as THREE from 'three';
+
+const matCache = new Map();
+export function mat(color, opts = {}) {
+  const key = color + JSON.stringify(opts);
+  if (!matCache.has(key)) matCache.set(key, new THREE.MeshLambertMaterial({ color, flatShading: true, ...opts }));
+  return matCache.get(key);
+}
+
+function mesh(geo, m, x = 0, y = 0, z = 0, cast = true) {
+  const o = new THREE.Mesh(geo, m);
+  o.position.set(x, y, z);
+  o.castShadow = cast; o.receiveShadow = true;
+  return o;
+}
+
+export const SKIN = ['#e0b48a', '#c99668', '#b07f55', '#d6a57c', '#8d6040'];
+
+/**
+ * Човек. look: { robe, robe2, head (кърпа), skin, kind: 'man'|'woman'|'child'|'soldier'|'priest', beard, old }
+ */
+export function makePerson(look = {}) {
+  const g = new THREE.Group();
+  const kind = look.kind || 'man';
+  const skin = mat(look.skin || SKIN[0]);
+  const robe = mat(look.robe || '#8a6a45');
+  const robe2 = mat(look.robe2 || look.robe || '#6d5234');
+
+  // дреха
+  g.add(mesh(new THREE.CylinderGeometry(0.24, 0.4, 1.2, 9), robe, 0, 0.6, 0));
+  // торс и рамене
+  g.add(mesh(new THREE.CylinderGeometry(0.27, 0.24, 0.38, 9), robe2, 0, 1.38, 0));
+  // колан
+  g.add(mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.07, 9), mat(look.belt || '#5a3b1f'), 0, 1.18, 0));
+  // ръце
+  for (const s of [-1, 1]) {
+    const arm = mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.62, 6), robe2, s * 0.31, 1.22, 0);
+    arm.rotation.z = s * 0.12;
+    g.add(arm);
+    g.add(mesh(new THREE.SphereGeometry(0.065, 6, 5), skin, s * 0.34, 0.9, 0.02));
+  }
+  // глава
+  g.add(mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.12, 6), skin, 0, 1.6, 0));
+  const head = mesh(new THREE.SphereGeometry(0.16, 10, 8), skin, 0, 1.76, 0);
+  g.add(head);
+  // очи
+  const eye = mat('#1d140c');
+  for (const s of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.022, 5, 4), eye, s * 0.055, 1.79, 0.145, false));
+  // брада
+  if (look.beard) {
+    const b = mesh(new THREE.ConeGeometry(0.11, 0.2, 6), mat(look.old ? '#d8d2c6' : '#3b2a1c'), 0, 1.62, 0.09);
+    b.rotation.x = Math.PI;
+    g.add(b);
+  }
+  // покривало / шапка
+  if (kind === 'soldier') {
+    g.add(mesh(new THREE.SphereGeometry(0.18, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#b8893a', { flatShading: false }), 0, 1.8, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.05, 0.12, 0.34), mat('#9c2f22'), 0, 2.0, 0));
+    const sh = mesh(new THREE.BoxGeometry(0.08, 0.9, 0.6), mat('#9c2f22'), 0.45, 1.0, 0.1);
+    g.add(sh);
+    g.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.1, 5), mat('#5a3b1f'), -0.42, 1.05, 0.1));
+    g.add(mesh(new THREE.ConeGeometry(0.04, 0.18, 5), mat('#9aa0a6'), -0.42, 2.18, 0.1));
+  } else if (kind === 'priest') {
+    g.add(mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.16, 10), mat('#f4f1ea'), 0, 1.93, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.3, 0.32, 0.03), mat('#2c5aa0'), 0, 1.35, 0.25));
+  } else if (kind !== 'child' || look.head) {
+    const hc = mat(look.head || (kind === 'woman' ? '#c9b48a' : '#e9dfc8'));
+    g.add(mesh(new THREE.SphereGeometry(0.19, 10, 6, Math.PI / 2 + 0.85, Math.PI * 2 - 1.7, 0, Math.PI * 0.6), hc, 0, 1.78, -0.01));
+    hc.side = THREE.DoubleSide;
+    // покривало към раменете
+    g.add(mesh(new THREE.CylinderGeometry(0.19, kind === 'woman' ? 0.33 : 0.27, kind === 'woman' ? 0.55 : 0.32, 9, 1, true, Math.PI * 0.75, Math.PI * 1.5), hc, 0, kind === 'woman' ? 1.52 : 1.64, -0.02));
+    if (kind !== 'woman') {
+      const band = mesh(new THREE.TorusGeometry(0.17, 0.025, 4, 12), mat('#4a3423'), 0, 1.86, 0);
+      band.rotation.x = Math.PI / 2;
+      g.add(band);
+    }
+  } else {
+    // детска коса
+    g.add(mesh(new THREE.SphereGeometry(0.17, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), mat('#2b1d12'), 0, 1.78, -0.015));
+  }
+  const s = kind === 'child' ? 0.68 : (look.scale || 1);
+  g.scale.setScalar(s);
+  g.userData.height = 2.0 * s;
+  return g;
+}
+
+export function makeCamel() {
+  const g = new THREE.Group();
+  const c = mat('#b98d55'), d = mat('#8b6438');
+  g.add(mesh(new THREE.BoxGeometry(0.7, 0.7, 1.7), c, 0, 1.55, 0));
+  g.add(mesh(new THREE.SphereGeometry(0.42, 8, 6), c, 0, 2.0, 0.05));
+  const neck = mesh(new THREE.CylinderGeometry(0.14, 0.2, 1.0, 6), c, 0, 2.0, -1.0);
+  neck.rotation.x = -0.6; g.add(neck);
+  g.add(mesh(new THREE.BoxGeometry(0.26, 0.26, 0.55), c, 0, 2.4, -1.4));
+  for (const [x, z] of [[-0.25, -0.65], [0.25, -0.65], [-0.25, 0.65], [0.25, 0.65]]) g.add(mesh(new THREE.CylinderGeometry(0.07, 0.06, 1.25, 5), d, x, 0.62, z));
+  // товар
+  g.add(mesh(new THREE.BoxGeometry(1.1, 0.4, 0.5), mat('#7a4a7e'), 0, 1.75, 0.55));
+  return g;
+}
+
+export function makePalm(h = 6) {
+  const g = new THREE.Group();
+  const trunk = mesh(new THREE.CylinderGeometry(0.14, 0.24, h, 6), mat('#8b6a45'), 0, h / 2, 0);
+  g.add(trunk);
+  const leaf = mat('#5f8a3a');
+  for (let i = 0; i < 7; i++) {
+    const l = mesh(new THREE.BoxGeometry(0.35, 0.05, 2.4), leaf, 0, h, 0);
+    l.geometry.translate(0, 0, 1.1);
+    l.rotation.y = i / 7 * Math.PI * 2;
+    l.rotation.x = 0.45;
+    g.add(l);
+  }
+  return g;
+}
+
+export function makeOlive(s = 1) {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(0.15, 0.25, 1.6, 6), mat('#6b5541'), 0, 0.8, 0));
+  const lm = mat('#7d8f5a');
+  for (const [x, y, z, r] of [[0, 2.0, 0, 1.0], [0.6, 1.8, 0.2, 0.7], [-0.5, 1.9, -0.3, 0.75]]) g.add(mesh(new THREE.IcosahedronGeometry(r, 0), lm, x, y, z));
+  g.scale.setScalar(s);
+  return g;
+}
+
+export function makeScroll() {
+  const g = new THREE.Group();
+  const p = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.5, 10), mat('#f3e6c8', { emissive: '#7a5a10', emissiveIntensity: 0.6 }), 0, 0, 0);
+  p.rotation.z = Math.PI / 2;
+  g.add(p);
+  for (const s of [-1, 1]) {
+    const k = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.16, 6), mat('#7d5527'), s * 0.31, 0, 0);
+    k.rotation.z = Math.PI / 2; g.add(k);
+  }
+  const glow = new THREE.PointLight('#ffd27a', 2.5, 6, 1.5);
+  g.add(glow);
+  return g;
+}
+
+// златен знак над хора, които имат какво ново да кажат
+export function makeMarker() {
+  const g = new THREE.Group();
+  const m = new THREE.MeshBasicMaterial({ color: '#ffd04a' });
+  const a = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), m);
+  a.scale.set(1, 1.6, 1);
+  g.add(a);
+  return g;
+}
+
+// табелка с текст (име над главата)
+export function makeLabel(text) {
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const font = '600 44px Lora, Georgia, serif';
+  ctx.font = font;
+  const w = Math.ceil(ctx.measureText(text).width) + 40;
+  c.width = w; c.height = 70;
+  ctx.font = font;
+  ctx.fillStyle = 'rgba(11,15,38,0.75)';
+  ctx.beginPath(); ctx.roundRect(0, 0, w, 70, 30); ctx.fill();
+  ctx.fillStyle = '#f3e6c8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, w / 2, 37);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set(w / 70 * 0.32, 0.32, 1);
+  sp.renderOrder = 10;
+  return sp;
+}
