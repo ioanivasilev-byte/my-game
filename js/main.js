@@ -6,9 +6,13 @@ import { CALENDAR, isUnlocked } from './data/calendar.js';
 import { VERSES, BOOKS } from './data/verses.js';
 import { TRANSLATIONS, verseText, verseLink } from './data/translations.js';
 import { buildJerusalem } from './world/jerusalem.js';
+import { buildNazareth } from './world/nazareth.js';
 
-const WORLDS = { jerusalem: buildJerusalem };
-const DAYS = { 1: () => import('./days/day01.js') };
+const WORLDS = { jerusalem: buildJerusalem, nazareth: buildNazareth };
+const DAYS = {
+  1: () => import('./days/day01.js'), 2: () => import('./days/day02.js'), 3: () => import('./days/day03.js'),
+  4: () => import('./days/day04.js'), 5: () => import('./days/day05.js')
+};
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,6 +52,8 @@ let scrolls = [];        // { def, obj, taken }
 let playing = false;
 let uiOpen = false;      // отворен диалог/прозорец
 let focus = null;        // най-близкото нещо за разговор
+let beam = null;         // светъл стълб над следващата цел
+let api = null;          // това, което дните могат да правят по сценарий
 
 function showScreen(id) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id);
@@ -141,7 +147,7 @@ function addNPC(def, scene) {
     obj.add(n.marker);
   }
   npcs.push(n);
-  if (!def.wander && def.path == null) engine.addCollider(def.x, def.z, 0.7, 0.7);
+  if ((!def.wander || def.solid) && def.path == null && !def.mobile) engine.addCollider(def.x, def.z, 0.7, 0.7);
   return n;
 }
 
@@ -154,10 +160,11 @@ async function startDay(n) {
   flags = save.flags[n] = save.flags[n] || {};
   engine.clearWorld();
   npcs = []; scrolls = [];
-  const world = WORLDS[mod.world](engine);
+  const world = WORLDS[mod.world](engine, mod.worldOpts || {});
+  const lines = world.lines || WANDER_LINES;
   // жители, които се разхождат
   const r = Math.random;
-  world.paths.forEach((p, i) => {
+  (mod.wanderers === false ? [] : world.paths).forEach((p, i) => {
     for (let k = 0; k < 2; k++) {
       const kind = r() < 0.45 ? 'woman' : r() < 0.85 ? 'man' : 'child';
       const wp = Math.floor(r() * p.length);
@@ -165,7 +172,7 @@ async function startDay(n) {
         wander: true, path: i, x: p[wp][0], z: p[wp][1],
         name: kind === 'woman' ? 'Жителка на града' : kind === 'child' ? 'Дете от града' : 'Жител на града',
         look: { kind, beard: kind === 'man' && r() < 0.7, robe: ROBES[Math.floor(r() * ROBES.length)], robe2: ROBES[Math.floor(r() * ROBES.length)], skin: SKIN[Math.floor(r() * SKIN.length)] },
-        line: WANDER_LINES[Math.floor(r() * WANDER_LINES.length)]
+        line: lines[Math.floor(r() * lines.length)]
       };
       const nn = addNPC(def, engine.scene); nn.wp = wp; nn.path = p;
     }
@@ -179,6 +186,12 @@ async function startDay(n) {
     scrolls.push({ def: s, obj: o, taken: !!flags['got_' + s.verse] });
     o.visible = !flags['got_' + s.verse];
   }
+  beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 60, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#ffd04a', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  beam.position.y = 30; beam.visible = false;
+  engine.scene.add(beam);
+  api = makeApi(world);
+  if (mod.setup) mod.setup(api);
   const sp = mod.spawn || world.spawn;
   engine.setPlayer(sp.x, sp.z, sp.yaw);
   $('day-title').textContent = mod.title;
@@ -212,7 +225,34 @@ function updateObjectives() {
   if (!day) return;
   const items = day.objectives.filter(o => !o.show || o.show(flags));
   $('obj-list').innerHTML = items.map(o => `<li class="${o.done(flags) ? 'done' : ''}">${esc(T(o.text))}</li>`).join('');
-  for (const n of npcs) if (n.marker) n.marker.visible = !!n.def.marker(flags);
+  for (const n of npcs) {
+    if (n.def.hidden) n.obj.visible = !n.def.hidden(flags);
+    if (n.marker) n.marker.visible = n.obj.visible && !!n.def.marker(flags);
+  }
+  // светъл стълб над първата незавършена цел, която има място
+  if (beam) {
+    const goal = items.find(o => !o.done(flags) && o.at);
+    const at = goal && (typeof goal.at === 'function' ? goal.at(flags) : goal.at);
+    beam.visible = !!at;
+    if (at) beam.position.set(at[0], 30, at[1]);
+  }
+}
+
+// Действия, които сценариите на дните могат да използват.
+function makeApi(world) {
+  const byId = id => npcs.find(n => n.def.id === id);
+  return {
+    THREE, engine, world, scene: engine.scene,
+    get flags() { return flags; },
+    set(k, v = true) { flags[k] = v; updateObjectives(); persist(); },
+    npc: byId,
+    place(id, x, z, yaw) { const n = byId(id); if (!n) return; n.obj.position.set(x, 0, z); if (yaw != null) n.obj.rotation.y = yaw; n.script = null; },
+    moveNPC(id, pts, cb, speed = 1.3) { const n = byId(id); if (!n) return; n.script = { pts, i: 0, cb, speed }; },
+    addNPC(def) { const n = addNPC(def, engine.scene); updateObjectives(); return n; },
+    say(list, cb) { runSequence(list, cb); },
+    toast, update: updateObjectives,
+    playerNear(x, z, r) { const p = engine.player; return Math.hypot(p.x - x, p.z - z) < r; }
+  };
 }
 
 let toastT = 0;
@@ -253,6 +293,8 @@ function closeDialog() {
 
 function lineHTML(node) {
   let h = esc(T(node.say));
+  if (node.style === 'write') h = `<span class="write">${h}</span>`;
+  else if (node.style === 'narr') h = `<span class="narr">${h}</span>`;
   if (node.quote) { h += quoteHTML(node.quote); if (!node.noGive) giveVerse(node.quote); }
   return h;
 }
@@ -261,9 +303,10 @@ function runSequence(list, done) {
   pausePlay();
   let i = 0;
   const step = () => {
-    if (i >= list.length) { dlgDone = null; $('dialog').classList.add('hidden'); done && done(); resumePlay(); return; }
+    if (i >= list.length) { dlgDone = null; $('dialog').classList.add('hidden'); updateObjectives(); persist(); resumePlay(); done && done(); return; }
     const node = list[i++];
-    renderLine(node.name, lineHTML(node), [{ label: i < list.length ? 'Продължи' : 'Да тръгваме!', fn: step }]);
+    if (node.set) flags[node.set] = true;
+    renderLine(node.name || 'Разказвач', lineHTML(node), [{ label: i < list.length ? 'Продължи' : (node.last || 'Да тръгваме!'), fn: step }]);
   };
   step();
 }
@@ -274,25 +317,28 @@ function talkTo(n) {
   // обръща се към играча
   const p = engine.player;
   n.obj.rotation.y = Math.atan2(p.x - n.obj.position.x, p.z - n.obj.position.z);
-  if (n.def.wander) {
-    renderLine(n.def.name, esc(n.def.line), [{ label: 'Мир и на теб!', fn: closeDialog }]);
+  if (!n.def.nodes) {
+    renderLine(n.def.name, esc(T(n.def.line)), [{ label: T(n.def.reply || 'Мир и на теб!'), fn: closeDialog }]);
+    if (n.def.onTalk) n.def.onTalk(api);
     return;
   }
   const show = id => {
     const node = n.def.nodes[id];
     if (node.set) flags[node.set] = true;
+    if (node.do) node.do(api);
     const html = lineHTML(node);
     updateObjectives();
     const ch = (node.choices || []).filter(c => !c.if || c.if(flags)).map(c => ({
       label: T(c.t),
       fn: () => {
         if (c.set) flags[c.set] = true;
+        if (c.do) c.do(api);
         if (c.action === 'finish') { flags.finished = true; persist(); $('dialog').classList.add('hidden'); n.talking = false; return startQuiz(); }
         if (c.go) show(c.go); else closeDialog();
       }
     }));
-    if (!ch.length) ch.push({ label: node.next ? 'Продължи' : 'Довиждане', fn: () => node.next ? show(node.next) : closeDialog() });
-    renderLine(n.def.name, html, ch);
+    if (!ch.length) ch.push({ label: node.next ? 'Продължи' : T(node.bye || 'Довиждане'), fn: () => node.next ? show(node.next) : closeDialog() });
+    renderLine(node.name || n.def.name, html, ch);
   };
   show(n.def.start(flags));
 }
@@ -403,12 +449,34 @@ const fwd = new THREE.Vector3();
 engine.start((dt, t) => {
   if (!playing) return;
   const p = engine.player;
+  if (day.update) day.update(api, dt, t);
+  for (const z of day.zones || []) {
+    if (flags['zone_' + z.id] || uiOpen || (z.when && !z.when(flags))) continue;
+    if (Math.hypot(p.x - z.x, p.z - z.z) < z.r) { flags['zone_' + z.id] = true; persist(); z.enter(api); }
+  }
+  if (beam && beam.visible) {
+    // стълбът изчезва, когато играчът е стигнал до него
+    const near = Math.hypot(p.x - beam.position.x, p.z - beam.position.z) < 3.5;
+    beam.material.opacity = near ? 0 : 0.16 + Math.sin(t * 2) * 0.06;
+  }
   for (const n of npcs) {
     const o = n.obj;
+    if (!o.visible) { if (n.label) n.label.visible = false; continue; }
+    if (n.script && !n.talking) {
+      const s = n.script, [tx, tz] = s.pts[s.i];
+      const dx = tx - o.position.x, dz = tz - o.position.z, d = Math.hypot(dx, dz);
+      if (d < 0.15) { s.i++; if (s.i >= s.pts.length) { n.script = null; s.cb && s.cb(api); } }
+      else {
+        const sp = Math.min(d, s.speed * dt);
+        o.position.x += dx / d * sp; o.position.z += dz / d * sp;
+        o.rotation.y = Math.atan2(dx, dz);
+        o.position.y = Math.abs(Math.sin(t * 7)) * 0.04;
+      }
+    }
     if (n.marker && n.marker.visible) { n.marker.position.y = o.userData.height / o.scale.y + 0.75 + Math.sin(t * 3) * 0.08; n.marker.rotation.y = t * 2; }
     const dpl = Math.hypot(p.x - o.position.x, p.z - o.position.z);
     if (n.label) n.label.visible = dpl > 2.2 && dpl < 9;
-    if (n.path && !n.talking) {
+    if (n.path && !n.talking && !n.script) {
       const [tx, tz] = n.path[n.wp];
       const dx = tx - o.position.x, dz = tz - o.position.z, d = Math.hypot(dx, dz);
       if (d < 0.4) n.wp = (n.wp + 1) % n.path.length;
@@ -435,7 +503,7 @@ engine.start((dt, t) => {
       const dot = (dx * fwd.x + dz * fwd.z) / (d * Math.hypot(fwd.x, fwd.z) || 1);
       if (dot > 0.55 || d < 1.2) { best = d; focus = what; }
     };
-    for (const n of npcs) check(n.obj.position.x, n.obj.position.z, n);
+    for (const n of npcs) if (n.obj.visible && !n.def.mute) check(n.obj.position.x, n.obj.position.z, n);
     for (const s of scrolls) if (!s.taken) check(s.obj.position.x, s.obj.position.z, s);
   }
   const pr = $('prompt');
@@ -476,7 +544,7 @@ $('btn-book-menu').onclick = () => openBook();
 $('btn-cal-back').onclick = () => showScreen('menu');
 
 // за проверка от конзолата
-window.ptv = { engine, THREE, flags: () => flags };
+window.ptv = { engine, THREE, flags: () => flags, get day() { return day; }, get npcs() { return npcs; }, get api() { return api; } };
 
 // ───────── Старт ─────────
 $('boot').classList.remove('show');

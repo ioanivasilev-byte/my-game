@@ -18,12 +18,12 @@ export default {
   ],
 
   objectives: [
-    { text: 'Поговори с Ездра пред портата', done: f => f.metEzra },
+    { text: 'Поговори с Ездра пред портата', done: f => f.metEzra, at: [4, 76] },
     { text: f => `Разпитай хората в града за Месия (${Math.min(askedCount(f), 3)}/3)`, done: f => askedCount(f) >= 3, show: f => f.metEzra },
-    { text: 'Намери учителя Елиезер под колоните на Храма', done: f => f.heardProphets, show: f => f.metEzra },
-    { text: 'Запознай се със свещеник в Храма', done: f => f.metZech, show: f => f.metEzra },
+    { text: 'Намери учителя Елиезер под колоните на Храма', done: f => f.heardProphets, show: f => f.metEzra, at: [37.5, -40] },
+    { text: 'Запознай се със свещеник в Храма', done: f => f.metZech, show: f => f.metEzra, at: [28, -44] },
     { text: f => `По желание: намери изгубените свитъци (${(f.scrolls || 0)}/2)`, done: f => (f.scrolls || 0) >= 2, show: f => f.ask_natan || f.scrolls },
-    { text: 'Върни се при Ездра пред Южната порта', done: f => f.finished, show: f => askedCount(f) >= 3 && f.heardProphets && f.metZech }
+    { text: 'Върни се при Ездра пред Южната порта', done: f => f.finished, show: f => askedCount(f) >= 3 && f.heardProphets && f.metZech, at: [4, 76] }
   ],
 
   scrolls: [

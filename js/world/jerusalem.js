@@ -33,11 +33,16 @@ function columnRow(engine, x1, z1, x2, z2, n, h, color = '#efe6d2') {
   }
 }
 
-export function buildJerusalem(engine) {
+export function buildJerusalem(engine, opts = {}) {
   const sc = engine.scene;
   const r = rng(2024);
-  sky(sc, { top: '#3f7fc4', horizon: '#f4dcb2', fog: 0.0042 });
-  daylight(sc, { dir: [70, 110, 50] });
+  if (opts.time === 'evening') {
+    sky(sc, { top: '#34407e', horizon: '#f2a066', fog: 0.0048 });
+    daylight(sc, { dir: [-90, 35, 20], sun: '#ffb27a', intensity: 1.9, amb: '#9a96c0', ground: '#7a5a3a' });
+  } else {
+    sky(sc, { top: '#3f7fc4', horizon: '#f4dcb2', fog: 0.0042 });
+    daylight(sc, { dir: [70, 110, 50] });
+  }
   groundPlane(sc, 700, '#c9ad7c');
 
   // калдъръм по главната улица и площада

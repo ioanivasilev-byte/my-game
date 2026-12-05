@@ -69,7 +69,7 @@ export function makePerson(look = {}) {
     g.add(mesh(new THREE.SphereGeometry(0.19, 10, 6, Math.PI / 2 + 0.85, Math.PI * 2 - 1.7, 0, Math.PI * 0.6), hc, 0, 1.78, -0.01));
     hc.side = THREE.DoubleSide;
     // покривало към раменете
-    g.add(mesh(new THREE.CylinderGeometry(0.19, kind === 'woman' ? 0.33 : 0.27, kind === 'woman' ? 0.55 : 0.32, 9, 1, true, Math.PI * 0.75, Math.PI * 1.5), hc, 0, kind === 'woman' ? 1.52 : 1.64, -0.02));
+    g.add(mesh(new THREE.CylinderGeometry(0.19, kind === 'woman' ? 0.33 : 0.27, kind === 'woman' ? 0.55 : 0.32, 9, 1, true, Math.PI * 0.25, Math.PI * 1.5), hc, 0, kind === 'woman' ? 1.52 : 1.64, -0.02));
     if (kind !== 'woman') {
       const band = mesh(new THREE.TorusGeometry(0.17, 0.025, 4, 12), mat('#4a3423'), 0, 1.86, 0);
       band.rotation.x = Math.PI / 2;
@@ -166,4 +166,14 @@ export function makeLabel(text) {
   sp.scale.set(w / 70 * 0.32, 0.32, 1);
   sp.renderOrder = 10;
   return sp;
+}
+
+export function makeSheep() {
+  const g = new THREE.Group();
+  const w = mat('#efe9dc'), d = mat('#3a2e26');
+  g.add(mesh(new THREE.IcosahedronGeometry(0.45, 0), w, 0, 0.62, 0));
+  g.children[0].scale.set(0.9, 0.8, 1.25);
+  g.add(mesh(new THREE.BoxGeometry(0.22, 0.26, 0.3), d, 0, 0.78, 0.55));
+  for (const [x, z] of [[-0.18, -0.3], [0.18, -0.3], [-0.18, 0.3], [0.18, 0.3]]) g.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.4, 4), d, x, 0.2, z));
+  return g;
 }

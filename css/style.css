@@ -144,3 +144,6 @@ blockquote{margin:0 0 10px;font:italic 22px/1.45 var(--ui)}
   #prompt{bottom:30%}
 }
 @media(prefers-reduced-motion:reduce){.star-mark{animation:none}}
+.dlg-text .write{display:block;margin:4px 0;padding:10px 14px;border-radius:8px;background:#d9c08a;color:#3a2a17;font-style:italic;box-shadow:inset 0 0 12px rgba(90,60,20,.35)}
+.dlg-text .write::before{content:"Пише на восъчната дъсчица: ";font-style:normal;font-size:13px;display:block;color:#6b5a40}
+.dlg-text .narr{display:block;font-style:italic;color:var(--soft)}
