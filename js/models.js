@@ -132,15 +132,14 @@ export function makeScroll() {
     const k = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.16, 6), mat('#7d5527'), s * 0.31, 0, 0);
     k.rotation.z = Math.PI / 2; g.add(k);
   }
-  const glow = new THREE.PointLight('#ffd27a', 2.5, 6, 1.5);
-  g.add(glow);
+
   return g;
 }
 
 // златен знак над хора, които имат какво ново да кажат
-export function makeMarker() {
+export function makeMarker(color = '#ffd04a') {
   const g = new THREE.Group();
-  const m = new THREE.MeshBasicMaterial({ color: '#ffd04a' });
+  const m = new THREE.MeshBasicMaterial({ color });
   const a = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), m);
   a.scale.set(1, 1.6, 1);
   g.add(a);
@@ -175,5 +174,38 @@ export function makeSheep() {
   g.children[0].scale.set(0.9, 0.8, 1.25);
   g.add(mesh(new THREE.BoxGeometry(0.22, 0.26, 0.3), d, 0, 0.78, 0.55));
   for (const [x, z] of [[-0.18, -0.3], [0.18, -0.3], [-0.18, 0.3], [0.18, 0.3]]) g.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.4, 4), d, x, 0.2, z));
+  return g;
+}
+
+// Малки предмети за задачите в града.
+export function makeItem(kind) {
+  const g = new THREE.Group();
+  if (kind === 'jar') {
+    g.add(mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.7, 8), mat('#b0683a'), 0, 0.35, 0));
+    g.add(mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.16, 8), mat('#9a5a30'), 0, 0.76, 0));
+  } else if (kind === 'oil') {
+    g.add(mesh(new THREE.SphereGeometry(0.2, 8, 6), mat('#8a5a2b'), 0, 0.2, 0));
+    g.add(mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.18, 6), mat('#6b4520'), 0, 0.45, 0));
+  } else if (kind === 'bread') {
+    g.add(mesh(new THREE.CylinderGeometry(0.4, 0.32, 0.25, 10), mat('#a07a45'), 0, 0.13, 0));
+    for (let i = 0; i < 3; i++) { const b = mesh(new THREE.SphereGeometry(0.17, 8, 5), mat('#d9a45a'), (i - 1) * 0.2, 0.3, 0); b.scale.y = 0.5; g.add(b); }
+  } else if (kind === 'chisel') {
+    g.add(mesh(new THREE.BoxGeometry(0.06, 0.06, 0.35), mat('#9aa0a6'), 0, 0.05, 0));
+    g.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 6), mat('#6b4a2b'), 0, 0.05, 0.25)).children;
+    g.children[1].rotation.x = Math.PI / 2;
+  } else if (kind === 'dove') {
+    const b = mesh(new THREE.SphereGeometry(0.15, 8, 6), mat('#f2f0ea'), 0, 0.2, 0); b.scale.z = 1.5; g.add(b);
+    g.add(mesh(new THREE.SphereGeometry(0.08, 6, 5), mat('#f2f0ea'), 0, 0.3, 0.2));
+    g.add(mesh(new THREE.ConeGeometry(0.025, 0.06, 4), mat('#d9a45a'), 0, 0.3, 0.3)).children;
+    g.children[2].rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) { const wng = mesh(new THREE.BoxGeometry(0.3, 0.02, 0.18), mat('#e4e0d6'), s * 0.15, 0.25, 0); g.add(wng); g.userData.wings = (g.userData.wings || []).concat(wng); }
+  } else if (kind === 'sheep') {
+    g.add(makeSheep());
+  } else if (kind === 'sack') {
+    g.add(mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.6, 8), mat('#cbb287'), 0, 0.3, 0));
+  }
+  // малък светъл знак, за да се вижда отдалеч
+  const sp = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+  sp.position.y = kind === 'sheep' ? 1.4 : 1.0; sp.userData.spark = true; g.add(sp);
   return g;
 }

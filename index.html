@@ -80,7 +80,9 @@
 <!-- HUD -->
 <div id="hud" class="hidden">
   <div id="objectives"><div class="obj-title" id="day-title"></div><ul id="obj-list"></ul></div>
+  <div id="carry" class="hidden"></div>
   <div id="hud-btns">
+    <span id="coins" class="chip">Лепти: 0</span>
     <button id="btn-book" title="Моят свитък (Q)">Свитък <kbd>Q</kbd></button>
     <button id="btn-pause" title="Пауза (Esc)">Пауза</button>
   </div>
@@ -111,6 +113,22 @@
     <div class="v-ref" id="v-ref"></div>
     <p class="v-explain" id="v-explain"></p>
     <button id="btn-verse-ok" class="primary">Запази в свитъка</button>
+  </div>
+</div>
+
+<!-- Малка игра -->
+<div id="mini" class="overlay hidden">
+  <div class="panel mini">
+    <div class="v-kicker">Помощ в града</div>
+    <h2 id="mini-title"></h2>
+    <p id="mini-hint" class="note"></p>
+    <div class="bar"><i id="mini-bar"></i></div>
+    <p id="mini-time" class="note"></p>
+    <button id="btn-mini" class="primary big">Натисни!</button>
+    <div id="mini-end" class="hidden">
+      <p id="mini-msg"></p>
+      <div class="row-end"><button id="btn-mini-again">Опитай пак</button><button id="btn-mini-ok" class="primary">Продължи</button></div>
+    </div>
   </div>
 </div>
 

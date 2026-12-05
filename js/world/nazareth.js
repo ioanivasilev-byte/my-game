@@ -1,11 +1,11 @@
 // Назарет: малко селце в хълмовете на Галилея. Изворът, синагогата,
 // работилницата на Йосиф, домът на Мария, маслиновата горичка, лозето, кошарата.
 import * as THREE from 'three';
-import { sky, daylight, groundPlane, box, house, rng } from './common.js';
+import { sky, daylight, groundPlane, box, house, rng, room } from './common.js';
 import { mat, makeOlive, makeSheep, makePalm, makeCamel } from '../models.js';
 
 export const NAZ = {
-  well: [0, 30], synagogue: [0, -38], workshop: [-24, -10], mary: [24, -8], press: [-30, -26], pen: [30, 44]
+  well: [0, 30], synagogue: [0, -38], workshop: [-24, -10], mary: [24, -8], press: [-30, -26], pen: [30, 44], home: [-18, 19]
 };
 
 const OPEN = [
@@ -17,7 +17,8 @@ const OPEN = [
   [14, 34, -18, 2],     // домът на Мария
   [10, 30, -14, 4],
   [-40, -20, -32, -18], // маслобойната
-  [22, 40, 36, 52]      // кошарата
+  [22, 40, 36, 52],     // кошарата
+  [-26, -9, 11, 27]     // къщата на Сусана
 ];
 const inOpen = (x, z, w, d) => OPEN.some(([a, b, c, e]) => x + w / 2 > a && x - w / 2 < b && z + d / 2 > c && z - d / 2 < e);
 
@@ -63,21 +64,39 @@ export function buildNazareth(engine, opts = {}) {
 
   // ── Синагогата ──
   const [sx, sz] = NAZ.synagogue;
-  box(sc, 16, 6.5, 18, '#d9c7a0', sx, 3.25, sz);
-  box(sc, 16.6, 0.5, 18.6, '#cbb68c', sx, 6.7, sz);
-  engine.addCollider(sx, sz, 16, 18);
+  room(engine, { x: sx, z: sz, w: 16, d: 18, h: 6.5, door: 's', doorW: 3, color: '#d9c7a0', floor: '#c9b48a' });
+  // каменни пейки покрай стените
+  for (const [x, z, w, d] of [[sx - 7.2, sz, 1, 15], [sx + 7.2, sz, 1, 15], [sx - 4.6, sz - 8.2, 4.6, 1], [sx + 4.6, sz - 8.2, 4.6, 1]]) { box(sc, w, 0.5, d, '#bfae8a', x, 0.25, z); engine.addCollider(x, z, w, d); }
+  // бема (подиум за четене) и аналой
+  box(sc, 3.4, 0.35, 2.4, '#a89070', sx, 0.18, sz + 1);
+  box(sc, 0.9, 1.1, 0.6, '#6b4a2b', sx, 0.9, sz + 0.6);
+  engine.addCollider(sx, sz + 1, 3.4, 2.4);
+  // ковчегът със свитъците
+  box(sc, 2.4, 2.2, 0.9, '#7a5232', sx, 1.1, sz - 8.3);
+  box(sc, 2.2, 1.8, 0.05, '#a8432f', sx, 1.2, sz - 7.84);
+  for (let i = 0; i < 3; i++) { const sr = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.7, 8), mat('#f3e6c8')); sr.position.set(sx - 0.6 + i * 0.6, 2.45, sz - 8.3); sc.add(sr); }
+  // висящи светилници
+  for (const [x, z] of [[sx - 3, sz - 3], [sx + 3, sz - 3], [sx - 3, sz + 4], [sx + 3, sz + 4]]) {
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffcc66' })); l.position.set(x, 3.6, z); sc.add(l);
+    box(sc, 0.02, 2.7, 0.02, '#3b2a1c', x, 5.0, z, { cast: false });
+  }
   for (let i = 0; i < 4; i++) {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 5, 8), mat('#e6d8b8'));
     c.position.set(sx - 5.4 + i * 3.6, 2.5, sz + 10.5); c.castShadow = true; sc.add(c);
     engine.addCollider(sx - 5.4 + i * 3.6, sz + 10.5, 0.8, 0.8);
   }
   box(sc, 14, 0.5, 3.6, '#cbb68c', sx, 5.2, sz + 10.3);
-  box(sc, 3, 4, 0.2, '#3b2a1c', sx, 2, sz + 9.05);
   for (const s of [-1, 1]) { box(sc, 4, 0.5, 0.7, '#8b6a45', sx + s * 4, 0.25, sz + 13); }
 
   // ── Работилницата на Йосиф ──
   const [jx, jz] = NAZ.workshop;
-  house(engine, jx - 3, jz - 1, 7, 7, 4.2, r, 'e');
+  room(engine, { x: jx - 3.5, z: jz - 1, w: 7, d: 7, h: 4.2, door: 'e', doorPos: -1.5, color: '#d8c39a' });
+  // вътре: тезгях, инструменти, недовършена врата, хомот
+  box(sc, 2.4, 0.85, 0.9, '#7a5232', jx - 5.6, 0.43, jz - 3.4); engine.addCollider(jx - 5.6, jz - 3.4, 2.4, 0.9);
+  for (let i = 0; i < 5; i++) box(sc, 0.08, 0.5, 0.05, i % 2 ? '#9aa0a6' : '#6b4a2b', jx - 6.6 + i * 0.5, 2, jz - 4.4);
+  const door2 = box(sc, 1.2, 2.2, 0.1, '#a07a4a', jx - 6.7, 1.1, jz + 1); door2.rotation.y = 0.2; engine.addCollider(jx - 6.7, jz + 1, 0.4, 1.3);
+  const yoke = box(sc, 1.8, 0.14, 0.14, '#8b6a45', jx - 3.5, 0.9, jz + 2); engine.addCollider(jx - 3.5, jz + 2, 1.8, 0.4);
+  box(sc, 0.1, 0.9, 0.1, '#6b4a2b', jx - 4.2, 0.45, jz + 2); box(sc, 0.1, 0.9, 0.1, '#6b4a2b', jx - 2.8, 0.45, jz + 2);
   const wood = mat('#8b6a45'), dk = mat('#5a3b1f');
   for (const [x, z] of [[jx + 1.5, jz - 3.5], [jx + 6.5, jz - 3.5], [jx + 1.5, jz + 3.5], [jx + 6.5, jz + 3.5]]) box(sc, 0.25, 3, 0.25, dk, x, 1.5, z);
   box(sc, 5.6, 0.2, 7.6, '#9a7a4a', jx + 4, 3.05, jz);                    // навес
@@ -121,6 +140,27 @@ export function buildNazareth(engine, opts = {}) {
   box(sc, 4.5, 0.2, 0.2, wood, px + 1, 1.25, pz);
   engine.addCollider(px, pz, 4, 4);
   engine.updaters.push((dt, t) => { mill.parent && (mill.position.x = px + Math.cos(t * 0.3) * 0.7, mill.position.z = pz + Math.sin(t * 0.3) * 0.7, mill.rotation.y = -t * 0.3); });
+
+  // ── Къщата на Сусана: обикновен дом с място за животните и ясли ──
+  const [hx, hz] = NAZ.home;
+  room(engine, { x: hx, z: hz, w: 9, d: 8, h: 3.6, door: 'n', doorPos: 1.5, color: '#d2bd94', floor: '#a88f62' });
+  // долна част: животните и яслите (каменно корито)
+  box(sc, 2.2, 0.6, 0.7, '#a89878', hx + 3, 0.3, hz + 3.2); engine.addCollider(hx + 3, hz + 3.2, 2.2, 0.7);
+  box(sc, 1.9, 0.08, 0.45, '#c9b46a', hx + 3, 0.62, hz + 3.2, { cast: false });
+  const goat = makeSheep(); goat.position.set(hx + 3.2, 0, hz + 1.8); goat.rotation.y = 2.6; goat.scale.setScalar(0.9); sc.add(goat); engine.addCollider(hx + 3.2, hz + 1.8, 0.9, 1.2);
+  // горна част: семейството (повдигнат под), стан, ръчна мелница, огнище
+  box(sc, 5, 0.25, 7.6, '#b8a07a', hx - 2, 0.12, hz, { cast: false });
+  for (const s of [-1, 1]) box(sc, 0.12, 2, 0.12, '#4a3423', hx - 4 + s * 0.8, 1, hz - 3);
+  box(sc, 1.8, 0.12, 0.12, '#4a3423', hx - 4, 2, hz - 3);
+  box(sc, 1.5, 1.6, 0.03, '#2f6f8f', hx - 4, 1.1, hz - 3);
+  engine.addCollider(hx - 4, hz - 3, 2, 0.4);
+  const mill1 = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.16, 12), mat('#8a8070')); mill1.position.set(hx - 2.5, 0.33, hz + 2.5); sc.add(mill1);
+  const mill2 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 12), mat('#9a9080')); mill2.position.set(hx - 2.5, 0.48, hz + 2.5); sc.add(mill2);
+  box(sc, 0.06, 0.3, 0.06, '#4a3423', hx - 2.2, 0.68, hz + 2.5);
+  engine.addCollider(hx - 2.5, hz + 2.5, 1, 1);
+  const tabun = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#a8603a')); tabun.position.set(hx - 3.6, 0.2, hz + 0.6); sc.add(tabun);
+  engine.addCollider(hx - 3.6, hz + 0.6, 1.4, 1.4);
+  ['#a8432f', '#c7952f'].forEach((c, i) => box(sc, 1.8, 0.1, 0.9, c, hx - 2.4, 0.3, hz - 1.2 + i * 1.1, { cast: false }));
 
   // ── Къщи ──
   for (let gx = -54; gx <= 54; gx += 8.2) {

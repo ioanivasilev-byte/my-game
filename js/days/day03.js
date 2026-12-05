@@ -46,7 +46,7 @@ export default {
     for (const [x, z] of [[-6.8, 54], [6.8, 46], [-6.8, 34], [6.8, 22], [-6.8, 10], [6.8, -4], [12, -14], [-12, -14]]) {
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.6, 5), pole); p.position.set(x, 1.3, z); scene.add(p);
       const f = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.35, 6), fire); f.position.set(x, 2.75, z); scene.add(f);
-      const l = new THREE.PointLight('#ff9a40', 2.2, 11, 1.4); l.position.set(x, 3, z); scene.add(l); lights.push(l);
+      if (lights.length < 4 && (x > 0 || z < 0)) { const l = new THREE.PointLight('#ff9a40', 2.6, 14, 1.4); l.position.set(x, 3, z); scene.add(l); lights.push(l); }
     }
     this._lights = lights;
     // магарето на Захария

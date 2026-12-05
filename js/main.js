@@ -1,7 +1,11 @@
 // Пътят към Витлеем: основна логика (менюта, календар, ден, разговори, свитък, викторина).
 import * as THREE from 'three';
 import { Engine } from './engine.js';
-import { makePerson, makeScroll, makeMarker, makeLabel, SKIN } from './models.js';
+import { makePerson, makeScroll, makeMarker, makeLabel, makeItem, SKIN } from './models.js';
+import { FACTS } from './data/facts.js';
+import { expandLife } from './life.js';
+import LIFE_JERUSALEM from './life/jerusalem.js';
+import LIFE_NAZARETH from './life/nazareth.js';
 import { CALENDAR, isUnlocked } from './data/calendar.js';
 import { VERSES, BOOKS } from './data/verses.js';
 import { TRANSLATIONS, verseText, verseLink } from './data/translations.js';
@@ -9,6 +13,7 @@ import { buildJerusalem } from './world/jerusalem.js';
 import { buildNazareth } from './world/nazareth.js';
 
 const WORLDS = { jerusalem: buildJerusalem, nazareth: buildNazareth };
+const LIFE = { jerusalem: LIFE_JERUSALEM, nazareth: LIFE_NAZARETH };
 const DAYS = {
   1: () => import('./days/day01.js'), 2: () => import('./days/day02.js'), 3: () => import('./days/day03.js'),
   4: () => import('./days/day04.js'), 5: () => import('./days/day05.js')
@@ -19,7 +24,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 // ───────── Запис ─────────
 const SAVE_KEY = 'ptv-save-v1';
-let save = { settings: null, verses: {}, days: {}, flags: {} };
+let save = { settings: null, verses: {}, days: {}, flags: {}, coins: 0, facts: {}, paid: {} };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object.assign(save, s); } catch (_) {}
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} };
 const S = () => save.settings || { hero: 'boy', name: 'Яков', age: 'f', tr: 'syn' };
@@ -54,6 +59,8 @@ let uiOpen = false;      // отворен диалог/прозорец
 let focus = null;        // най-близкото нещо за разговор
 let beam = null;         // светъл стълб над следващата цел
 let api = null;          // това, което дните могат да правят по сценарий
+let spots = [];          // предмети и места за задачите в града
+let life = null;         // животът в града за текущото място
 
 function showScreen(id) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id);
@@ -142,7 +149,7 @@ function addNPC(def, scene) {
     obj.add(n.label);
   }
   if (def.marker) {
-    n.marker = makeMarker();
+    n.marker = makeMarker(def.markerColor);
     n.marker.position.set(0, obj.userData.height / obj.scale.y + 0.75, 0);
     obj.add(n.marker);
   }
@@ -181,6 +188,18 @@ async function startDay(n) {
     const nn = addNPC(d, engine.scene);
     if (d.path != null) { nn.path = world.paths[d.path]; nn.wp = 0; }
   }
+  // животът в града: хора, работници и задачи по желание
+  life = LIFE[mod.world] ? expandLife(LIFE[mod.world]) : null;
+  spots = [];
+  if (life) {
+    const dayIds = new Set(mod.npcs.map(d => d.id));
+    for (const d of life.npcs) if (!dayIds.has(d.id)) addNPC(d, engine.scene);
+    for (const sd of life.spots) {
+      const o = sd.model ? makeItem(sd.model) : makeItem('spark');
+      o.position.set(sd.x, sd.y || 0, sd.z); engine.scene.add(o);
+      spots.push({ def: sd, obj: o, spot: true });
+    }
+  }
   for (const s of mod.scrolls || []) {
     const o = makeScroll(); o.position.set(s.x, 1.1, s.z); engine.scene.add(o);
     scrolls.push({ def: s, obj: o, taken: !!flags['got_' + s.verse] });
@@ -192,6 +211,7 @@ async function startDay(n) {
   engine.scene.add(beam);
   api = makeApi(world);
   if (mod.setup) mod.setup(api);
+  if (life && life.setup) life.setup(api);
   const sp = mod.spawn || world.spawn;
   engine.setPlayer(sp.x, sp.z, sp.yaw);
   $('day-title').textContent = mod.title;
@@ -229,6 +249,14 @@ function updateObjectives() {
     if (n.def.hidden) n.obj.visible = !n.def.hidden(flags);
     if (n.marker) n.marker.visible = n.obj.visible && !!n.def.marker(flags);
   }
+  for (const s of spots) s.obj.visible = !s.def.when || !!s.def.when(flags);
+  if (life && life.jobs.length) {
+    const d = life.jobs.filter(j => flags[j.id + '_done']).length;
+    $('obj-list').insertAdjacentHTML('beforeend', `<li class="side">Помощ в града (по желание): ${d} от ${life.jobs.length}</li>`);
+  }
+  $('carry').classList.toggle('hidden', !flags.carry);
+  $('carry').textContent = flags.carry ? 'Носиш: ' + flags.carry : '';
+  $('coins').textContent = `Лепти: ${save.coins || 0}`;
   // светъл стълб над първата незавършена цел, която има място
   if (beam) {
     const goal = items.find(o => !o.done(flags) && o.at);
@@ -251,7 +279,10 @@ function makeApi(world) {
     addNPC(def) { const n = addNPC(def, engine.scene); updateObjectives(); return n; },
     say(list, cb) { runSequence(list, cb); },
     toast, update: updateObjectives,
-    playerNear(x, z, r) { const p = engine.player; return Math.hypot(p.x - x, p.z - z) < r; }
+    playerNear(x, z, r) { const p = engine.player; return Math.hypot(p.x - x, p.z - z) < r; },
+    carry(item) { flags.carry = item || null; updateObjectives(); persist(); },
+    mini(opts, onWin) { setTimeout(() => startMini(opts, onWin), 60); },
+    reward(j) { setTimeout(() => giveReward(j), 60); }
   };
 }
 
@@ -376,7 +407,12 @@ function openBook() {
     return `<div class="book-day">${e.date} декември · ${esc(e.title)}</div>` + ks.map(k => save.verses[k]
       ? `<div class="book-item"><blockquote>„${esc(verseText(k, S().tr))}“</blockquote><div class="v-ref">${esc(refOf(k))}</div><p class="note">${esc(T(VERSES[k].explain))}</p></div>`
       : `<div class="book-item missing"><div class="v-ref">${VERSES[k].hidden ? 'Скрит свитък' : 'Още не е открит'}</div><p class="note">Продължи пътя, за да го откриеш.</p></div>`).join('');
-  }).join('');
+  }).join('') + (() => {
+    const ids = Object.keys(FACTS), have = ids.filter(id => save.facts[id]).length;
+    return `<div class="book-day">Знаеш ли? Картички за живота тогава (${have} от ${ids.length}) · Лепти: ${save.coins || 0}</div>` + ids.map(id => save.facts[id]
+      ? `<div class="book-item"><div class="v-ref">${esc(FACTS[id].title)} <small class="note">· ${esc(FACTS[id].world)}</small></div><p class="note">${esc(T(FACTS[id].text))}</p></div>`
+      : `<div class="book-item missing"><div class="v-ref">? ? ?</div><p class="note">Помагай на хората в ${esc(FACTS[id].world)} или разгледай сградите, за да откриеш тази картичка.</p></div>`).join('');
+  })();
   $('book').classList.remove('hidden');
   $('btn-book-close').focus({ preventScroll: true });
   $('btn-book-close').onclick = () => { $('book').classList.add('hidden'); if (playing && !was) resumePlay(); else if (playing) uiOpen = was; };
@@ -444,15 +480,91 @@ function leaveDay() {
   openCalendar();
 }
 
+// ───────── Малка игра: натискай бързо ─────────
+let mini = null;
+function startMini(opts, onWin) {
+  pausePlay();
+  mini = { p: 0, t: opts.time || 14, step: 1 / (opts.presses || 18), onWin, opts, over: false };
+  $('mini-title').textContent = opts.title;
+  $('mini-hint').textContent = opts.hint + (engine.touch ? '' : ' (интервал или E)');
+  $('btn-mini').textContent = opts.verb + '!';
+  $('btn-mini').classList.remove('hidden');
+  $('mini-end').classList.add('hidden');
+  $('mini').classList.remove('hidden');
+  $('btn-mini').focus({ preventScroll: true });
+}
+function miniPress() {
+  if (!mini || mini.over) return;
+  mini.p = Math.min(1, mini.p + mini.step);
+  $('mini-bar').style.width = (mini.p * 100).toFixed(1) + '%';
+  if (mini.p >= 1) { miniEnd(true); return; }
+  $('btn-mini').animate([{ transform: 'scale(0.94)' }, { transform: 'scale(1)' }], { duration: 120 });
+}
+function miniEnd(win) {
+  mini.over = true;
+  $('btn-mini').classList.add('hidden');
+  $('mini-end').classList.remove('hidden');
+  $('mini-msg').textContent = win ? 'Браво! Справи се!' : 'Почти! Опитай пак: натискай по-бързо.';
+  $('btn-mini-again').classList.toggle('hidden', win);
+  $('btn-mini-ok').textContent = win ? 'Продължи' : 'По-късно';
+  $('btn-mini-ok').onclick = () => { const m = mini; mini = null; $('mini').classList.add('hidden'); resumePlay(); if (win) m.onWin(); };
+  $('btn-mini-again').onclick = () => { const m = mini; startMini(m.opts, m.onWin); };
+}
+$('btn-mini').addEventListener('pointerdown', e => { e.preventDefault(); miniPress(); });
+$('btn-mini').addEventListener('click', e => { if (e.detail === 0) miniPress(); });
+function miniTick(dt) {
+  if (!mini || mini.over) return;
+  mini.t -= dt;
+  mini.p = Math.max(0, mini.p - dt * 0.04);
+  $('mini-bar').style.width = (mini.p * 100).toFixed(1) + '%';
+  $('mini-time').textContent = `Остават ${Math.max(0, Math.ceil(mini.t))} секунди`;
+  if (mini.p >= 1) miniEnd(true); else if (mini.t <= 0) miniEnd(false);
+}
+
+// ───────── Награди и „Знаеш ли?“ ─────────
+function giveReward(j) {
+  const key = `${day.n}:${j.id}`;
+  let coins = 0;
+  if (!save.paid[key]) { save.paid[key] = true; coins = j.coins || 1; save.coins = (save.coins || 0) + coins; }
+  persist(); updateObjectives();
+  if (j.fact) showFact(j.fact, coins ? `Благодарност: +${coins} лепти` : 'Благодарност');
+  else toast(coins ? `Благодарност: +${coins} лепти` : 'Благодаря ти!');
+}
+function showFact(id, kicker) {
+  const f = FACTS[id];
+  if (!f) return;
+  const isNew = !save.facts[id];
+  save.facts[id] = true; persist();
+  pausePlay();
+  $('v-kicker').textContent = `${kicker} · Знаеш ли?${isNew ? ' Нова картичка' : ''}`;
+  $('v-text').textContent = f.title;
+  $('v-ref').textContent = f.world;
+  $('v-explain').textContent = T(f.text);
+  $('btn-verse-ok').textContent = 'Запази картичката';
+  $('verse').classList.remove('hidden');
+  $('btn-verse-ok').focus({ preventScroll: true });
+  $('btn-verse-ok').onclick = () => { $('verse').classList.add('hidden'); $('btn-verse-ok').textContent = 'Запази в свитъка'; resumePlay(); };
+}
+
 // ───────── Всеки кадър ─────────
 const fwd = new THREE.Vector3();
 engine.start((dt, t) => {
+  miniTick(dt);
   if (!playing) return;
   const p = engine.player;
   if (day.update) day.update(api, dt, t);
   for (const z of day.zones || []) {
     if (flags['zone_' + z.id] || uiOpen || (z.when && !z.when(flags))) continue;
     if (Math.hypot(p.x - z.x, p.z - z.z) < z.r) { flags['zone_' + z.id] = true; persist(); z.enter(api); }
+  }
+  if (life) for (const z of life.zones) {
+    if (save.facts[z.fact] || uiOpen) continue;
+    if (Math.hypot(p.x - z.x, p.z - z.z) < z.r) showFact(z.fact, 'Откри ново място!');
+  }
+  for (const s of spots) if (s.obj.visible) {
+    for (const c of s.obj.children) if (c.userData.spark) { c.rotation.y = t * 2; c.position.y = (s.def.model === 'sheep' ? 1.4 : 1.0) + Math.sin(t * 3) * 0.08; }
+    if (s.obj.userData.wings) s.obj.userData.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * Math.sin(t * 14) * 0.5; });
+    if (s.def.model === 'sheep') s.obj.rotation.y = Math.sin(t * 0.4 + s.def.x) * 1.2;
   }
   if (beam && beam.visible) {
     // стълбът изчезва, когато играчът е стигнал до него
@@ -505,25 +617,29 @@ engine.start((dt, t) => {
     };
     for (const n of npcs) if (n.obj.visible && !n.def.mute) check(n.obj.position.x, n.obj.position.z, n);
     for (const s of scrolls) if (!s.taken) check(s.obj.position.x, s.obj.position.z, s);
+    for (const s of spots) if (s.obj.visible) check(s.obj.position.x, s.obj.position.z, s);
   }
   const pr = $('prompt');
   if (focus && !uiOpen) {
     const isScroll = !!focus.def.verse;
-    pr.innerHTML = (engine.touch ? '' : '<kbd>E</kbd> ') + (isScroll ? 'Вземи свитъка' : 'Говори с ' + esc(focus.def.name.split(',')[0]));
+    const label = focus.spot ? focus.def.label : isScroll ? 'Вземи свитъка' : (focus.def.job && focus.marker && focus.marker.visible ? 'Помогни на ' : 'Говори с ') + focus.def.name.split(',')[0];
+    pr.innerHTML = (engine.touch ? '' : '<kbd>E</kbd> ') + esc(label);
     pr.classList.remove('hidden');
-    $('btn-act').textContent = isScroll ? 'Вземи' : 'Говори';
+    $('btn-act').textContent = focus.spot || isScroll ? 'Вземи' : 'Говори';
   } else pr.classList.add('hidden');
   $('btn-act').classList.toggle('hidden', !focus || uiOpen);
 });
 
 function act() {
   if (!focus || uiOpen || !playing) return;
-  if (focus.def.verse) pickScroll(focus); else talkTo(focus);
+  if (focus.spot) { focus.def.act(api); updateObjectives(); persist(); }
+  else if (focus.def.verse) pickScroll(focus); else talkTo(focus);
 }
 
 // ───────── Клавиши и бутони ─────────
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (mini) { if ((e.code === 'Space' || e.code === 'KeyE') && !e.repeat) { e.preventDefault(); miniPress(); } return; }
   if (!$('dialog').classList.contains('hidden')) {
     const btns = $('dlg-choices').querySelectorAll('button');
     const k = parseInt(e.key, 10);
@@ -544,7 +660,7 @@ $('btn-book-menu').onclick = () => openBook();
 $('btn-cal-back').onclick = () => showScreen('menu');
 
 // за проверка от конзолата
-window.ptv = { engine, THREE, flags: () => flags, get day() { return day; }, get npcs() { return npcs; }, get api() { return api; } };
+window.ptv = { engine, THREE, flags: () => flags, get day() { return day; }, get npcs() { return npcs; }, get api() { return api; }, spotsVisible: () => spots.filter(s => s.obj.visible).map(s => ({ x: s.obj.position.x, z: s.obj.position.z })) };
 
 // ───────── Старт ─────────
 $('boot').classList.remove('show');

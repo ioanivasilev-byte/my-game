@@ -117,3 +117,41 @@ export function wall(engine, x1, z1, x2, z2, h = 7, t = 2, color = '#cdb487') {
   }
   engine.addCollider(cx, cz, w, d);
 }
+
+// Сграда, в която може да се влезе: четири стени с врата, покрив, под и светлина.
+// door: 'n' 's' 'e' 'w'; doorPos: отместване на вратата по стената.
+export function room(engine, { x, z, w, d, h = 3.4, door = 's', doorPos = 0, doorW = 1.8, color = '#dcc59a', floor = '#b89a6a', light = null }) {
+  const sc = engine.scene, t = 0.3, dh = 2.5;
+  const wallM = mat(color);
+  const seg = (cx, cz, sw, sd) => { box(sc, sw, h, sd, wallM, cx, h / 2, cz); engine.addCollider(cx, cz, sw, sd); };
+  const sides = {
+    n: { cz: z - d / 2, along: 'x' }, s: { cz: z + d / 2, along: 'x' },
+    w: { cx: x - w / 2, along: 'z' }, e: { cx: x + w / 2, along: 'z' }
+  };
+  for (const [k, sd] of Object.entries(sides)) {
+    const len = sd.along === 'x' ? w : d;
+    if (k !== door) {
+      if (sd.along === 'x') seg(x, sd.cz, w + t, t); else seg(sd.cx, z, t, d + t);
+      continue;
+    }
+    // две части около вратата и праг над нея
+    const a = -len / 2, b = len / 2, g1 = doorPos - doorW / 2, g2 = doorPos + doorW / 2;
+    for (const [p1, p2] of [[a, g1], [g2, b]]) {
+      const l = p2 - p1, c = (p1 + p2) / 2;
+      if (l <= 0.05) continue;
+      if (sd.along === 'x') seg(x + c, sd.cz, l + (p1 === a || p2 === b ? t / 2 : 0), t); else seg(sd.cx, z + c, t, l);
+    }
+    if (sd.along === 'x') box(sc, doorW, h - dh, t, wallM, x + doorPos, dh + (h - dh) / 2, sd.cz);
+    else box(sc, t, h - dh, doorW, wallM, sd.cx, dh + (h - dh) / 2, z + doorPos);
+  }
+  // покрив и парапет
+  box(sc, w + 0.5, 0.3, d + 0.5, wallM, x, h + 0.15, z);
+  box(sc, w + 0.5, 0.35, 0.2, wallM, x, h + 0.45, z - d / 2 - 0.15);
+  box(sc, w + 0.5, 0.35, 0.2, wallM, x, h + 0.45, z + d / 2 + 0.15);
+  // под и тавански греди
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(floor));
+  fl.rotation.x = -Math.PI / 2; fl.position.set(x, 0.03, z); fl.receiveShadow = true; sc.add(fl);
+  for (let i = -1; i <= 1; i++) box(sc, 0.18, 0.18, d, '#6b4a2b', x + i * w / 3, h - 0.12, z, { cast: false });
+  if (light) { const l = new THREE.PointLight(light, 2.2, Math.max(w, d) * 1.5, 1.2); l.position.set(x, h - 0.7, z); sc.add(l); }
+  return { x, z, w, d, h };
+}

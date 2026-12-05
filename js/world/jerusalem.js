@@ -1,6 +1,6 @@
 // Йерусалим: стени, Южната порта, пазарът, Храмът, дворецът на Ирод, къпалнята.
 import * as THREE from 'three';
-import { sky, daylight, groundPlane, box, house, wall, rng } from './common.js';
+import { sky, daylight, groundPlane, box, house, wall, rng, room } from './common.js';
 import { mat, makeCamel, makePalm, makeOlive } from '../models.js';
 
 export const JERUSALEM = {
@@ -12,7 +12,10 @@ export const JERUSALEM = {
     [27, 34, -20, 66],     // източна уличка
     [-70, 70, -20, -3],    // площадът пред Храма
     [38, 62, 18, 42],      // къпалнята
-    [-48, 48, -82, -16]    // Храмовият двор
+    [-48, 48, -82, -16],   // Храмовият двор
+    [8, 18.5, 35, 45],     // пекарната
+    [-18.5, -8, 25, 35],   // грънчарницата
+    [11, 25.5, 13.5, 25.5] // странноприемницата
   ]
 };
 
@@ -78,6 +81,9 @@ export function buildJerusalem(engine, opts = {}) {
   }
   // къщи източно от Храма
   for (let gz = -76; gz <= -24; gz += 8.5) for (const gx of [55, 64]) house(engine, gx, gz, 6.5, 6.5, 4 + r() * 2.5, r, 'w');
+
+  // ── Сгради, в които се влиза ──
+  buildInteriors(engine);
 
   // ── Пазарни сергии по главната улица ──
   const awn = ['#a8432f', '#2f6f8f', '#c7952f', '#6f8a3a', '#7a4a7e', '#b5652a'];
@@ -209,4 +215,53 @@ export function buildJerusalem(engine, opts = {}) {
       [[0, 80], [0, 66], [0, 40], [0, 66]]
     ]
   };
+}
+
+function buildInteriors(engine) {
+  const sc = engine.scene;
+  const wood = mat('#7a5232'), dk = mat('#4a3423');
+  // Пекарната на Барух
+  room(engine, { x: 13.5, z: 40, w: 8, d: 8, door: 'w', doorPos: 3, color: '#e2cfa6' });
+  const oven = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#b0683a'));
+  oven.position.set(15.8, 0, 37.8); oven.castShadow = true; sc.add(oven);
+  box(sc, 0.7, 0.5, 0.1, new THREE.MeshBasicMaterial({ color: '#ff8a30' }), 15.8, 0.35, 39.05, { cast: false });
+  const glow = new THREE.PointLight('#ff8a30', 2.5, 7, 1.5); glow.position.set(15.8, 0.8, 39.6); sc.add(glow);
+  engine.updaters.push((dt, t) => { glow.intensity = 2.2 + Math.sin(t * 9) * 0.4; });
+  engine.addCollider(15.8, 37.8, 2.6, 2.6);
+  box(sc, 2.4, 0.9, 1, wood, 12, 0.45, 37); engine.addCollider(12, 37, 2.4, 1);       // корито за месене
+  box(sc, 2.2, 0.15, 0.8, '#f0e6d2', 12, 0.95, 37);                                     // тесто
+  for (let i = 0; i < 3; i++) box(sc, 3, 0.08, 0.5, wood, 16.7, 0.8 + i * 0.6, 43.4);  // рафтове
+  for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 7, 5), mat('#d9a45a')); b.scale.y = 0.45; b.position.set(15.5 + (i % 3) * 0.8, 0.92 + Math.floor(i / 3) * 0.6, 43.4); sc.add(b); }
+  engine.addCollider(16.7, 43.4, 3, 0.6);
+  for (let i = 0; i < 3; i++) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.7, 7), mat('#e6d8b8')); sk.position.set(10.3, 0.35, 42.5 - i * 0.8); sc.add(sk); }
+  engine.addCollider(10.3, 41.7, 0.8, 2.4);
+
+  // Грънчарницата
+  room(engine, { x: -13.5, z: 30, w: 8, d: 8, door: 'e', doorPos: 1, color: '#d6bf94' });
+  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.1, 14), mat('#8a6a45'));
+  wheel.position.set(-14.5, 0.75, 27.8); sc.add(wheel);
+  box(sc, 0.2, 0.7, 0.2, dk, -14.5, 0.35, 27.8);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.4, 10), mat('#a8603a')); pot.position.set(-14.5, 1, 27.8); sc.add(pot);
+  engine.updaters.push((dt, t) => { wheel.rotation.y = t * 3; pot.rotation.y = t * 3; });
+  engine.addCollider(-14.5, 27.8, 1.2, 1.2);
+  const kiln = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, 1.8, 10), mat('#8f5a38')); kiln.position.set(-15.8, 0.9, 32.5); kiln.castShadow = true; sc.add(kiln);
+  engine.addCollider(-15.8, 32.5, 2.2, 2.2);
+  for (let i = 0; i < 2; i++) box(sc, 0.5, 0.08, 3, wood, -17.1, 0.9 + i * 0.7, 29);
+  for (let i = 0; i < 8; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.35, 8), mat(i % 2 ? '#b0683a' : '#c99a62')); p.position.set(-17.1, 1.12 + Math.floor(i / 4) * 0.7, 27.9 + (i % 4) * 0.75); sc.add(p); }
+  engine.addCollider(-17.1, 29, 0.6, 3);
+  const clay = new THREE.Mesh(new THREE.SphereGeometry(0.6, 7, 5), mat('#8a5a3a')); clay.scale.y = 0.5; clay.position.set(-11, 0.2, 27.2); sc.add(clay);
+
+  // Странноприемницата на Гад
+  room(engine, { x: 18.25, z: 19.5, w: 12, d: 10, door: 'n', doorPos: 0, color: '#d9c39a', floor: '#a88a5c' });
+  for (const [x, z] of [[15, 18], [21.5, 18], [15, 22.5]]) {
+    box(sc, 2, 0.75, 1.1, wood, x, 0.38, z); engine.addCollider(x, z, 2, 1.1);
+    for (const s of [-1, 1]) box(sc, 1.6, 0.42, 0.35, dk, x, 0.21, z + s * 0.85);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffcc66' })); lamp.position.set(x, 0.85, z); sc.add(lamp);
+  }
+  // постелки за спане покрай стената
+  ['#a8432f', '#2f6f8f', '#c7952f'].forEach((c, i) => box(sc, 0.9, 0.12, 1.8, c, 23.6, 0.08, 19.2 + i * 2, { cast: false }));
+  const hearth = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 0.3, 8), mat('#5a4a3a')); hearth.position.set(23, 0.15, 16.4); sc.add(hearth);
+  engine.addCollider(23, 16.4, 1.4, 1.4);
+  for (let i = 0; i < 5; i++) { const j = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.8, 7), mat('#b0683a')); j.position.set(12.8 + i * 0.6, 0.4, 24); sc.add(j); }
+  engine.addCollider(14, 24, 3.2, 0.6);
 }
