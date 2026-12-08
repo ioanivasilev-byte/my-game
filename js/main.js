@@ -11,7 +11,8 @@ import { Cine } from './cine.js';
 import { animatePerson } from './anim.js';
 import { Activity } from './activity.js';
 import { ACTIVITIES } from './activities.js';
-import { music, ambience, sfx, speak, stopSpeak, hasVoice, setOptions } from './audio.js';
+import { music, ambience, sfx, speak, speakSoft, stopSpeak, hasVoice, voiceInfo, setOptions } from './audio.js';
+import { karaoke } from './karaoke.js';
 import { VERSES, BOOKS } from './data/verses.js';
 import { TRANSLATIONS, verseText, verseLink } from './data/translations.js';
 import { buildJerusalem } from './world/jerusalem.js';
@@ -100,7 +101,7 @@ function openSettings(first) {
     }
   };
   sndUI();
-  const vn = () => { $('voice-note').textContent = hasVoice() ? 'Разказвачът и хората говорят с българския глас на устройството.' : 'На това устройство няма български глас за четене на глас. Текстът ще се показва без глас. Можете да добавите български глас от настройките на устройството (Език и говор).'; };
+  const vn = () => { const v = voiceInfo(); $('voice-note').textContent = v && v.native ? `Всичко се чете на глас с българския глас на устройството (${v.name}).` : v ? `На устройството няма български глас. Временно се използва близък глас (${v.lang}). За най-добър звук добавете български глас от настройките на устройството: Език и въвеждане → Синтез на реч.` : 'На това устройство няма глас за четене. Текстът се показва без глас. Добавете български глас от настройките на устройството: Език и въвеждане → Синтез на реч.'; };
   vn(); setTimeout(vn, 800);
   const sel = $('translation');
   sel.innerHTML = TRANSLATIONS.map(t => `<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('');
@@ -178,7 +179,15 @@ function addNPC(def, scene) {
   return n;
 }
 
+// на телефон: цял екран и хоризонтално (където браузърът позволява)
+function goLandscape() {
+  if (!matchMedia('(pointer:coarse)').matches) return;
+  const el = document.documentElement;
+  const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (_) {} };
+  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(lock).catch(lock); else lock();
+}
 async function startDay(n) {
+  goLandscape();
   showScreen(null);
   $('boot').classList.add('show'); $('boot-msg').textContent = 'Пътуваме…';
   const mod = (await DAYS[n]()).default;
@@ -349,7 +358,9 @@ function playCine(shots, done) {
 let toastT = 0;
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 3200);
+  t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop');
+  speakSoft(msg);
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), Math.max(3200, msg.length * 75));
 }
 
 function giveVerse(key, quiet) {
@@ -359,14 +370,33 @@ function giveVerse(key, quiet) {
   if (!quiet) toast(`Нов стих в свитъка: ${refOf(key)}`);
 }
 
+// ───────── Глас + текст ─────────
+const plainOf = html => html.replace(/<cite>.*?<\/cite>/g, '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, c => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" }[c] || ' ')).replace(/\s+/g, ' ').trim();
+let lastSay = null;
+// чете текста на елемента и светва думите заедно с гласа
+function sayEl(el, role = 'narr', extra = '') {
+  const text = (extra ? extra + ' ' : '') + plainOf(el.innerHTML);
+  lastSay = { el, role, extra };
+  let k = null;
+  const talking = speak(text, role, () => k && k.all(), false, i => k && k.word(Math.max(0, i - extra.length), text.length - extra.length));
+  k = karaoke(el, talking);
+  return talking;
+}
+function sayText(text, role = 'narr') { lastSay = { text, role }; return speak(text, role); }
+function replay() { if (!lastSay) return; if (lastSay.el) sayEl(lastSay.el, lastSay.role, lastSay.extra); else speak(lastSay.text, lastSay.role, null, true); }
+document.addEventListener('click', e => { if (e.target.closest('.say-btn')) { e.preventDefault(); e.stopPropagation(); replay(); } }, true);
+const ROLE_BY_NAME = n => /^Исус/.test(n) ? 'jesus' : /Изкусител/.test(n) ? 'tempter' : /^Ангел|Гавриил/.test(n) ? 'angel' : /Глас от небето/.test(n) ? 'god' : /^Разказвач|^Молитва/.test(n) ? 'narr' : null;
+
 // ───────── Разговори ─────────
 let dlgDone = null;
 const roleOf = look => !look ? 'narr' : look.kind === 'child' ? 'child' : look.kind === 'woman' ? 'woman' : look.old ? 'old' : 'man';
 function renderLine(name, html, choices, role = 'narr') {
   $('dialog').classList.remove('hidden');
-  speak(html.replace(/<cite>.*?<\/cite>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), role);
+  role = ROLE_BY_NAME(name) || role;
   $('dlg-name').textContent = name;
+  $('dlg-name').dataset.role = role;
   $('dlg-text').innerHTML = html;
+  sayEl($('dlg-text'), role);
   const box = $('dlg-choices');
   box.innerHTML = '';
   choices.forEach((c, i) => {
@@ -440,6 +470,16 @@ function talkTo(n) {
 }
 
 // ───────── Свитъци ─────────
+// картичката се чете цялата: препратка, стих, обяснение
+function sayCard() {
+  const ref = $('v-ref').textContent, txt = $('v-text').textContent, ex = $('v-explain').textContent;
+  const all = `${$('verse').dataset.kind === 'fact' ? 'Знаеш ли? ' + txt + '.' : ref + '. ' + txt} ${ex}`;
+  lastSay = { text: all, role: 'narr' };
+  let k = null;
+  const pre = ($('verse').dataset.kind === 'fact' ? 'Знаеш ли? ' + txt + '.' : ref + '. ' + txt).length + 1;
+  const talking = speak(all, 'narr', () => k && k.all(), false, i => k && k.word(Math.max(0, i - pre), all.length - pre));
+  k = karaoke($('v-explain'), talking);
+}
 function showVerseCard(key, kicker, onOk) {
   pausePlay();
   const v = VERSES[key];
@@ -448,8 +488,10 @@ function showVerseCard(key, kicker, onOk) {
   $('v-ref').textContent = refOf(key);
   $('v-explain').textContent = T(v.explain);
   $('verse').classList.remove('hidden');
+  $('verse').dataset.kind = 'verse';
+  sayCard();
   $('btn-verse-ok').focus({ preventScroll: true });
-  $('btn-verse-ok').onclick = () => { $('verse').classList.add('hidden'); onOk && onOk(); resumePlay(); };
+  $('btn-verse-ok').onclick = () => { stopSpeak(); $('verse').classList.add('hidden'); onOk && onOk(); resumePlay(); };
 }
 
 function pickScroll(s) {
@@ -492,6 +534,7 @@ function startQuiz() {
     const q = qs[i];
     $('quiz-step').textContent = `Въпрос ${i + 1} от ${qs.length}`;
     $('quiz-q').textContent = q.q;
+    sayText(`Въпрос ${i + 1}. ${q.q} ` + q.a.map((a, j) => `${['Първо', 'Второ', 'Трето', 'Четвърто'][j]}: ${a}.`).join(' '));
     $('quiz-fb').textContent = '';
     $('btn-quiz-next').classList.add('hidden');
     $('quiz-a').innerHTML = '';
@@ -506,6 +549,8 @@ function startQuiz() {
         b.classList.add(right ? 'right' : 'wrong');
         $('quiz-a').children[q.ok].classList.add('right');
         $('quiz-fb').textContent = (right ? 'Браво! ' : 'Не съвсем. ') + q.why;
+        sfx(right ? 'chime' : 'thud');
+        sayText($('quiz-fb').textContent);
         $('btn-quiz-next').classList.remove('hidden');
         $('btn-quiz-next').focus({ preventScroll: true });
       };
@@ -513,7 +558,7 @@ function startQuiz() {
     });
     delete $('quiz-a').dataset.answered;
   };
-  $('btn-quiz-next').onclick = () => { i++; if (i < qs.length) show(); else endDay(score, qs.length); };
+  $('btn-quiz-next').onclick = () => { stopSpeak(); i++; if (i < qs.length) show(); else endDay(score, qs.length); };
   $('quiz').classList.remove('hidden');
   show();
 }
@@ -530,8 +575,10 @@ function endDay(score, total) {
   $('btn-resume').textContent = 'Остани тук';
   $('btn-resume').classList.toggle('hidden', !!ch.film);
   $('btn-next-ch').classList.toggle('hidden', !(nx && nx.ready));
-  $('btn-next-ch').onclick = () => { $('pause').classList.add('hidden'); playing = false; $('hud').classList.add('hidden'); startDay(nx.n); };
+  $('btn-next-ch').onclick = () => { stopSpeak(); $('pause').classList.add('hidden'); playing = false; $('hud').classList.add('hidden'); startDay(nx.n); };
   $('pause').classList.remove('hidden');
+  music(null); sfx('chime');
+  sayEl($('pause-text'), 'narr', $('pause-title').textContent + '.');
 }
 
 function openPause() {
@@ -615,6 +662,8 @@ function showFact(id, kicker) {
   $('v-explain').textContent = T(f.text);
   $('btn-verse-ok').textContent = 'Запази картичката';
   $('verse').classList.remove('hidden');
+  $('verse').dataset.kind = 'fact';
+  sayCard();
   $('btn-verse-ok').focus({ preventScroll: true });
   $('btn-verse-ok').onclick = () => { $('verse').classList.add('hidden'); $('btn-verse-ok').textContent = 'Запази в свитъка'; resumePlay(); };
 }

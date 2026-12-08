@@ -8,6 +8,7 @@
 //   fade: true     кадърът започва от черно
 import * as THREE from 'three';
 import { speak, stopSpeak, music, sfx, ambience } from './audio.js';
+import { karaoke } from './karaoke.js';
 
 const $ = id => document.getElementById(id);
 const ease = t => t * t * (3 - 2 * t);
@@ -51,16 +52,23 @@ export class Cine {
     // ако има български глас, кадърът продължава, докато разказвачът свърши
     const myI = r.i;
     r.speaking = false;
+    $('cine-text').innerHTML = html;
+    let k = null;
+    const role = s.voice || (/^Исус/.test(s.name || '') ? 'jesus' : s.name ? 'man' : 'narr');
     if (plain && s.quick) speak(plain, s.voice || 'narr');
-    else if (plain) r.speaking = speak(plain, s.voice || (s.name ? 'man' : 'narr'), () => {
+    else if (plain) r.speaking = speak(plain, role, () => {
+      k && k.all();
       if (this.run !== r || r.i !== myI) return;
       r.speaking = false; r.len = Math.max(s.dur || 3, r.t + 0.8);
-    });
+    }, false, i => k && k.word(i, plain.length));
+    if (!plain && s.title) r.speaking = speak(s.title + (s.sub ? '. ' + s.sub : ''), 'narr', () => { if (this.run === r && r.i === myI) { r.speaking = false; r.len = Math.max(s.dur || 3, r.t + 0.6); } });
+    if (plain && !s.quick) k = karaoke($('cine-text'), r.speaking);
+    $('cine-cap').dataset.role = role;
+    $('cine-cap').classList.remove('in'); void $('cine-cap').offsetWidth; $('cine-cap').classList.add('in');
     if (r.speaking) r.len = Math.max(s.dur || 5, 1);
     if (s.quick) { r.len = s.dur || 1; r.speaking = false; }
     $('cine-cap').classList.toggle('hidden', !html);
     $('cine-name').textContent = s.name || '';
-    $('cine-text').innerHTML = html;
     $('cine-title').classList.toggle('hidden', !s.title);
     $('cine-title-t').textContent = s.title || '';
     $('cine-title-s').textContent = s.sub || '';

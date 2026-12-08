@@ -10,6 +10,11 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<div id="rotate" aria-live="polite">
+  <div class="rot-phone"></div>
+  <p>Завърти телефона хоризонтално</p>
+  <small>Играта се играе на широк екран</small>
+</div>
 <canvas id="scene"></canvas>
 
 <!-- Зареждане -->
@@ -99,6 +104,7 @@
 <!-- Диалог -->
 <div id="dialog" class="hidden">
   <div class="dlg-box">
+    <button class="say-btn" aria-label="Чуй отново" title="Чуй отново">🔊</button>
     <div class="dlg-name" id="dlg-name"></div>
     <div class="dlg-text" id="dlg-text"></div>
     <div class="dlg-choices" id="dlg-choices"></div>
@@ -117,6 +123,7 @@
 <!-- Стих -->
 <div id="verse" class="overlay hidden">
   <div class="scroll-card">
+    <button class="say-btn" aria-label="Чуй отново" title="Чуй отново">🔊</button>
     <div class="v-kicker" id="v-kicker">Нов стих в свитъка ти</div>
     <blockquote id="v-text"></blockquote>
     <div class="v-ref" id="v-ref"></div>
@@ -166,6 +173,7 @@
 <!-- Викторина -->
 <div id="quiz" class="overlay hidden">
   <div class="panel">
+    <button class="say-btn" aria-label="Чуй отново" title="Чуй отново">🔊</button>
     <div class="v-kicker" id="quiz-step"></div>
     <h2 id="quiz-q"></h2>
     <div id="quiz-a" class="quiz-a"></div>
@@ -177,6 +185,7 @@
 <!-- Пауза / край на деня -->
 <div id="pause" class="overlay hidden">
   <div class="panel">
+    <button class="say-btn" aria-label="Чуй отново" title="Чуй отново">🔊</button>
     <h2 id="pause-title">Пауза</h2>
     <p id="pause-text" class="note"></p>
     <div class="menu-btns">

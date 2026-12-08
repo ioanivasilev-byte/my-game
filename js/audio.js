@@ -23,7 +23,12 @@ function init() {
   return true;
 }
 // звукът може да започне само след действие на играча
-const unlock = () => { if (init() && ctx.state === 'suspended') ctx.resume(); };
+let speechUnlocked = false;
+const unlock = () => {
+  if (init() && ctx.state === 'suspended') ctx.resume();
+  // iOS/Android пускат синтеза на реч само след първото докосване
+  if (!speechUnlocked && 'speechSynthesis' in window) { speechUnlocked = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (_) {} }
+};
 addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
 
 let noiseBuf = null;
@@ -82,7 +87,10 @@ function scheduleTheme() {
   theme.next = t + th.len;
   themeTimer = setTimeout(scheduleTheme, (theme.next - ctx.currentTime - 1.5) * 1000);
 }
+// настроението на текста следва музиката: нощ, свято, тревожно, пустиня, ден
+const MOOD = { night: 'night', angels: 'holy', holy: 'holy', tense: 'tense', sorrow: 'tense', desert: 'desert', day: 'day', temple: 'day' };
 export function music(name) {
+  if (name !== undefined && document.documentElement) document.documentElement.dataset.mood = MOOD[name] || (name ? 'day' : document.documentElement.dataset.mood || 'day');
   if (!init() || (theme && theme.name === name)) return;
   clearTimeout(themeTimer);
   theme = name && opts.music && THEMES[name] ? { name, i: 0, next: 0 } : null;
@@ -186,39 +194,61 @@ export function sfx(name, vol = 1) {
 }
 
 // ───────── Глас ─────────
-let bgVoice = null, voicesReady = false;
+// Предпочита български глас. Ако няма, използва близък кирилски (македонски, сръбски, руски, украински).
+let bgVoice = null, voiceNative = false;
 function loadVoices() {
   if (!('speechSynthesis' in window)) return;
   const vs = speechSynthesis.getVoices();
   if (!vs.length) return;
-  voicesReady = true;
-  bgVoice = vs.find(v => /^bg/i.test(v.lang) && /google|natural|online/i.test(v.name)) || vs.find(v => /^bg/i.test(v.lang)) || null;
+  const best = re => vs.find(v => re.test(v.lang) && /google|natural|online|enhanced|premium/i.test(v.name)) || vs.find(v => re.test(v.lang));
+  const bg = best(/^bg/i);
+  voiceNative = !!bg;
+  bgVoice = bg || best(/^mk/i) || best(/^sr/i) || best(/^ru/i) || best(/^uk/i) || null;
 }
-if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; setTimeout(loadVoices, 800); setTimeout(loadVoices, 2500); }
 export const hasVoice = () => { loadVoices(); return !!bgVoice; };
+export const voiceInfo = () => { loadVoices(); return bgVoice ? { name: bgVoice.name, lang: bgVoice.lang, native: voiceNative } : null; };
+export const isSpeaking = () => 'speechSynthesis' in window && speechSynthesis.speaking;
 
 const ROLES = {
   narr: { pitch: 0.95, rate: 0.95 }, man: { pitch: 0.82, rate: 0.98 }, old: { pitch: 0.7, rate: 0.88 },
-  woman: { pitch: 1.18, rate: 1.0 }, child: { pitch: 1.5, rate: 1.05 }, god: { pitch: 0.55, rate: 0.82 }, angel: { pitch: 1.05, rate: 0.9 }
+  woman: { pitch: 1.18, rate: 1.0 }, child: { pitch: 1.5, rate: 1.05 }, god: { pitch: 0.55, rate: 0.82 }, angel: { pitch: 1.05, rate: 0.9 },
+  jesus: { pitch: 0.9, rate: 0.92 }, tempter: { pitch: 0.6, rate: 0.9 }
 };
+// дълъг текст се чете на изречения: някои браузъри прекъсват след ~15 секунди
+function chunks(text) {
+  const parts = text.match(/[^.!?…;:]+[.!?…;:]*[»“"']*\s*/g) || [text];
+  const out = [];
+  for (const p of parts) { if (out.length && out[out.length - 1].length + p.length < 160) out[out.length - 1] += p; else out.push(p); }
+  return out.map(x => x).filter(x => x.trim());
+}
 let speakId = 0;
-// role: narr | man | woman | child | old | god | angel. Връща true, ако ще говори.
-export function speak(text, role = 'narr', onend, force) {
+// role: narr | man | woman | child | old | god | angel | jesus | tempter. Връща true, ако ще говори.
+// onword(i): позицията (в знаци) на думата, която се чете в момента.
+export function speak(text, role = 'narr', onend, force, onword) {
   stopSpeak();
   if (!force && !(role === 'narr' ? opts.voice : opts.dvoice)) return false;
   if (!hasVoice() || !text) return false;
   const id = ++speakId;
-  const u = new SpeechSynthesisUtterance(text.replace(/[„“"]/g, ''));
+  const clean = text.replace(/[„“"«»]/g, ' ');
+  const list = chunks(clean);
   const r = ROLES[role] || ROLES.narr;
-  u.voice = bgVoice; u.lang = bgVoice.lang; u.pitch = r.pitch; u.rate = r.rate; u.volume = 1;
-  let done = false;
-  const fin = () => { if (done || id !== speakId) return; done = true; onend && onend(); };
-  u.onend = fin; u.onerror = fin;
-  // предпазител: някои браузъри не пускат onend
-  setTimeout(fin, 2500 + text.length * 95);
-  speechSynthesis.speak(u);
+  let done = false, off = 0;
+  const fin = () => { if (done || id !== speakId) return; done = true; onword && onword(clean.length); onend && onend(); };
+  const safety = setTimeout(fin, 3000 + clean.length * 110);
+  list.forEach((part, k) => {
+    const u = new SpeechSynthesisUtterance(part);
+    const start = off; off += part.length;
+    u.voice = bgVoice; u.lang = bgVoice.lang; u.pitch = r.pitch; u.rate = r.rate; u.volume = 1;
+    u.onstart = () => { if (id === speakId && onword) onword(start); };
+    u.onboundary = e => { if (id === speakId && onword) onword(start + e.charIndex); };
+    if (k === list.length - 1) { u.onend = () => { clearTimeout(safety); fin(); }; u.onerror = () => { clearTimeout(safety); fin(); }; }
+    speechSynthesis.speak(u);
+  });
   return true;
 }
+// чете само ако в момента никой не говори (подсказки, съобщения)
+export function speakSoft(text, role = 'narr') { if (isSpeaking()) return false; return speak(text, role); }
 export function stopSpeak() { speakId++; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
 
 export function setOptions(o) {

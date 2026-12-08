@@ -87,7 +87,7 @@ export function buildJordan(engine) {
   const lump = (rad, h, segs = 14) => {
     const g = new THREE.SphereGeometry(1, segs, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i); const an = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + (Math.sin(an * 5 + rad) * 0.08 + Math.sin(an * 11 + h) * 0.05) * (1 - y); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); p.setY(i, Math.pow(y, 0.8)); }
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); const an = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + (Math.sin(an * 5 + rad) * 0.08 + Math.sin(an * 11 + h) * 0.05) * (1 - y); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); p.setY(i, Math.pow(y, 1.5)); }
     g.scale(rad, h, rad); g.computeVertexNormals(); return g;
   };
   for (let i = 0; i < 16; i++) {

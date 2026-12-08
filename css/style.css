@@ -201,3 +201,89 @@ button.big{min-width:220px;min-height:84px;font-size:26px;margin:10px auto;borde
 #act-pad button{width:64px;height:64px;border-radius:50%;font-size:24px;background:rgba(20,26,58,.8);display:none}
 #act-pad[data-input=alt] #act-l,#act-pad[data-input=alt] #act-r,#act-pad[data-input=push] #act-u,#act-pad[data-input=tap] #act-a,#act-pad[data-input=hold] #act-a,#act-pad[data-input=circle] #act-a{display:inline-block}
 #act-x{position:absolute;right:14px;bottom:22px;background:rgba(8,10,28,.65)}
+
+/* ── Настроение на текста: следва момента (музиката) ── */
+:root{--box:#f3e6c8;--box2:#fbf1da;--box-ink:#3a2a17;--box-edge:#cbb07a;--box-glow:rgba(160,120,60,.22);--name:#9c2f22;--cap:rgba(8,10,28,.72);--cap-edge:rgba(242,193,78,.35);--cap-ink:#f3e6c8;--cap-name:#f2c14e;--quote:#ffe6a6}
+:root[data-mood=night]{--box:#1c2350;--box2:#252d63;--box-ink:#eef0ff;--box-edge:#5a64a8;--box-glow:rgba(120,140,255,.18);--name:#f2c14e;--cap:rgba(10,14,40,.78);--cap-edge:rgba(170,190,255,.35);--cap-ink:#e8ecff;--cap-name:#ffd97a;--quote:#ffe6a6}
+:root[data-mood=holy]{--box:#fffaf0;--box2:#fff3d6;--box-ink:#3a2a17;--box-edge:#f2c14e;--box-glow:rgba(255,214,120,.55);--name:#b5781a;--cap:rgba(255,250,235,.88);--cap-edge:rgba(242,193,78,.9);--cap-ink:#3a2a17;--cap-name:#b5781a;--quote:#8a5a10}
+:root[data-mood=tense]{--box:#2a1416;--box2:#3a1c1e;--box-ink:#f5e2dc;--box-edge:#8a3a32;--box-glow:rgba(160,40,30,.3);--name:#ff9a7a;--cap:rgba(30,8,10,.8);--cap-edge:rgba(200,80,60,.5);--cap-ink:#f5e2dc;--cap-name:#ff9a7a;--quote:#ffc8a8}
+:root[data-mood=desert]{--box:#ecd3a4;--box2:#f5e2bd;--box-ink:#4a3015;--box-edge:#b8864a;--box-glow:rgba(190,120,40,.3);--name:#8a4a14;--cap:rgba(60,36,14,.72);--cap-edge:rgba(230,180,110,.5);--cap-ink:#fbe9c8;--cap-name:#ffc870;--quote:#ffe0a0}
+.dlg-box{background:var(--box);color:var(--box-ink);border-color:var(--box-edge);box-shadow:0 -6px 40px rgba(0,0,0,.45),inset 0 0 50px var(--box-glow),0 0 30px var(--box-glow);transition:background .8s,color .8s,border-color .8s;position:relative}
+.dlg-name{color:var(--name)}
+.dlg-text .q{background:var(--box2);color:inherit}
+.dlg-text .narr,.dlg-text .q cite,.dlg-text .fic{color:inherit;opacity:.75}
+#dialog .dlg-choices button{background:var(--box2);color:var(--box-ink);border:1px solid var(--box-edge)}
+.dlg-choices button:hover{filter:brightness(1.06)}
+#cine-cap{background:var(--cap);border-color:var(--cap-edge);color:var(--cap-ink);transition:background .8s,color .8s;box-shadow:0 0 40px var(--box-glow)}
+#cine-name{color:var(--cap-name)}
+#cine-text .q{color:var(--quote)}
+#cine-text .q cite{color:inherit}
+#toast{background:var(--box);color:var(--box-ink);border:1px solid var(--box-edge)}
+.scroll-card{background:var(--box);color:var(--box-ink)}
+.scroll-card .v-explain{background:var(--box2)}
+.scroll-card .v-kicker{color:inherit;opacity:.75}
+/* кой говори: малък знак до името */
+.dlg-name[data-role]::before,#cine-cap[data-role] #cine-name::before{display:inline-block;margin-right:6px;font-size:.85em;opacity:.8}
+.dlg-name[data-role=jesus]::before,#cine-cap[data-role=jesus] #cine-name::before{content:"✦"}
+.dlg-name[data-role=angel]::before,#cine-cap[data-role=angel] #cine-name::before,#cine-cap[data-role=god] #cine-name::before{content:"✧"}
+.dlg-name[data-role=tempter]{color:#7a2a3a;letter-spacing:.04em}
+:root[data-mood=night] .dlg-name[data-role=tempter],:root[data-mood=tense] .dlg-name[data-role=tempter]{color:#c87a8a}
+#cine-cap[data-role=god]{font-size:clamp(18px,2.1vw,22px);text-align:center}
+#cine-cap[data-role=god] #cine-text{font-style:italic;letter-spacing:.02em}
+/* текстът светва заедно с гласа */
+.kara .w{opacity:.28;transition:opacity .25s}
+.kara .w.on{opacity:1}
+.kara .q cite .w{opacity:.85}
+#cine-cap.in{animation:capIn .5s ease-out}
+@keyframes capIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+#toast.pop{animation:toastIn .35s ease-out}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+.say-btn{position:absolute;right:10px;top:10px;min-height:36px;width:40px;padding:0;border-radius:50%;font-size:18px;background:transparent!important;border:1px solid var(--box-edge)!important;color:inherit;z-index:2}
+.panel,.scroll-card{position:relative}
+.panel .say-btn{border-color:#cbb07a!important}
+@media(prefers-reduced-motion:reduce){.kara .w{transition:none}#cine-cap.in,#toast.pop{animation:none}}
+
+/* ── Хоризонтално: телефонът се държи настрани ── */
+#rotate{display:none;position:fixed;inset:0;z-index:100;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 30%,#26306a,var(--night2) 70%);color:var(--parch)}
+#rotate p{font:700 22px/1.2 var(--title);color:var(--gold);margin:12px 0 0}
+#rotate small{color:var(--parch2)}
+.rot-phone{width:56px;height:96px;border:4px solid var(--gold);border-radius:12px;position:relative;animation:rot 2.4s ease-in-out infinite}
+.rot-phone::after{content:"";position:absolute;left:50%;bottom:5px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--gold)}
+@keyframes rot{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait) and (pointer:coarse) and (max-width:900px){#rotate{display:flex}}
+/* ниски екрани (телефон на хоризонтала): всичко по-компактно */
+@media (max-height:520px){
+  body{font-size:14px}
+  #objectives{font-size:12px;padding:6px 10px;max-width:min(300px,40vw);max-height:42vh;overflow:auto}
+  .obj-title{font-size:13px}
+  #hud-btns{top:8px;right:8px;gap:5px}
+  #hud-btns button,.chip{min-height:34px;font-size:12px;padding:0 8px}
+  #dialog{padding:0 8px 6px;left:max(150px,18vw);right:max(120px,14vw)}
+  .dlg-box{padding:8px 14px;max-height:56vh;border-radius:12px}
+  .dlg-name{font-size:15px;margin-bottom:2px}
+  .dlg-text{font-size:14px;min-height:0}
+  .dlg-text .q{margin:4px 0;padding:4px 10px}
+  .dlg-choices{flex-direction:row;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .dlg-choices button{font-size:13px;min-height:36px;padding:4px 10px;flex:1 1 40%}
+  .cine-bars{height:6vh}
+  #cine-cap{bottom:calc(6vh + 6px);padding:8px 14px;font-size:14px;width:min(760px,calc(100% - 180px))}
+  #cine-ctl{top:calc(6vh + 6px)}
+  #cine-title-t{font-size:clamp(28px,8vh,48px)}
+  .panel,.scroll-card{max-height:94vh;padding:14px 20px}
+  .scroll-card blockquote{font-size:16px;margin:6px 0}
+  .v-explain{font-size:14px;margin-bottom:10px}
+  .quiz-a{flex-direction:row;flex-wrap:wrap;gap:8px;margin:8px 0}
+  .quiz-a button{flex:1 1 30%}
+  #quiz-q{font-size:20px}
+  #stick{left:14px;bottom:14px;width:110px;height:110px}
+  #knob{left:30px;top:30px}
+  #btn-act{right:16px;bottom:18px;width:80px;height:80px}
+  #prompt{bottom:30%;font-size:14px}
+  .act-top{top:6px;padding:6px 12px}
+  .act-top h3{font-size:17px}
+  #act-hint{font-size:13px;margin:4px 0}
+  .act-top .bar{height:12px;margin:6px 0 2px}
+  #act-pad{bottom:10px}
+  #act-pad button{width:54px;height:54px}
+  #toast{top:10%;font-size:14px}
+}

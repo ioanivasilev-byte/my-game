@@ -7,7 +7,7 @@
 //   hold   – задръж (интервал или бутона), докато лентата се напълни
 import * as THREE from 'three';
 import { mat } from './models.js';
-import { sfx } from './audio.js';
+import { sfx, speak } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -91,6 +91,7 @@ export class Activity {
     $('act-steps').innerHTML = steps.map((s, i) => `<span class="${i < r.i ? 'ok' : i === r.i ? 'now' : ''}">${i + 1}</span>`).join('');
     if (r.i >= steps.length) {
       $('act-hint').textContent = r.def.doneText || 'Готово!';
+      speak(r.def.doneText || 'Готово!');
       $('act-bar').style.width = '100%';
       $('act-pad').classList.add('hidden');
       sfx('chime');
@@ -102,6 +103,7 @@ export class Activity {
     $('act-hint').innerHTML = `<b>${st.hint}</b><br><small>${this.engine.touch ? how.replace(/\(.*\)/, '').replace(/интервал/, 'бутона ●') : how}</small>`;
     $('act-pad').classList.remove('hidden');
     $('act-pad').dataset.input = st.input;
+    speak((r.i === 0 ? r.def.title + '. ' : '') + st.hint + '.');
     st.start && st.start(r.refs);
   }
 
