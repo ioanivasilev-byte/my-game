@@ -20,17 +20,22 @@ export default {
       line: 'Внимавай! Тук хвърчат парчета камък. Майстор Хирам търси някого да му помогне.' }
   ],
 
+  spots: [
+    { x: 40.2, z: 31, model: 'none', label: 'Пийни вода от къпалнята', act: api => { api.toast('Хладна вода в горещия ден.'); import('../audio.js').then(a => a.sfx('drink')); } },
+    { x: 27, z: -45, model: 'none', label: 'Помоли се към Светилището', act: api => api.pray() }
+  ],
+
   jobs: [
     { id: 'j_bread', type: 'press', fact: 'bread', coins: 2,
       giver: { name: 'Барух, хлебарят', x: 12.6, z: 38.4, yaw: -2.4, look: { kind: 'man', beard: true, ...robe('#e9dfc8', '#d9cdb2'), head: '#f4f1ea' } },
       offer: 'Шалом! Пещта е гореща, а тестото не е омесено. Ръцете ми са стари. Ще ми помогнеш ли да омесим?',
-      press: { title: 'Омеси тестото', verb: 'Меси', hint: 'Натискай бързо, докато тестото стане меко и гладко!', presses: 18, time: 14 },
+      act: { name: 'knead', at: [12, 37], y: 0.95, yaw: 0 },
       after: 'Вземи си един топъл хляб за из път! Ха, шегувам се, вече ти дадох. Благодаря!' },
 
     { id: 'j_pot', type: 'press', fact: 'pottery', coins: 2,
       giver: { name: 'Ирит, дъщерята на грънчаря', x: -13.3, z: 28.8, yaw: Math.PI / 2, look: { kind: 'woman', ...robe('#a8603a', '#8a4a2a'), head: '#d9c6a0' } },
       offer: 'Татко е на пазара, а аз трябва да направя десет делви до довечера! Ще въртиш ли колелото, докато оформям глината?',
-      press: { title: 'Завърти грънчарското колело', verb: 'Върти', hint: 'Натискай бързо, за да се върти колелото равномерно!', presses: 20, time: 14 },
+      act: { name: 'pottery', at: [-14.5, 27.8], y: 0.82, yaw: Math.PI / 2 },
       after: 'Виж каква хубава делва стана! Татко ще се гордее с нас.' },
 
     { id: 'j_water', type: 'fetch', fact: 'inn', coins: 3,

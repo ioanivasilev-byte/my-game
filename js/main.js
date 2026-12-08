@@ -8,6 +8,10 @@ import LIFE_JERUSALEM from './life/jerusalem.js';
 import LIFE_NAZARETH from './life/nazareth.js';
 import { CHAPTERS, PARTS, isUnlocked } from './data/chapters.js';
 import { Cine } from './cine.js';
+import { animatePerson } from './anim.js';
+import { Activity } from './activity.js';
+import { ACTIVITIES } from './activities.js';
+import { music, ambience, sfx, speak, stopSpeak, hasVoice, setOptions } from './audio.js';
 import { VERSES, BOOKS } from './data/verses.js';
 import { TRANSLATIONS, verseText, verseLink } from './data/translations.js';
 import { buildJerusalem } from './world/jerusalem.js';
@@ -31,6 +35,8 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object
 try { if (!save.settings) { const o = JSON.parse(localStorage.getItem('ptv-save-v1')); if (o && o.settings) save.settings = { age: o.settings.age, tr: o.settings.tr }; } } catch (_) {}
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} };
 const S = () => save.settings || { age: 'f', tr: 'syn' };
+const SND = () => Object.assign({ music: true, voice: true, dvoice: true }, S().snd || {});
+setOptions(SND());
 
 // ───────── Текст ─────────
 let flags = {};
@@ -54,7 +60,9 @@ function quoteHTML(key) {
 
 // ───────── Двигател ─────────
 const engine = new Engine($('scene'));
+engine.onStep = () => sfx('step', 0.5);
 const cine = new Cine(engine);
+const activity = new Activity(engine);
 let day = null;          // текущият ден (модул)
 let npcs = [];           // { def, obj, marker, label, path, wp, talking, wander }
 let scrolls = [];        // { def, obj, taken }
@@ -81,6 +89,17 @@ function openSettings(first) {
     }
   };
   pick('age-choice', 'age');
+  st.snd = SND();
+  const sndUI = () => {
+    for (const b of $('snd-choice').querySelectorAll('button')) {
+      const on = !!st.snd[b.dataset.k];
+      b.classList.toggle('sel', on); b.querySelector('small').textContent = on ? 'Включено' : 'Изключено';
+      b.onclick = () => { st.snd[b.dataset.k] = !st.snd[b.dataset.k]; sndUI(); };
+    }
+  };
+  sndUI();
+  const vn = () => { $('voice-note').textContent = hasVoice() ? 'Разказвачът и хората говорят с българския глас на устройството.' : 'На това устройство няма български глас за четене на глас. Текстът ще се показва без глас. Можете да добавите български глас от настройките на устройството (Език и говор).'; };
+  vn(); setTimeout(vn, 800);
   const sel = $('translation');
   sel.innerHTML = TRANSLATIONS.map(t => `<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('');
   sel.value = st.tr;
@@ -91,6 +110,7 @@ function openSettings(first) {
   sel.onchange = note; note();
   $('btn-settings-ok').onclick = () => {
     st.tr = sel.value;
+    setOptions(st.snd);
     save.settings = st; persist();
     $('settings').classList.remove('show');
     if (first) openCalendar();
@@ -189,6 +209,11 @@ async function startDay(n) {
   // животът в града: хора, работници и задачи по желание
   life = LIFE[mod.world] && mod.life !== false ? expandLife(LIFE[mod.world], mod.lifeSkip || []) : null;
   spots = [];
+  for (const sd of mod.spots || []) {
+    const o = makeItem(sd.model || 'spark');
+    o.position.set(sd.x, sd.y || 0, sd.z); engine.scene.add(o);
+    spots.push({ def: sd, obj: o, spot: true });
+  }
   if (life) {
     const dayIds = new Set(mod.npcs.map(d => d.id));
     for (const d of life.npcs) if (!dayIds.has(d.id)) addNPC(d, engine.scene);
@@ -219,6 +244,9 @@ async function startDay(n) {
   $('hud').classList.remove('hidden');
   $('touch').classList.toggle('hidden', !engine.touch);
   playing = true;
+  const WM = { nazareth: ['day', 'village'], jerusalem: ['temple', 'city'], bethlehem: ['night', 'night'], jordan: ['holy', 'river'] };
+  const [mu, am] = WM[mod.world] || ['day', 'village'];
+  music(mod.music || mu); ambience(mod.amb || am);
   updateObjectives();
   if (mod.film) { pausePlay(); return playCine(mod.film, () => { flags.introSeen = true; endDay(0, 0); }); }
   if (!flags.introSeen) {
@@ -287,8 +315,22 @@ function makeApi(world) {
     mini(opts, onWin) { setTimeout(() => startMini(opts, onWin), 60); },
     reward(j) { setTimeout(() => giveReward(j), 60); },
     cine(shots, cb) { setTimeout(() => { pausePlay(); playCine(shots, () => { updateObjectives(); resumePlay(); cb && cb(api); }); }, 30); },
-    get busy() { return uiOpen || cine.active || !!mini; },
-    fact(id) { showFact(id, 'Знаеш ли?'); }
+    get busy() { return uiOpen || cine.active || !!mini || activity.active; },
+    // действие с ръце; o: { at:[x,z], y, yaw, eye }. Без място: точно пред играча.
+    activity(name, o = {}, cb) {
+      setTimeout(() => {
+        const p = engine.player;
+        const at = o.at || [p.x - Math.sin(p.yaw) * 0.75, p.z - Math.cos(p.yaw) * 0.75];
+        pausePlay(); $('hud').classList.add('cine-on');
+        activity.start(ACTIVITIES[name], { at, y: o.y ?? 0.85, yaw: o.yaw ?? p.yaw, eye: (o.eye ?? 0.55) * (day.eye ? Math.max(0.75, day.eye / 1.6) : 1), hands: day.hands }, ok => {
+          $('hud').classList.remove('cine-on'); updateObjectives(); persist(); resumePlay();
+          if (ok) cb && cb(api); else toast('Можеш да опиташ отново по-късно.');
+        });
+      }, 40);
+    },
+    fact(id) { showFact(id, 'Знаеш ли?'); },
+    pray: () => pray(),
+    look(shots, cb) { api.cine(shots, cb); }
   };
 }
 
@@ -311,13 +353,16 @@ function toast(msg) {
 function giveVerse(key, quiet) {
   if (save.verses[key]) return;
   save.verses[key] = true; persist();
+  if (!quiet) sfx('verse');
   if (!quiet) toast(`Нов стих в свитъка: ${refOf(key)}`);
 }
 
 // ───────── Разговори ─────────
 let dlgDone = null;
-function renderLine(name, html, choices) {
+const roleOf = look => !look ? 'narr' : look.kind === 'child' ? 'child' : look.kind === 'woman' ? 'woman' : look.old ? 'old' : 'man';
+function renderLine(name, html, choices, role = 'narr') {
   $('dialog').classList.remove('hidden');
+  speak(html.replace(/<cite>.*?<\/cite>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), role);
   $('dlg-name').textContent = name;
   $('dlg-text').innerHTML = html;
   const box = $('dlg-choices');
@@ -332,6 +377,7 @@ function renderLine(name, html, choices) {
 }
 function closeDialog() {
   $('dialog').classList.add('hidden');
+  stopSpeak();
   updateObjectives(); persist();
   const cb = dlgDone; dlgDone = null;
   for (const n of npcs) if (n.talking) { n.talking = false; }
@@ -350,10 +396,11 @@ function runSequence(list, done) {
   pausePlay();
   let i = 0;
   const step = () => {
-    if (i >= list.length) { dlgDone = null; $('dialog').classList.add('hidden'); updateObjectives(); persist(); resumePlay(); done && done(); return; }
+    if (i >= list.length) { dlgDone = null; stopSpeak(); $('dialog').classList.add('hidden'); updateObjectives(); persist(); resumePlay(); done && done(); return; }
     const node = list[i++];
     if (node.set) flags[node.set] = true;
-    renderLine(node.name || 'Разказвач', lineHTML(node), [{ label: i < list.length ? 'Продължи' : (node.last || 'Да тръгваме!'), fn: step }]);
+    const who = node.name && npcs.find(n => n.def.name === node.name);
+    renderLine(node.name || 'Разказвач', lineHTML(node), [{ label: i < list.length ? 'Продължи' : (node.last || 'Да тръгваме!'), fn: step }], node.voice || (who ? roleOf(who.def.look) : 'narr'));
   };
   step();
 }
@@ -365,7 +412,7 @@ function talkTo(n) {
   const p = engine.player;
   n.obj.rotation.y = Math.atan2(p.x - n.obj.position.x, p.z - n.obj.position.z);
   if (!n.def.nodes) {
-    renderLine(n.def.name, esc(T(n.def.line)), [{ label: T(n.def.reply || 'Мир и на теб!'), fn: closeDialog }]);
+    renderLine(n.def.name, esc(T(n.def.line)), [{ label: T(n.def.reply || 'Мир и на теб!'), fn: closeDialog }], roleOf(n.def.look));
     if (n.def.onTalk) n.def.onTalk(api);
     return;
   }
@@ -385,7 +432,7 @@ function talkTo(n) {
       }
     }));
     if (!ch.length) ch.push({ label: node.next ? 'Продължи' : T(node.bye || 'Довиждане'), fn: () => node.next ? show(node.next) : closeDialog() });
-    renderLine(node.name || n.def.name, html, ch);
+    renderLine(node.name || n.def.name, html, ch, node.voice || (node.style === 'narr' || node.name === 'Разказвач' ? 'narr' : node.name && node.name !== n.def.name ? 'man' : (n.def.voice || roleOf(n.def.look))));
   };
   show(n.def.start(flags));
 }
@@ -498,6 +545,7 @@ function openPause() {
 $('btn-resume').onclick = () => { $('pause').classList.add('hidden'); resumePlay(); };
 $('btn-to-cal').onclick = () => { $('pause').classList.add('hidden'); leaveDay(); };
 function leaveDay() {
+  music(null); ambience(null); stopSpeak();
   playing = false; engine.enabled = false; engine.releaseLock(); persist();
   $('hud').classList.add('hidden');
   openCalendar();
@@ -574,6 +622,7 @@ const fwd = new THREE.Vector3();
 engine.start((dt, t) => {
   miniTick(dt);
   cine.tick(dt);
+  activity.tick(dt, t);
   if (!playing) return;
   const p = engine.player;
   if (day.update) day.update(api, dt, t);
@@ -598,6 +647,7 @@ engine.start((dt, t) => {
   for (const n of npcs) {
     const o = n.obj;
     if (!o.visible) { if (n.label) n.label.visible = false; continue; }
+    n.moving = false;
     if (n.script && !n.talking) {
       const s = n.script, [tx, tz] = s.pts[s.i];
       const dx = tx - o.position.x, dz = tz - o.position.z, d = Math.hypot(dx, dz);
@@ -606,7 +656,8 @@ engine.start((dt, t) => {
         const sp = Math.min(d, s.speed * dt);
         o.position.x += dx / d * sp; o.position.z += dz / d * sp;
         o.rotation.y = Math.atan2(dx, dz);
-        o.position.y = Math.abs(Math.sin(t * 7)) * 0.04;
+        o.position.y = Math.abs(Math.sin(t * 7.5)) * 0.035;
+        n.moving = true;
       }
     }
     if (n.anim) n.anim(n, t, dt);
@@ -623,9 +674,12 @@ engine.start((dt, t) => {
         const target = Math.atan2(dx, dz);
         let da = target - o.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da));
         o.rotation.y += da * Math.min(1, dt * 6);
-        o.position.y = Math.abs(Math.sin(t * 7 + n.wp)) * 0.04;
+        o.position.y = Math.abs(Math.sin(t * 7.5 + n.wp)) * 0.035;
+        n.moving = true;
       }
     }
+    if (!n.moving && !n.lie) o.position.y = 0;
+    if (dpl < 40 || cine.active) animatePerson(o, n.pose || (n.moving ? 'walk' : n.talking ? 'talk' : 'idle'), t, dt, n.seed || (n.seed = Math.random() * 10));
   }
   for (const s of scrolls) if (!s.taken) { s.obj.rotation.y = t * 1.5; s.obj.position.y = 1.1 + Math.sin(t * 2) * 0.12; }
 
@@ -661,6 +715,27 @@ function act() {
   else if (focus.def.verse) pickScroll(focus); else talkTo(focus);
 }
 
+// ───────── Молитва ─────────
+// Исус често се оттегля да се моли (Марк 1:35). Играчът може да спре и да се помоли навсякъде.
+const PRAYERS = [
+  { t: 'Господ е мой Пастир; няма да остана в нужда.', r: 'Псалом 23:1 (в Синодалния превод 22:1)' },
+  { t: 'Бог е нашето прибежище и сила, винаги готов Помощник в беди.', r: 'Псалом 46:1 (Синод. 45:2)' },
+  { t: 'Твоето слово е светилник на нозете ми и светлина на пътеката ми.', r: 'Псалом 119:105 (Синод. 118:105)' },
+  { t: 'Благославяй, душо моя, Господа, и не забравяй ни едно от Неговите благодеяния.', r: 'Псалом 103:2 (Синод. 102:2)' },
+  { t: 'Слушай, Израилю: Господ, Бог наш, е Господ един.', r: 'Второзаконие 6:4' },
+  { t: 'Ще вдигна очи към планините: откъде ще дойде помощта ми? Помощта ми е от Господа, Който сътвори небето и земята.', r: 'Псалом 121:1-2 (Синод. 120:1-2)' }
+];
+let prayI = 0;
+function pray() {
+  if (!playing || uiOpen || cine.active || activity.active) return;
+  const p = engine.player, eye = p.eye;
+  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+  const pr = PRAYERS[prayI++ % PRAYERS.length];
+  sfx('pray');
+  save.prayers = (save.prayers || 0) + 1; persist();
+  api.cine([{ cam: [p.x, eye, p.z], to: [p.x, eye - 0.05, p.z], look: [p.x + fx * 5, eye, p.z + fz * 5], lookTo: [p.x + fx * 5, eye + 3.5, p.z + fz * 5], dur: 6, dark: 0.25, name: 'Молитва', text: `„${pr.t}“ (${pr.r})` }]);
+}
+
 // ───────── Клавиши и бутони ─────────
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -671,14 +746,17 @@ addEventListener('keydown', e => {
     if (k >= 1 && k <= btns.length) { e.preventDefault(); btns[k - 1].click(); }
     return;
   }
+  if (activity.active) return;
   if (cine.active) { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cine.next(); } else if (e.code === 'Escape') cine.skipAll(); return; }
   if (!playing) return;
   if (e.code === 'KeyE') act();
+  else if (e.code === 'KeyR') pray();
   else if (e.code === 'KeyQ') { if ($('book').classList.contains('hidden')) { if (!uiOpen) openBook(); } else $('btn-book-close').click(); }
   else if (e.code === 'KeyP' || (e.code === 'Escape' && !engine.locked && !uiOpen)) openPause();
 });
 $('btn-act').onclick = act;
 $('btn-book').onclick = () => openBook();
+$('btn-pray').onclick = () => pray();
 $('btn-pause').onclick = openPause;
 $('btn-calendar').onclick = openCalendar;
 $('btn-settings').onclick = () => openSettings(false);
@@ -686,7 +764,7 @@ $('btn-book-menu').onclick = () => openBook();
 $('btn-cal-back').onclick = () => showScreen('menu');
 
 // за проверка от конзолата
-window.ptv = { engine, THREE, cine, flags: () => flags, get day() { return day; }, get npcs() { return npcs; }, get api() { return api; }, spotsVisible: () => spots.filter(s => s.obj.visible).map(s => ({ x: s.obj.position.x, z: s.obj.position.z })) };
+window.ptv = { engine, THREE, cine, activity, flags: () => flags, get day() { return day; }, get npcs() { return npcs; }, get api() { return api; }, spotsVisible: () => spots.filter(s => s.obj.visible).map(s => ({ x: s.obj.position.x, z: s.obj.position.z })) };
 
 // ───────── Старт ─────────
 $('boot').classList.remove('show');

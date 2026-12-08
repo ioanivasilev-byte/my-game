@@ -18,7 +18,9 @@ function mesh(geo, m, x = 0, y = 0, z = 0, cast = true) {
 export const SKIN = ['#e0b48a', '#c99668', '#b07f55', '#d6a57c', '#8d6040'];
 
 /**
- * Човек. look: { robe, robe2, head (кърпа), skin, kind: 'man'|'woman'|'child'|'soldier'|'priest', beard, old }
+ * Човек със „скелет“: ръцете, главата и горната част на тялото могат да се движат.
+ * look: { robe, robe2, head (кърпа), skin, kind: 'man'|'woman'|'child'|'soldier'|'priest', beard, old }
+ * userData.rig = { robe, upper, armL, armR, head } – виж js/anim.js
  */
 export function makePerson(look = {}) {
   const g = new THREE.Group();
@@ -27,61 +29,62 @@ export function makePerson(look = {}) {
   const robe = mat(look.robe || '#8a6a45');
   const robe2 = mat(look.robe2 || look.robe || '#6d5234');
 
-  // дреха
-  g.add(mesh(new THREE.CylinderGeometry(0.24, 0.4, 1.2, 9), robe, 0, 0.6, 0));
+  // дреха (долната част): центърът е долу, за да може да се „сгъва“ при коленичене
+  const rg = new THREE.CylinderGeometry(0.24, 0.4, 1.2, 9); rg.translate(0, 0.6, 0);
+  const robeM = mesh(rg, robe, 0, 0, 0);
+  g.add(robeM);
+  const upper = new THREE.Group(); g.add(upper);
   // торс и рамене
-  g.add(mesh(new THREE.CylinderGeometry(0.27, 0.24, 0.38, 9), robe2, 0, 1.38, 0));
-  // колан
-  g.add(mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.07, 9), mat(look.belt || '#5a3b1f'), 0, 1.18, 0));
-  // ръце
+  upper.add(mesh(new THREE.CylinderGeometry(0.27, 0.24, 0.38, 9), robe2, 0, 1.38, 0));
+  upper.add(mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.07, 9), mat(look.belt || '#5a3b1f'), 0, 1.18, 0));
+  // ръце: въртят се от рамото
+  const arms = [];
   for (const s of [-1, 1]) {
-    const arm = mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.62, 6), robe2, s * 0.31, 1.22, 0);
-    arm.rotation.z = s * 0.12;
-    g.add(arm);
-    g.add(mesh(new THREE.SphereGeometry(0.065, 6, 5), skin, s * 0.34, 0.9, 0.02));
+    const sh = new THREE.Group(); sh.position.set(s * 0.3, 1.52, 0);
+    const ag = new THREE.CylinderGeometry(0.07, 0.09, 0.62, 6); ag.translate(0, -0.31, 0);
+    sh.add(mesh(ag, robe2, 0, 0, 0));
+    const hand = mesh(new THREE.SphereGeometry(0.065, 6, 5), skin, 0, -0.63, 0.02); sh.add(hand);
+    sh.rotation.z = s * 0.12;
+    sh.userData.hand = hand;
+    upper.add(sh); arms.push(sh);
   }
-  // глава
-  g.add(mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.12, 6), skin, 0, 1.6, 0));
-  const head = mesh(new THREE.SphereGeometry(0.16, 10, 8), skin, 0, 1.76, 0);
-  g.add(head);
-  // очи
+  // глава: върти се от шията
+  const head = new THREE.Group(); head.position.set(0, 1.6, 0); upper.add(head);
+  const H = (o, y) => { o.position.y -= 1.6; head.add(o); return o; };
+  H(mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.12, 6), skin, 0, 1.6, 0));
+  H(mesh(new THREE.SphereGeometry(0.16, 10, 8), skin, 0, 1.76, 0));
   const eye = mat('#1d140c');
-  for (const s of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.022, 5, 4), eye, s * 0.055, 1.79, 0.145, false));
-  // брада
+  for (const s of [-1, 1]) H(mesh(new THREE.SphereGeometry(0.022, 5, 4), eye, s * 0.055, 1.79, 0.145, false));
   if (look.beard) {
-    const b = mesh(new THREE.ConeGeometry(0.11, 0.2, 6), mat(look.old ? '#d8d2c6' : '#3b2a1c'), 0, 1.62, 0.09);
+    const b = H(mesh(new THREE.ConeGeometry(0.11, 0.2, 6), mat(look.old ? '#d8d2c6' : '#3b2a1c'), 0, 1.62, 0.09));
     b.rotation.x = Math.PI;
-    g.add(b);
   }
-  // покривало / шапка
+  if (look.hair) H(mesh(new THREE.SphereGeometry(0.168, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(look.hair), 0, 1.78, -0.02));
   if (kind === 'soldier') {
-    g.add(mesh(new THREE.SphereGeometry(0.18, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#b8893a', { flatShading: false }), 0, 1.8, 0));
-    g.add(mesh(new THREE.BoxGeometry(0.05, 0.12, 0.34), mat('#9c2f22'), 0, 2.0, 0));
-    const sh = mesh(new THREE.BoxGeometry(0.08, 0.9, 0.6), mat('#9c2f22'), 0.45, 1.0, 0.1);
-    g.add(sh);
-    g.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.1, 5), mat('#5a3b1f'), -0.42, 1.05, 0.1));
-    g.add(mesh(new THREE.ConeGeometry(0.04, 0.18, 5), mat('#9aa0a6'), -0.42, 2.18, 0.1));
+    H(mesh(new THREE.SphereGeometry(0.18, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#b8893a', { flatShading: false }), 0, 1.8, 0));
+    H(mesh(new THREE.BoxGeometry(0.05, 0.12, 0.34), mat('#9c2f22'), 0, 2.0, 0));
+    upper.add(mesh(new THREE.BoxGeometry(0.08, 0.9, 0.6), mat('#9c2f22'), 0.45, 1.0, 0.1));
+    upper.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.1, 5), mat('#5a3b1f'), -0.42, 1.05, 0.1));
+    upper.add(mesh(new THREE.ConeGeometry(0.04, 0.18, 5), mat('#9aa0a6'), -0.42, 2.18, 0.1));
   } else if (kind === 'priest') {
-    g.add(mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.16, 10), mat('#f4f1ea'), 0, 1.93, 0));
-    g.add(mesh(new THREE.BoxGeometry(0.3, 0.32, 0.03), mat('#2c5aa0'), 0, 1.35, 0.25));
+    H(mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.16, 10), mat('#f4f1ea'), 0, 1.93, 0));
+    upper.add(mesh(new THREE.BoxGeometry(0.3, 0.32, 0.03), mat('#2c5aa0'), 0, 1.35, 0.25));
   } else if (kind !== 'child' || look.head) {
     const hc = mat(look.head || (kind === 'woman' ? '#c9b48a' : '#e9dfc8'));
-    g.add(mesh(new THREE.SphereGeometry(0.19, 10, 6, Math.PI / 2 + 0.85, Math.PI * 2 - 1.7, 0, Math.PI * 0.6), hc, 0, 1.78, -0.01));
+    H(mesh(new THREE.SphereGeometry(0.19, 10, 6, Math.PI / 2 + 0.85, Math.PI * 2 - 1.7, 0, Math.PI * 0.6), hc, 0, 1.78, -0.01));
     hc.side = THREE.DoubleSide;
-    // покривало към раменете
-    g.add(mesh(new THREE.CylinderGeometry(0.19, kind === 'woman' ? 0.33 : 0.27, kind === 'woman' ? 0.55 : 0.32, 9, 1, true, Math.PI * 0.25, Math.PI * 1.5), hc, 0, kind === 'woman' ? 1.52 : 1.64, -0.02));
+    upper.add(mesh(new THREE.CylinderGeometry(0.19, kind === 'woman' ? 0.33 : 0.27, kind === 'woman' ? 0.55 : 0.32, 9, 1, true, Math.PI * 0.25, Math.PI * 1.5), hc, 0, kind === 'woman' ? 1.52 : 1.64, -0.02));
     if (kind !== 'woman') {
-      const band = mesh(new THREE.TorusGeometry(0.17, 0.025, 4, 12), mat('#4a3423'), 0, 1.86, 0);
+      const band = H(mesh(new THREE.TorusGeometry(0.17, 0.025, 4, 12), mat('#4a3423'), 0, 1.86, 0));
       band.rotation.x = Math.PI / 2;
-      g.add(band);
     }
-  } else {
-    // детска коса
-    g.add(mesh(new THREE.SphereGeometry(0.17, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), mat('#2b1d12'), 0, 1.78, -0.015));
+  } else if (!look.hair) {
+    H(mesh(new THREE.SphereGeometry(0.17, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), mat('#2b1d12'), 0, 1.78, -0.015));
   }
   const s = kind === 'child' ? 0.68 : (look.scale || 1);
   g.scale.setScalar(s);
   g.userData.height = 2.0 * s;
+  g.userData.rig = { robe: robeM, upper, armL: arms[0], armR: arms[1], head };
   return g;
 }
 
@@ -204,6 +207,7 @@ export function makeItem(kind) {
   } else if (kind === 'sack') {
     g.add(mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.6, 8), mat('#cbb287'), 0, 0.3, 0));
   }
+  if (kind === 'none') return g;
   // малък светъл знак, за да се вижда отдалеч
   const sp = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
   sp.position.y = kind === 'sheep' ? 1.4 : 1.0; sp.userData.spark = true; g.add(sp);

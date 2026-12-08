@@ -1,0 +1,229 @@
+// Звук: музика и звуци, създадени с Web Audio (без файлове), и глас на разказвача
+// чрез вградения в устройството синтезатор на говор (Web Speech, български глас).
+
+let ctx = null, master, musicBus, sfxBus, ambBus, wet;
+let opts = { music: true, voice: true, dvoice: true };
+let theme = null, themeNodes = [], themeTimer = 0, ambNodes = [], ambName = null;
+
+function init() {
+  if (ctx) return true;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return false;
+  ctx = new AC();
+  master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+  // проста реверберация: импулс от затихващ шум
+  wet = ctx.createConvolver();
+  const len = ctx.sampleRate * 2.6, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+  wet.buffer = ir;
+  const wg = ctx.createGain(); wg.gain.value = 0.35; wet.connect(wg); wg.connect(master);
+  musicBus = ctx.createGain(); musicBus.gain.value = 0.32; musicBus.connect(master); musicBus.connect(wet);
+  sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8; sfxBus.connect(master); sfxBus.connect(wet);
+  ambBus = ctx.createGain(); ambBus.gain.value = 0.35; ambBus.connect(master);
+  return true;
+}
+// звукът може да започне само след действие на играча
+const unlock = () => { if (init() && ctx.state === 'suspended') ctx.resume(); };
+addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+
+let noiseBuf = null;
+function noise() {
+  if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; return s;
+}
+const note = n => 440 * Math.pow(2, (n - 69) / 12);
+function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+
+// ───────── Музика ─────────
+// Всяка тема: акорди (MIDI ноти), гама за мелодията, колко често свири, тембър.
+const THEMES = {
+  night:  { chords: [[53, 60, 65, 69], [50, 57, 62, 65], [46, 58, 62, 65], [48, 55, 60, 64]], scale: [65, 67, 69, 72, 74, 77], every: 1.4, p: 0.45, len: 7, voice: 'soft' },
+  day:    { chords: [[43, 55, 62, 67], [48, 55, 60, 64], [45, 57, 60, 64], [50, 57, 62, 66]], scale: [67, 69, 71, 74, 76, 79, 81], every: 0.55, p: 0.5, len: 6, voice: 'lyre' },
+  angels: { chords: [[48, 60, 64, 67, 72], [53, 60, 65, 69, 72], [55, 62, 67, 71, 74], [48, 60, 64, 67, 76]], scale: [72, 76, 79, 84], every: 0.9, p: 0.5, len: 5, voice: 'choir' },
+  holy:   { chords: [[50, 62, 66, 69], [55, 62, 67, 71], [47, 59, 62, 66], [52, 59, 64, 67]], scale: [74, 78, 81, 83, 86], every: 1.2, p: 0.35, len: 7, voice: 'choir' },
+  tense:  { chords: [[38, 50, 53, 57], [38, 50, 51, 55], [36, 48, 51, 55], [38, 50, 53, 58]], scale: [62, 63, 65, 67, 70], every: 1.6, p: 0.3, len: 7, voice: 'dark' },
+  temple: { chords: [[50, 57, 62, 65], [48, 55, 60, 64], [46, 53, 58, 62], [48, 55, 60, 67]], scale: [62, 64, 65, 67, 69, 72, 74], every: 0.7, p: 0.45, len: 6, voice: 'lyre' },
+  desert: { chords: [[40, 47, 52], [40, 47, 53], [38, 45, 50], [40, 47, 52]], scale: [64, 65, 68, 69, 71, 72], every: 1.8, p: 0.3, len: 8, voice: 'dark' },
+  sorrow: { chords: [[45, 57, 60, 64], [41, 53, 57, 60], [43, 55, 59, 62], [40, 52, 55, 59]], scale: [69, 71, 72, 74, 76], every: 1.5, p: 0.35, len: 8, voice: 'soft' }
+};
+
+function padChord(ch, t, len, voice) {
+  for (const n of ch) {
+    const g = ctx.createGain(), f = ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = voice === 'choir' ? 1400 : voice === 'dark' ? 600 : 900;
+    const types = voice === 'choir' ? ['sawtooth', 'sawtooth'] : ['sine', 'triangle'];
+    for (const [i, ty] of types.entries()) {
+      const o = ctx.createOscillator(); o.type = ty; o.frequency.value = note(n) * (i ? 1.004 : 0.997);
+      if (voice === 'choir') { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 5 + Math.random(); lg.gain.value = 3; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + len + 3); }
+      o.connect(f); o.start(t); o.stop(t + len + 3);
+    }
+    if (voice === 'choir') { const bp = ctx.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = 800; bp.gain.value = 8; f.connect(bp); bp.connect(g); } else f.connect(g);
+    const peak = (voice === 'choir' ? 0.05 : 0.07) / Math.sqrt(ch.length);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 2.2);
+    g.gain.setValueAtTime(peak, t + len); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 2.8);
+    g.connect(musicBus);
+  }
+}
+function pluck(n, t, voice) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+  o.type = voice === 'lyre' ? 'triangle' : 'sine'; o.frequency.value = note(n);
+  f.type = 'lowpass'; f.frequency.setValueAtTime(3000, t); f.frequency.exponentialRampToValueAtTime(500, t + 1);
+  o.connect(f); f.connect(g); g.connect(musicBus);
+  env(g, t, 0.01, voice === 'lyre' ? 0.12 : 0.08, voice === 'lyre' ? 1.4 : 2.2);
+  o.start(t); o.stop(t + 3);
+}
+function scheduleTheme() {
+  if (!ctx || !theme) return;
+  const th = THEMES[theme.name];
+  const t = Math.max(ctx.currentTime + 0.05, theme.next);
+  const ch = th.chords[theme.i++ % th.chords.length];
+  padChord(ch, t, th.len, th.voice);
+  for (let x = 0; x < th.len; x += th.every) if (Math.random() < th.p) pluck(th.scale[Math.floor(Math.random() * th.scale.length)], t + x + Math.random() * 0.1, th.voice === 'choir' ? 'soft' : th.voice);
+  theme.next = t + th.len;
+  themeTimer = setTimeout(scheduleTheme, (theme.next - ctx.currentTime - 1.5) * 1000);
+}
+export function music(name) {
+  if (!init() || (theme && theme.name === name)) return;
+  clearTimeout(themeTimer);
+  theme = name && opts.music && THEMES[name] ? { name, i: 0, next: 0 } : null;
+  if (theme) scheduleTheme();
+}
+
+// ───────── Звуци от средата (вечни, докато не се сменят) ─────────
+export function ambience(name) {
+  if (!init() || ambName === name) return;
+  for (const n of ambNodes) try { n.stop(); } catch (_) {}
+  ambNodes = []; ambName = name;
+  if (!name || !opts.music) return;
+  const t = ctx.currentTime;
+  const loopNoise = (type, freq, q, vol, lfoF = 0, lfoA = 0) => {
+    const s = noise(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
+    if (lfoF) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = lfoF; lg.gain.value = lfoA; l.connect(lg); lg.connect(g.gain); l.start(t); ambNodes.push(l); }
+    s.connect(f); f.connect(g); g.connect(ambBus); s.start(t); ambNodes.push(s);
+  };
+  if (name === 'night') {
+    // щурци: висок тон, прекъсван бързо
+    const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(), l2 = ctx.createOscillator(), l2g = ctx.createGain();
+    o.frequency.value = 4400; l.type = 'square'; l.frequency.value = 22; lg.gain.value = 0.012; l2.frequency.value = 0.6; l2g.gain.value = 0.012;
+    l.connect(lg); lg.connect(g.gain); l2.connect(l2g); l2g.connect(g.gain); g.gain.value = 0.0;
+    o.connect(g); g.connect(ambBus); [o, l, l2].forEach(x => { x.start(t); ambNodes.push(x); });
+    loopNoise('lowpass', 300, 0.5, 0.05, 0.1, 0.03);
+  } else if (name === 'village') {
+    loopNoise('lowpass', 400, 0.7, 0.05, 0.13, 0.03);
+    birds();
+  } else if (name === 'city') {
+    loopNoise('bandpass', 600, 0.8, 0.12, 0.3, 0.05);
+    loopNoise('bandpass', 1300, 1.2, 0.04, 0.7, 0.02);
+  } else if (name === 'river') {
+    loopNoise('lowpass', 900, 0.6, 0.18, 0.25, 0.06);
+    loopNoise('bandpass', 2500, 2, 0.04, 1.3, 0.03);
+    birds();
+  } else if (name === 'desert') {
+    loopNoise('bandpass', 500, 1.5, 0.12, 0.08, 0.08);
+    loopNoise('bandpass', 1400, 3, 0.03, 0.05, 0.025);
+  }
+}
+let birdT = 0;
+function birds() {
+  clearTimeout(birdT);
+  const chirp = () => {
+    if (!ambName || !['village', 'river'].includes(ambName)) return;
+    const t = ctx.currentTime, n = 2 + Math.floor(Math.random() * 4), base = 2200 + Math.random() * 1800;
+    for (let i = 0; i < n; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(base, t + i * 0.12); o.frequency.exponentialRampToValueAtTime(base * (1.3 + Math.random() * 0.4), t + i * 0.12 + 0.08);
+      env(g, t + i * 0.12, 0.01, 0.035, 0.08); o.connect(g); g.connect(ambBus); o.start(t + i * 0.12); o.stop(t + i * 0.12 + 0.2);
+    }
+    birdT = setTimeout(chirp, 2500 + Math.random() * 6000);
+  };
+  birdT = setTimeout(chirp, 1500);
+}
+
+// ───────── Ефекти ─────────
+export function sfx(name, vol = 1) {
+  if (!init() || !opts.music || ctx.state !== 'running') return;
+  const t = ctx.currentTime;
+  const nz = (type, freq, q, a, peak, d, sweep) => {
+    const s = noise(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+    if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, t + a + d);
+    s.connect(f); f.connect(g); g.connect(sfxBus); env(g, t, a, peak * vol, d); s.start(t, Math.random()); s.stop(t + a + d + 0.05);
+  };
+  const tone = (type, f1, f2, a, peak, d, at = 0) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type;
+    o.frequency.setValueAtTime(f1, t + at); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + at + a + d);
+    o.connect(g); g.connect(sfxBus); g.gain.setValueAtTime(0.0001, t);
+    g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(peak * vol, t + at + a); g.gain.exponentialRampToValueAtTime(0.0001, t + at + a + d);
+    o.start(t + at); o.stop(t + at + a + d + 0.05);
+  };
+  switch (name) {
+    case 'step': nz('lowpass', 500 + Math.random() * 300, 0.7, 0.005, 0.12, 0.09); break;
+    case 'thud': tone('sine', 120, 55, 0.005, 0.35, 0.18); nz('lowpass', 400, 1, 0.005, 0.12, 0.1); break;
+    case 'flour': nz('highpass', 3000, 0.5, 0.02, 0.08, 0.35); break;
+    case 'plane': nz('bandpass', 1800, 2, 0.03, 0.35, 0.35, 3800); break;
+    case 'saw': nz('bandpass', 2600, 3, 0.02, 0.3, 0.2, 1800); break;
+    case 'chop': tone('triangle', 260, 140, 0.002, 0.4, 0.12); nz('bandpass', 1500, 1, 0.002, 0.25, 0.06); break;
+    case 'knock': tone('sine', 180, 120, 0.002, 0.4, 0.15); break;
+    case 'grind': nz('lowpass', 220, 1, 0.05, 0.4, 0.45); break;
+    case 'splash': nz('lowpass', 1600, 0.5, 0.01, 0.4, 0.7, 300); break;
+    case 'pour': nz('bandpass', 900, 1.5, 0.1, 0.18, 1.0, 1400); break;
+    case 'creak': tone('sawtooth', 140, 110, 0.03, 0.06, 0.25); break;
+    case 'whoosh': nz('bandpass', 600, 1.2, 0.15, 0.25, 0.4, 2400); break;
+    case 'giggle': for (let i = 0; i < 5; i++) tone('sine', 950 + Math.random() * 300, 1300 + Math.random() * 200, 0.01, 0.12, 0.07, i * 0.11); break;
+    case 'laugh': for (let i = 0; i < 6; i++) tone('triangle', 520 - i * 25, 420 - i * 25, 0.01, 0.1, 0.1, i * 0.13); break;
+    case 'bleat': { tone('sawtooth', 380, 300, 0.05, 0.08, 0.6); break; }
+    case 'chime': [72, 76, 79, 84].forEach((n, i) => tone('sine', note(n), 0, 0.01, 0.12, 1.2, i * 0.09)); break;
+    case 'verse': [79, 84].forEach((n, i) => tone('sine', note(n), 0, 0.01, 0.07, 1.6, i * 0.15)); break;
+    case 'fire': for (let i = 0; i < 4; i++) setTimeout(() => sfx('crack', 0.6), Math.random() * 600); break;
+    case 'crack': nz('highpass', 2000, 0.5, 0.001, 0.15, 0.03); break;
+    case 'dove': nz('bandpass', 500, 2, 0.05, 0.3, 0.35, 900); tone('sine', 420, 380, 0.05, 0.06, 0.5, 0.2); break;
+    case 'heaven': [48, 55, 60, 64, 67, 72].forEach(n => tone('sawtooth', note(n), 0, 1.5, 0.025, 4)); break;
+    case 'drink': for (let i = 0; i < 3; i++) tone('sine', 300, 180, 0.01, 0.12, 0.12, i * 0.35); break;
+    case 'pray': [60, 64, 67, 71].forEach((n, i) => tone('sine', note(n), 0, 0.6, 0.04, 2.5, i * 0.05)); break;
+    case 'stone': tone('square', 90, 60, 0.002, 0.08, 0.12); nz('lowpass', 900, 1, 0.002, 0.2, 0.1); break;
+  }
+}
+
+// ───────── Глас ─────────
+let bgVoice = null, voicesReady = false;
+function loadVoices() {
+  if (!('speechSynthesis' in window)) return;
+  const vs = speechSynthesis.getVoices();
+  if (!vs.length) return;
+  voicesReady = true;
+  bgVoice = vs.find(v => /^bg/i.test(v.lang) && /google|natural|online/i.test(v.name)) || vs.find(v => /^bg/i.test(v.lang)) || null;
+}
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+export const hasVoice = () => { loadVoices(); return !!bgVoice; };
+
+const ROLES = {
+  narr: { pitch: 0.95, rate: 0.95 }, man: { pitch: 0.82, rate: 0.98 }, old: { pitch: 0.7, rate: 0.88 },
+  woman: { pitch: 1.18, rate: 1.0 }, child: { pitch: 1.5, rate: 1.05 }, god: { pitch: 0.55, rate: 0.82 }, angel: { pitch: 1.05, rate: 0.9 }
+};
+let speakId = 0;
+// role: narr | man | woman | child | old | god | angel. Връща true, ако ще говори.
+export function speak(text, role = 'narr', onend, force) {
+  stopSpeak();
+  if (!force && !(role === 'narr' ? opts.voice : opts.dvoice)) return false;
+  if (!hasVoice() || !text) return false;
+  const id = ++speakId;
+  const u = new SpeechSynthesisUtterance(text.replace(/[„“"]/g, ''));
+  const r = ROLES[role] || ROLES.narr;
+  u.voice = bgVoice; u.lang = bgVoice.lang; u.pitch = r.pitch; u.rate = r.rate; u.volume = 1;
+  let done = false;
+  const fin = () => { if (done || id !== speakId) return; done = true; onend && onend(); };
+  u.onend = fin; u.onerror = fin;
+  // предпазител: някои браузъри не пускат onend
+  setTimeout(fin, 2500 + text.length * 95);
+  speechSynthesis.speak(u);
+  return true;
+}
+export function stopSpeak() { speakId++; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+
+export function setOptions(o) {
+  Object.assign(opts, o);
+  if (!opts.music) { music(null); ambience(null); }
+  if (!opts.voice && !opts.dvoice) stopSpeak();
+}
+export const audioOpts = () => opts;

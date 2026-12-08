@@ -1,15 +1,17 @@
 // Витлеем нощем: малкото селце на хълма, странноприемницата, оборът с яслите,
 // полето на овчарите и звездата.
 import * as THREE from 'three';
-import { sky, daylight, groundPlane, box, house, rng } from './common.js';
-import { mat, makeOlive, makeSheep, makeDonkey, makeOx, makeManger, makeBaby, makeAngel, makeGlow, makeCamel, makePerson } from '../models.js';
+import { sky, daylight, groundPlane, box, house, rng, room } from './common.js';
+import { animatePerson } from '../anim.js';
+import { mat, makeOlive, makeSheep, makeDonkey, makeOx, makeManger, makeBaby, makeAngel, makeGlow, makeCamel } from '../models.js';
 
 export const BETH = {
   stable: [-16, 22],   // оборът (отворен на юг)
   manger: [-16, 20.6],
   inn: [10, 10],
   field: [46, 62],     // полето на овчарите
-  house: [12, -14]     // къщата, в която мъдреците намират Детето
+  house: [12, -14],    // къщата, в която мъдреците намират Детето
+  naz: [-120, -120]    // стаята на Мария в Назарет (сцената на Благовещението)
 };
 
 const OPEN = [
@@ -118,8 +120,22 @@ export function buildBethlehem(engine) {
     g.position.set(fx - 4 + (r() - 0.5) * 70, 12 + r() * 30, fz - 20 - r() * 40);
     g.userData.ph = r() * 6; host.add(g);
   }
+  // ── Назарет: стаята на Мария (за Благовещението) ──
+  const [nx, nz] = BETH.naz;
+  room(engine, { x: nx, z: nz, w: 7, d: 6, h: 3.2, door: 's', doorPos: 1.6, color: '#d8c39a', floor: '#a88f62' });
+  for (const s2 of [-1, 1]) box(sc, 0.1, 1.9, 0.1, '#4a3423', nx - 1.6 + s2 * 0.7, 0.95, nz - 2.2);
+  box(sc, 1.5, 0.1, 0.1, '#4a3423', nx - 1.6, 1.9, nz - 2.2); box(sc, 1.25, 1.4, 0.03, '#a8432f', nx - 1.6, 1.05, nz - 2.2);
+  box(sc, 0.5, 0.45, 0.5, '#7a5232', nx - 1.2, 0.22, nz - 1.2);
+  box(sc, 1.8, 0.1, 1, '#c7952f', nx + 1.8, 0.06, nz - 1.6, { cast: false });
+  const nLamp = new THREE.PointLight('#ffb35a', 2.2, 9, 1.4); nLamp.position.set(nx + 1.4, 1.6, nz - 2.4); sc.add(nLamp);
+  box(sc, 0.18, 0.08, 0.12, mat('#ffcf7a', { emissive: '#ff9a3c', emissiveIntensity: 1 }), nx + 1.4, 1.3, nz - 2.6);
+  box(sc, 1.2, 0.1, 0.4, '#7a5232', nx + 1.4, 1.22, nz - 2.75);
+  const gabriel = makeAngel(); gabriel.position.set(nx + 1.2, 0.15, nz - 0.6); gabriel.rotation.y = -2.4; gabriel.visible = false; sc.add(gabriel);
+  const gLight = new THREE.PointLight('#fff2c8', 0, 12, 1); gLight.position.set(nx + 1.2, 2.2, nz - 0.2); sc.add(gLight);
+
   engine.updaters.push((dt, t) => {
-    if (angel.visible) angel.position.y = 3.2 + Math.sin(t * 1.2) * 0.15;
+    if (angel.visible) { angel.position.y = 3.2 + Math.sin(t * 1.2) * 0.15; animatePerson(angel, 'praise', t, dt); }
+    if (gabriel.visible) { gabriel.position.y = 0.15 + Math.sin(t * 1.3) * 0.06; animatePerson(gabriel, 'talk', t, dt); }
     if (host.visible) for (const g of host.children) g.material.opacity = 0.6 + Math.sin(t * 2 + g.userData.ph) * 0.4;
     star.material.rotation = t * 0.05;
   });
@@ -142,6 +158,6 @@ export function buildBethlehem(engine) {
   return {
     spawn: { x: 0, z: 60, yaw: 0 },
     paths: [],
-    refs: { baby, babyGlow, angel, angelLight, host, star, starHouse, magi, travelDonkey, donkey, makePerson }
+    refs: { baby, babyGlow, angel, angelLight, host, star, starHouse, magi, travelDonkey, donkey, gabriel, gLight }
   };
 }

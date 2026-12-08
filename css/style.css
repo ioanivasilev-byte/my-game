@@ -185,3 +185,19 @@ button.big{min-width:220px;min-height:84px;font-size:26px;margin:10px auto;borde
 .cine-prog i{display:block;height:100%;width:0;background:var(--gold)}
 #hud.cine-on{display:none}
 .door.soon{opacity:.6}
+
+/* ── Действия с ръце ── */
+#act{position:fixed;inset:0;z-index:38;pointer-events:none}
+#act button{pointer-events:auto}
+.act-top{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));background:rgba(243,230,200,.94);color:var(--ink);border-radius:14px;padding:12px 18px;box-shadow:0 10px 30px rgba(0,0,0,.4);text-align:center}
+.act-top h3{margin:2px 0 6px;font:700 22px/1.1 var(--title)}
+#act-hint{margin:6px 0 8px;font-size:16px}
+#act-hint small{color:var(--soft)}
+#act-steps{display:flex;gap:6px;justify-content:center}
+#act-steps span{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;background:#e8d6ac;color:var(--soft)}
+#act-steps span.now{background:var(--gold2);color:#fff;font-weight:700}
+#act-steps span.ok{background:#6f8a3a;color:#fff}
+#act-pad{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:12px}
+#act-pad button{width:64px;height:64px;border-radius:50%;font-size:24px;background:rgba(20,26,58,.8);display:none}
+#act-pad[data-input=alt] #act-l,#act-pad[data-input=alt] #act-r,#act-pad[data-input=push] #act-u,#act-pad[data-input=tap] #act-a,#act-pad[data-input=hold] #act-a,#act-pad[data-input=circle] #act-a{display:inline-block}
+#act-x{position:absolute;right:14px;bottom:22px;background:rgba(8,10,28,.65)}

@@ -138,7 +138,9 @@ export class Engine {
       let [x, z] = this._collide(p.x + vx, p.z);
       [x, z] = this._collide(x, z + vz);
       p.x = x; p.z = z;
+      const b0 = Math.floor(this.bob / Math.PI);
       this.bob += Math.hypot(vx, vz) * 2.2;
+      if (Math.floor(this.bob / Math.PI) !== b0 && this.onStep) this.onStep();
     }
     if (this.camOverride) return;
     const cam = this.camera;

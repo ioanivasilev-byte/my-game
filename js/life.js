@@ -19,7 +19,7 @@ export function expandLife(life, skip = []) {
   const jobs = (life.jobs || []).filter(j => !skip.includes(j.id));
   for (const j of jobs) {
     const on = j.id + '_on', done = j.id + '_done';
-    const startMini = api => api.mini(j.press, () => { api.set(done); api.reward(j); });
+    const startMini = api => j.act ? api.activity(j.act.name, j.act, () => { api.set(done); api.reward(j); }) : api.mini(j.press, () => { api.set(done); api.reward(j); });
     npcs.push({
       ...j.giver, id: j.id, job: j,
       markerColor: JOB_MARK,

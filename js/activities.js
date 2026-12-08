@@ -1,0 +1,204 @@
+// Определенията на действията (виж activity.js). Координатите са спрямо работното място:
+// x надясно, y нагоре, z към играча. Началото е горната повърхност на масата/тезгяха.
+import * as THREE from 'three';
+import { mat } from './models.js';
+import { burst } from './activity.js';
+import { sfx } from './audio.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const add = (refs, geo, color, x, y, z, par) => { const m = new THREE.Mesh(geo, typeof color === 'string' ? mat(color) : color); m.position.set(x, y, z); m.castShadow = true; (par || refs.rig).add(m); return m; };
+const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const C = (r1, r2, h, n = 12) => new THREE.CylinderGeometry(r1, r2, h, n);
+const lerpC = (m, a, b, k) => { m.color.copy(new THREE.Color(a)).lerp(new THREE.Color(b), k); };
+
+// дървен тезгях под работното място
+function bench(refs, w = 1.2, d = 0.6, color = '#7a5232') {
+  add(refs, B(w, 0.06, d), color, 0, -0.03, 0);
+  for (const [x, z] of [[-w / 2 + 0.06, -d / 2 + 0.06], [w / 2 - 0.06, -d / 2 + 0.06], [-w / 2 + 0.06, d / 2 - 0.06], [w / 2 - 0.06, d / 2 - 0.06]]) add(refs, B(0.06, 0.85, 0.06), color, x, -0.48, z);
+}
+
+// ── Хляб ──
+const KNEAD = {
+  title: 'Омеси хляб', kicker: 'Пекарна',
+  build(r) {
+    add(r, B(0.7, 0.04, 0.45), '#a07a4a', 0, -0.02, 0);
+    r.flour = add(r, B(0.5, 0.005, 0.32), new THREE.MeshLambertMaterial({ color: '#f4efe4', transparent: true, opacity: 0 }), 0, 0.003, 0);
+    r.dough = add(r, new THREE.SphereGeometry(0.11, 14, 10), '#ecd9b4', 0, 0.06, 0);
+    r.dough.scale.set(1, 0.6, 1); r.sq = 0;
+    add(r, C(0.08, 0.06, 0.1), '#b0683a', 0.4, 0.05, -0.12); // купичка с брашно
+  },
+  steps: [
+    { hint: 'Посипи брашно върху дъската', input: 'tap', need: 3, sfx: 'flour',
+      stroke: r => { burst(r, 12, '#f4efe4', V(0.08, 0.22, 0), 0.35, 0.012, 0.1); r.flour.material.opacity = Math.min(0.85, r.flour.material.opacity + 0.3); } },
+    { hint: 'Меси тестото: натискай с длани, ту с едната, ту с другата', input: 'alt', need: 12, sfx: 'thud',
+      stroke: (r, dir) => { r.sq = 1; r.dir = dir; },
+      update: (r, s) => { r.sq *= Math.pow(0.05, s.dt); const k = r.sq; r.dough.scale.set(1.05 + 0.3 * k + s.p * 0.15, 0.6 - 0.2 * k, 1 + 0.12 * k); r.dough.position.x = (r.dir || 0) * 0.03 * k; } },
+    { hint: 'Оформи кръгла питка', input: 'circle', need: 2,
+      update: (r, s) => { r.dough.rotation.y += s.spin * s.dt * 8; r.dough.scale.lerp(V(1.4, 0.33, 1.4), s.p * 0.1); } },
+    { hint: 'Сложи питката на дървената лопата за фурната', input: 'push', need: 2, sfx: 'whoosh',
+      start: r => { r.peel = add(r, B(0.3, 0.015, 0.3), '#8b6a45', 0, 0.01, -0.3); add(r, B(0.04, 0.03, 0.5), '#8b6a45', 0, 0.01, -0.68); },
+      update: (r, s) => { r.dough.position.z += ((-0.3 * s.p) - r.dough.position.z) * s.dt * 6; r.dough.position.y = 0.03; } }
+  ],
+  doneText: 'Питката е готова за фурната! Мирише на топъл хляб.'
+};
+
+// ── Вода от кладенеца ──
+const WELL = {
+  title: 'Извади вода от кладенеца', kicker: 'Изворът',
+  build(r) {
+    r.bucket = add(r, C(0.1, 0.08, 0.16, 10), '#7a5232', 0, 0.25, -0.35);
+    r.rope = add(r, C(0.008, 0.008, 1, 5), '#c9b48a', 0, 0.8, -0.35);
+    add(r, C(0.04, 0.04, 0.9, 8), '#6b5541', 0, 1.25, -0.35).rotation.z = Math.PI / 2; // макара
+    r.jar = add(r, C(0.12, 0.15, 0.35, 10), '#b0683a', 0.32, -0.15, 0.05);
+    r.water = add(r, C(0.1, 0.1, 0.01, 10), new THREE.MeshLambertMaterial({ color: '#3f7f9a' }), 0.32, -0.3, 0.05);
+    r.by = 0.25;
+  },
+  steps: [
+    { hint: 'Спусни ведрото в кладенеца', input: 'hold', need: 1.6,
+      update: (r, s) => { r.by = 0.25 - s.p * 2.2; if (s.p > 0.98 && !r.spl) { r.spl = 1; sfx('splash'); } } },
+    { hint: 'Изтегли въжето: ръка след ръка', input: 'alt', need: 10, sfx: 'creak',
+      update: (r, s) => { r.by = -1.95 + s.p * 2.2; },
+      hands: (h, s) => { h.L.position.lerp(V(-0.06, 0.2 + (s.dir < 0 ? 0.16 : 0), -0.25), s.dt * 10); h.R.position.lerp(V(0.06, 0.2 + (s.dir > 0 ? 0.16 : 0), -0.25), s.dt * 10); } },
+    { hint: 'Излей водата в стомната', input: 'tap', need: 1, sfx: 'pour',
+      update: (r, s) => { r.by = 0.25; } }
+  ],
+  done(r) { r.bucket.position.set(0.25, 0.2, 0.0); r.bucket.rotation.z = -1.2; r.water.position.y = Math.min(0.0, r.water.position.y + 0.004); r.rope.visible = false; },
+  doneText: 'Стомната е пълна със студена вода!'
+};
+for (const st of WELL.steps) {
+  const u = st.update;
+  st.update = (r, s) => { u(r, s); r.bucket.position.y = r.by; r.rope.scale.y = Math.max(0.05, 1.25 - r.by); r.rope.position.y = (1.25 + r.by) / 2 + 0.05; };
+}
+
+// ── Хомот: дялане, рендосване, шлифоване ──
+function beam(r, len = 0.9) {
+  r.beam = add(r, B(len, 0.12, 0.14), '#8b6a45', 0, 0.06, 0);
+  r.groove = add(r, B(0.32, 0.001, 0.142), '#5a3b1f', 0, 0.121, 0);
+  r.groove.visible = false;
+}
+function tools(r) {
+  // длето в лявата ръка, чук в дясната
+  r.chisel = new THREE.Group();
+  add(r, B(0.02, 0.02, 0.12), '#9aa0a6', 0, -0.03, -0.06, r.chisel).rotation.x = 0.9;
+  add(r, C(0.016, 0.016, 0.1, 6), '#6b4a2b', 0, 0.02, 0.0, r.chisel).rotation.x = 0.9;
+  r.hands.L.add(r.chisel);
+  r.mallet = new THREE.Group();
+  add(r, B(0.1, 0.06, 0.06), '#7a5232', 0, 0.02, -0.08, r.mallet);
+  add(r, C(0.012, 0.012, 0.14, 6), '#6b4a2b', 0, 0, -0.02, r.mallet).rotation.x = Math.PI / 2;
+  r.hands.R.add(r.mallet);
+  r.plane = new THREE.Group();
+  add(r, B(0.08, 0.06, 0.22), '#9a7a4a', 0, 0.03, 0, r.plane); add(r, B(0.03, 0.05, 0.03), '#6b4a2b', 0, 0.08, 0.06, r.plane);
+  r.plane.visible = false; r.rig.add(r.plane);
+  r.stone = add(r, B(0.08, 0.04, 0.06), '#8a8278', 0, -0.02, -0.04, r.hands.R); r.stone.visible = false;
+}
+const carve = { hint: 'Издълбай извивката: удряй длетото с чука', input: 'tap', need: 6, sfx: 'chop',
+  start: r => { r.groove.visible = true; },
+  stroke: (r, d, p) => { burst(r, 6, '#c8a46a', V(-0.02, 0.14, 0), 0.6, 0.02, 1.2); r.groove.scale.y = 1; r.groove.geometry.dispose(); r.groove.geometry = B(0.32, 0.001 + p * 0.05, 0.142); r.groove.position.y = 0.121 - p * 0.025; },
+  hands: (h, s) => { h.L.position.lerp(V(-0.04, 0.2, 0.06), s.dt * 10); h.L.rotation.x = -0.6; h.R.position.lerp(V(0.06, 0.3 + s.ph * 0.18, 0.1), s.dt * 18); h.R.rotation.x = -0.3 - s.ph * 0.6; } };
+const planeSt = (need = 8) => ({ hint: 'Изрендосай дървото: бутай рендето напред', input: 'push', need, sfx: 'plane',
+  start: r => { if (r.chisel) { r.chisel.visible = false; r.mallet.visible = false; r.hands.L.rotation.x = 0; r.hands.R.rotation.x = 0; } r.plane.visible = true; },
+  stroke: (r, d, p) => { burst(r, 4, '#e0c088', V(0, 0.2, -0.1), 0.3, 0.03, 0.9); if (!r.bm) r.beam.material = r.bm = r.beam.material.clone(); lerpC(r.bm, '#8b6a45', '#d9b884', p); },
+  update: (r, s) => { r.plane.position.set(0, 0.12, 0.12 - s.ph * 0.35); },
+  hands: (h, s) => { const z = 0.12 - s.ph * 0.35; h.L.position.lerp(V(-0.05, 0.22, z + 0.06), s.dt * 16); h.R.position.lerp(V(0.05, 0.22, z + 0.12), s.dt * 16); } });
+const sand = { hint: 'Изглади с камък, докато стане като коприна', input: 'alt', need: 8, sfx: 'flour',
+  start: r => { r.plane.visible = false; r.stone.visible = true; },
+  hands: (h, s) => { h.R.position.lerp(V(s.dir * 0.2, 0.15, 0.02), s.dt * 8); h.L.position.lerp(V(-0.3, 0.14, 0.14), s.dt * 6); } };
+
+const YOKE = {
+  title: 'Направи хомот с Йосиф', kicker: 'Работилницата',
+  build(r) { bench(r); beam(r); tools(r); },
+  steps: [carve, planeSt(8), sand],
+  doneText: 'Хомотът е гладък и лек. Воловете няма да се нараняват!'
+};
+const PLANE = {
+  title: 'Изрендосай дъската', kicker: 'Работилницата',
+  build(r) { bench(r); beam(r, 1.0); r.beam.scale.set(1, 0.4, 2); r.beam.position.y = 0.025; tools(r); r.chisel.visible = false; r.mallet.visible = false; },
+  steps: [planeSt(10), { hint: 'Прокарай длан по дъската: гладка ли е?', input: 'tap', need: 3,
+    hands: (h, s) => { h.R.position.lerp(V(-0.35 + s.p * 0.7, 0.09, 0.02), s.dt * 5); h.L.position.lerp(V(-0.3, 0.1, 0.2), s.dt * 5); } }],
+  doneText: 'Гладка като коприна!'
+};
+
+// ── Рязане с трион ──
+const SAW = {
+  title: 'Отрежи дъската', kicker: 'Работилницата',
+  build(r) {
+    bench(r);
+    r.board = add(r, B(0.9, 0.04, 0.3), '#b58a55', 0, 0.02, 0);
+    r.piece = add(r, B(0.3, 0.04, 0.3), '#b58a55', 0.6, 0.02, 0);
+    r.line = add(r, B(0.004, 0.001, 0.3), '#2b1d12', 0.45, 0.041, 0);
+    r.saw = new THREE.Group();
+    add(r, B(0.004, 0.09, 0.45), '#b8bcc0', 0, 0, -0.2, r.saw); add(r, B(0.03, 0.08, 0.1), '#6b4a2b', 0, 0.03, 0.06, r.saw);
+    r.saw.position.set(0.45, 0.09, 0.1); r.rig.add(r.saw); r.cut = 0;
+  },
+  steps: [
+    { hint: 'Режи по линията: напред и назад', input: 'alt', need: 14, sfx: 'saw',
+      stroke: (r, d, p) => { r.cut = p; burst(r, 3, '#e0c088', V(0.45, 0.05, 0.16), 0.15, 0.008, 0.2); },
+      update: (r, s) => { r.saw.position.z += ((s.dir > 0 ? 0.0 : 0.22) - r.saw.position.z) * s.dt * 12; r.saw.position.y = 0.09 - r.cut * 0.06; },
+      hands: (h, s) => { h.R.position.lerp(V(0.45, 0.16, 0.2 + (s.dir > 0 ? 0 : 0.22)), s.dt * 12); h.L.position.lerp(V(0.1, 0.07, 0.05), s.dt * 6); } },
+    { hint: 'Хвани отрязаното парче', input: 'tap', need: 1,
+      update: (r, s) => { r.saw.visible = false; } }
+  ],
+  done(r) { r.piece.position.y = Math.max(-0.4, r.piece.position.y - 0.01); r.piece.rotation.z = Math.min(0.8, r.piece.rotation.z + 0.03); },
+  doneText: 'Право и точно, както учи Йосиф!'
+};
+
+// ── Мелене на жито с ръчна мелница ──
+const GRIND = {
+  title: 'Смели житото', kicker: 'Ръчната мелница',
+  build(r) {
+    add(r, C(0.26, 0.28, 0.06, 18), '#8a8278', 0, -0.03, 0);
+    r.pile = add(r, new THREE.TorusGeometry(0.25, 0.04, 6, 18), '#f1e8d6', 0, 0.0, 0); r.pile.rotation.x = Math.PI / 2; r.pile.scale.set(1, 1, 0.1);
+    r.upper = new THREE.Group(); r.upper.position.set(0, 0.04, 0); r.rig.add(r.upper);
+    add(r, C(0.22, 0.22, 0.07, 18), '#9a9288', 0, 0, 0, r.upper);
+    add(r, C(0.035, 0.035, 0.075, 8), '#3a3430', 0, 0.002, 0, r.upper);
+    add(r, C(0.018, 0.018, 0.14, 6), '#6b4a2b', 0.16, 0.09, 0, r.upper);
+    r.ang = 0; r.gt = 0;
+  },
+  steps: [
+    { hint: 'Сипи жито в отвора на камъка', input: 'tap', need: 3, sfx: 'flour',
+      stroke: r => burst(r, 10, '#d9b45a', V(0, 0.2, 0), 0.1, 0.012, 0.1) },
+    { hint: 'Върти горния камък за дръжката', input: 'circle', need: 3,
+      update: (r, s) => { r.ang += s.spin * s.dt * 9 + (s.held ? s.dt * 3 : 0); r.upper.rotation.y = r.ang; r.pile.scale.z = 0.1 + s.p * 2; r.gt -= s.dt; if ((s.spin > 0.15 || s.held) && r.gt < 0) { sfx('grind'); r.gt = 0.45; } },
+      hands: (h, s, r) => { const a = r.upper.rotation.y; h.R.position.lerp(V(Math.cos(a) * 0.16, 0.18, -Math.sin(a) * 0.16), s.dt * 14); h.L.position.lerp(V(-0.3, 0.06, 0.12), s.dt * 6); } }
+  ],
+  doneText: 'Меко бяло брашно за хляба на цялото семейство!'
+};
+
+// ── Грънчарското колело ──
+const POTTERY = {
+  title: 'Направи гърне на колелото', kicker: 'Грънчарницата',
+  build(r) {
+    r.wheel = add(r, C(0.3, 0.3, 0.04, 20), '#7a5232', 0, -0.02, 0);
+    add(r, B(0.05, 0.01, 0.02), '#5a3b1f', 0.25, 0.001, 0, r.wheel);
+    r.clay = add(r, C(0.1, 0.12, 0.12, 14), '#b0683a', 0, 0.06, 0);
+    r.spinA = 0;
+  },
+  steps: [
+    { hint: 'Завърти колелото', input: 'circle', need: 2,
+      update: (r, s) => { r.spinA += (s.spin + (s.held ? 0.5 : 0)) * s.dt * 14; r.wheel.rotation.y = r.spinA; r.clay.rotation.y = r.spinA; } },
+    { hint: 'Оформи гърнето с мокри ръце', input: 'hold', need: 2.5,
+      update: (r, s) => { r.spinA += s.dt * 9; r.wheel.rotation.y = r.spinA; r.clay.rotation.y = r.spinA; r.clay.scale.set(1 - s.p * 0.15, 1 + s.p * 1.6, 1 - s.p * 0.15); r.clay.position.y = 0.06 + s.p * 0.1; },
+      hands: (h, s) => { const y = 0.1 + s.p * 0.12; h.L.position.lerp(V(-0.12, y, 0.02), s.dt * 8); h.R.position.lerp(V(0.12, y, 0.02), s.dt * 8); } },
+    { hint: 'Отрежи гърнето от колелото с конец', input: 'tap', need: 1, sfx: 'whoosh' }
+  ],
+  doneText: 'Хубаво гърне! Сега ще изсъхне и ще се изпече в пещта.'
+};
+
+// ── Погали овцата ──
+const PET = {
+  title: 'Погали овцата', kicker: 'Кошарата',
+  build(r) {
+    r.sheep = new THREE.Group(); r.rig.add(r.sheep);
+    const w = add(r, new THREE.IcosahedronGeometry(0.32, 1), '#efe9dc', 0, -0.05, -0.15, r.sheep); w.scale.set(1, 0.85, 1.3);
+    r.head = add(r, B(0.16, 0.2, 0.22), '#3a2e26', 0, 0.1, 0.25, r.sheep);
+    for (const s of [-1, 1]) add(r, B(0.1, 0.03, 0.05), '#3a2e26', s * 0.1, 0.16, 0.22, r.sheep);
+    r.sheep.rotation.y = 0.5;
+  },
+  steps: [{ hint: 'Погали я нежно по вълната', input: 'alt', need: 6, sfx: 'flour',
+    stroke: (r, d, p) => { if (p >= 1) sfx('bleat'); },
+    update: (r, s) => { r.head.rotation.x = Math.sin(s.t * 2) * 0.15; r.head.rotation.y = s.p * 0.4; },
+    hands: (h, s) => { h.R.position.lerp(V(s.dir * 0.12, 0.25, -0.1), s.dt * 6); h.L.position.lerp(V(-0.3, 0.05, 0.2), s.dt * 6); } }],
+  doneText: 'Овчицата притваря очи от удоволствие. „Добрият пастир познава овцете си.“'
+};
+
+export const ACTIVITIES = { knead: KNEAD, well: WELL, yoke: YOKE, plane: PLANE, saw: SAW, grind: GRIND, pottery: POTTERY, pet: PET };

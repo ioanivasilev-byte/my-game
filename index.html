@@ -51,6 +51,15 @@
       <select id="translation"></select>
       <small id="translation-note" class="note"></small>
     </label>
+    <div class="field">
+      <span class="label">Звук</span>
+      <div class="choice-row" id="snd-choice">
+        <button data-k="music"><b>Музика и звуци</b><small></small></button>
+        <button data-k="voice"><b>Глас на разказвача</b><small></small></button>
+        <button data-k="dvoice"><b>Гласове в разговорите</b><small></small></button>
+      </div>
+      <small id="voice-note" class="note"></small>
+    </div>
     <div class="row-end">
       <button id="btn-settings-ok" class="primary">Готово</button>
     </div>
@@ -73,6 +82,7 @@
   <div id="carry" class="hidden"></div>
   <div id="hud-btns">
     <span id="coins" class="chip">Добри дела: 0</span>
+    <button id="btn-pray" title="Помоли се (R)">Молитва <kbd>R</kbd></button>
     <button id="btn-book" title="Моят свитък (Q)">Свитък <kbd>Q</kbd></button>
     <button id="btn-pause" title="Пауза (Esc)">Пауза</button>
   </div>
@@ -113,6 +123,19 @@
     <p class="v-explain" id="v-explain"></p>
     <button id="btn-verse-ok" class="primary">Запази в свитъка</button>
   </div>
+</div>
+
+<!-- Действие с ръце -->
+<div id="act" class="hidden">
+  <div class="act-top">
+    <div class="v-kicker" id="act-kicker"></div>
+    <h3 id="act-title"></h3>
+    <div id="act-steps"></div>
+    <p id="act-hint"></p>
+    <div class="bar"><i id="act-bar"></i></div>
+  </div>
+  <div id="act-pad"><button id="act-l" aria-label="Наляво">◀</button><button id="act-u" aria-label="Напред">▲</button><button id="act-r" aria-label="Надясно">▶</button><button id="act-a" aria-label="Действие">●</button></div>
+  <button id="act-x" class="ghost">Откажи (Esc)</button>
 </div>
 
 <!-- Малка игра -->

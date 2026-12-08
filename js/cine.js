@@ -7,6 +7,7 @@
 //   do(api)        какво да се случи в началото на кадъра (хора тръгват и т.н.)
 //   fade: true     кадърът започва от черно
 import * as THREE from 'three';
+import { speak, stopSpeak, music, sfx, ambience } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const ease = t => t * t * (3 - 2 * t);
@@ -33,15 +34,30 @@ export class Cine {
   next() {
     const r = this.run;
     if (!r) return;
+    stopSpeak();
     r.i++;
     if (r.i >= r.shots.length) return this.finish();
     const s = r.shots[r.i];
     r.t = 0;
     if (s.do) s.do(r.ctx.api);
+    if (s.music !== undefined) music(s.music);
+    if (s.amb !== undefined) ambience(s.amb);
+    if (s.sfx) setTimeout(() => sfx(s.sfx), (s.sfxAt || 0) * 1000);
     const html = s.text || s.quote ? r.ctx.html(s) : '';
-    const chars = html.replace(/<[^>]+>/g, '').length;
+    const plain = html.replace(/<cite>.*?<\/cite>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const chars = plain.length;
     // време за четене: около 15 знака в секунда, но не по-малко от кадъра
-    r.len = Math.max(s.dur || 5, chars ? 2.5 + chars / 15 : 0, s.title ? 4 : 0);
+    r.len = s.quick ? s.dur : Math.max(s.dur || 5, chars ? 2.5 + chars / 15 : 0, s.title ? 4 : 0);
+    // ако има български глас, кадърът продължава, докато разказвачът свърши
+    const myI = r.i;
+    r.speaking = false;
+    if (plain && s.quick) speak(plain, s.voice || 'narr');
+    else if (plain) r.speaking = speak(plain, s.voice || (s.name ? 'man' : 'narr'), () => {
+      if (this.run !== r || r.i !== myI) return;
+      r.speaking = false; r.len = Math.max(s.dur || 3, r.t + 0.8);
+    });
+    if (r.speaking) r.len = Math.max(s.dur || 5, 1);
+    if (s.quick) { r.len = s.dur || 1; r.speaking = false; }
     $('cine-cap').classList.toggle('hidden', !html);
     $('cine-name').textContent = s.name || '';
     $('cine-text').innerHTML = html;
@@ -49,7 +65,7 @@ export class Cine {
     $('cine-title-t').textContent = s.title || '';
     $('cine-title-s').textContent = s.sub || '';
     $('cine-fade').style.transition = 'none';
-    $('cine-fade').style.opacity = s.fade ? 1 : 0;
+    $('cine-fade').style.opacity = s.fade ? 1 : (s.dark || 0);
     if (s.fade) requestAnimationFrame(() => requestAnimationFrame(() => { $('cine-fade').style.transition = 'opacity 1.6s'; $('cine-fade').style.opacity = 0; }));
     $('cine-bar').style.width = '0%';
     this._apply(s, 0);
@@ -72,7 +88,7 @@ export class Cine {
     const camLen = Math.max(s.dur || 5, 1);
     this._apply(s, Math.min(1, r.t / Math.min(camLen, r.len)));
     $('cine-bar').style.width = Math.min(100, r.t / r.len * 100).toFixed(1) + '%';
-    if (r.t >= r.len && !s.hold) this.next();
+    if (r.t >= r.len && !s.hold && !r.speaking) this.next();
   }
 
   skipAll() {
@@ -84,6 +100,7 @@ export class Cine {
   }
 
   finish() {
+    stopSpeak();
     const r = this.run;
     this.run = null;
     this.engine.camOverride = false;
