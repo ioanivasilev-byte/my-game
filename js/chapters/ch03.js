@@ -38,18 +38,21 @@ export default {
 
   objectives: [
     { text: 'Поздрави майка Си Мария', done: f => f.morning, at: HOME },
-    { text: 'Иди при вдовицата Хана', done: f => f.widow, show: f => f.morning, at: WIDOW },
-    { text: 'Отрежи дъските в работилницата', done: f => f.saw, show: f => f.widow, at: [BENCH[0], BENCH[1] + 0.8] },
-    { text: 'Сглоби вратата', done: f => f.built, show: f => f.saw, at: [BENCH[0], BENCH[1] + 0.8] },
-    { text: 'Занеси вратата на Хана', done: f => f.door, show: f => f.built, at: WIDOW },
-    { text: 'Пътници при извора носят новини', done: f => f.news, show: f => f.widow, at: TRAVEL },
+    { text: 'Иди при вдовицата Хана', opt: true, skip: f => { f.widow = f.saw = f.built = f.door = true; if (f.carry === 'нова врата') f.carry = null; }, done: f => f.widow, show: f => f.morning, at: WIDOW },
+    { text: 'Отрежи дъските в работилницата', opt: true, skip: f => { f.widow = f.saw = f.built = f.door = true; if (f.carry === 'нова врата') f.carry = null; }, done: f => f.saw, show: f => f.widow, at: [BENCH[0], BENCH[1] + 0.8] },
+    { text: 'Сглоби вратата', opt: true, skip: f => { f.widow = f.saw = f.built = f.door = true; if (f.carry === 'нова врата') f.carry = null; }, done: f => f.built, show: f => f.saw, at: [BENCH[0], BENCH[1] + 0.8] },
+    { text: 'Занеси вратата на Хана', opt: true, skip: f => { f.widow = f.saw = f.built = f.door = true; if (f.carry === 'нова врата') f.carry = null; }, done: f => f.door, show: f => f.built, at: WIDOW },
+    { text: 'Пътници при извора носят новини', done: f => f.news, show: f => f.morning, at: TRAVEL },
     { text: 'Сбогувай се с Мария', done: f => f.finished, show: SOON, at: HOME },
+    { text: 'По желание: поправи покрива на Хана', done: f => f.roof, show: f => f.door, at: [WIDOW[0] + 2.4, WIDOW[1] + 0.6] },
     { text: f => `По желание: намери скрития свитък (${f['got_COL.3.23'] ? 1 : 0}/1)`, done: f => f['got_COL.3.23'], show: f => f.morning }
   ],
 
   scrolls: [{ verse: 'COL.3.23', x: 33, z: 47 }],
 
   spots: [
+    { x: WIDOW[0] + 2.4, z: WIDOW[1] + 0.6, model: 'none', label: 'Поправи и покрива на Хана', when: f => f.door && !f.roof,
+      act: api => api.activity('roof', { at: [WIDOW[0] + 2.4, WIDOW[1] - 0.6], y: 0.9, yaw: 0, eye: 0.7 }, () => { api.set('roof'); api.reward({ id: 'roof' }); api.toast('Хана: „Сега и дъждът няма да ме плаши!“'); }) },
     { x: BENCH[0], z: BENCH[1] + 0.8, model: 'none', label: 'Отрежи дъските', when: f => f.widow && !f.saw,
       act: api => api.activity('saw', { at: BENCH, y: 0.92, yaw: 0 }, () => { api.set('saw'); api.toast('Още две дъски… Готово! Сега ги сглоби.'); }) },
     { x: BENCH[0], z: BENCH[1] + 0.8, model: 'none', label: 'Сглоби вратата', when: f => f.saw && !f.built,
@@ -93,7 +96,7 @@ export default {
     {
       id: 'trav', name: 'Пътник от Юдея', x: TRAVEL[0], z: TRAVEL[1], yaw: -Math.PI / 2, mobile: true,
       look: { kind: 'man', beard: true, robe: '#6a5a8a', robe2: '#4a3a5a', head: '#d9cdb2' },
-      marker: f => f.widow && !f.news,
+      marker: f => f.morning && !f.news,
       start: f => f.news ? 'done' : 'a',
       nodes: {
         a: { say: { k: 'Шалом! Идваме от юг, от реката Йордан. Там има пророк, казва се Йоан! Хиляди хора отиват да го слушат.', t: 'Шалом! Идваме от Юдея. Край Йордан проповядва пророк, Йоан, син на свещеника Захария. Народът се стича от Йерусалим, от цяла Юдея. Кръщава ги в реката!', f: 'Идваме от Йордан. Там Йоан, син на Захария, проповядва и кръщава хиляди.' },

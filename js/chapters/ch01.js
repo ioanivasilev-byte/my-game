@@ -54,12 +54,12 @@ export default {
 
   objectives: [
     { text: 'Поздрави мама Мария', done: f => f.morning, at: MARY_HOME },
-    { text: 'Извади вода от кладенеца', done: f => f.water, show: f => f.morning, at: [0, 27.6] },
-    { text: f => f.hideGo ? `Криеница: намери децата (${found(f)} от 3)` : 'Децата при извора те викат', done: f => found(f) >= 3, show: f => f.water, at: f => f.hideGo ? null : [-4.6, 27.4] },
-    { text: 'Занеси водата у дома', done: f => f.waterHome, show: f => f.water, at: MARY_HOME },
-    { text: 'Омеси хляба с мама', done: f => f.bread, show: f => f.waterHome, at: [-29.6, -12.4] },
-    { text: 'Помогни на татко Йосиф в работилницата', done: f => f.yoke, show: f => f.bread, at: [-20, -9.2] },
-    { text: 'Иди на училище в синагогата', done: f => f.school, show: f => f.yoke, at: [0, -39.8] },
+    { text: 'Извади вода от кладенеца', opt: true, skip: f => { f.morning = true; f.water = true; f.waterHome = true; if (/стомна/.test(f.carry || '')) f.carry = null; }, done: f => f.water, show: f => f.morning, at: [0, 27.6] },
+    { opt: true, skip: f => { f.water = true; f.hideGo = true; f.found_sara = f.found_ruvim = f.found_noa = true; }, text: f => f.hideGo ? `Криеница: намери децата (${found(f)} от 3)` : 'Децата при извора те викат', done: f => found(f) >= 3, show: f => f.water, at: f => f.hideGo ? null : [-4.6, 27.4] },
+    { text: 'Занеси водата у дома', opt: true, skip: f => { f.morning = true; f.water = true; f.waterHome = true; if (/стомна/.test(f.carry || '')) f.carry = null; }, done: f => f.waterHome, show: f => f.water, at: MARY_HOME },
+    { text: 'Омеси хляба с мама', opt: true, skip: ['bread'], done: f => f.bread, show: f => f.waterHome, at: [-29.6, -12.4] },
+    { text: 'Помогни на татко Йосиф в работилницата', opt: true, skip: ['bread', 'yoke'], done: f => f.yoke, show: f => f.bread, at: [-20, -9.2] },
+    { text: 'Иди на училище в синагогата', done: f => f.school, show: f => f.morning, at: [0, -39.8] },
     { text: 'Вечерта се прибери у дома', done: f => f.finished, show: f => f.school && found(f) >= 3 && f.waterHome, at: MARY_HOME },
     { text: f => `По желание: намери скрития свитък (${f['got_ISA.11.1'] ? 1 : 0}/1)`, done: f => f['got_ISA.11.1'], show: f => f.morning }
   ],
@@ -67,6 +67,8 @@ export default {
   scrolls: [{ verse: 'ISA.11.1', x: -52, z: 38 }],
 
   spots: [
+    { x: 1.4, z: -40.6, model: 'none', label: 'Упражнявай буквите на восъчната дъсчица', when: f => f.school && !f.wrote,
+      act: api => api.activity('write', { at: [1.4, -41.5], y: 0.72, yaw: 0, eye: 0.62 }, () => { api.set('wrote'); api.reward({ id: 'write' }); api.toast('Учителят кима доволно: „Много добре, Исусе!“'); }) },
     { x: 0, z: 27.7, model: 'none', label: 'Извади вода с ведрото', when: f => f.carry === 'празна стомна',
       act: api => api.activity('well', { at: [0, 28.75], y: 0.92, yaw: Math.PI }, () => { api.carry('пълна стомна'); api.set('water'); api.toast('Стомната е пълна! Децата при извора те викат.'); }) },
     { x: -29.6, z: -12.4, model: 'none', label: 'Омеси тестото', when: f => f.waterHome && !f.bread,
@@ -191,8 +193,8 @@ export default {
     {
       id: 'teacher', name: 'Учителят Шимон', x: TEACHER[0], z: TEACHER[1], yaw: 0, solid: true,
       look: { kind: 'man', beard: true, old: true, robe: '#ece4d0', robe2: '#d9cdb2', head: '#f4f1ea' },
-      marker: f => f.yoke && !f.school,
-      start: f => f.school ? 'done' : f.yoke ? 'a' : 'early',
+      marker: f => f.morning && !f.school,
+      start: f => f.school ? 'done' : f.morning ? 'a' : 'early',
       nodes: {
         early: { say: 'Шалом, Исусе. Урокът е по-късно. Първо помогни у дома.' },
         a: { say: { k: 'Ела, Исусе, седни при другите. Днес учим продължението на молитвата „Шема“. Слушайте внимателно:', t: 'Седни, Исусе. Днес четем от свитъка на Второзаконието продължението на „Шема“. Слушайте, деца:', f: 'Седни, Исусе. Днес учим продължението на „Шема“:' },

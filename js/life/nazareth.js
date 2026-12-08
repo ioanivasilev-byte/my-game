@@ -17,6 +17,10 @@ export default {
   spots: [
     { x: -2.3, z: 27.9, model: 'none', label: 'Пийни вода от кладенеца', act: api => { api.toast('Водата е студена и чиста. Слава на Бога за извора!'); import('../audio.js').then(a => a.sfx('drink')); } },
     { x: 22.6, z: 39.6, model: 'none', label: 'Погали овцата', act: api => api.activity('pet', { at: [23.6, 40.4], y: 0.55, yaw: -2.2, eye: 0.6 }) },
+    { x: 20.2, z: 41.8, model: 'none', label: 'Издой козата', when: f => !f.lmilk,
+      act: api => api.activity('milk', { at: [21.6, 41.8], y: 0, yaw: -Math.PI / 2, eye: 0.75, hide: ['naz-goat'] }, () => { api.set('lmilk'); api.reward({ id: 'milk', fact: 'sheep' }); }) },
+    { x: -36, z: -20.4, model: 'none', label: 'Обери маслините', when: f => !f.lolive,
+      act: api => api.activity('olives', { at: [-36, -21.8], y: 0.9, yaw: 0, eye: 1.0 }, () => { api.set('lolive'); api.reward({ id: 'olive' }); }) },
     { x: 0, z: -35.2, model: 'none', label: 'Разгледай свитъка на аналоя', act: api => api.fact('synagogue') },
     { x: 0, z: 74, model: 'none', label: 'Седни и погледни долината', act: api => api.look([
       { cam: [0, 1.3, 74], to: [0, 1.3, 74], look: [0, 1.2, 60], lookTo: [60, 4, 120], dur: 8, text: { k: 'От хълмовете над Назарет се вижда голямата долина Изреел. Там пасат стада и зреят ниви.', t: 'От хълмовете над Назарет се вижда долината Изреел: житницата на Галилея. По пътищата долу минават кервани към морето и към Дамаск.', f: 'От хълмовете над Назарет се вижда долината Изреел, житницата на Галилея.' } },

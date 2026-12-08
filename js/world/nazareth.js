@@ -1,7 +1,7 @@
 // Назарет: малко селце в хълмовете на Галилея. Изворът, синагогата,
 // работилницата на Йосиф, домът на Мария, маслиновата горичка, лозето, кошарата.
 import * as THREE from 'three';
-import { sky, daylight, groundPlane, box, house, rng, room } from './common.js';
+import { sky, daylight, groundPlane, box, house, rng, room, clutter } from './common.js';
 import { mat, makeOlive, makeSheep, makePalm, makeCamel } from '../models.js';
 
 export const NAZ = {
@@ -33,6 +33,7 @@ export function buildNazareth(engine, opts = {}) {
     daylight(sc, { dir: [60, 100, 40] });
   }
   groundPlane(sc, 700, '#b4a271');
+  clutter(sc, { area: [-90, 90, -90, 110], stones: 700, grass: 1100, avoid: (x, z) => inOpen(x, z, 1.5, 1.5) });
   // тревисти петна
   const grass = mat('#93975a');
   for (let i = 0; i < 40; i++) {
@@ -200,6 +201,17 @@ export function buildNazareth(engine, opts = {}) {
     const s = makeSheep(); s.position.set(kx - 4 + r() * 9, 0, kz - 4 + r() * 8); s.rotation.y = r() * 6; sc.add(s); sheep.push(s);
   }
   engine.updaters.push((dt, t) => sheep.forEach((s, i) => { s.rotation.y += Math.sin(t * 0.3 + i) * dt * 0.3; s.children[1].position.y = 0.72 + Math.max(0, Math.sin(t * 0.7 + i * 2)) * 0.1 - 0.05; }));
+
+  // козата за доене, вързана при входа на кошарата
+  {
+  const mg = makeSheep(); mg.scale.set(0.85, 0.95, 0.85); mg.position.set(kx - 8.6, 0, kz - 2.2); mg.rotation.y = Math.PI / 2; mg.name = 'naz-goat';
+  mg.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.55); } });
+  for (const sx of [-0.08, 0.08]) { const hr = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.22, 5), mat('#4a3a2a')); hr.position.set(sx, 0.98, 0.55); hr.rotation.x = -0.6; mg.add(hr); }
+  sc.add(mg); engine.addCollider(kx - 8.6, kz - 2.2, 0.8, 1.2);
+  box(sc, 0.08, 1.0, 0.08, '#5a3b1f', kx - 8.6, 0.5, kz - 3.4);
+  }
+  // маслини около маслобойната
+  for (const [x, z] of [[px - 6, pz + 4], [px - 7, pz - 3], [px + 6, pz - 4]]) { const o = makeOlive(1.3); o.position.set(x, 0, z); sc.add(o); engine.addCollider(x, z, 0.8, 0.8); }
 
   // палми и дървета из селото
   for (const [x, z] of [[8, 26], [-8, 34], [12, 12], [-14, -18], [36, -26], [-40, 10]]) { const p = makePalm(5 + r() * 2); p.position.set(x, 0, z); sc.add(p); engine.addCollider(x, z, 0.6, 0.6); }

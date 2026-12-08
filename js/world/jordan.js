@@ -2,7 +2,7 @@
 // Юг: пътят, станът на хората, дошли да слушат Йоан. Река: бродът за кръщението.
 // Север: камениста пустиня, пещера, висока планина. В скрит ъгъл: покривът на Храма („крилото“).
 import * as THREE from 'three';
-import { sky, daylight, groundPlane, box, rng } from './common.js';
+import { sky, daylight, groundPlane, box, rng, clutter } from './common.js';
 import { animatePerson } from '../anim.js';
 import { mat, makePalm, makeOlive, makeSheep, makeDonkey, makeAngel, makeGlow, makePerson } from '../models.js';
 
@@ -22,6 +22,7 @@ export function buildJordan(engine) {
   sky(sc, { top: '#5d93c9', horizon: '#ecd6ae', fog: 0.0055 });
   daylight(sc, { dir: [50, 90, 30], sun: '#fff0d0', intensity: 2.5, amb: '#c4ccd8', ground: '#9a7a4a' });
   groundPlane(sc, 420, '#b99c68');
+  clutter(sc, { area: [-110, 110, -170, 90], stones: 1400, grass: 900, avoid: (x, z) => Math.abs(z + 20) < 6.5 || (Math.abs(x) < 3 && z > -10) });
   const RZ = JORD.river;
 
   // ── Пустинята на север: по-светла и камениста ──
@@ -74,7 +75,7 @@ export function buildJordan(engine) {
   path.rotation.x = -Math.PI / 2; path.position.set(0, 0.02, 45); path.receiveShadow = true; sc.add(path);
 
   // ── Пустинята: скали, хълмове, пещера, планина ──
-  const rockM = [mat('#b49468'), mat('#9c7e58'), mat('#c4a57a')];
+  const rockM = [mat('#b49468', { flatShading: true, tex: 'stone' }), mat('#9c7e58', { flatShading: true, tex: 'stone' }), mat('#c4a57a', { flatShading: true, tex: 'stone' })];
   for (let i = 0; i < 160; i++) {
     const x = (r() - 0.5) * 280, z = RZ - 16 - r() * 150;
     if (Math.abs(x) < 3 && z > -60) continue;
@@ -87,18 +88,18 @@ export function buildJordan(engine) {
   const lump = (rad, h, segs = 14) => {
     const g = new THREE.SphereGeometry(1, segs, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i); const an = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + (Math.sin(an * 5 + rad) * 0.08 + Math.sin(an * 11 + h) * 0.05) * (1 - y); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); p.setY(i, Math.pow(y, 1.5)); }
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); const an = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + (Math.sin(an * 5 + rad) * 0.08 + Math.sin(an * 11 + h) * 0.05) * (1 - y); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); p.setY(i, Math.pow(y, 1.5) * (1 + Math.sin(an * 7 + rad) * 0.12 * (1 - y) + Math.sin(an * 13) * 0.05)); }
     g.scale(rad, h, rad); g.computeVertexNormals(); return g;
   };
   for (let i = 0; i < 16; i++) {
     const x = (r() - 0.5) * 360, z = -150 - r() * 50, h = 10 + r() * 22;
     const hill = new THREE.Mesh(lump(22 + r() * 26, h), rockM[i % 3]);
+    hill.scale.set(1.6 + r() * 1.4, 0.7 + r() * 0.4, 1); hill.rotation.y = r() * Math.PI;
     hill.position.set(x, -1, z); sc.add(hill);
   }
   // високата планина (третото изкушение)
   const [mx, mz] = JORD.mount;
-  const mg = new THREE.ConeGeometry(42, 44, 18, 6); { const p = mg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < 21.9) { const an = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + Math.sin(an * 4 + y * 0.2) * 0.1 + Math.sin(an * 9) * 0.05; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); p.setY(i, y + Math.sin(an * 7 + y) * 0.9); } } mg.computeVertexNormals(); }
-  const mount = new THREE.Mesh(mg, mat('#a3845a')); mount.position.set(mx, 20, mz); sc.add(mount);
+  const mount = new THREE.Mesh(lump(46, 41.8, 22), rockM[1]); mount.scale.set(1.7, 1, 1); mount.rotation.y = 0.5; mount.position.set(mx, 0, mz); sc.add(mount);
   // пещерата: скален навес
   const [cx, cz] = JORD.camp;
   const cave = new THREE.Mesh(new THREE.SphereGeometry(4.5, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#9c7e58', { side: THREE.DoubleSide }));

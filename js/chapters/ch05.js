@@ -35,7 +35,7 @@ export default {
 
   objectives: [
     { text: 'Намери пещерата в пустинята', done: f => f.cave, at: [CX, CZ + 4] },
-    { text: 'Запали огън за нощта', done: f => f.fire, show: f => f.cave, at: [CX + 1.5, CZ + 2.2] },
+    { text: 'Запали огън за нощта', opt: true, skip: ['fire'], done: f => f.fire, show: f => f.cave, at: [CX + 1.5, CZ + 2.2] },
     { text: 'Помоли се на Отца', done: f => f.prayed, show: f => f.fire, at: [CX - 1.5, CZ + 1.5] },
     { text: 'Изкушението: камъните', done: f => f.t1, show: f => f.days, at: [SX + 1.5, SZ + 2] },
     { text: 'Изкушението: крилото на Храма', done: f => f.t2, show: f => f.t1, at: f => f.onPin ? [PX + 1, PZ + 1] : null },

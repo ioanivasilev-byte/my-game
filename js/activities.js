@@ -277,4 +277,145 @@ const WASH = {
   doneText: 'Водата на Йордан е студена и чиста.'
 };
 
-export const ACTIVITIES = { door: DOOR, fire: FIRE, wash: WASH, knead: KNEAD, well: WELL, yoke: YOKE, plane: PLANE, saw: SAW, grind: GRIND, pottery: POTTERY, pet: PET };
+// ── Доене на козата ──
+const MILK = {
+  title: 'Издой козата', kicker: 'Кошарата',
+  build(r) {
+    const goat = new THREE.Group();
+    add(r, B(0.5, 0.34, 1.0), '#e9e2d6', 0, 0.48, -0.25, goat);
+    for (const [x, z] of [[-0.17, -0.65], [0.17, -0.65], [-0.17, 0.15], [0.17, 0.15]]) add(r, C(0.035, 0.03, 0.42, 6), '#d9d0c0', x, 0.2, z, goat);
+    r.udder = add(r, new THREE.SphereGeometry(0.11, 10, 8), '#e8b8a8', 0, 0.28, 0.08, goat);
+    for (const s of [-1, 1]) add(r, C(0.018, 0.012, 0.08, 6), '#e0a090', s * 0.05, 0.18, 0.1, goat);
+    r.rig.add(goat);
+    r.pail = add(r, C(0.13, 0.11, 0.2, 14), '#8a6a45', 0, 0.02, 0.12);
+    r.milk = add(r, C(0.12, 0.12, 0.01, 14), '#f8f4ea', 0, -0.07, 0.12);
+  },
+  steps: [
+    { hint: 'Погали козата, за да се успокои', input: 'alt', need: 4, sfx: 'bleat',
+      hands: (h, s) => { h.R.position.lerp(V(s.dir * 0.12, 0.62, -0.2), s.dt * 8); h.L.position.lerp(V(-0.3, 0.3, 0.2), s.dt * 5); } },
+    { hint: 'Дои: стискай ту с лявата, ту с дясната ръка', input: 'alt', need: 14, sfx: 'pour',
+      stroke: (r, d, p) => { burst(r, 3, '#ffffff', V(d * 0.05, 0.12, 0.11), 0.02, 0.008, -0.5); r.milk.position.y = -0.07 + p * 0.15; },
+      hands: (h, s) => { const a = s.dir < 0, y = 0.17; h.L.position.lerp(V(-0.06, a ? y - 0.04 : y, 0.12), s.dt * 14); h.R.position.lerp(V(0.06, a ? y : y - 0.04, 0.12), s.dt * 14); } }
+  ],
+  doneText: 'Пълна кофа прясно мляко!'
+};
+
+// ── Бране на маслини ──
+const OLIVES = {
+  title: 'Обери маслините', kicker: 'Маслиновата горичка',
+  build(r) {
+    r.branch = new THREE.Group();
+    add(r, C(0.025, 0.04, 1.2, 6), '#6b5541', 0, 0, 0, r.branch).rotation.z = Math.PI / 2;
+    r.fruit = [];
+    for (let i = 0; i < 16; i++) {
+      const x = -0.55 + Math.random() * 1.1, y = -0.05 - Math.random() * 0.12;
+      const lf = add(r, B(0.12, 0.01, 0.03), '#7d8f5a', x, y + 0.03, (Math.random() - 0.5) * 0.1, r.branch); lf.rotation.z = Math.random() * 2;
+      r.fruit.push(add(r, new THREE.SphereGeometry(0.022, 6, 5), i % 3 ? '#4a5a2a' : '#2a2030', x, y, (Math.random() - 0.5) * 0.1, r.branch));
+    }
+    r.branch.position.set(0, 0.55, -0.35); r.rig.add(r.branch);
+    r.basket = add(r, C(0.2, 0.15, 0.18, 14), '#b8964a', 0, -0.35, 0.05);
+    r.stick = add(r, C(0.012, 0.012, 1.2, 5), '#8b6a45', 0.25, 0.3, 0.1); r.stick.rotation.x = -0.9;
+    r.fallen = 0;
+  },
+  steps: [
+    { hint: 'Удряй клона с пръта, за да паднат маслините', input: 'tap', need: 6, sfx: 'knock',
+      stroke: (r, d, p) => { const n = Math.floor(p * r.fruit.length * 0.75); for (; r.fallen < n; r.fallen++) r.fruit[r.fallen].userData.fall = 0.001; },
+      update: (r, s) => { r.branch.rotation.x = Math.sin(s.t * 30) * 0.04 * s.ph; r.stick.rotation.x = -0.9 - s.ph * 0.5; for (const f of r.fruit) if (f.userData.fall) { f.userData.fall += s.dt * 2; f.position.y -= f.userData.fall * s.dt * 3; if (f.position.y < -0.9) f.visible = false; } },
+      hands: (h, s) => { h.R.position.lerp(V(0.22, 0.22 + s.ph * 0.1, 0.25), s.dt * 14); h.L.position.lerp(V(0.12, 0.12, 0.35), s.dt * 10); } },
+    { hint: 'Събери останалите с ръце в кошницата', input: 'tap', need: 4, sfx: 'flour',
+      start: r => { r.stick.visible = false; },
+      stroke: (r, d, p) => { for (const f of r.fruit) if (!f.userData.fall) { f.userData.fall = 0.001; break; } },
+      update: (r, s) => { for (const f of r.fruit) if (f.userData.fall) { f.userData.fall += s.dt * 2; f.position.y -= f.userData.fall * s.dt * 3; if (f.position.y < -0.9) f.visible = false; } },
+      hands: (h, s) => { h.R.position.lerp(V(0.1 - s.ph * 0.1, 0.48 - s.ph * 0.4, -0.3 + s.ph * 0.3), s.dt * 12); h.L.position.lerp(V(-0.2, 0.0, 0.2), s.dt * 6); } }
+  ],
+  doneText: 'Кошницата е пълна. Ще станат на чисто масло.'
+};
+
+// ── Писане на восъчна дъсчица ──
+const WRITE = {
+  title: 'Напиши буквите', kicker: 'Училището в синагогата',
+  build(r) {
+    bench(r, 0.8, 0.5, '#6b4a2b');
+    add(r, B(0.4, 0.02, 0.28), '#7a5232', 0, 0.01, 0.05);
+    r.wax = add(r, B(0.36, 0.005, 0.24), '#c9a24a', 0, 0.023, 0.05);
+    r.stylus = add(r, C(0.006, 0.002, 0.16, 5), '#3a2a17', 0.05, 0.08, 0.08); r.stylus.rotation.x = 0.5;
+    r.lines = [];
+  },
+  steps: [
+    { hint: 'Изпиши буквите: движи стилуса наляво и надясно', input: 'alt', need: 12, sfx: 'saw',
+      stroke: (r, d, p) => { const k = r.lines.length, row = Math.floor(k / 6), col = k % 6; if (row < 3) r.lines.push(add(r, B(0.03, 0.002, 0.004), '#6b4a14', -0.12 + col * 0.05, 0.027, -0.03 + row * 0.06)); },
+      update: (r, s) => { const k = r.lines.length; r.stylus.position.set(-0.1 + (k % 6) * 0.05 + s.dir * 0.015, 0.08, -0.02 + Math.floor(k / 6) * 0.06); },
+      hands: (h, s, r) => { h.R.position.lerp(V(r.stylus.position.x + 0.03, 0.1, r.stylus.position.z + 0.08), s.dt * 12); h.L.position.lerp(V(-0.22, 0.04, 0.12), s.dt * 6); } },
+    { hint: 'Покажи дъсчицата на учителя', input: 'push', need: 1, sfx: 'chime' }
+  ],
+  doneText: '„Шема Исраел“: първите думи са написани!'
+};
+
+// ── Рибарска мрежа ──
+const NET = {
+  title: 'Хвърли мрежата', kicker: 'Брегът',
+  build(r) {
+    r.water = add(r, B(3, 0.02, 2.4), mat('#3f7f92', { transparent: true, opacity: 0.8 }), 0, -0.4, -1.2);
+    r.net = add(r, new THREE.CircleGeometry(0.4, 16), mat('#d9cdb2', { wireframe: true }), 0, 0.1, 0.1); r.net.rotation.x = -Math.PI / 2;
+    r.fish = [];
+    for (let i = 0; i < 5; i++) { const f = add(r, new THREE.SphereGeometry(0.05, 8, 5), '#a8b4b8', (Math.random() - 0.5) * 0.6, -0.35, -1.2 + (Math.random() - 0.5) * 0.4); f.scale.set(0.6, 0.5, 1.8); f.visible = false; r.fish.push(f); }
+  },
+  steps: [
+    { hint: 'Хвърли мрежата далеч във водата', input: 'push', need: 2, sfx: 'whoosh',
+      stroke: (r, d, p) => { if (p >= 1) { sfx('splash'); burst(r, 14, '#bfe6f0', V(0, -0.35, -1.2), 0.5, 0.02, 0.8); } },
+      update: (r, s) => { const k = Math.min(1, s.p); r.net.position.set(0, 0.1 + Math.sin(k * Math.PI) * 0.4 - k * 0.45, 0.1 - k * 1.3); r.net.scale.setScalar(1 + k * 1.5); },
+      hands: (h, s) => { h.L.position.lerp(V(-0.1, 0.15 + s.ph * 0.2, 0.15 - s.ph * 0.2), s.dt * 12); h.R.position.lerp(V(0.1, 0.15 + s.ph * 0.2, 0.15 - s.ph * 0.2), s.dt * 12); } },
+    { hint: 'Изтегли мрежата: ръка след ръка', input: 'alt', need: 12, sfx: 'splash',
+      start: r => { r.fish.forEach(f => { f.visible = true; }); },
+      update: (r, s) => { const k = s.p; r.net.position.set(0, -0.35 + k * 0.3, -1.2 + k * 1.2); r.net.scale.setScalar(2.5 - k * 1.4); r.fish.forEach((f, i) => { f.position.z = r.net.position.z + Math.sin(i * 2) * 0.2; f.position.y = r.net.position.y + 0.02; f.rotation.y = Math.sin(s.t * 12 + i) * 0.5; }); } }
+  ],
+  doneText: 'Пет риби! Рибарят се смее от радост.'
+};
+
+// ── Пране в реката ──
+const LAUNDRY = {
+  title: 'Изпери дрехите', kicker: 'Реката',
+  build(r) {
+    r.water = add(r, B(2.4, 0.02, 1.4), mat('#3f7f92', { transparent: true, opacity: 0.8 }), 0, -0.02, -0.4);
+    r.stone = add(r, new THREE.DodecahedronGeometry(0.28, 1), '#a89474', 0, -0.12, 0); r.stone.scale.y = 0.5;
+    r.cloth = add(r, B(0.42, 0.015, 0.3), '#c8b89a', 0, 0.035, 0.02);
+  },
+  steps: [
+    { hint: 'Натопи дрехата във водата', input: 'hold', need: 1, sfx: 'splash',
+      update: (r, s) => { r.cloth.position.set(0, 0.035 - s.p * 0.08, 0.02 - s.p * 0.35); } },
+    { hint: 'Търкай дрехата върху камъка', input: 'alt', need: 12, sfx: 'flour',
+      start: r => { r.cloth.position.set(0, 0.035, 0.02); },
+      stroke: (r, d, p) => { burst(r, 4, '#ffffff', V(0, 0.06, 0.02), 0.15, 0.012, 0.3); r.cloth.material = mat(p > 0.5 ? '#efe7d6' : '#ddd2bb'); },
+      update: (r, s) => { r.cloth.position.x = s.dir * 0.06; },
+      hands: (h, s) => { h.L.position.lerp(V(-0.1 + s.dir * 0.06, 0.07, 0.04), s.dt * 14); h.R.position.lerp(V(0.1 + s.dir * 0.06, 0.07, 0.04), s.dt * 14); } },
+    { hint: 'Изстискай водата', input: 'circle', need: 1.5, sfx: 'pour',
+      stroke: r => burst(r, 6, '#bfe6f0', V(0, 0.15, 0.1), 0.05, 0.01, -0.4),
+      update: (r, s) => { r.cloth.position.set(0, 0.2, 0.1); r.cloth.rotation.y += s.dt * 4 * s.spin; r.cloth.scale.set(1 - s.p * 0.6, 1 + s.p * 2, 1 - s.p * 0.3); } }
+  ],
+  doneText: 'Дрехите са чисти и ухаят на река.'
+};
+
+// ── Покрив от глина ──
+const ROOF = {
+  title: 'Поправи покрива', kicker: 'Покривът',
+  build(r) {
+    add(r, B(1.6, 0.06, 1.1), '#8b6a45', 0, -0.03, -0.2);
+    for (let i = 0; i < 7; i++) add(r, C(0.03, 0.03, 1.1, 6), '#6b4a2b', -0.7 + i * 0.23, 0.03, -0.2).rotation.x = Math.PI / 2;
+    r.mud = add(r, B(1.5, 0.04, 1.0), '#9a7a52', 0, 0.06, -0.2); r.mud.scale.set(0.05, 1, 0.05);
+    r.roller = new THREE.Group();
+    add(r, C(0.09, 0.09, 0.5, 12), '#9c9080', 0, 0, 0, r.roller).rotation.z = Math.PI / 2;
+    r.roller.position.set(0, 0.17, 0.25); r.roller.visible = false; r.rig.add(r.roller);
+  },
+  steps: [
+    { hint: 'Размажи глината с ръце между гредите', input: 'alt', need: 12, sfx: 'thud',
+      stroke: (r, d, p) => { r.mud.scale.set(0.05 + p * 0.95, 1, 0.05 + p * 0.95); burst(r, 3, '#8a6a42', V(d * 0.2, 0.08, -0.1), 0.2, 0.015, 0.3); },
+      hands: (h, s) => { h.L.position.lerp(V(-0.15 + s.dir * 0.15, 0.1, -0.05), s.dt * 10); h.R.position.lerp(V(0.15 + s.dir * 0.15, 0.1, -0.05), s.dt * 10); } },
+    { hint: 'Изглади с каменния валяк: бутай напред', input: 'push', need: 5, sfx: 'stone',
+      start: r => { r.roller.visible = true; },
+      update: (r, s) => { r.roller.position.z = 0.25 - s.ph * 0.6; r.roller.rotation.x -= s.dt * 6 * s.ph; },
+      hands: (h, s, r) => { const z = r.roller.position.z + 0.12; h.L.position.lerp(V(-0.18, 0.2, z), s.dt * 16); h.R.position.lerp(V(0.18, 0.2, z), s.dt * 16); } }
+  ],
+  doneText: 'Покривът е гладък. Дъждът няма да тече вътре.'
+};
+
+export const ACTIVITIES = { milk: MILK, olives: OLIVES, write: WRITE, net: NET, laundry: LAUNDRY, roof: ROOF, door: DOOR, fire: FIRE, wash: WASH, knead: KNEAD, well: WELL, yoke: YOKE, plane: PLANE, saw: SAW, grind: GRIND, pottery: POTTERY, pet: PET };

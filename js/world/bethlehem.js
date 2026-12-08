@@ -1,7 +1,7 @@
 // Витлеем нощем: малкото селце на хълма, странноприемницата, оборът с яслите,
 // полето на овчарите и звездата.
 import * as THREE from 'three';
-import { sky, daylight, groundPlane, box, house, rng, room } from './common.js';
+import { sky, daylight, groundPlane, box, house, rng, room, clutter } from './common.js';
 import { animatePerson } from '../anim.js';
 import { mat, makeOlive, makeSheep, makeDonkey, makeOx, makeManger, makeBaby, makeAngel, makeGlow, makeCamel } from '../models.js';
 
@@ -29,6 +29,7 @@ export function buildBethlehem(engine) {
   sky(sc, { top: '#070b24', horizon: '#26305e', stars: true, fog: 0.007 });
   daylight(sc, { dir: [-40, 80, 30], sun: '#a8b8ff', intensity: 0.9, amb: '#6a78b8', ground: '#3a3428' });
   groundPlane(sc, 400, '#5f5a3e');
+  clutter(sc, { area: [-90, 90, -70, 120], stones: 500, grass: 1200, grassColor: '#6e7042', avoid: (x, z) => inOpen(x, z, 1.5, 1.5) });
   // пътека
   const path = new THREE.Mesh(new THREE.PlaneGeometry(6, 160), mat('#8a7a5a'));
   path.rotation.x = -Math.PI / 2; path.position.set(0, 0.02, 40); path.receiveShadow = true; sc.add(path);

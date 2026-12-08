@@ -2,7 +2,7 @@
 // чрез вградения в устройството синтезатор на говор (Web Speech, български глас).
 
 let ctx = null, master, musicBus, sfxBus, ambBus, wet;
-let opts = { music: true, voice: true, dvoice: true };
+let opts = { music: true, voice: true, dvoice: true, narrV: 'auto', maleV: 'auto', femV: 'auto', rate: 1, vVol: 1, mVol: 1, sVol: 1 };
 let theme = null, themeNodes = [], themeTimer = 0, ambNodes = [], ambName = null;
 
 function init() {
@@ -17,9 +17,9 @@ function init() {
   for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
   wet.buffer = ir;
   const wg = ctx.createGain(); wg.gain.value = 0.35; wet.connect(wg); wg.connect(master);
-  musicBus = ctx.createGain(); musicBus.gain.value = 0.32; musicBus.connect(master); musicBus.connect(wet);
-  sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8; sfxBus.connect(master); sfxBus.connect(wet);
-  ambBus = ctx.createGain(); ambBus.gain.value = 0.35; ambBus.connect(master);
+  musicBus = ctx.createGain(); musicBus.gain.value = 0.32 * opts.mVol; musicBus.connect(master); musicBus.connect(wet);
+  sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8 * opts.sVol; sfxBus.connect(master); sfxBus.connect(wet);
+  ambBus = ctx.createGain(); ambBus.gain.value = 0.35 * opts.sVol; ambBus.connect(master);
   return true;
 }
 // звукът може да започне само след действие на играча
@@ -195,11 +195,17 @@ export function sfx(name, vol = 1) {
 
 // ───────── Глас ─────────
 // Предпочита български глас. Ако няма, използва близък кирилски (македонски, сръбски, руски, украински).
-let bgVoice = null, voiceNative = false;
+// Мъжките герои говорят с мъжки глас, женските и децата с женски (ако устройството има такива).
+let bgVoice = null, voiceNative = false, allVoices = [];
+const LANGS = /^(bg|mk|sr|ru|uk)/i;
+const MALE = /ivan|borislav|борислав|иван|\bmale\b|мъж|dmitr|pavel|maxim|yuri|юри|дмитр|павел|максим|nikola|aleksandar|милош|milos|ostap|stefan/i;
+const FEMALE = /kalina|калина|female|жен|daria|дария|milena|милена|irina|ирина|svetlana|светлана|katya|катя|elena|елена|natasha|наташа|marija|мария|polina|lesya|anna|анна|google/i;
+export const voiceGender = v => MALE.test(v.name) ? 'm' : FEMALE.test(v.name) ? 'f' : '?';
 function loadVoices() {
   if (!('speechSynthesis' in window)) return;
   const vs = speechSynthesis.getVoices();
   if (!vs.length) return;
+  allVoices = vs;
   const best = re => vs.find(v => re.test(v.lang) && /google|natural|online|enhanced|premium/i.test(v.name)) || vs.find(v => re.test(v.lang));
   const bg = best(/^bg/i);
   voiceNative = !!bg;
@@ -209,6 +215,24 @@ if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged
 export const hasVoice = () => { loadVoices(); return !!bgVoice; };
 export const voiceInfo = () => { loadVoices(); return bgVoice ? { name: bgVoice.name, lang: bgVoice.lang, native: voiceNative } : null; };
 export const isSpeaking = () => 'speechSynthesis' in window && speechSynthesis.speaking;
+// гласовете, подходящи за български текст (първо българските)
+export function listVoices() {
+  loadVoices();
+  const ok = allVoices.filter(v => LANGS.test(v.lang));
+  ok.sort((a, b) => (/^bg/i.test(b.lang) - /^bg/i.test(a.lang)) || a.name.localeCompare(b.name));
+  return ok.map(v => ({ id: v.voiceURI, name: v.name, lang: v.lang, g: voiceGender(v) }));
+}
+const byId = id => allVoices.find(v => v.voiceURI === id);
+const MALE_ROLES = new Set(['man', 'old', 'jesus', 'god', 'tempter', 'angel']);
+function voiceFor(role) {
+  const pref = role === 'narr' ? opts.narrV : MALE_ROLES.has(role) ? opts.maleV : opts.femV;
+  if (pref && pref !== 'auto' && byId(pref)) return byId(pref);
+  const want = role === 'narr' || MALE_ROLES.has(role) ? 'm' : 'f';
+  const pool = listVoices().map(v => byId(v.id));
+  const bgPool = pool.filter(v => /^bg/i.test(v.lang));
+  return bgPool.find(v => voiceGender(v) === want) || (want === 'f' ? bgPool.find(v => voiceGender(v) !== 'm') : null) || bgPool[0] ||
+    pool.find(v => voiceGender(v) === want) || bgVoice;
+}
 
 const ROLES = {
   narr: { pitch: 0.95, rate: 0.95 }, man: { pitch: 0.82, rate: 0.98 }, old: { pitch: 0.7, rate: 0.88 },
@@ -233,13 +257,17 @@ export function speak(text, role = 'narr', onend, force, onword) {
   const clean = text.replace(/[„“"«»]/g, ' ');
   const list = chunks(clean);
   const r = ROLES[role] || ROLES.narr;
+  const voice = voiceFor(role) || bgVoice;
+  // истински мъжки глас не се снижава толкова, колкото женски, който „играе“ мъж
+  const realMale = voiceGender(voice) === 'm', wantMale = role === 'narr' || MALE_ROLES.has(role);
+  const pitch = realMale && wantMale ? Math.min(1.1, r.pitch + 0.22) : realMale && !wantMale ? r.pitch + 0.3 : r.pitch;
   let done = false, off = 0;
   const fin = () => { if (done || id !== speakId) return; done = true; onword && onword(clean.length); onend && onend(); };
   const safety = setTimeout(fin, 3000 + clean.length * 110);
   list.forEach((part, k) => {
     const u = new SpeechSynthesisUtterance(part);
     const start = off; off += part.length;
-    u.voice = bgVoice; u.lang = bgVoice.lang; u.pitch = r.pitch; u.rate = r.rate; u.volume = 1;
+    u.voice = voice; u.lang = voice.lang; u.pitch = pitch; u.rate = r.rate * (opts.rate || 1); u.volume = opts.vVol ?? 1;
     u.onstart = () => { if (id === speakId && onword) onword(start); };
     u.onboundary = e => { if (id === speakId && onword) onword(start + e.charIndex); };
     if (k === list.length - 1) { u.onend = () => { clearTimeout(safety); fin(); }; u.onerror = () => { clearTimeout(safety); fin(); }; }
@@ -253,6 +281,7 @@ export function stopSpeak() { speakId++; if ('speechSynthesis' in window) speech
 
 export function setOptions(o) {
   Object.assign(opts, o);
+  if (ctx) { musicBus.gain.value = 0.32 * opts.mVol; sfxBus.gain.value = 0.8 * opts.sVol; ambBus.gain.value = 0.35 * opts.sVol; }
   if (!opts.music) { music(null); ambience(null); }
   if (!opts.voice && !opts.dvoice) stopSpeak();
 }

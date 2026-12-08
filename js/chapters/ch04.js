@@ -30,10 +30,12 @@ export default {
 
   objectives: [
     { text: 'Слез по пътя към реката', done: f => f.heard, at: [0, 10] },
-    { text: f => `Поговори с хората в стана (${talked(f)} от 2)`, done: f => talked(f) >= 2, show: f => f.heard, at: f => !f.t_mitar ? [P.mitar[0], P.mitar[1] + 1.5] : !f.t_voin ? [P.voin[0], P.voin[1] + 1.5] : [P.old[0], P.old[1] + 1.5] },
-    { text: 'Иди при Йоан', done: f => f.baptized, show: f => talked(f) >= 2, at: [JX + 1, JZ + 2] },
+    { opt: true, skip: ['t_mitar', 't_voin'], text: f => `Поговори с хората в стана (${talked(f)} от 2)`, done: f => talked(f) >= 2, show: f => f.heard, at: f => !f.t_mitar ? [P.mitar[0], P.mitar[1] + 1.5] : !f.t_voin ? [P.voin[0], P.voin[1] + 1.5] : [P.old[0], P.old[1] + 1.5] },
+    { text: 'Иди при Йоан', done: f => f.baptized, show: f => f.heard, at: [JX + 1, JZ + 2] },
     { text: 'Поговори с Йоан след кръщението', done: f => f.finished, show: f => f.baptized, at: [FX + 1, FZ + 7] },
-    { text: 'По желание: донеси вода на стареца', done: f => f.oldDone, show: f => f.t_old },
+    { text: 'По желание: помогни на рибаря с мрежата', done: f => f.net, show: f => f.heard, at: [15, -12.4] },
+    { text: 'По желание: помогни на жената с прането', done: f => f.laundry, show: f => f.heard, at: [-14, -12.4] },
+    { text: 'По желание: донеси вода на стареца', skip: f => { f.oldDone = true; if (f.carry === 'мях с вода') f.carry = null; }, done: f => f.oldDone, show: f => f.t_old },
     { text: f => `По желание: намери скрития свитък (${f['got_ISA.42.1'] ? 1 : 0}/1)`, done: f => f['got_ISA.42.1'], show: f => f.heard }
   ],
 
@@ -54,6 +56,10 @@ export default {
   ],
 
   spots: [
+    { x: 15, z: -12.4, model: 'none', label: 'Помогни на рибаря с мрежата', when: f => f.heard && !f.net,
+      act: api => api.activity('net', { at: [15, -13.6], y: 0.4, yaw: 0, eye: 0.9 }, () => { api.set('net'); api.reward({ id: 'net' }); api.toast('Рибарят Андрей: „Благодаря, приятелю! Ще ги изпечем на огъня.“'); }) },
+    { x: -14, z: -12.4, model: 'none', label: 'Помогни на жената да изпере', when: f => f.heard && !f.laundry,
+      act: api => api.activity('laundry', { at: [-14, -13.4], y: 0.12, yaw: 0, eye: 0.6 }, () => { api.set('laundry'); api.reward({ id: 'laundry' }); api.toast('Жената: „Бог да те благослови, добри човече!“'); }) },
     { x: 5, z: -12.6, model: 'none', label: 'Напълни меха с вода', when: f => f.t_old && !f.oldDone && f.carry !== 'мях с вода',
       act: api => api.activity('wash', { at: [5, -14.2], y: 0.12, yaw: 0, eye: 0.62 }, () => { api.carry('мях с вода'); api.toast('Мехът е пълен. Занеси го на стареца.'); }) },
     { x: -6, z: -12.6, model: 'none', label: 'Влез в реката и се измий', when: f => f.heard,
@@ -63,8 +69,8 @@ export default {
   npcs: [
     {
       id: 'john', name: 'Йоан Кръстител', x: JX, z: JZ, yaw: Math.atan2(0, 1), look: JOHN, mobile: true, solid: true,
-      marker: f => talked(f) >= 2 && !f.baptized || (f.baptized && !f.finished),
-      start: f => f.baptized ? 'after' : talked(f) >= 2 ? 'a' : 'early',
+      marker: f => f.heard && !f.baptized || (f.baptized && !f.finished),
+      start: f => f.baptized ? 'after' : f.heard ? 'a' : 'early',
       nodes: {
         early: { say: { k: 'Покайте се! Обърнете сърцата си към Бога!', t: 'Покайте се! Секирата вече лежи при корена на дърветата.', f: 'Покайте се! Царството небесно е близо.' } },
         a: { name: 'Разказвач', style: 'narr', say: { k: 'Йоан вижда Исус да идва към него. Той спира насред думите си и посочва:', t: 'Йоан вдига поглед и вижда Исус. Посочва Го на хората около себе си:', f: 'Йоан вижда Исус да идва и Го посочва:' },
@@ -126,6 +132,8 @@ export default {
       const n = api.addNPC({ x, z, yaw: Math.atan2(JX - x, JZ - z), mute: true, solid: true, look: { kind: i % 4 === 0 ? 'woman' : i % 7 === 3 ? 'child' : 'man', beard: i % 2 === 0, robe: robes[i % robes.length], robe2: robes[(i + 3) % robes.length] } });
       n.pose = i % 3 === 0 ? 'kneel' : i % 3 === 1 ? 'sit' : null;
     }
+    api.addNPC({ x: 16.6, z: -12.8, yaw: -0.6, mute: true, look: { kind: 'man', beard: true, robe: '#7a6a52', robe2: '#5a4a3a', head: '#c9b48a' } }).pose = 'work';
+    api.addNPC({ x: -15.6, z: -12.8, yaw: 0.6, mute: true, look: { kind: 'woman', robe: '#8a4a3a', robe2: '#c9b48a', head: '#c9b48a' } }).pose = 'kneel';
     // хора във водата, които чакат кръщение
     [[3.5, -18], [5.5, -19.5], [-4.5, -18.6]].forEach(([x, z], i) => { const n = api.addNPC({ x, z, yaw: Math.PI * (i % 2 ? 0.8 : 1.2), mute: true, look: { kind: 'man', beard: true, robe: '#e9dfc8', robe2: '#d9cdb2' } }); n.pose = 'pray'; });
     if (api.flags.baptized) api.place('john', FX + 1, FZ + 5.5, Math.PI);

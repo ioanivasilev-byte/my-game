@@ -8,6 +8,10 @@ export class Engine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // кинематографичен тон: по-дълбоки сенки и по-меки светлини
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.92;
+    this.opt = { sens: 1, invert: false, bob: true, gfx: 'high' };
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, 900);
     this.clock = new THREE.Clock();
@@ -29,6 +33,21 @@ export class Engine {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+  }
+
+  // графика: low / mid / high
+  applyGfx(level = this.opt.gfx) {
+    this.opt.gfx = level;
+    const pr = { low: 1, mid: 1.5, high: 2 }[level] || 2, sm = { low: 0, mid: 1024, high: 2048 }[level];
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, pr));
+    this.renderer.shadowMap.enabled = sm > 0;
+    this.scene.traverse(o => {
+      if (o.isDirectionalLight && o.castShadow !== undefined) {
+        if (sm && o.shadow.mapSize.x !== sm) { o.shadow.mapSize.set(sm, sm); if (o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } }
+      }
+      if (o.isMesh && o.material) { const m = Array.isArray(o.material) ? o.material : [o.material]; m.forEach(x => { x.needsUpdate = true; }); }
+    });
+    this.resize();
   }
 
   clearWorld() {
@@ -100,9 +119,9 @@ export class Engine {
   releaseLock() { if (document.pointerLockElement) document.exitPointerLock(); }
 
   _look(dx, dy, s) {
-    const p = this.player;
-    p.yaw -= dx * s;
-    p.pitch = Math.max(-1.2, Math.min(1.2, p.pitch - dy * s));
+    const p = this.player, k = s * this.opt.sens;
+    p.yaw -= dx * k;
+    p.pitch = Math.max(-1.2, Math.min(1.2, p.pitch - dy * k * (this.opt.invert ? -1 : 1)));
   }
 
   _collide(x, z) {
@@ -145,7 +164,7 @@ export class Engine {
     if (this.camOverride) return;
     const cam = this.camera;
     // малко отместване: точно в (0,0) някои видеокарти рисуват земята черна
-    cam.position.set(p.x + 1e-3, p.eye + Math.sin(this.bob) * 0.04, p.z + 1e-3);
+    cam.position.set(p.x + 1e-3, p.eye + (this.opt.bob ? Math.sin(this.bob) * 0.04 : 0), p.z + 1e-3);
     cam.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
   }
 

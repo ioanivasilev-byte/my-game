@@ -11,7 +11,7 @@ import { Cine } from './cine.js';
 import { animatePerson } from './anim.js';
 import { Activity } from './activity.js';
 import { ACTIVITIES } from './activities.js';
-import { music, ambience, sfx, speak, speakSoft, stopSpeak, hasVoice, voiceInfo, setOptions } from './audio.js';
+import { music, ambience, sfx, speak, speakSoft, stopSpeak, hasVoice, voiceInfo, setOptions, listVoices } from './audio.js';
 import { karaoke } from './karaoke.js';
 import { VERSES, BOOKS } from './data/verses.js';
 import { TRANSLATIONS, verseText, verseLink } from './data/translations.js';
@@ -38,8 +38,20 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object
 try { if (!save.settings) { const o = JSON.parse(localStorage.getItem('ptv-save-v1')); if (o && o.settings) save.settings = { age: o.settings.age, tr: o.settings.tr }; } } catch (_) {}
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} };
 const S = () => save.settings || { age: 'f', tr: 'syn' };
-const SND = () => Object.assign({ music: true, voice: true, dvoice: true }, S().snd || {});
+const SND = () => Object.assign({ music: true, voice: true, dvoice: true, narrV: 'auto', maleV: 'auto', femV: 'auto', rate: 1, vVol: 1, mVol: 1, sVol: 1 }, S().snd || {});
+const VIEW = () => Object.assign({ text: 'm', gfx: matchMedia('(pointer:coarse)').matches ? 'mid' : 'high', bright: 1, contrast: 1.08, sens: 1, invert: false, kara: true, bob: true, hints: true }, S().view || {});
+const PACE = () => S().pace || 'all';
 setOptions(SND());
+// прилага настройките за изглед и управление
+function applyView() {
+  const v = VIEW(), root = document.documentElement;
+  root.classList.toggle('txt-l', v.text === 'l'); root.classList.toggle('txt-xl', v.text === 'xl');
+  root.classList.toggle('no-kara', !v.kara);
+  root.classList.toggle('no-hints', !v.hints);
+  $('scene').style.filter = `brightness(${v.bright}) contrast(${v.contrast}) saturate(1.06)`;
+  Object.assign(engine.opt, { sens: +v.sens, invert: !!v.invert, bob: !!v.bob });
+  engine.applyGfx(v.gfx);
+}
 
 // ───────── Текст ─────────
 let flags = {};
@@ -63,6 +75,7 @@ function quoteHTML(key) {
 
 // ───────── Двигател ─────────
 const engine = new Engine($('scene'));
+applyView();
 engine.onStep = () => sfx('step', 0.5);
 const cine = new Cine(engine);
 const activity = new Activity(engine);
@@ -92,7 +105,34 @@ function openSettings(first) {
     }
   };
   pick('age-choice', 'age');
-  st.snd = SND();
+  st.snd = SND(); st.view = VIEW(); st.pace = PACE();
+  for (const b of $('pace-choice').querySelectorAll('button')) {
+    const up = () => { for (const x of $('pace-choice').querySelectorAll('button')) x.classList.toggle('sel', x.dataset.v === st.pace); };
+    b.onclick = () => { st.pace = b.dataset.v; up(); }; up();
+  }
+  // гласове
+  const fillVoices = () => {
+    const vs = listVoices();
+    const opt = (sel, cur, auto) => { $(sel).innerHTML = `<option value="auto">${auto}</option>` + vs.map(v => `<option value="${esc(v.id)}">${esc(v.name)} · ${esc(v.lang)}${v.g === 'm' ? ' · мъжки' : v.g === 'f' ? ' · женски' : ''}</option>`).join(''); $(sel).value = vs.some(v => v.id === cur) ? cur : 'auto'; };
+    opt('v-narr', st.snd.narrV, 'Автоматично (мъжки, ако има)');
+    opt('v-male', st.snd.maleV, 'Автоматично (мъжки, ако има)');
+    opt('v-fem', st.snd.femV, 'Автоматично (женски, ако има)');
+  };
+  fillVoices(); setTimeout(fillVoices, 900);
+  const readSnd = () => Object.assign(st.snd, { narrV: $('v-narr').value, maleV: $('v-male').value, femV: $('v-fem').value, rate: +$('s-rate').value, vVol: +$('s-vvol').value, mVol: +$('s-mvol').value, sVol: +$('s-svol').value });
+  $('s-rate').value = st.snd.rate; $('s-vvol').value = st.snd.vVol; $('s-mvol').value = st.snd.mVol; $('s-svol').value = st.snd.sVol;
+  for (const b of document.querySelectorAll('.vtest')) b.onclick = () => {
+    setOptions(readSnd());
+    const t = { narr: 'Много отдавна, в малкото село Назарет, живеело едно момче.', man: 'Шалом, приятелю! Добре дошъл в Галилея.', woman: 'Добро утро, сине! Ела да кажем молитвата.' }[b.dataset.r];
+    speak(t, b.dataset.r, null, true);
+  };
+  for (const id of ['s-mvol', 's-svol', 's-vvol']) $(id).oninput = () => setOptions(readSnd());
+  // изглед
+  const V = st.view;
+  $('s-text').value = V.text; $('s-gfx').value = V.gfx; $('s-bright').value = V.bright; $('s-contrast').value = V.contrast; $('s-sens').value = V.sens;
+  $('s-invert').checked = !!V.invert; $('s-kara').checked = !!V.kara; $('s-bob').checked = !!V.bob; $('s-hints').checked = !!V.hints;
+  const readView = () => Object.assign(st.view, { text: $('s-text').value, gfx: $('s-gfx').value, bright: +$('s-bright').value, contrast: +$('s-contrast').value, sens: +$('s-sens').value, invert: $('s-invert').checked, kara: $('s-kara').checked, bob: $('s-bob').checked, hints: $('s-hints').checked });
+  for (const id of ['s-text', 's-bright', 's-contrast']) $(id).oninput = () => { const old = save.settings; save.settings = { ...S(), view: readView() }; applyView(); save.settings = old; };
   const sndUI = () => {
     for (const b of $('snd-choice').querySelectorAll('button')) {
       const on = !!st.snd[b.dataset.k];
@@ -113,8 +153,11 @@ function openSettings(first) {
   sel.onchange = note; note();
   $('btn-settings-ok').onclick = () => {
     st.tr = sel.value;
+    readSnd(); readView();
     setOptions(st.snd);
     save.settings = st; persist();
+    applyView();
+    if (playing) { updateObjectives(); if (PACE() === 'main') autoSkip(); }
     $('settings').classList.remove('show');
     if (first) openCalendar();
   };
@@ -285,13 +328,21 @@ engine.onLockChange = locked => {
 
 function updateObjectives() {
   if (!day) return;
+  for (const o of day.objectives) if (o.opt == null) { const t0 = T(typeof o.text === 'function' ? o.text(flags) : o.text); o.opt = /^По желание/.test(t0); }
   const items = day.objectives.filter(o => !o.show || o.show(flags));
-  $('obj-list').innerHTML = items.map(o => `<li class="${o.done(flags) ? 'done' : ''}">${esc(T(o.text))}</li>`).join('');
+  const li = o => {
+    const done = o.done(flags), canSkip = o.opt && o.skip && !done;
+    return `<li class="${done ? 'done' : ''}${o.opt ? ' opt' : ''}">${esc(T(o.text).replace(/^По желание:\s*/, ''))}${canSkip ? ` <button class="skip-btn" data-i="${day.objectives.indexOf(o)}">Пропусни</button>` : ''}</li>`;
+  };
+  const main = items.filter(o => !o.opt), opt = items.filter(o => o.opt);
+  $('obj-list').innerHTML = main.map(li).join('') + (opt.length ? `<li class="opt-head">По желание</li>` + opt.map(li).join('') : '');
+  const hints = VIEW().hints;
   for (const n of npcs) {
     if (n.def.hidden) n.obj.visible = !n.def.hidden(flags);
-    if (n.marker) n.marker.visible = n.obj.visible && !!n.def.marker(flags) && !cine.active;
+    if (n.marker) n.marker.visible = hints && n.obj.visible && !!n.def.marker(flags) && !cine.active;
   }
   for (const s of spots) s.obj.visible = !s.def.when || !!s.def.when(flags);
+  if (PACE() === 'main' && !updateObjectives.busy) { updateObjectives.busy = true; autoSkip(); updateObjectives.busy = false; }
   if (life && life.jobs.length) {
     const d = life.jobs.filter(j => flags[j.id + '_done']).length;
     $('obj-list').insertAdjacentHTML('beforeend', `<li class="side">Помогни на хората (по желание): ${d} от ${life.jobs.length}</li>`);
@@ -333,7 +384,10 @@ function makeApi(world) {
         const p = engine.player;
         const at = o.at || [p.x - Math.sin(p.yaw) * 0.75, p.z - Math.cos(p.yaw) * 0.75];
         pausePlay(); $('hud').classList.add('cine-on');
+        const hid = (o.hide || []).map(n => engine.scene.getObjectByName(n)).filter(Boolean);
+        hid.forEach(x => { x.visible = false; });
         activity.start(ACTIVITIES[name], { at, y: o.y ?? 0.85, yaw: o.yaw ?? p.yaw, eye: (o.eye ?? 0.55) * (day.eye ? Math.max(0.75, day.eye / 1.6) : 1), hands: day.hands }, ok => {
+          hid.forEach(x => { x.visible = true; });
           $('hud').classList.remove('cine-on'); updateObjectives(); persist(); resumePlay();
           if (ok) cb && cb(api); else toast('Можеш да опиташ отново по-късно.');
         });
@@ -369,6 +423,26 @@ function giveVerse(key, quiet) {
   if (!quiet) sfx('verse');
   if (!quiet) toast(`Нов стих в свитъка: ${refOf(key)}`);
 }
+
+// ───────── Задачи по желание: могат да се пропуснат ─────────
+function skipObjective(o) {
+  if (!o || !o.skip) return;
+  const sk = typeof o.skip === 'function' ? o.skip : f => { for (const k of o.skip) f[k] = true; };
+  sk(flags, api);
+  if (flags.carry && o.dropCarry !== false && o.skipCarry) flags.carry = null;
+  persist(); updateObjectives();
+  toast('Пропуснато. Продължи с главната задача.');
+}
+function autoSkip() {
+  if (!day || PACE() !== 'main') return;
+  let any = false;
+  for (const o of day.objectives) if (o.opt && o.skip && (!o.show || o.show(flags)) && !o.done(flags)) {
+    const sk = typeof o.skip === 'function' ? o.skip : f => { for (const k of o.skip) f[k] = true; };
+    sk(flags, api); any = true;
+  }
+  if (any) { persist(); updateObjectives(); }
+}
+document.addEventListener('click', e => { const b = e.target.closest('.skip-btn'); if (b && day) { e.preventDefault(); skipObjective(day.objectives[+b.dataset.i]); } });
 
 // ───────── Глас + текст ─────────
 const plainOf = html => html.replace(/<cite>.*?<\/cite>/g, '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, c => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" }[c] || ' ')).replace(/\s+/g, ' ').trim();

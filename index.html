@@ -57,14 +57,44 @@
       <small id="translation-note" class="note"></small>
     </label>
     <div class="field">
-      <span class="label">Звук</span>
+      <span class="label">Ход на главите</span>
+      <div class="choice-row" id="pace-choice">
+        <button data-v="all"><b>Всичко</b><small>Главните задачи и всички задачи по желание</small></button>
+        <button data-v="main"><b>Само главното</b><small>Задачите по желание се пропускат сами</small></button>
+      </div>
+    </div>
+    <details class="set-group" open>
+      <summary>Звук и глас</summary>
       <div class="choice-row" id="snd-choice">
         <button data-k="music"><b>Музика и звуци</b><small></small></button>
         <button data-k="voice"><b>Глас на разказвача</b><small></small></button>
         <button data-k="dvoice"><b>Гласове в разговорите</b><small></small></button>
       </div>
+      <div class="set-grid">
+        <label>Разказвач <span class="vrow"><select id="v-narr"></select><button type="button" class="vtest" data-r="narr">Чуй</button></span></label>
+        <label>Мъжки герои <span class="vrow"><select id="v-male"></select><button type="button" class="vtest" data-r="man">Чуй</button></span></label>
+        <label>Женски герои и деца <span class="vrow"><select id="v-fem"></select><button type="button" class="vtest" data-r="woman">Чуй</button></span></label>
+        <label>Скорост на гласа <input type="range" id="s-rate" min="0.7" max="1.4" step="0.05"></label>
+        <label>Сила на гласа <input type="range" id="s-vvol" min="0" max="1" step="0.05"></label>
+        <label>Музика <input type="range" id="s-mvol" min="0" max="1.5" step="0.05"></label>
+        <label>Звуци и природа <input type="range" id="s-svol" min="0" max="1.5" step="0.05"></label>
+      </div>
       <small id="voice-note" class="note"></small>
-    </div>
+    </details>
+    <details class="set-group">
+      <summary>Изглед и управление</summary>
+      <div class="set-grid">
+        <label>Размер на текста <select id="s-text"><option value="m">Нормален</option><option value="l">Голям</option><option value="xl">Много голям</option></select></label>
+        <label>Графика <select id="s-gfx"><option value="low">Бърза (слаби устройства)</option><option value="mid">Средна</option><option value="high">Висока (сенки и детайли)</option></select></label>
+        <label>Яркост <input type="range" id="s-bright" min="0.7" max="1.5" step="0.05"></label>
+        <label>Контраст <input type="range" id="s-contrast" min="0.8" max="1.4" step="0.05"></label>
+        <label>Чувствителност на мишката/пръста <input type="range" id="s-sens" min="0.4" max="2.2" step="0.1"></label>
+        <label class="chk"><input type="checkbox" id="s-invert"> Обърнато гледане нагоре/надолу</label>
+        <label class="chk"><input type="checkbox" id="s-kara"> Думите светват заедно с гласа</label>
+        <label class="chk"><input type="checkbox" id="s-bob"> Поклащане при ходене</label>
+        <label class="chk"><input type="checkbox" id="s-hints"> Подсказки за посоката (стрелка и маркери)</label>
+      </div>
+    </details>
     <div class="row-end">
       <button id="btn-settings-ok" class="primary">Готово</button>
     </div>
