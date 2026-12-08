@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Пътят към Витлеем</title>
+<title>Пътят: животът на Исус</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Philosopher:wght@400;700&display=swap" rel="stylesheet">
@@ -15,7 +15,7 @@
 <!-- Зареждане -->
 <div id="boot" class="screen show">
   <div class="star-mark"></div>
-  <h1>Пътят към Витлеем</h1>
+  <h1>Пътят</h1>
   <p id="boot-msg">Зареждане…</p>
 </div>
 
@@ -23,10 +23,10 @@
 <div id="menu" class="screen">
   <div class="menu-sky"><div class="star-mark big"></div></div>
   <div class="menu-card">
-    <h1>Пътят към Витлеем</h1>
-    <p class="sub">Адвентски календар: от 1 до 24 декември</p>
+    <h1>Пътят</h1>
+    <p class="sub">Животът на Исус: от яслите до празния гроб</p>
     <div class="menu-btns">
-      <button id="btn-calendar" class="primary">Към календара</button>
+      <button id="btn-calendar" class="primary">Към главите</button>
       <button id="btn-settings">Настройки</button>
       <button id="btn-book-menu">Моят свитък</button>
     </div>
@@ -37,17 +37,7 @@
 <div id="settings" class="screen">
   <div class="panel wide">
     <h2 id="settings-title">Преди да тръгнем</h2>
-    <div class="field">
-      <span class="label">Кой ще пътува?</span>
-      <div class="choice-row" id="hero-choice">
-        <button data-v="boy" class="hero-card"><span class="hero-ico boy"></span><b>Момче</b></button>
-        <button data-v="girl" class="hero-card"><span class="hero-ico girl"></span><b>Момиче</b></button>
-      </div>
-    </div>
-    <label class="field">
-      <span class="label">Име на героя</span>
-      <input id="hero-name" maxlength="16" autocomplete="off">
-    </label>
+    <p class="note">В тази игра ти преживяваш живота на Исус през Неговите очи: от детството в Назарет до кръста и празния гроб. Разказът следва Евангелията.</p>
     <div class="field">
       <span class="label">Възраст на играча</span>
       <div class="choice-row" id="age-choice">
@@ -71,7 +61,7 @@
 <div id="calendar" class="screen">
   <div class="cal-head">
     <button id="btn-cal-back" class="ghost">← Меню</button>
-    <h2>Адвентски календар</h2>
+    <h2>Главите от живота на Исус</h2>
     <span id="cal-count"></span>
   </div>
   <div id="doors"></div>
@@ -82,7 +72,7 @@
   <div id="objectives"><div class="obj-title" id="day-title"></div><ul id="obj-list"></ul></div>
   <div id="carry" class="hidden"></div>
   <div id="hud-btns">
-    <span id="coins" class="chip">Лепти: 0</span>
+    <span id="coins" class="chip">Добри дела: 0</span>
     <button id="btn-book" title="Моят свитък (Q)">Свитък <kbd>Q</kbd></button>
     <button id="btn-pause" title="Пауза (Esc)">Пауза</button>
   </div>
@@ -103,6 +93,15 @@
     <div class="dlg-text" id="dlg-text"></div>
     <div class="dlg-choices" id="dlg-choices"></div>
   </div>
+</div>
+
+<!-- Филмова сцена -->
+<div id="cine" class="hidden">
+  <div class="cine-bars top"></div><div class="cine-bars bottom"></div>
+  <div id="cine-fade"></div>
+  <div id="cine-title" class="hidden"><div id="cine-title-t"></div><div id="cine-title-s"></div></div>
+  <div id="cine-cap" class="hidden"><div id="cine-name"></div><div id="cine-text"></div></div>
+  <div id="cine-ctl"><div class="cine-prog"><i id="cine-bar"></i></div><button id="btn-cine-next" class="ghost">Напред ▸</button><button id="btn-cine-skip" class="ghost">Пропусни</button></div>
 </div>
 
 <!-- Стих -->
@@ -158,8 +157,9 @@
     <h2 id="pause-title">Пауза</h2>
     <p id="pause-text" class="note"></p>
     <div class="menu-btns">
+      <button id="btn-next-ch" class="primary hidden">Следваща глава ▸</button>
       <button id="btn-resume" class="primary">Продължи</button>
-      <button id="btn-to-cal">Към календара</button>
+      <button id="btn-to-cal">Към главите</button>
     </div>
   </div>
 </div>

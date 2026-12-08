@@ -130,7 +130,7 @@ export class Engine {
     }
     const len = Math.hypot(f, s);
     if (len > 1) { f /= len; s /= len; }
-    const speed = (k.ShiftLeft || k.ShiftRight) ? 8 : 4.6;
+    const speed = ((k.ShiftLeft || k.ShiftRight) ? 8 : 4.6) * (this.speedMul || 1);
     const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
     const vx = (-sin * f + cos * s) * speed * dt;
     const vz = (-cos * f - sin * s) * speed * dt;
@@ -140,6 +140,7 @@ export class Engine {
       p.x = x; p.z = z;
       this.bob += Math.hypot(vx, vz) * 2.2;
     }
+    if (this.camOverride) return;
     const cam = this.camera;
     // малко отместване: точно в (0,0) някои видеокарти рисуват земята черна
     cam.position.set(p.x + 1e-3, p.eye + Math.sin(this.bob) * 0.04, p.z + 1e-3);

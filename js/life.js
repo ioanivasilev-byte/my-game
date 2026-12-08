@@ -14,9 +14,10 @@ function ready(j, f) {
   return false;
 }
 
-export function expandLife(life) {
+export function expandLife(life, skip = []) {
   const npcs = [...(life.people || [])], spots = [...(life.spots || [])];
-  for (const j of life.jobs || []) {
+  const jobs = (life.jobs || []).filter(j => !skip.includes(j.id));
+  for (const j of jobs) {
     const on = j.id + '_on', done = j.id + '_done';
     const startMini = api => api.mini(j.press, () => { api.set(done); api.reward(j); });
     npcs.push({
@@ -53,5 +54,5 @@ export function expandLife(life) {
         } });
     });
   }
-  return { npcs, spots, zones: life.zones || [], setup: life.setup, jobs: life.jobs || [] };
+  return { npcs: npcs.filter(n => !skip.includes(n.id)), spots, zones: life.zones || [], setup: life.setup, jobs };
 }

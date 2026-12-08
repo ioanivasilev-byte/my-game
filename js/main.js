@@ -1,4 +1,4 @@
-// Пътят към Витлеем: основна логика (менюта, календар, ден, разговори, свитък, викторина).
+// Пътят: животът на Исус. Основна логика (менюта, глави, разговори, филмови сцени, свитък, викторина).
 import * as THREE from 'three';
 import { Engine } from './engine.js';
 import { makePerson, makeScroll, makeMarker, makeLabel, makeItem, SKIN } from './models.js';
@@ -6,28 +6,31 @@ import { FACTS } from './data/facts.js';
 import { expandLife } from './life.js';
 import LIFE_JERUSALEM from './life/jerusalem.js';
 import LIFE_NAZARETH from './life/nazareth.js';
-import { CALENDAR, isUnlocked } from './data/calendar.js';
+import { CHAPTERS, PARTS, isUnlocked } from './data/chapters.js';
+import { Cine } from './cine.js';
 import { VERSES, BOOKS } from './data/verses.js';
 import { TRANSLATIONS, verseText, verseLink } from './data/translations.js';
 import { buildJerusalem } from './world/jerusalem.js';
 import { buildNazareth } from './world/nazareth.js';
+import { buildBethlehem } from './world/bethlehem.js';
 
-const WORLDS = { jerusalem: buildJerusalem, nazareth: buildNazareth };
+const WORLDS = { jerusalem: buildJerusalem, nazareth: buildNazareth, bethlehem: buildBethlehem };
 const LIFE = { jerusalem: LIFE_JERUSALEM, nazareth: LIFE_NAZARETH };
 const DAYS = {
-  1: () => import('./days/day01.js'), 2: () => import('./days/day02.js'), 3: () => import('./days/day03.js'),
-  4: () => import('./days/day04.js'), 5: () => import('./days/day05.js')
+  0: () => import('./chapters/ch00.js'), 1: () => import('./chapters/ch01.js'), 2: () => import('./chapters/ch02.js')
 };
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ───────── Запис ─────────
-const SAVE_KEY = 'ptv-save-v1';
-let save = { settings: null, verses: {}, days: {}, flags: {}, coins: 0, facts: {}, paid: {} };
+const SAVE_KEY = 'put-save-v1';
+let save = { settings: null, verses: {}, days: {}, flags: {}, deeds: 0, facts: {}, paid: {} };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object.assign(save, s); } catch (_) {}
+// настройките от старата версия (Пътят към Витлеем) се запазват
+try { if (!save.settings) { const o = JSON.parse(localStorage.getItem('ptv-save-v1')); if (o && o.settings) save.settings = { age: o.settings.age, tr: o.settings.tr }; } } catch (_) {}
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} };
-const S = () => save.settings || { hero: 'boy', name: 'Яков', age: 'f', tr: 'syn' };
+const S = () => save.settings || { age: 'f', tr: 'syn' };
 
 // ───────── Текст ─────────
 let flags = {};
@@ -36,8 +39,8 @@ function T(x) {
   if (x && typeof x === 'object') x = x[S().age] || x.f;
   const st = S();
   return String(x || '')
-    .replace(/\{name\}/g, st.name)
-    .replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, a, b) => st.hero === 'girl' ? b : a);
+    .replace(/\{name\}/g, 'Исус')
+    .replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, a) => a);
 }
 function refOf(key) {
   const [b, c, v] = key.split('.');
@@ -51,6 +54,7 @@ function quoteHTML(key) {
 
 // ───────── Двигател ─────────
 const engine = new Engine($('scene'));
+const cine = new Cine(engine);
 let day = null;          // текущият ден (модул)
 let npcs = [];           // { def, obj, marker, label, path, wp, talking, wander }
 let scrolls = [];        // { def, obj, taken }
@@ -73,15 +77,10 @@ function openSettings(first) {
   const pick = (rowId, key) => {
     for (const b of $(rowId).querySelectorAll('button')) {
       b.classList.toggle('sel', b.dataset.v === st[key]);
-      b.onclick = () => {
-        st[key] = b.dataset.v;
-        if (key === 'hero' && ['Яков', 'Рахил', ''].includes($('hero-name').value.trim())) $('hero-name').value = st.hero === 'girl' ? 'Рахил' : 'Яков';
-        pick(rowId, key);
-      };
+      b.onclick = () => { st[key] = b.dataset.v; pick(rowId, key); };
     }
   };
-  pick('hero-choice', 'hero'); pick('age-choice', 'age');
-  $('hero-name').value = st.name;
+  pick('age-choice', 'age');
   const sel = $('translation');
   sel.innerHTML = TRANSLATIONS.map(t => `<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('');
   sel.value = st.tr;
@@ -91,7 +90,6 @@ function openSettings(first) {
   };
   sel.onchange = note; note();
   $('btn-settings-ok').onclick = () => {
-    st.name = $('hero-name').value.trim() || (st.hero === 'girl' ? 'Рахил' : 'Яков');
     st.tr = sel.value;
     save.settings = st; persist();
     $('settings').classList.remove('show');
@@ -100,30 +98,30 @@ function openSettings(first) {
   $('settings').classList.add('show');
 }
 
-// ───────── Календар ─────────
+// ───────── Главите ─────────
 function openCalendar() {
   showScreen('calendar');
-  const now = new Date();
-  const done = CALENDAR.filter(e => save.days[e.n]?.done).length;
-  $('cal-count').textContent = `Изминати дни: ${done} от ${CALENDAR.length}`;
-  $('doors').innerHTML = CALENDAR.map(e => {
-    const open = isUnlocked(e, now), isDone = save.days[e.n]?.done;
+  const done = CHAPTERS.filter(e => save.days[e.n]?.done).length;
+  $('cal-count').textContent = `Завършени глави: ${done} от ${CHAPTERS.length}`;
+  $('doors').innerHTML = PARTS.map(pt => `<div class="part-head">${esc(pt.title)}</div>` + CHAPTERS.filter(e => e.part === pt.id).map(e => {
+    const open = isUnlocked(e, save.days), isDone = save.days[e.n]?.done;
     let cls = 'door', badge = '';
-    if (!open) { cls += ' locked'; badge = `Отваря се на ${e.date} декември`; }
-    else if (isDone) { cls += ' done'; badge = 'Изигран ✓'; }
-    else if (!e.ready) { cls += ' soon'; badge = 'Подготвя се'; }
-    else badge = 'Отвори!';
-    if (e.special) cls += ' special';
+    if (!e.ready) { cls += ' soon'; badge = 'Подготвя се'; }
+    else if (!open) { cls += ' locked'; badge = 'Завърши предишната глава'; }
+    else if (isDone) { cls += ' done'; badge = 'Завършена ✓'; }
+    else badge = e.film ? 'Гледай!' : 'Играй!';
+    if (e.film) cls += ' film';
     return `<button class="${cls}" data-n="${e.n}" ${open && e.ready ? '' : 'aria-disabled="true"'}>
-      <span class="d-num">${e.date}</span>
-      <span class="d-title">${open ? esc(e.title) : '…'}</span>
+      <span class="d-num">${e.n === 0 ? '★' : e.n}</span>
+      <span class="d-title">${esc(e.title)}</span>
       <span class="d-date">${esc(e.place)}</span>
+      <span class="d-ref">${esc(e.ref)}</span>
       <span class="d-badge">${badge}</span></button>`;
-  }).join('');
+  }).join('')).join('');
   for (const b of $('doors').querySelectorAll('.door')) b.onclick = () => {
-    const e = CALENDAR.find(x => x.n === +b.dataset.n);
-    if (!isUnlocked(e)) return toast(`Тази вратичка се отваря на ${e.date} декември.`);
-    if (!e.ready) return toast('Този ден още се подготвя. Скоро!');
+    const e = CHAPTERS.find(x => x.n === +b.dataset.n);
+    if (!e.ready) return toast('Тази глава още се подготвя. Скоро!');
+    if (!isUnlocked(e, save.days)) return toast('Първо завърши предишната глава.');
     startDay(e.n);
   };
 }
@@ -168,7 +166,7 @@ async function startDay(n) {
   engine.clearWorld();
   npcs = []; scrolls = [];
   const world = WORLDS[mod.world](engine, mod.worldOpts || {});
-  const lines = world.lines || WANDER_LINES;
+  const lines = mod.lines || world.lines || WANDER_LINES;
   // жители, които се разхождат
   const r = Math.random;
   (mod.wanderers === false ? [] : world.paths).forEach((p, i) => {
@@ -189,7 +187,7 @@ async function startDay(n) {
     if (d.path != null) { nn.path = world.paths[d.path]; nn.wp = 0; }
   }
   // животът в града: хора, работници и задачи по желание
-  life = LIFE[mod.world] ? expandLife(LIFE[mod.world]) : null;
+  life = LIFE[mod.world] && mod.life !== false ? expandLife(LIFE[mod.world], mod.lifeSkip || []) : null;
   spots = [];
   if (life) {
     const dayIds = new Set(mod.npcs.map(d => d.id));
@@ -214,14 +212,19 @@ async function startDay(n) {
   if (life && life.setup) life.setup(api);
   const sp = mod.spawn || world.spawn;
   engine.setPlayer(sp.x, sp.z, sp.yaw);
+  engine.player.eye = mod.eye || 1.6;
+  engine.speedMul = mod.speed || 1;
   $('day-title').textContent = mod.title;
   $('boot').classList.remove('show');
   $('hud').classList.remove('hidden');
   $('touch').classList.toggle('hidden', !engine.touch);
   playing = true;
   updateObjectives();
-  if (!flags.introSeen) runSequence(mod.intro, () => { flags.introSeen = true; persist(); });
-  else resumePlay();
+  if (mod.film) { pausePlay(); return playCine(mod.film, () => { flags.introSeen = true; endDay(0, 0); }); }
+  if (!flags.introSeen) {
+    const afterIntro = () => { flags.introSeen = true; persist(); if (mod.intro) runSequence(mod.intro); else resumePlay(); };
+    if (mod.introCine) { pausePlay(); playCine(mod.introCine, afterIntro); } else afterIntro();
+  } else resumePlay();
 }
 
 function resumePlay() {
@@ -247,16 +250,16 @@ function updateObjectives() {
   $('obj-list').innerHTML = items.map(o => `<li class="${o.done(flags) ? 'done' : ''}">${esc(T(o.text))}</li>`).join('');
   for (const n of npcs) {
     if (n.def.hidden) n.obj.visible = !n.def.hidden(flags);
-    if (n.marker) n.marker.visible = n.obj.visible && !!n.def.marker(flags);
+    if (n.marker) n.marker.visible = n.obj.visible && !!n.def.marker(flags) && !cine.active;
   }
   for (const s of spots) s.obj.visible = !s.def.when || !!s.def.when(flags);
   if (life && life.jobs.length) {
     const d = life.jobs.filter(j => flags[j.id + '_done']).length;
-    $('obj-list').insertAdjacentHTML('beforeend', `<li class="side">Помощ в града (по желание): ${d} от ${life.jobs.length}</li>`);
+    $('obj-list').insertAdjacentHTML('beforeend', `<li class="side">Помогни на хората (по желание): ${d} от ${life.jobs.length}</li>`);
   }
   $('carry').classList.toggle('hidden', !flags.carry);
   $('carry').textContent = flags.carry ? 'Носиш: ' + flags.carry : '';
-  $('coins').textContent = `Лепти: ${save.coins || 0}`;
+  $('coins').textContent = `Добри дела: ${save.deeds || 0}`;
   // светъл стълб над първата незавършена цел, която има място
   if (beam) {
     const goal = items.find(o => !o.done(flags) && o.at);
@@ -282,8 +285,21 @@ function makeApi(world) {
     playerNear(x, z, r) { const p = engine.player; return Math.hypot(p.x - x, p.z - z) < r; },
     carry(item) { flags.carry = item || null; updateObjectives(); persist(); },
     mini(opts, onWin) { setTimeout(() => startMini(opts, onWin), 60); },
-    reward(j) { setTimeout(() => giveReward(j), 60); }
+    reward(j) { setTimeout(() => giveReward(j), 60); },
+    cine(shots, cb) { setTimeout(() => { pausePlay(); playCine(shots, () => { updateObjectives(); resumePlay(); cb && cb(api); }); }, 30); },
+    get busy() { return uiOpen || cine.active || !!mini; },
+    fact(id) { showFact(id, 'Знаеш ли?'); }
   };
+}
+
+// Филмова сцена: надписите минават през същия текст (възраст, стихове).
+function playCine(shots, done) {
+  $('hud').classList.add('cine-on');
+  cine.play(shots, { api, html: s => {
+    let h = s.text ? esc(T(s.text)) : '';
+    if (s.quote) { h += quoteHTML(s.quote); giveVerse(s.quote, true); }
+    return h;
+  } }, () => { $('hud').classList.remove('cine-on'); persist(); done && done(); });
 }
 
 let toastT = 0;
@@ -292,10 +308,10 @@ function toast(msg) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 3200);
 }
 
-function giveVerse(key) {
+function giveVerse(key, quiet) {
   if (save.verses[key]) return;
   save.verses[key] = true; persist();
-  toast(`Нов стих в свитъка: ${refOf(key)}`);
+  if (!quiet) toast(`Нов стих в свитъка: ${refOf(key)}`);
 }
 
 // ───────── Разговори ─────────
@@ -399,19 +415,19 @@ function openBook() {
   if (playing) pausePlay();
   const keys = Object.keys(VERSES);
   const got = keys.filter(k => save.verses[k]).length;
-  $('book-count').textContent = `Събрани стихове: ${got} от ${keys.length}. Скритите стихове се намират из градовете.`;
+  $('book-count').textContent = `Събрани стихове: ${got} от ${keys.length}. Някои стихове са скрити из местата.`;
   const byDay = {};
-  for (const k of keys) (byDay[VERSES[k].day] = byDay[VERSES[k].day] || []).push(k);
+  for (const k of keys) (byDay[VERSES[k].ch] = byDay[VERSES[k].ch] || []).push(k);
   $('book-list').innerHTML = Object.entries(byDay).map(([d, ks]) => {
-    const e = CALENDAR.find(x => x.n === +d);
-    return `<div class="book-day">${e.date} декември · ${esc(e.title)}</div>` + ks.map(k => save.verses[k]
+    const e = CHAPTERS.find(x => x.n === +d);
+    return `<div class="book-day">${e.n ? 'Глава ' + e.n : 'Пролог'} · ${esc(e.title.replace('Пролог: ', ''))}</div>` + ks.map(k => save.verses[k]
       ? `<div class="book-item"><blockquote>„${esc(verseText(k, S().tr))}“</blockquote><div class="v-ref">${esc(refOf(k))}</div><p class="note">${esc(T(VERSES[k].explain))}</p></div>`
       : `<div class="book-item missing"><div class="v-ref">${VERSES[k].hidden ? 'Скрит свитък' : 'Още не е открит'}</div><p class="note">Продължи пътя, за да го откриеш.</p></div>`).join('');
   }).join('') + (() => {
     const ids = Object.keys(FACTS), have = ids.filter(id => save.facts[id]).length;
-    return `<div class="book-day">Знаеш ли? Картички за живота тогава (${have} от ${ids.length}) · Лепти: ${save.coins || 0}</div>` + ids.map(id => save.facts[id]
+    return `<div class="book-day">Знаеш ли? Картички за живота тогава (${have} от ${ids.length}) · Добри дела: ${save.deeds || 0}</div>` + ids.map(id => save.facts[id]
       ? `<div class="book-item"><div class="v-ref">${esc(FACTS[id].title)} <small class="note">· ${esc(FACTS[id].world)}</small></div><p class="note">${esc(T(FACTS[id].text))}</p></div>`
-      : `<div class="book-item missing"><div class="v-ref">? ? ?</div><p class="note">Помагай на хората в ${esc(FACTS[id].world)} или разгледай сградите, за да откриеш тази картичка.</p></div>`).join('');
+      : `<div class="book-item missing"><div class="v-ref">? ? ?</div><p class="note">Помагай на хората (${esc(FACTS[id].world)}) или разгледай местата, за да откриеш тази картичка.</p></div>`).join('');
   })();
   $('book').classList.remove('hidden');
   $('btn-book-close').focus({ preventScroll: true });
@@ -458,9 +474,14 @@ function endDay(score, total) {
   save.days[day.n] = { done: true, score: Math.max(score, save.days[day.n]?.score || 0) };
   persist();
   updateObjectives();
-  $('pause-title').textContent = `${T('Браво, {name}!')} Ден ${day.n} е изминат`;
-  $('pause-text').textContent = `Отговори правилно на ${score} от ${total} въпроса. ${day.next || ''}. Можеш да продължиш да се разхождаш или да се върнеш към календара.`;
-  $('btn-resume').textContent = 'Остани в града';
+  const ch = CHAPTERS.find(c => c.n === day.n), nx = CHAPTERS.find(c => c.n === day.n + 1);
+  $('pause-title').textContent = ch.film ? 'Краят на пролога' : `Глава ${day.n} е завършена`;
+  $('pause-text').textContent = (total ? `Отговори правилно на ${score} от ${total} въпроса. ` : '') + (day.next || '') +
+    (nx ? (nx.ready ? ` Следва: „${nx.title}“.` : ` Следващата глава („${nx.title}“) още се подготвя.`) : '');
+  $('btn-resume').textContent = 'Остани тук';
+  $('btn-resume').classList.toggle('hidden', !!ch.film);
+  $('btn-next-ch').classList.toggle('hidden', !(nx && nx.ready));
+  $('btn-next-ch').onclick = () => { $('pause').classList.add('hidden'); playing = false; $('hud').classList.add('hidden'); startDay(nx.n); };
   $('pause').classList.remove('hidden');
 }
 
@@ -468,8 +489,10 @@ function openPause() {
   if (!playing || !$('dialog').classList.contains('hidden')) return;
   pausePlay();
   $('pause-title').textContent = 'Пауза';
-  $('pause-text').textContent = T('Почини си, {name}. Пътят те очаква.');
+  $('pause-text').textContent = 'Почини си. Пътят те очаква.';
   $('btn-resume').textContent = 'Продължи';
+  $('btn-resume').classList.remove('hidden');
+  $('btn-next-ch').classList.add('hidden');
   $('pause').classList.remove('hidden');
 }
 $('btn-resume').onclick = () => { $('pause').classList.add('hidden'); resumePlay(); };
@@ -524,11 +547,11 @@ function miniTick(dt) {
 // ───────── Награди и „Знаеш ли?“ ─────────
 function giveReward(j) {
   const key = `${day.n}:${j.id}`;
-  let coins = 0;
-  if (!save.paid[key]) { save.paid[key] = true; coins = j.coins || 1; save.coins = (save.coins || 0) + coins; }
+  const first = !save.paid[key];
+  if (first) { save.paid[key] = true; save.deeds = (save.deeds || 0) + 1; }
   persist(); updateObjectives();
-  if (j.fact) showFact(j.fact, coins ? `Благодарност: +${coins} лепти` : 'Благодарност');
-  else toast(coins ? `Благодарност: +${coins} лепти` : 'Благодаря ти!');
+  if (j.fact) showFact(j.fact, first ? 'Добро дело +1' : 'Благодарност');
+  else toast(first ? 'Добро дело +1. Благодаря ти!' : 'Благодаря ти!');
 }
 function showFact(id, kicker) {
   const f = FACTS[id];
@@ -550,6 +573,7 @@ function showFact(id, kicker) {
 const fwd = new THREE.Vector3();
 engine.start((dt, t) => {
   miniTick(dt);
+  cine.tick(dt);
   if (!playing) return;
   const p = engine.player;
   if (day.update) day.update(api, dt, t);
@@ -585,9 +609,10 @@ engine.start((dt, t) => {
         o.position.y = Math.abs(Math.sin(t * 7)) * 0.04;
       }
     }
+    if (n.anim) n.anim(n, t, dt);
     if (n.marker && n.marker.visible) { n.marker.position.y = o.userData.height / o.scale.y + 0.75 + Math.sin(t * 3) * 0.08; n.marker.rotation.y = t * 2; }
     const dpl = Math.hypot(p.x - o.position.x, p.z - o.position.z);
-    if (n.label) n.label.visible = dpl > 2.2 && dpl < 9;
+    if (n.label) n.label.visible = !cine.active && !uiOpen && dpl > 2.2 && dpl < 9;
     if (n.path && !n.talking && !n.script) {
       const [tx, tz] = n.path[n.wp];
       const dx = tx - o.position.x, dz = tz - o.position.z, d = Math.hypot(dx, dz);
@@ -646,6 +671,7 @@ addEventListener('keydown', e => {
     if (k >= 1 && k <= btns.length) { e.preventDefault(); btns[k - 1].click(); }
     return;
   }
+  if (cine.active) { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cine.next(); } else if (e.code === 'Escape') cine.skipAll(); return; }
   if (!playing) return;
   if (e.code === 'KeyE') act();
   else if (e.code === 'KeyQ') { if ($('book').classList.contains('hidden')) { if (!uiOpen) openBook(); } else $('btn-book-close').click(); }
@@ -660,7 +686,7 @@ $('btn-book-menu').onclick = () => openBook();
 $('btn-cal-back').onclick = () => showScreen('menu');
 
 // за проверка от конзолата
-window.ptv = { engine, THREE, flags: () => flags, get day() { return day; }, get npcs() { return npcs; }, get api() { return api; }, spotsVisible: () => spots.filter(s => s.obj.visible).map(s => ({ x: s.obj.position.x, z: s.obj.position.z })) };
+window.ptv = { engine, THREE, cine, flags: () => flags, get day() { return day; }, get npcs() { return npcs; }, get api() { return api; }, spotsVisible: () => spots.filter(s => s.obj.visible).map(s => ({ x: s.obj.position.x, z: s.obj.position.z })) };
 
 // ───────── Старт ─────────
 $('boot').classList.remove('show');

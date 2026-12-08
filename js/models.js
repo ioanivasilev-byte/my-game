@@ -209,3 +209,78 @@ export function makeItem(kind) {
   sp.position.y = kind === 'sheep' ? 1.4 : 1.0; sp.userData.spark = true; g.add(sp);
   return g;
 }
+
+// ── За Рождество и живота на Исус ──
+export function makeDonkey() {
+  const g = new THREE.Group();
+  const c = mat('#8a8278'), d = mat('#5e574f'), l = mat('#d9d3c8');
+  g.add(mesh(new THREE.BoxGeometry(0.5, 0.5, 1.1), c, 0, 0.95, 0));
+  const neck = mesh(new THREE.BoxGeometry(0.22, 0.6, 0.25), c, 0, 1.3, -0.55); neck.rotation.x = 0.5; g.add(neck);
+  g.add(mesh(new THREE.BoxGeometry(0.24, 0.26, 0.5), c, 0, 1.55, -0.85));
+  g.add(mesh(new THREE.BoxGeometry(0.2, 0.18, 0.16), l, 0, 1.5, -1.12));
+  for (const s of [-1, 1]) { const e = mesh(new THREE.BoxGeometry(0.06, 0.32, 0.1), d, s * 0.08, 1.82, -0.75); e.rotation.z = s * 0.25; g.add(e); }
+  for (const [x, z] of [[-0.17, -0.4], [0.17, -0.4], [-0.17, 0.4], [0.17, 0.4]]) g.add(mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.75, 5), d, x, 0.37, z));
+  g.add(mesh(new THREE.BoxGeometry(0.04, 0.4, 0.04), d, 0, 0.85, 0.57));
+  return g;
+}
+
+export function makeOx() {
+  const g = new THREE.Group();
+  const c = mat('#7a5a3a'), d = mat('#4a3423'), h = mat('#e6dcc6');
+  g.add(mesh(new THREE.BoxGeometry(0.8, 0.75, 1.6), c, 0, 1.05, 0));
+  g.add(mesh(new THREE.BoxGeometry(0.42, 0.42, 0.55), c, 0, 1.15, -0.98));
+  for (const s of [-1, 1]) { const hr = mesh(new THREE.ConeGeometry(0.05, 0.35, 5), h, s * 0.27, 1.42, -1.0); hr.rotation.z = -s * 1.0; g.add(hr); }
+  for (const [x, z] of [[-0.28, -0.6], [0.28, -0.6], [-0.28, 0.6], [0.28, 0.6]]) g.add(mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.7, 5), d, x, 0.35, z));
+  return g;
+}
+
+// бебе, повито в пелени
+export function makeBaby() {
+  const g = new THREE.Group();
+  const b = mesh(new THREE.CapsuleGeometry(0.11, 0.32, 3, 8), mat('#f4efe2'), 0, 0, 0);
+  b.rotation.z = Math.PI / 2; g.add(b);
+  g.add(mesh(new THREE.SphereGeometry(0.1, 8, 6), mat(SKIN[0]), -0.28, 0.03, 0));
+  return g;
+}
+
+// ясли: дървено корито за храна на животните, със слама
+export function makeManger() {
+  const g = new THREE.Group();
+  const w = mat('#7a5232'), straw = mat('#d9b45a');
+  g.add(mesh(new THREE.BoxGeometry(1.2, 0.08, 0.6), w, 0, 0.45, 0));
+  for (const s of [-1, 1]) {
+    const side = mesh(new THREE.BoxGeometry(1.2, 0.3, 0.05), w, 0, 0.6, s * 0.3); side.rotation.x = s * 0.35; g.add(side);
+    g.add(mesh(new THREE.BoxGeometry(0.06, 0.6, 0.06), w, s * 0.55, 0.3, -0.2));
+    g.add(mesh(new THREE.BoxGeometry(0.06, 0.6, 0.06), w, s * 0.55, 0.3, 0.2));
+  }
+  g.add(mesh(new THREE.BoxGeometry(1.1, 0.12, 0.55), straw, 0, 0.55, 0));
+  return g;
+}
+
+// ангел: светла фигура
+export function makeAngel() {
+  const g = makePerson({ kind: 'man', robe: '#fffdf4', robe2: '#fff8e0', head: '#fffdf4', skin: '#f3e0c8' });
+  const glow = mat('#fff6d8', { emissive: '#fff0c0', emissiveIntensity: 0.9 });
+  g.traverse(o => { if (o.isMesh && (o.material.color.getHexString().startsWith('fff'))) o.material = glow; });
+  const wing = mat('#ffffff', { emissive: '#fff6d8', emissiveIntensity: 0.7, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.7, 4, 1, true), wing);
+    w.position.set(s * 0.45, 1.35, -0.25); w.rotation.set(-0.25, 0, s * -0.55); g.add(w);
+  }
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff2c0', transparent: true, opacity: 0.12, depthWrite: false }));
+  halo.position.y = 1.2; g.add(halo);
+  return g;
+}
+
+// светеща точка/звезда (спрайт с мек ореол)
+export function makeGlow(color = '#fff4c8', size = 6) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.2, color); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  sp.scale.set(size, size, 1);
+  return sp;
+}
