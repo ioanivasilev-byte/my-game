@@ -17,11 +17,13 @@ import { TRANSLATIONS, verseText, verseLink } from './data/translations.js';
 import { buildJerusalem } from './world/jerusalem.js';
 import { buildNazareth } from './world/nazareth.js';
 import { buildBethlehem } from './world/bethlehem.js';
+import { buildJordan } from './world/jordan.js';
 
-const WORLDS = { jerusalem: buildJerusalem, nazareth: buildNazareth, bethlehem: buildBethlehem };
+const WORLDS = { jerusalem: buildJerusalem, nazareth: buildNazareth, bethlehem: buildBethlehem, jordan: buildJordan };
 const LIFE = { jerusalem: LIFE_JERUSALEM, nazareth: LIFE_NAZARETH };
 const DAYS = {
-  0: () => import('./chapters/ch00.js'), 1: () => import('./chapters/ch01.js'), 2: () => import('./chapters/ch02.js')
+  0: () => import('./chapters/ch00.js'), 1: () => import('./chapters/ch01.js'), 2: () => import('./chapters/ch02.js'),
+  3: () => import('./chapters/ch03.js'), 4: () => import('./chapters/ch04.js'), 5: () => import('./chapters/ch05.js')
 };
 
 const $ = id => document.getElementById(id);

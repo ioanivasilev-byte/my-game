@@ -201,4 +201,80 @@ const PET = {
   doneText: 'Овчицата притваря очи от удоволствие. „Добрият пастир познава овцете си.“'
 };
 
-export const ACTIVITIES = { knead: KNEAD, well: WELL, yoke: YOKE, plane: PLANE, saw: SAW, grind: GRIND, pottery: POTTERY, pet: PET };
+
+// ── Врата за вдовицата: дъски, свредел с лък, дървени клинове ──
+const DOOR = {
+  title: 'Направи врата', kicker: 'Работилницата',
+  build(r) {
+    bench(r, 1.3, 0.8);
+    r.boards = [-0.22, 0, 0.22].map((x, i) => add(r, B(0.2, 0.03, 0.7), i === 1 ? '#a57c4a' : '#b58a55', x + (i - 1) * 0.25, 0.015, 0));
+    r.cross = [-0.22, 0.22].map(z => { const c = add(r, B(0.68, 0.035, 0.09), '#8b6a45', 0, 0.05, z); c.visible = false; return c; });
+    r.drill = new THREE.Group();
+    add(r, C(0.008, 0.008, 0.2, 6), '#6b4a2b', 0, 0.1, 0, r.drill);
+    const bow = add(r, B(0.32, 0.015, 0.015), '#7a5232', 0.12, 0.1, 0.06, r.drill); bow.rotation.y = 0.3;
+    r.drill.position.set(-0.2, 0.06, -0.22); r.drill.visible = false; r.rig.add(r.drill);
+    r.pegs = [];
+    tools(r); r.chisel.visible = false; r.mallet.visible = false;
+  },
+  steps: [
+    { hint: 'Подреди дъските плътно една до друга', input: 'push', need: 3, sfx: 'thud',
+      stroke: (r, d, p) => { r.boards.forEach((b, i) => { b.position.x = (i - 1) * (0.2 + 0.25 * (1 - p)); }); },
+      hands: (h, s) => { h.L.position.lerp(V(-0.42, 0.08, 0.05), s.dt * 8); h.R.position.lerp(V(0.42, 0.08, 0.05), s.dt * 8); } },
+    { hint: 'Сложи напречните греди и пробий дупки: движи лъка на свредела напред-назад', input: 'alt', need: 12, sfx: 'saw',
+      start: r => { r.cross.forEach(c => { c.visible = true; }); r.drill.visible = true; },
+      stroke: (r, d, p) => { burst(r, 3, '#e0c088', V(r.drill.position.x, 0.07, r.drill.position.z), 0.2, 0.01, 0.4); const k = Math.floor(p * 3.99); r.drill.position.x = -0.2 + (k % 2) * 0.4; r.drill.position.z = k < 2 ? -0.22 : 0.22; },
+      update: (r, s) => { r.drill.children[0].rotation.y += s.dt * 30 * s.dir; r.drill.children[1].position.x = 0.12 + s.dir * 0.08; },
+      hands: (h, s, r) => { const p = r.drill.position; h.R.position.lerp(V(p.x + 0.14 + s.dir * 0.1, 0.16, p.z + 0.08), s.dt * 14); h.L.position.lerp(V(p.x, 0.26, p.z), s.dt * 10); } },
+    { hint: 'Забий дървените клинове с чука', input: 'tap', need: 4, sfx: 'knock',
+      start: r => { r.drill.visible = false; r.mallet.visible = true; },
+      stroke: (r, d, p) => { const k = r.pegs.length; if (k < 4) { const peg = add(r, C(0.012, 0.012, 0.05, 6), '#5a3b1f', -0.2 + (k % 2) * 0.4, 0.07, k < 2 ? -0.22 : 0.22); r.pegs.push(peg); } burst(r, 4, '#c8a46a', V(0, 0.08, 0), 0.4, 0.01, 0.5); },
+      hands: (h, s) => { h.L.position.lerp(V(-0.3, 0.1, 0.15), s.dt * 6); h.R.position.lerp(V(0.1, 0.22 + s.ph * 0.16, 0.05), s.dt * 18); h.R.rotation.x = -0.3 - s.ph * 0.5; } }
+  ],
+  doneText: 'Здрава врата! Ще пази дома на вдовицата.'
+};
+
+// ── Огън в пустинята: свредел с лък, искра, клонки ──
+const FIRE = {
+  title: 'Запали огън', kicker: 'Пещерата',
+  build(r) {
+    add(r, B(0.5, 0.03, 0.12), '#8b6a45', 0, 0.015, 0);
+    r.tinder = add(r, new THREE.SphereGeometry(0.06, 6, 4), '#c9b07a', 0.05, 0.04, 0.1); r.tinder.scale.y = 0.5;
+    r.spindle = add(r, C(0.01, 0.01, 0.22, 6), '#6b4a2b', 0, 0.13, 0);
+    r.bow = add(r, B(0.42, 0.015, 0.015), '#7a5232', 0.18, 0.13, 0.08); r.bow.rotation.y = 0.2;
+    r.sticks = new THREE.Group(); r.sticks.visible = false; r.rig.add(r.sticks);
+    for (let i = 0; i < 6; i++) { const s = add(r, C(0.012, 0.012, 0.3, 5), '#5a3b1f', 0.05, 0.1, 0.1, r.sticks); s.rotation.set(0.5, i, 0.5); }
+    r.flame = add(r, new THREE.ConeGeometry(0.07, 0.2, 6), mat('#ffb347', { emissive: '#ff7a1a', emissiveIntensity: 1.5 }), 0.05, 0.12, 0.1); r.flame.visible = false;
+  },
+  steps: [
+    { hint: 'Търкай лъка напред-назад, докато задими', input: 'alt', need: 16, sfx: 'saw',
+      stroke: (r, d, p) => { if (p > 0.4) burst(r, 2, '#8a8580', V(0, 0.03, 0), 0.08, 0.02, 0.5); },
+      update: (r, s) => { r.spindle.rotation.y += s.dt * 40 * s.dir; r.bow.position.x += ((0.18 + s.dir * 0.12) - r.bow.position.x) * s.dt * 14; },
+      hands: (h, s, r) => { h.R.position.lerp(V(r.bow.position.x + 0.15, 0.17, 0.12), s.dt * 14); h.L.position.lerp(V(0, 0.28, 0), s.dt * 8); } },
+    { hint: 'Духни леко в искрата', input: 'tap', need: 3, sfx: 'whoosh',
+      stroke: (r, d, p) => { burst(r, 6, '#ff9a3c', V(0.05, 0.05, 0.1), 0.15, 0.015, 0.6); r.tinder.material = mat(p > 0.6 ? '#ff8a3a' : '#d9a060', { emissive: '#ff5a10', emissiveIntensity: p }); },
+      hands: (h, s) => { h.L.position.lerp(V(-0.08, 0.06, 0.22), s.dt * 6); h.R.position.lerp(V(0.18, 0.06, 0.22), s.dt * 6); } },
+    { hint: 'Сложи сухи клонки, задръж ги внимателно', input: 'hold', need: 1.5, sfx: 'fire',
+      start: r => { r.sticks.visible = true; r.spindle.visible = false; r.bow.visible = false; },
+      update: (r, s) => { if (s.p > 0.3) { r.flame.visible = true; r.flame.scale.setScalar(0.5 + s.p + Math.sin(s.t * 20) * 0.1); } } }
+  ],
+  done(r, t) { r.flame.visible = true; r.flame.scale.setScalar(1.4 + Math.sin(t * 20) * 0.15); if (Math.random() < 0.2) burst(r, 1, '#ffb347', V(0.05, 0.2, 0.1), 0.05, 0.02, 0.8); },
+  doneText: 'Огънят гори. Нощта в пустинята е студена.'
+};
+
+// ── Измий се в реката ──
+const WASH = {
+  title: 'Влез в реката', kicker: 'Йордан',
+  build(r) {
+    r.water = add(r, B(2.4, 0.02, 1.6), mat('#3f7f92', { transparent: true, opacity: 0.75 }), 0, 0, -0.3);
+  },
+  steps: [
+    { hint: 'Загреби вода с двете шепи', input: 'hold', need: 1.2, sfx: 'splash',
+      hands: (h, s) => { const y = 0.02 + (1 - s.p) * 0.1; h.L.position.lerp(V(-0.06, y, 0.05), s.dt * 6); h.R.position.lerp(V(0.06, y, 0.05), s.dt * 6); } },
+    { hint: 'Измий лицето си', input: 'push', need: 3, sfx: 'splash',
+      stroke: r => burst(r, 10, '#bfe6f0', V(0, 0.3, 0.4), 0.3, 0.015, 0.6),
+      hands: (h, s) => { const y = 0.1 + s.ph * 0.4; h.L.position.lerp(V(-0.06, y, 0.1 + s.ph * 0.4), s.dt * 14); h.R.position.lerp(V(0.06, y, 0.1 + s.ph * 0.4), s.dt * 14); } }
+  ],
+  doneText: 'Водата на Йордан е студена и чиста.'
+};
+
+export const ACTIVITIES = { door: DOOR, fire: FIRE, wash: WASH, knead: KNEAD, well: WELL, yoke: YOKE, plane: PLANE, saw: SAW, grind: GRIND, pottery: POTTERY, pet: PET };
