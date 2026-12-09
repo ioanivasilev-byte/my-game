@@ -110,6 +110,11 @@ function openSettings(first) {
     const up = () => { for (const x of $('pace-choice').querySelectorAll('button')) x.classList.toggle('sel', x.dataset.v === st.pace); };
     b.onclick = () => { st.pace = b.dataset.v; up(); }; up();
   }
+  st.unlock = st.unlock || 'all';
+  for (const b of $('unlock-choice').querySelectorAll('button')) {
+    const up = () => { for (const x of $('unlock-choice').querySelectorAll('button')) x.classList.toggle('sel', x.dataset.v === st.unlock); };
+    b.onclick = () => { st.unlock = b.dataset.v; up(); }; up();
+  }
   // гласове
   const fillVoices = () => {
     const vs = listVoices();
@@ -170,7 +175,7 @@ function openCalendar() {
   const done = CHAPTERS.filter(e => save.days[e.n]?.done).length;
   $('cal-count').textContent = `Завършени глави: ${done} от ${CHAPTERS.length}`;
   $('doors').innerHTML = PARTS.map(pt => `<div class="part-head">${esc(pt.title)}</div>` + CHAPTERS.filter(e => e.part === pt.id).map(e => {
-    const open = isUnlocked(e, save.days), isDone = save.days[e.n]?.done;
+    const open = isUnlocked(e, save.days, (S().unlock || 'all') === 'all'), isDone = save.days[e.n]?.done;
     let cls = 'door', badge = '';
     if (!e.ready) { cls += ' soon'; badge = 'Подготвя се'; }
     else if (!open) { cls += ' locked'; badge = 'Завърши предишната глава'; }
@@ -187,7 +192,7 @@ function openCalendar() {
   for (const b of $('doors').querySelectorAll('.door')) b.onclick = () => {
     const e = CHAPTERS.find(x => x.n === +b.dataset.n);
     if (!e.ready) return toast('Тази глава още се подготвя. Скоро!');
-    if (!isUnlocked(e, save.days)) return toast('Първо завърши предишната глава.');
+    if (!isUnlocked(e, save.days, (S().unlock || 'all') === 'all')) return toast('Първо завърши предишната глава.');
     startDay(e.n);
   };
 }

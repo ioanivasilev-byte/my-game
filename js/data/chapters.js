@@ -40,8 +40,8 @@ export const CHAPTERS = [
   { n: 26, part: 'easter',  title: 'Той възкръсна!', place: 'Гробът в градината', ref: 'Йоан 20' }
 ];
 
-// Главата се отваря, когато предишната е завършена.
-export function isUnlocked(ch, done) {
-  if (ch.n === 0) return true;
+// Всички готови глави са отворени. С all=false се отварят една след друга.
+export function isUnlocked(ch, done, all = true) {
+  if (ch.n === 0 || all) return true;
   return !!done[ch.n - 1]?.done;
 }
