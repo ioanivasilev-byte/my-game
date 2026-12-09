@@ -286,7 +286,7 @@ const pack = pi => packs[pi] || (packs[pi] = fetch('voice/' + rec.packs[pi] + '.
 async function loadClip(c) {
   const [pi, off, len] = c;
   const buf = await pack(pi);
-  if (!recCtx) recCtx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  if (!recCtx) { init(); recCtx = ctx || new (window.AudioContext || window.webkitAudioContext)(); }
   return await recCtx.decodeAudioData(buf.slice(off, off + len));
 }
 // зарежда отрано пакетите с изреченията от текста
@@ -311,7 +311,9 @@ function speakRec(id, clean, role, fin, onword) {
     let b = null; try { b = await loadClip(c); } catch (_) {}
     if (id !== speakId) return;
     if (!b) { if (onword) onword(start); setTimeout(next, 300 + part.length * 55); return; }
-    if (recCtx.state !== 'running') { try { await recCtx.resume(); } catch (_) {} }
+    if (recCtx.state !== 'running') { try { await Promise.race([recCtx.resume(), new Promise(r => setTimeout(r, 400))]); } catch (_) {} }
+    if (id !== speakId) return;
+    if (recCtx.state !== 'running') { if (onword) onword(start); setTimeout(next, 300 + part.length * 55); return; }
     const src = recCtx.createBufferSource(), g = recCtx.createGain();
     const rate = (ROLE_RATE[role] || 1) * Math.min(1.25, Math.max(0.8, opts.rate || 1));
     src.buffer = b; src.playbackRate.value = rate; g.gain.value = opts.vVol ?? 1;
@@ -320,7 +322,10 @@ function speakRec(id, clean, role, fin, onword) {
     const dur = b.duration / rate, t0 = performance.now();
     let tm = null;
     if (onword) tm = setInterval(() => { if (id !== speakId) return clearInterval(tm); onword(start + Math.floor(Math.min(1, (performance.now() - t0) / 1000 / dur) * part.length)); }, 90);
-    src.onended = () => { clearInterval(tm); if (recSrc === src) recSrc = null; next(); };
+    let over = false;
+    const end = () => { if (over) return; over = true; clearInterval(tm); clearTimeout(guard); if (recSrc === src) recSrc = null; next(); };
+    const guard = setTimeout(end, dur * 1000 + 1500);
+    src.onended = end;
     src.start();
   };
   next();
