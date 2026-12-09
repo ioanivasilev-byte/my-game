@@ -639,4 +639,17 @@ const CALM = {
   doneText: 'Настана голяма тишина.'
 };
 
-export const ACTIVITIES = { calm: CALM, scroll: SCROLL, heal: HEAL, break: BREAK, haul: HAUL, feet: FEET, jars: JARS, row: ROW, broom: BROOM, lift: LIFT, tables: TABLES, milk: MILK, olives: OLIVES, write: WRITE, net: NET, laundry: LAUNDRY, roof: ROOF, door: DOOR, fire: FIRE, wash: WASH, knead: KNEAD, well: WELL, yoke: YOKE, plane: PLANE, saw: SAW, grind: GRIND, pottery: POTTERY, pet: PET };
+// ── Молитва на колене ──
+const PRAY = {
+  title: 'Помоли се', kicker: 'Молитва',
+  build(r) { add(r, new THREE.DodecahedronGeometry(0.5, 1), mat('#9a9078', { tex: 'stone', flatShading: true }), 0, -0.55, -0.9); },
+  steps: [
+    { hint: 'Събери ръцете си за молитва', input: 'push', need: 1, sfx: 'pray',
+      hands: (h, s) => { h.R.position.lerp(V(0.05, 0.05, -0.38), s.dt * 5); h.L.position.lerp(V(-0.05, 0.05, -0.38), s.dt * 5); } },
+    { hint: 'Задръж и се моли на Отца', input: 'hold', need: 3,
+      hands: (h, s) => { h.R.position.lerp(V(0.04, 0.08 + s.p * 0.04, -0.36), s.dt * 5); h.L.position.lerp(V(-0.04, 0.08 + s.p * 0.04, -0.36), s.dt * 5); } }
+  ],
+  doneText: '„Отче…“'
+};
+
+export const ACTIVITIES = { pray: PRAY, calm: CALM, scroll: SCROLL, heal: HEAL, break: BREAK, haul: HAUL, feet: FEET, jars: JARS, row: ROW, broom: BROOM, lift: LIFT, tables: TABLES, milk: MILK, olives: OLIVES, write: WRITE, net: NET, laundry: LAUNDRY, roof: ROOF, door: DOOR, fire: FIRE, wash: WASH, knead: KNEAD, well: WELL, yoke: YOKE, plane: PLANE, saw: SAW, grind: GRIND, pottery: POTTERY, pet: PET };
