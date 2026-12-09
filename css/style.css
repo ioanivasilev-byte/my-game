@@ -346,3 +346,44 @@ button.big{min-width:220px;min-height:84px;font-size:26px;margin:10px auto;borde
   .menu-btns button{min-height:44px;padding:8px 10px}
   #menu::after{height:12vh}
 }
+
+/* ── Къде съм, пътеводител и карта на мястото ── */
+#where{position:absolute;left:50%;top:70px;transform:translateX(-50%);font-size:14px;color:#fff6dc;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.6);letter-spacing:.3px;white-space:nowrap;pointer-events:none}
+#where.pop{animation:wherePop 2.4s ease}
+@keyframes wherePop{0%{font-size:14px;opacity:0}12%{font-size:20px;opacity:1}75%{font-size:20px}100%{font-size:14px}}
+#guide{position:absolute;left:50%;top:98px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:rgba(20,26,58,.62);border:1px solid rgba(242,193,78,.5);border-radius:20px;padding:4px 12px 4px 6px;font-size:13px;color:#ffe9b0;pointer-events:none;max-width:70vw}
+#guide.own{border-color:#7fd4ff;color:#d4f1ff}
+#guide-arrow{display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;font-size:18px;color:#ffd04a}
+#guide.own #guide-arrow{color:#7fd4ff}
+#guide-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hud.no-hints #guide{display:none}
+#gmap{position:fixed;inset:0;z-index:40;background:rgba(10,12,24,.72);display:flex;align-items:center;justify-content:center;padding:12px}
+#gmap.hidden{display:none}
+.gm-box{background:#f3e6c8;color:var(--ink);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.5);width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.gm-head{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#e4d1a6;border-bottom:1px solid #c9b07a}
+.gm-head h3{margin:0;font-size:20px}
+#gm-here{font-size:13px;color:#6a5330}
+.gm-body{display:flex;gap:14px;padding:12px;min-height:0;overflow:hidden}
+.gm-view{position:relative;flex:0 0 auto;height:min(72vh,640px);aspect-ratio:1}
+#gm-canvas{width:100%;height:100%;border-radius:10px;border:3px solid #8a6a3a;cursor:crosshair;background:#bba57a;display:block}
+.gm-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.gm-zoom button{width:40px;height:40px;font-size:22px;padding:0}
+.gm-side{flex:1;overflow:auto;min-width:200px;font-size:14px}
+.gm-side h4{margin:12px 0 6px;font-size:15px}.gm-side h4 small{font-weight:400;color:#7a6440}
+.gm-mark{margin:0 0 6px;padding:8px 10px;background:#fff6dc;border-left:4px solid #7fb8d8;border-radius:6px}
+#gm-goals{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.gm-goal{display:flex;gap:8px;align-items:center;width:100%;text-align:left;font-size:14px;padding:6px 8px;background:#fff6dc;color:var(--ink);border:1px solid #c9b07a}
+.gm-goal b{flex:0 0 24px;height:24px;border-radius:50%;background:#ffc83a;display:inline-flex;align-items:center;justify-content:center;border:2px solid #2a1a06}
+.gm-goal.opt b{background:#d8cfb8}
+#gm-places{display:flex;flex-wrap:wrap;gap:5px}
+.gm-pl{font-size:13px;padding:5px 9px;background:#e9dcb8;color:var(--ink);border:1px solid #c9b07a}
+.gm-tip{font-size:12.5px}
+#gm-holy .holy-map{width:100%;max-width:260px;display:block;border-radius:8px;border:1px solid #c9b07a}
+.holy-map .here-ring{fill:none;stroke:#d23a2a;stroke-width:3;animation:hereP 1.4s ease-in-out infinite}
+.holy-map .here-t{font-size:15px;font-weight:700;fill:#a8261a;paint-order:stroke;stroke:#f3e6c8;stroke-width:4px}
+@keyframes hereP{50%{stroke-width:6;opacity:.6}}
+@media (max-height:520px),(max-width:760px){
+  .gm-body{padding:8px;gap:8px}.gm-view{height:calc(100vh - 86px)}
+  .gm-head{padding:6px 12px}.gm-head h3{font-size:16px}
+  #where{top:48px;font-size:12px}#guide{top:70px;font-size:12px}
+}

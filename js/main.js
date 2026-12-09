@@ -11,6 +11,7 @@ import { Cine } from './cine.js';
 import { animatePerson } from './anim.js';
 import { Activity } from './activity.js';
 import { ACTIVITIES } from './activities.js';
+import { LOCAL, localKey, whereAt } from './data/places.js';
 import { mapSVG, placeChapters, placeName, badgesHTML, newBadges } from './map.js';
 import { music, ambience, sfx, speak, speakSoft, stopSpeak, hasVoice, voiceInfo, setOptions, listVoices, recVoiceReady, preloadVoice } from './audio.js';
 import { karaoke } from './karaoke.js';
@@ -101,6 +102,7 @@ let playing = false;
 let uiOpen = false;      // отворен диалог/прозорец
 let focus = null;        // най-близкото нещо за разговор
 let beam = null;         // светъл стълб над следващата цел
+let waypoint = null;     // място, отбелязано от играча на картата {x, z, name}
 let api = null;          // това, което дните могат да правят по сценарий
 let spots = [];          // предмети и места за задачите в града
 let life = null;         // животът в града за текущото място
@@ -303,7 +305,7 @@ async function startDay(n) {
   showScreen(null);
   $('boot').classList.add('show'); $('boot-msg').textContent = 'Пътуваме…';
   const mod = typeof n === 'string' ? freeMod(n) : (await DAYS[n]()).default;
-  day = mod;
+  day = mod; waypoint = null; lastWhere = '';
   if (save.days[n]?.done) save.flags[n] = {};
   flags = save.flags[n] = save.flags[n] || {};
   engine.clearWorld();
@@ -421,10 +423,10 @@ function updateObjectives() {
   $('coins').textContent = `Добри дела: ${save.deeds || 0}`;
   // светъл стълб над първата незавършена цел, която има място
   if (beam) {
-    const goal = items.find(o => !o.done(flags) && o.at);
-    const at = goal && (typeof goal.at === 'function' ? goal.at(flags) : goal.at);
-    beam.visible = !!at;
-    if (at) beam.position.set(at[0], 30, at[1]);
+    const t = guideTarget(items);
+    beam.visible = !!t;
+    if (t) beam.position.set(t.x, 30, t.z);
+    beam.material.color.set(t && t.own ? '#7fd4ff' : '#ffd04a');
   }
 }
 
@@ -837,6 +839,7 @@ engine.start((dt, t) => {
     if (s.obj.userData.wings) s.obj.userData.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * Math.sin(t * 14) * 0.5; });
     if (s.def.model === 'sheep') s.obj.rotation.y = Math.sin(t * 0.4 + s.def.x) * 1.2;
   }
+  tickGuide(p, t);
   if (beam && beam.visible) {
     // стълбът изчезва, когато играчът е стигнал до него
     const near = Math.hypot(p.x - beam.position.x, p.z - beam.position.z) < 3.5;
@@ -935,6 +938,154 @@ function pray() {
   api.cine([{ cam: [p.x, eye, p.z], to: [p.x, eye - 0.05, p.z], look: [p.x + fx * 5, eye, p.z + fz * 5], lookTo: [p.x + fx * 5, eye + 3.5, p.z + fz * 5], dur: 6, dark: 0.25, name: 'Молитва', text: `„${pr.t}“ (${pr.r})` }]);
 }
 
+// ───────── Карта на мястото, „Къде съм“ и пътеводител ─────────
+const gm = { zoom: 70, img: null };
+const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 800);
+const atOf = o => { const a = typeof o.at === 'function' ? o.at(flags) : o.at; return a ? { x: a[0], z: a[1] } : null; };
+const curKey = () => day ? localKey(day.world, day.worldOpts || {}) : null;
+function visibleGoals() {
+  if (!day) return [];
+  return day.objectives.filter(o => (!o.show || o.show(flags)) && !o.done(flags) && o.at && atOf(o))
+    .map(o => ({ ...atOf(o), name: T(typeof o.text === 'function' ? o.text(flags) : o.text).replace(/^По желание:\s*/, ''), opt: o.opt }));
+}
+function guideTarget(items) {
+  if (waypoint) return { ...waypoint, own: true };
+  const goal = (items || []).find(o => !o.done(flags) && o.at);
+  const a = goal && atOf(goal);
+  return a ? { ...a, name: T(typeof goal.text === 'function' ? goal.text(flags) : goal.text).replace(/^По желание:\s*/, '') } : null;
+}
+let whereT = 0, lastWhere = '';
+function tickGuide(p, t) {
+  if (t - whereT > 0.4) {
+    whereT = t;
+    const k = curKey(), W = LOCAL[k], s = W && whereAt(k, p.x, p.z);
+    const txt = W ? W.name + (s ? ' · ' + s.name : '') : '';
+    if (txt !== lastWhere) {
+      lastWhere = txt; $('where').textContent = txt;
+      $('where').classList.remove('pop'); void $('where').offsetWidth; if (s) $('where').classList.add('pop');
+    }
+  }
+  const tg = beam && beam.visible && guideTarget(day.objectives.filter(o => !o.show || o.show(flags)));
+  const show = !!tg && VIEW().hints && !cine.active && !uiOpen;
+  $('guide').classList.toggle('hidden', !show);
+  if (!tg) return;
+  const dx = tg.x - p.x, dz = tg.z - p.z, d = Math.hypot(dx, dz);
+  if (waypoint && d < 3.5) { toast('Стигна: ' + waypoint.name); sfx('chime'); waypoint = null; updateObjectives(); return; }
+  if (!show) return;
+  let rel = Math.atan2(-Math.sin(p.yaw), -Math.cos(p.yaw)) - Math.atan2(dx, dz);
+  rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+  $('guide-arrow').style.transform = `rotate(${rel}rad)`;
+  $('guide-txt').textContent = `${tg.name.length > 34 ? tg.name.slice(0, 33) + '…' : tg.name} · ${Math.round(d)} м`;
+  $('guide').classList.toggle('own', !!tg.own);
+}
+
+function snapMap() {
+  const r = engine.renderer, el = r.domElement, p = engine.player, sc = engine.scene;
+  const W = el.width, H = el.height, sq = Math.min(W, H), h = gm.zoom;
+  Object.assign(ortho, { left: -h * W / sq, right: h * W / sq, top: h * H / sq, bottom: -h * H / sq });
+  ortho.position.set(p.x, 400, p.z); ortho.up.set(0, 0, -1); ortho.lookAt(p.x, 0, p.z); ortho.updateProjectionMatrix();
+  const fog = sc.fog, bv = beam && beam.visible, exp = r.toneMappingExposure;
+  sc.fog = null; if (beam) beam.visible = false; r.toneMappingExposure = exp * 1.15;
+  const hidden = [];
+  for (const n of npcs) for (const x of [n.marker, n.label]) if (x && x.visible) { x.visible = false; hidden.push(x); }
+  r.render(sc, ortho);
+  const cv = $('gm-canvas'), N = Math.min(sq, 1000);
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  g.drawImage(el, (W - sq) / 2, (H - sq) / 2, sq, sq, 0, 0, N, N);
+  gm.img = g.getImageData(0, 0, N, N); gm.c = { x: p.x, z: p.z };
+  sc.fog = fog; if (beam) beam.visible = bv; r.toneMappingExposure = exp;
+  for (const x of hidden) x.visible = true;
+}
+const toPx = (x, z) => { const N = $('gm-canvas').width, k = N / (2 * gm.zoom); return [(x - gm.c.x) * k + N / 2, (z - gm.c.z) * k + N / 2]; };
+function drawMap() {
+  const cv = $('gm-canvas'), g = cv.getContext('2d'), N = cv.width, sc = N / 600;
+  g.putImageData(gm.img, 0, 0);
+  g.fillStyle = 'rgba(40,28,10,.12)'; g.fillRect(0, 0, N, N);
+  const inside = ([u, v]) => u > -20 && v > -20 && u < N + 20 && v < N + 20;
+  const label = (txt, u, v, col = '#fff6dc', size = 15) => {
+    g.font = `600 ${size * sc}px system-ui, sans-serif`; g.textAlign = 'center'; g.lineWidth = 4 * sc; g.strokeStyle = 'rgba(30,20,8,.85)';
+    g.strokeText(txt, u, v); g.fillStyle = col; g.fillText(txt, u, v);
+  };
+  // назованите места
+  for (const s of (LOCAL[curKey()] || {}).spots || []) { const q = toPx(s.x, s.z); if (inside(q)) label(s.name, q[0], q[1], '#fff6dc', 14); }
+  // хора, които чакат Исус (със знак над главата)
+  for (const n of npcs) if (n.marker && n.marker.visible && n.obj.visible) {
+    const q = toPx(n.obj.position.x, n.obj.position.z); if (!inside(q)) continue;
+    g.fillStyle = '#ffd04a'; g.strokeStyle = '#3a2408'; g.lineWidth = 2 * sc; g.beginPath(); g.arc(q[0], q[1], 6 * sc, 0, 7); g.fill(); g.stroke();
+    label(n.def.name.split(',')[0], q[0], q[1] - 11 * sc, '#ffe08a', 12);
+  }
+  // задачите
+  visibleGoals().forEach((o, i) => {
+    let [u, v] = toPx(o.x, o.z); u = Math.max(14 * sc, Math.min(N - 14 * sc, u)); v = Math.max(14 * sc, Math.min(N - 14 * sc, v));
+    g.fillStyle = o.opt ? '#d8cfb8' : '#ffc83a'; g.strokeStyle = '#2a1a06'; g.lineWidth = 2.5 * sc;
+    g.beginPath(); g.arc(u, v, 12 * sc, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#2a1a06'; g.font = `700 ${14 * sc}px system-ui`; g.textAlign = 'center'; g.fillText(String(i + 1), u, v + 5 * sc);
+  });
+  // отбелязаното място
+  if (waypoint) {
+    const [u, v] = toPx(waypoint.x, waypoint.z);
+    g.strokeStyle = '#7fd4ff'; g.lineWidth = 4 * sc; g.beginPath(); g.arc(u, v, 16 * sc, 0, 7); g.stroke();
+    g.beginPath(); g.moveTo(u, v - 26 * sc); g.lineTo(u, v + 26 * sc); g.moveTo(u - 26 * sc, v); g.lineTo(u + 26 * sc, v); g.stroke();
+  }
+  // Исус: стрелка по посоката на гледане
+  const p = engine.player, [u, v] = toPx(p.x, p.z);
+  g.save(); g.translate(u, v); g.rotate(-p.yaw);
+  g.fillStyle = '#fff'; g.strokeStyle = '#b8860b'; g.lineWidth = 3 * sc;
+  g.beginPath(); g.moveTo(0, -16 * sc); g.lineTo(10 * sc, 11 * sc); g.lineTo(0, 5 * sc); g.lineTo(-10 * sc, 11 * sc); g.closePath(); g.fill(); g.stroke();
+  g.restore();
+  label('Ти си тук', u, v + 30 * sc, '#ffffff', 14);
+  // мащаб
+  const m = gm.zoom >= 100 ? 50 : gm.zoom >= 50 ? 20 : 10, len = m * N / (2 * gm.zoom);
+  g.fillStyle = 'rgba(255,246,220,.9)'; g.fillRect(14 * sc, N - 22 * sc, len, 5 * sc); label(m + ' м', 14 * sc + len / 2, N - 28 * sc, '#fff6dc', 12);
+  g.font = `700 ${16 * sc}px system-ui`; label('С', N - 22 * sc, 26 * sc, '#fff6dc', 16);
+}
+function gmGoals() {
+  const goals = visibleGoals(), k = curKey(), W = LOCAL[k];
+  $('gm-goals').innerHTML = goals.length
+    ? goals.map((o, i) => `<li><button class="gm-goal ${o.opt ? 'opt' : ''}" data-i="${i}"><b>${i + 1}</b><span>${esc(o.name)}</span></button></li>`).join('')
+    : '<li class="muted">Няма задачи с място на картата.</li>';
+  $('gm-places').innerHTML = (W ? W.spots : []).map((s, i) => `<button class="gm-pl" data-i="${i}">${esc(s.name)}</button>`).join('');
+  for (const b of $('gm-goals').querySelectorAll('.gm-goal')) b.onclick = () => setWaypoint(goals[+b.dataset.i]);
+  for (const b of $('gm-places').querySelectorAll('.gm-pl')) b.onclick = () => setWaypoint(W.spots[+b.dataset.i]);
+  $('gm-clear').classList.toggle('hidden', !waypoint);
+  $('gm-mark').textContent = waypoint ? 'Отбелязано: ' + waypoint.name + ` (${Math.round(Math.hypot(waypoint.x - engine.player.x, waypoint.z - engine.player.z))} м)` : 'Нищо не е отбелязано. Лъчът показва следващата главна задача.';
+}
+function setWaypoint(o) {
+  waypoint = o ? { x: o.x, z: o.z, name: o.name } : null;
+  if (o) { sfx('chime'); speakSoft && speakSoft('Отбелязах: ' + o.name); }
+  updateObjectives(); gmGoals(); drawMap();
+}
+function openGameMap() {
+  if (!playing || cine.active || activity.active || mini) return;
+  if (uiOpen && $('gmap').classList.contains('hidden')) return;
+  pausePlay();
+  const k = curKey(), W = LOCAL[k];
+  $('gm-title').textContent = W ? W.name : 'Карта';
+  const s = W && whereAt(k, engine.player.x, engine.player.z);
+  $('gm-here').textContent = s ? 'Сега си при: ' + s.name : 'Ти си в ' + (W ? W.name : '');
+  $('gm-holy').innerHTML = mapSVG(save.days, CHAPTERS, W && W.holy);
+  $('gmap').classList.remove('hidden');
+  snapMap(); drawMap(); gmGoals();
+}
+function closeGameMap() { if ($('gmap').classList.contains('hidden')) return; $('gmap').classList.add('hidden'); resumePlay(); }
+$('btn-gmap').onclick = openGameMap;
+$('gm-close').onclick = closeGameMap;
+$('gm-clear').onclick = () => setWaypoint(null);
+$('gm-in').onclick = () => { gm.zoom = Math.max(25, gm.zoom / 1.5); snapMap(); drawMap(); };
+$('gm-out').onclick = () => { gm.zoom = Math.min(240, gm.zoom * 1.5); snapMap(); drawMap(); };
+$('gm-canvas').addEventListener('click', e => {
+  const cv = $('gm-canvas'), r = cv.getBoundingClientRect();
+  const u = (e.clientX - r.left) / r.width * cv.width, v = (e.clientY - r.top) / r.height * cv.height;
+  const k = 2 * gm.zoom / cv.width, x = gm.c.x + (u - cv.width / 2) * k, z = gm.c.z + (v - cv.height / 2) * k;
+  // натиснато близо до задача, човек или място → вземи неговото име
+  const near = 14 * k * (cv.width / 600) * 1.6;
+  const cand = [...visibleGoals(), ...npcs.filter(n => n.marker && n.marker.visible && n.obj.visible).map(n => ({ x: n.obj.position.x, z: n.obj.position.z, name: n.def.name.split(',')[0] }))];
+  const hit = cand.find(o => Math.hypot(o.x - x, o.z - z) < Math.max(near, 3));
+  const s = whereAt(curKey(), x, z);
+  setWaypoint(hit || { x, z, name: s ? s.name : 'Отбелязаното място' });
+});
+
 // ───────── Клавиши и бутони ─────────
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -948,8 +1099,10 @@ addEventListener('keydown', e => {
   if (activity.active) return;
   if (cine.active) { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cine.next(); } else if (e.code === 'Escape') cine.skipAll(); return; }
   if (!playing) return;
+  if (e.code === 'Escape' && !$('gmap').classList.contains('hidden')) { closeGameMap(); return; }
   if (e.code === 'KeyE') act();
   else if (e.code === 'KeyR') pray();
+  else if (e.code === 'KeyM') { if ($('gmap').classList.contains('hidden')) openGameMap(); else closeGameMap(); }
   else if (e.code === 'KeyQ') { if ($('book').classList.contains('hidden')) { if (!uiOpen) openBook(); } else $('btn-book-close').click(); }
   else if (e.code === 'KeyP' || (e.code === 'Escape' && !engine.locked && !uiOpen)) openPause();
 });

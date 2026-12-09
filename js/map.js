@@ -26,7 +26,7 @@ const P = ([la, lo]) => [((lo - LON[0]) / (LON[1] - LON[0])) * W, ((LAT[1] - la)
 const pts = a => a.map(p => P(p).map(v => v.toFixed(1)).join(',')).join(' ');
 
 const ranges = ns => { const o = []; for (let i = 0; i < ns.length; i++) { let j = i; while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; o.push(j - i >= 2 ? `${ns[i]}–${ns[j]}` : ns.slice(i, j + 1).join(', ')); i = j; } return o.join(', '); };
-export function mapSVG(done, chapters) {
+export function mapSVG(done, chapters, here) {
   const coast = [[33.05, 35.10], [32.92, 35.07], [32.82, 34.96], [32.6, 34.9], [32.3, 34.84], [32.05, 34.75], [31.8, 34.64], [31.6, 34.52], [31.35, 34.3]];
   const sea = [...coast, [31.35, 34.0], [33.05, 34.0]];
   const jordan = [[32.71, 35.57], [32.6, 35.56], [32.45, 35.58], [32.3, 35.55], [32.15, 35.53], [32.0, 35.52], [31.88, 35.54], [31.78, 35.55]];
@@ -38,8 +38,9 @@ export function mapSVG(done, chapters) {
   for (const c of chapters) { const k = CH_PLACE[c.n]; if (k) (byPlace[k] = byPlace[k] || []).push(c); }
   const marks = Object.entries(PLACES).map(([k, p]) => {
     const [x, y] = P(p.at), list = byPlace[k] || [], seen = list.some(c => done[c.n]?.done);
-    if (!list.length && k !== 'sea') return '';
-    return `<g class="mp ${seen ? 'seen' : ''}" data-place="${k}" tabindex="0" role="button" aria-label="${p.name}">
+    if (!list.length && k !== 'sea' && k !== here) return '';
+    const me = k === here ? `<circle class="here-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13"/><text class="here-t" x="${x.toFixed(1)}" y="${(y - 18).toFixed(1)}" text-anchor="middle">Ти си тук</text>` : '';
+    return `${me}<g class="mp ${seen ? 'seen' : ''} ${k === here ? 'here' : ''}" data-place="${k}" tabindex="0" role="button" aria-label="${p.name}">
       <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${list.length ? 7 : 0}"/>
       <text x="${(x + ((p.dx ?? 9) < 0 ? -10 : 10)).toFixed(1)}" y="${(y + (p.dy ?? 4)).toFixed(1)}" text-anchor="${(p.dx ?? 9) < 0 ? 'end' : 'start'}">${p.name}${list.length ? ` · ${ranges(list.map(c => c.n))}` : ''}</text></g>`;
   }).join('');
