@@ -1,8 +1,9 @@
+import { splitParts, norm, hashKey } from './voicekey.js';
 // Звук: музика и звуци, създадени с Web Audio (без файлове), и глас на разказвача
 // чрез вградения в устройството синтезатор на говор (Web Speech, български глас).
 
 let ctx = null, master, musicBus, sfxBus, ambBus, wet;
-let opts = { music: true, voice: true, dvoice: true, narrV: 'auto', maleV: 'auto', femV: 'auto', rate: 1, vVol: 1, mVol: 1, sVol: 1 };
+let opts = { music: true, voice: true, dvoice: true, narrV: 'rec', maleV: 'rec', femV: 'auto', rate: 1, vVol: 1, mVol: 1, sVol: 1 };
 let theme = null, themeNodes = [], themeTimer = 0, ambNodes = [], ambName = null;
 
 function init() {
@@ -232,7 +233,7 @@ function loadVoices() {
 if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; setTimeout(loadVoices, 800); setTimeout(loadVoices, 2500); }
 export const hasVoice = () => { loadVoices(); return !!bgVoice; };
 export const voiceInfo = () => { loadVoices(); return bgVoice ? { name: bgVoice.name, lang: bgVoice.lang, native: voiceNative } : null; };
-export const isSpeaking = () => 'speechSynthesis' in window && speechSynthesis.speaking;
+export const isSpeaking = () => recBusy || ('speechSynthesis' in window && speechSynthesis.speaking);
 // гласовете, подходящи за български текст (първо българските)
 export function listVoices() {
   loadVoices();
@@ -267,12 +268,80 @@ function chunks(text) {
 let speakId = 0;
 // role: narr | man | woman | child | old | god | angel | jesus | tempter. Връща true, ако ще говори.
 // onword(i): позицията (в знаци) на думата, която се чете в момента.
+// ───────── Записан мъжки глас ─────────
+// Изреченията са записани предварително (tools/voice-*) и са събрани в пакети voice/*.mp3.
+// manifest: { packs: [имена], m: { ключ: [пакет, отместване, дължина] } }
+let rec = null, recCtx = null, recSrc = null, recBusy = false;
+const packs = {};
+fetch('voice/manifest.json').then(r => r.ok ? r.json() : null).then(j => { rec = j; }).catch(() => {});
+export const recVoiceReady = () => !!rec;
+const ROLE_RATE = { narr: 1, jesus: 0.97, man: 1.04, old: 0.9, god: 0.82, tempter: 0.86, angel: 1.05 };
+function wantsRec(role) {
+  if (!rec) return false;
+  const pref = role === 'narr' ? opts.narrV : MALE_ROLES.has(role) ? opts.maleV : null;
+  return pref === 'rec';
+}
+const clipFor = part => rec && rec.m[hashKey(norm(part))];
+const pack = pi => packs[pi] || (packs[pi] = fetch('voice/' + rec.packs[pi] + '.mp3').then(r => { if (!r.ok) throw new Error('pack'); return r.arrayBuffer(); }).catch(e => { delete packs[pi]; throw e; }));
+async function loadClip(c) {
+  const [pi, off, len] = c;
+  const buf = await pack(pi);
+  if (!recCtx) recCtx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  return await recCtx.decodeAudioData(buf.slice(off, off + len));
+}
+// зарежда отрано пакетите с изреченията от текста
+export function preloadVoice(text) { if (!rec || !text) return; for (const p of splitParts(text)) { const c = clipFor(p); if (c) pack(c[0]).catch(() => {}); } }
+function speakRec(id, clean, role, fin, onword) {
+  const parts = splitParts(clean);
+  let pos = 0, i = 0;
+  const next = async () => {
+    if (id !== speakId) return;
+    if (i >= parts.length) return fin();
+    const part = parts[i++]; let start = clean.indexOf(part, pos); if (start < 0) start = pos; pos = start + part.length;
+    const c = clipFor(part);
+    if (!c) {
+      // изречение без запис (с име или число от кода): чете го гласът на устройството, ако има такъв
+      if (hasVoice()) {
+        const u = new SpeechSynthesisUtterance(part), v = voiceFor(role) || bgVoice; u.voice = v; u.lang = v.lang; u.pitch = (ROLES[role] || ROLES.narr).pitch; u.rate = (opts.rate || 1) * 0.95; u.volume = opts.vVol ?? 1;
+        u.onstart = () => { if (onword && id === speakId) onword(start); };
+        u.onend = u.onerror = () => next(); speechSynthesis.speak(u);
+      } else { if (onword) onword(start); setTimeout(next, 400 + part.length * 55); }
+      return;
+    }
+    let b = null; try { b = await loadClip(c); } catch (_) {}
+    if (id !== speakId) return;
+    if (!b) { if (onword) onword(start); setTimeout(next, 300 + part.length * 55); return; }
+    if (recCtx.state !== 'running') { try { await recCtx.resume(); } catch (_) {} }
+    const src = recCtx.createBufferSource(), g = recCtx.createGain();
+    const rate = (ROLE_RATE[role] || 1) * Math.min(1.25, Math.max(0.8, opts.rate || 1));
+    src.buffer = b; src.playbackRate.value = rate; g.gain.value = opts.vVol ?? 1;
+    src.connect(g); g.connect(recCtx.destination);
+    recSrc = src;
+    const dur = b.duration / rate, t0 = performance.now();
+    let tm = null;
+    if (onword) tm = setInterval(() => { if (id !== speakId) return clearInterval(tm); onword(start + Math.floor(Math.min(1, (performance.now() - t0) / 1000 / dur) * part.length)); }, 90);
+    src.onended = () => { clearInterval(tm); if (recSrc === src) recSrc = null; next(); };
+    src.start();
+  };
+  next();
+}
+
 export function speak(text, role = 'narr', onend, force, onword) {
   stopSpeak();
   if (!force && !(role === 'narr' ? opts.voice : opts.dvoice)) return false;
-  if (!hasVoice() || !text) return false;
+  if (!text) return false;
+  const useRec = wantsRec(role);
+  if (!useRec && !hasVoice()) return false;
   const id = ++speakId;
   const clean = text.replace(/[„“"«»]/g, ' ');
+  if (useRec) {
+    let done = false;
+    const fin = () => { if (done || id !== speakId) return; done = true; recBusy = false; if (onword) onword(clean.length); if (onend) onend(); };
+    recBusy = true;
+    speakRec(id, clean, role, fin, onword);
+    return true;
+  }
+
   const list = chunks(clean);
   const r = ROLES[role] || ROLES.narr;
   const voice = voiceFor(role) || bgVoice;
@@ -295,7 +364,7 @@ export function speak(text, role = 'narr', onend, force, onword) {
 }
 // чете само ако в момента никой не говори (подсказки, съобщения)
 export function speakSoft(text, role = 'narr') { if (isSpeaking()) return false; return speak(text, role); }
-export function stopSpeak() { speakId++; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+export function stopSpeak() { speakId++; if ('speechSynthesis' in window) speechSynthesis.cancel(); recBusy = false; if (recSrc) { try { recSrc.onended = null; recSrc.stop(); } catch (_) {} recSrc = null; } }
 
 export function setOptions(o) {
   Object.assign(opts, o);

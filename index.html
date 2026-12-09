@@ -30,10 +30,12 @@
   <div class="menu-card">
     <h1>Пътят</h1>
     <p class="sub">Животът на Исус: от яслите до празния гроб</p>
+    <button id="votd" class="votd" title="Чуй стиха"></button>
     <div class="menu-btns">
       <button id="btn-calendar" class="primary">Към главите</button>
       <button id="btn-settings">Настройки</button>
       <button id="btn-book-menu">Моят свитък</button>
+      <button id="btn-map">Карта и значки</button>
     </div>
   </div>
 </div>
@@ -114,8 +116,26 @@
     <button id="btn-cal-back" class="ghost">← Меню</button>
     <h2>Главите от живота на Исус</h2>
     <span id="cal-count"></span>
+    <button id="btn-cal-map" class="ghost">Карта</button>
   </div>
   <div id="doors"></div>
+</div>
+
+<!-- Карта на Светата земя и значки -->
+<div id="map" class="screen">
+  <div class="cal-head">
+    <button id="btn-map-back" class="ghost">← Меню</button>
+    <h2>Карта на Светата земя</h2>
+    <span id="map-count"></span>
+  </div>
+  <div class="map-wrap">
+    <div id="map-svg"></div>
+    <div class="map-side">
+      <div id="map-place"><p class="muted">Докосни място на картата, за да видиш главите, които се случват там. Пунктирът показва пътя, който вече си извървял.</p></div>
+      <h3>Значки</h3>
+      <div id="badges"></div>
+    </div>
+  </div>
 </div>
 
 <!-- HUD -->

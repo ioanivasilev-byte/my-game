@@ -11,7 +11,8 @@ import { Cine } from './cine.js';
 import { animatePerson } from './anim.js';
 import { Activity } from './activity.js';
 import { ACTIVITIES } from './activities.js';
-import { music, ambience, sfx, speak, speakSoft, stopSpeak, hasVoice, voiceInfo, setOptions, listVoices } from './audio.js';
+import { mapSVG, placeChapters, placeName, badgesHTML, newBadges } from './map.js';
+import { music, ambience, sfx, speak, speakSoft, stopSpeak, hasVoice, voiceInfo, setOptions, listVoices, recVoiceReady, preloadVoice } from './audio.js';
 import { karaoke } from './karaoke.js';
 import { VERSES, BOOKS } from './data/verses.js';
 import { TRANSLATIONS, verseText, verseLink } from './data/translations.js';
@@ -19,8 +20,8 @@ import { buildJerusalem } from './world/jerusalem.js';
 import { buildNazareth } from './world/nazareth.js';
 import { buildBethlehem } from './world/bethlehem.js';
 import { buildJordan } from './world/jordan.js';
-import { buildGalilee } from './world/galilee.js';
-import { buildJudea } from './world/judea.js';
+import { buildGalilee, GAL } from './world/galilee.js';
+import { buildJudea, JUD } from './world/judea.js';
 
 const WORLDS = { jerusalem: buildJerusalem, nazareth: buildNazareth, bethlehem: buildBethlehem, jordan: buildJordan, galilee: buildGalilee, judea: buildJudea };
 const LIFE = { jerusalem: LIFE_JERUSALEM, nazareth: LIFE_NAZARETH };
@@ -47,7 +48,12 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object
 try { if (!save.settings) { const o = JSON.parse(localStorage.getItem('ptv-save-v1')); if (o && o.settings) save.settings = { age: o.settings.age, tr: o.settings.tr }; } } catch (_) {}
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} };
 const S = () => save.settings || { age: 'f', tr: 'syn' };
-const SND = () => Object.assign({ music: true, voice: true, dvoice: true, narrV: 'auto', maleV: 'auto', femV: 'auto', rate: 1, vVol: 1, mVol: 1, sVol: 1 }, S().snd || {});
+const SND = () => {
+  const o = Object.assign({ music: true, voice: true, dvoice: true, narrV: 'rec', maleV: 'rec', femV: 'auto', rate: 1, vVol: 1, mVol: 1, sVol: 1 }, S().snd || {});
+  // по-старите записи нямат записания глас: той става избор по подразбиране веднъж
+  if (!o.recV) { if (o.narrV === 'auto') o.narrV = 'rec'; if (o.maleV === 'auto') o.maleV = 'rec'; o.recV = 1; }
+  return o;
+};
 const VIEW = () => Object.assign({ text: 'm', gfx: matchMedia('(pointer:coarse)').matches ? 'mid' : 'high', bright: 1, contrast: 1.08, sens: 1, invert: false, kara: true, bob: true, hints: true }, S().view || {});
 const PACE = () => S().pace || 'all';
 setOptions(SND());
@@ -127,12 +133,12 @@ function openSettings(first) {
   // гласове
   const fillVoices = () => {
     const vs = listVoices();
-    const opt = (sel, cur, auto) => { $(sel).innerHTML = `<option value="auto">${auto}</option>` + vs.map(v => `<option value="${esc(v.id)}">${esc(v.name)} · ${esc(v.lang)}${v.g === 'm' ? ' · мъжки' : v.g === 'f' ? ' · женски' : ''}</option>`).join(''); $(sel).value = vs.some(v => v.id === cur) ? cur : 'auto'; };
-    opt('v-narr', st.snd.narrV, 'Автоматично (мъжки, ако има)');
-    opt('v-male', st.snd.maleV, 'Автоматично (мъжки, ако има)');
-    opt('v-fem', st.snd.femV, 'Автоматично (женски, ако има)');
+    const opt = (sel, cur, auto, recOk) => { $(sel).innerHTML = (recOk ? '<option value="rec">Записан мъжки глас (в играта)</option>' : '') + `<option value="auto">${auto}</option>` + vs.map(v => `<option value="${esc(v.id)}">${esc(v.name)} · ${esc(v.lang)}${v.g === 'm' ? ' · мъжки' : v.g === 'f' ? ' · женски' : ''}</option>`).join(''); $(sel).value = (recOk && cur === 'rec') || vs.some(v => v.id === cur) ? cur : recOk ? 'rec' : 'auto'; };
+    opt('v-narr', st.snd.narrV, 'Глас на устройството (мъжки, ако има)', true);
+    opt('v-male', st.snd.maleV, 'Глас на устройството (мъжки, ако има)', true);
+    opt('v-fem', st.snd.femV, 'Глас на устройството (женски, ако има)');
   };
-  fillVoices(); setTimeout(fillVoices, 900);
+  fillVoices(); setTimeout(fillVoices, 900); setTimeout(fillVoices, 2500);
   const readSnd = () => Object.assign(st.snd, { narrV: $('v-narr').value, maleV: $('v-male').value, femV: $('v-fem').value, rate: +$('s-rate').value, vVol: +$('s-vvol').value, mVol: +$('s-mvol').value, sVol: +$('s-svol').value });
   $('s-rate').value = st.snd.rate; $('s-vvol').value = st.snd.vVol; $('s-mvol').value = st.snd.mVol; $('s-svol').value = st.snd.sVol;
   for (const b of document.querySelectorAll('.vtest')) b.onclick = () => {
@@ -155,7 +161,7 @@ function openSettings(first) {
     }
   };
   sndUI();
-  const vn = () => { const v = voiceInfo(); $('voice-note').textContent = v && v.native ? `Всичко се чете на глас с българския глас на устройството (${v.name}).` : v ? `На устройството няма български глас. Временно се използва близък глас (${v.lang}). За най-добър звук добавете български глас от настройките на устройството: Език и въвеждане → Синтез на реч.` : 'На това устройство няма глас за четене. Текстът се показва без глас. Добавете български глас от настройките на устройството: Език и въвеждане → Синтез на реч.'; };
+  const vn = () => { const v = voiceInfo(); $('voice-note').textContent = (recVoiceReady() ? 'Разказвачът, Исус и мъжете говорят със записан мъжки глас, вграден в играта. Жените и децата говорят с гласа на устройството. ' : '') + (v && v.native ? `Всичко се чете на глас с българския глас на устройството (${v.name}).` : v ? `На устройството няма български глас. Временно се използва близък глас (${v.lang}). За най-добър звук добавете български глас от настройките на устройството: Език и въвеждане → Синтез на реч.` : 'На това устройство няма глас за четене. Текстът се показва без глас. Добавете български глас от настройките на устройството: Език и въвеждане → Синтез на реч.'); };
   vn(); setTimeout(vn, 800);
   const sel = $('translation');
   sel.innerHTML = TRANSLATIONS.map(t => `<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('');
@@ -206,6 +212,55 @@ function openCalendar() {
   };
 }
 
+// ───────── Свободна разходка: място без задачи ─────────
+const FREE = {
+  nazareth: { name: 'Назарет', world: 'nazareth' }, jerusalem: { name: 'Йерусалим', world: 'jerusalem' },
+  bethlehem: { name: 'Витлеем', world: 'bethlehem' }, jordan: { name: 'Река Йордан и пустинята', world: 'jordan' },
+  galilee: { name: 'Галилейското море и Капернаум', world: 'galilee' }, cana: { name: 'Кана', world: 'judea', o: { place: 'cana' } },
+  sychar: { name: 'Сихар в Самария', world: 'judea', o: { place: 'sychar' } }, jericho: { name: 'Йерихон', world: 'judea', o: { place: 'jericho' } },
+  bethany: { name: 'Витания', world: 'judea', o: { place: 'bethany' } }, tabor: { name: 'Планината Тавор', world: 'judea', o: { place: 'tabor', time: 'evening' } }
+};
+const PLACE_FREE = { nazareth: 'nazareth', jerusalem: 'jerusalem', bethlehem: 'bethlehem', jordan: 'jordan', wilderness: 'jordan', capernaum: 'galilee', sea: 'galilee', mount: 'galilee', bethsaida: 'galilee', cana: 'cana', sychar: 'sychar', jericho: 'jericho', bethany: 'bethany', tabor: 'tabor' };
+// действия по желание при разходката: [x, z, надпис, действие, настройки, съобщение]
+const FREE_ACTS = {
+  galilee: [[GAL.fire[0], GAL.fire[1] + 1.4, 'Запали огън на брега', 'fire', { y: 0.2, yaw: 0 }, 'Огънят пука. Рибарите идват да се стоплят.'],
+    [GAL.nets[0], GAL.nets[1] + 1.4, 'Изпери и хвърли мрежата', 'net', { y: 0.6, yaw: 0 }, 'Хубав улов! Рибарите се смеят.']],
+  judea: [[JUD.well[0], JUD.well[1] + 2.2, 'Извади вода от кладенеца', 'well', { y: 0.9, yaw: 0 }, 'Водата е студена и бистра.']]
+};
+function freeMod(key) {
+  const f = FREE[key.slice(5)];
+  return {
+    n: key, world: f.world, worldOpts: f.o || {}, title: 'Разходка · ' + f.name, eye: 1.68, free: true,
+    objectives: [{ text: 'Разгледай свободно: говори с хората и помагай. Изход: пауза → Към главите.', done: () => false }],
+    npcs: [], quiz: [],
+    spots: (f.o?.place === 'tabor' ? [] : FREE_ACTS[f.world] || []).map(([x, z, label, name, o, msg]) => ({ x, z, model: 'none', label,
+      act: api => api.activity(name, { at: [x, z - 0.8], ...o }, () => { api.toast(msg); sfx('chime'); }) })),
+    setup(api) { api.flags.introSeen = true; }
+  };
+}
+
+// ───────── Карта и значки ─────────
+function openMap() {
+  showScreen('map');
+  const done = CHAPTERS.filter(e => save.days[e.n]?.done).length;
+  $('map-count').textContent = `Извървени глави: ${done} от ${CHAPTERS.length}`;
+  $('map-svg').innerHTML = mapSVG(save.days, CHAPTERS);
+  $('badges').innerHTML = badgesHTML(save);
+  const pick = g => {
+    for (const x of $('map-svg').querySelectorAll('.mp')) x.classList.toggle('sel', x === g);
+    const k = g.dataset.place, list = placeChapters(k, CHAPTERS);
+    $('map-place').innerHTML = `<h4>${esc(placeName(k))}</h4>` + (PLACE_FREE[k] ? `<button class="mp-ch mp-free" data-free="${PLACE_FREE[k]}"><b>🚶</b><span>Свободна разходка<br><small>Без задачи: разгледай мястото и хората</small></span></button>` : '') + (list.length ? list.map(c => `<button class="mp-ch ${save.days[c.n]?.done ? 'done' : ''}" data-n="${c.n}"><b>${c.n === 0 ? '★' : c.n}</b><span>${esc(c.title)}<br><small>${esc(c.ref)}</small></span></button>`).join('') : '<p class="muted">Тук няма глава.</p>');
+    const fb = $('map-place').querySelector('.mp-free'); if (fb) fb.onclick = () => startDay('free_' + fb.dataset.free);
+    for (const b of $('map-place').querySelectorAll('.mp-ch:not(.mp-free)')) b.onclick = () => {
+      const e = CHAPTERS.find(x => x.n === +b.dataset.n);
+      if (!isUnlocked(e, save.days, (S().unlock || 'all') === 'all')) return toast('Първо завърши предишната глава.');
+      startDay(e.n);
+    };
+    speakSoft(placeName(k));
+  };
+  for (const g of $('map-svg').querySelectorAll('.mp')) { g.onclick = () => pick(g); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') pick(g); }; }
+}
+
 // ───────── Ден ─────────
 const WANDER_LINES = [
   'Шалом! Мир на теб!', 'Цените на пазара пак се вдигнаха…', 'Видя ли новите порти на Храма? Ирод не жали злато.',
@@ -247,7 +302,7 @@ async function startDay(n) {
   goLandscape();
   showScreen(null);
   $('boot').classList.add('show'); $('boot-msg').textContent = 'Пътуваме…';
-  const mod = (await DAYS[n]()).default;
+  const mod = typeof n === 'string' ? freeMod(n) : (await DAYS[n]()).default;
   day = mod;
   if (save.days[n]?.done) save.flags[n] = {};
   flags = save.flags[n] = save.flags[n] || {};
@@ -654,7 +709,10 @@ function startQuiz() {
 
 function endDay(score, total) {
   $('quiz').classList.add('hidden');
-  save.days[day.n] = { done: true, score: Math.max(score, save.days[day.n]?.score || 0) };
+  const before = JSON.parse(JSON.stringify({ days: save.days, verses: save.verses, facts: save.facts, deeds: save.deeds }));
+  save.days[day.n] = { done: true, score: Math.max(score, save.days[day.n]?.score || 0), total };
+  const got = newBadges(before, save);
+  if (got.length) setTimeout(() => toast('Нова значка: ' + got.map(b => b.icon + ' ' + b.t).join(', ') + '!'), 1500);
   persist();
   updateObjectives();
   const ch = CHAPTERS.find(c => c.n === day.n), nx = CHAPTERS.find(c => c.n === day.n + 1);
@@ -900,6 +958,18 @@ $('btn-book').onclick = () => openBook();
 $('btn-pray').onclick = () => pray();
 $('btn-pause').onclick = openPause;
 $('btn-calendar').onclick = openCalendar;
+// стих за деня: всеки ден друг, от събраните (или от всички, ако още няма събрани)
+function showVotd() {
+  const all = Object.keys(VERSES).filter(k => !VERSES[k].hidden), got = all.filter(k => save.verses[k]);
+  const pool = got.length >= 3 ? got : all, d = Math.floor(Date.now() / 864e5);
+  const k = pool[(d * 7919) % pool.length];
+  $('votd').innerHTML = `<small>Стих за деня</small>„${esc(verseText(k, S().tr))}“<span>${esc(refOf(k))} 🔊</span>`;
+  $('votd').onclick = () => speak(verseText(k, S().tr) + ' ' + refOf(k) + '.', 'narr', null, true);
+}
+showVotd();
+$('btn-map').onclick = openMap;
+$('btn-map-back').onclick = () => showScreen('menu');
+$('btn-cal-map').onclick = openMap;
 $('btn-settings').onclick = () => openSettings(false);
 $('btn-book-menu').onclick = () => openBook();
 $('btn-cal-back').onclick = () => showScreen('menu');
