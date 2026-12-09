@@ -127,6 +127,18 @@ export function ambience(name) {
     loopNoise('lowpass', 900, 0.6, 0.18, 0.25, 0.06);
     loopNoise('bandpass', 2500, 2, 0.04, 1.3, 0.03);
     birds();
+  } else if (name === 'sea') {
+    loopNoise('lowpass', 520, 0.5, 0.2, 0.12, 0.12);
+    loopNoise('bandpass', 1800, 1.5, 0.03, 0.17, 0.025);
+    birds();
+  } else if (name === 'storm') {
+    loopNoise('lowpass', 380, 0.4, 0.36, 0.21, 0.18);
+    loopNoise('bandpass', 900, 2.5, 0.12, 0.33, 0.09);
+    loopNoise('highpass', 5000, 0.4, 0.05, 0.6, 0.03);
+  } else if (name === 'crowd') {
+    loopNoise('bandpass', 700, 0.9, 0.16, 0.2, 0.06);
+    loopNoise('bandpass', 1500, 1.4, 0.05, 0.5, 0.03);
+    birds();
   } else if (name === 'desert') {
     loopNoise('bandpass', 500, 1.5, 0.12, 0.08, 0.08);
     loopNoise('bandpass', 1400, 3, 0.03, 0.05, 0.025);
@@ -136,7 +148,7 @@ let birdT = 0;
 function birds() {
   clearTimeout(birdT);
   const chirp = () => {
-    if (!ambName || !['village', 'river'].includes(ambName)) return;
+    if (!ambName || !['village', 'river', 'sea', 'crowd'].includes(ambName)) return;
     const t = ctx.currentTime, n = 2 + Math.floor(Math.random() * 4), base = 2200 + Math.random() * 1800;
     for (let i = 0; i < n; i++) {
       const o = ctx.createOscillator(), g = ctx.createGain();
@@ -189,6 +201,12 @@ export function sfx(name, vol = 1) {
     case 'heaven': [48, 55, 60, 64, 67, 72].forEach(n => tone('sawtooth', note(n), 0, 1.5, 0.025, 4)); break;
     case 'drink': for (let i = 0; i < 3; i++) tone('sine', 300, 180, 0.01, 0.12, 0.12, i * 0.35); break;
     case 'pray': [60, 64, 67, 71].forEach((n, i) => tone('sine', note(n), 0, 0.6, 0.04, 2.5, i * 0.05)); break;
+    case 'thunder': nz('lowpass', 180, 0.5, 0.02, 0.9, 2.4, 60); tone('sine', 55, 35, 0.05, 0.3, 1.8); break;
+    case 'wave': nz('lowpass', 700, 0.6, 0.4, 0.35, 1.4, 250); break;
+    case 'rooster': [0, 0.18, 0.38].forEach((a, i) => tone('sawtooth', i === 2 ? 880 : 640, i === 2 ? 520 : 760, 0.04, 0.07, i === 2 ? 0.7 : 0.15, a)); break;
+    case 'coins': for (let i = 0; i < 7; i++) tone('triangle', 2400 + Math.random() * 1600, 0, 0.002, 0.08, 0.18, i * 0.06 + Math.random() * 0.04); break;
+    case 'crowd': nz('bandpass', 800, 0.7, 0.3, 0.35, 1.6); for (let i = 0; i < 6; i++) tone('triangle', 300 + Math.random() * 300, 380 + Math.random() * 300, 0.1, 0.03, 0.5, Math.random() * 0.8); break;
+    case 'hammer': tone('square', 160, 90, 0.002, 0.25, 0.1); nz('bandpass', 2600, 2, 0.002, 0.2, 0.05); break;
     case 'stone': tone('square', 90, 60, 0.002, 0.08, 0.12); nz('lowpass', 900, 1, 0.002, 0.2, 0.1); break;
   }
 }

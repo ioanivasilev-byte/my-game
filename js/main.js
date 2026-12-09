@@ -19,12 +19,21 @@ import { buildJerusalem } from './world/jerusalem.js';
 import { buildNazareth } from './world/nazareth.js';
 import { buildBethlehem } from './world/bethlehem.js';
 import { buildJordan } from './world/jordan.js';
+import { buildGalilee } from './world/galilee.js';
+import { buildJudea } from './world/judea.js';
 
-const WORLDS = { jerusalem: buildJerusalem, nazareth: buildNazareth, bethlehem: buildBethlehem, jordan: buildJordan };
+const WORLDS = { jerusalem: buildJerusalem, nazareth: buildNazareth, bethlehem: buildBethlehem, jordan: buildJordan, galilee: buildGalilee, judea: buildJudea };
 const LIFE = { jerusalem: LIFE_JERUSALEM, nazareth: LIFE_NAZARETH };
 const DAYS = {
   0: () => import('./chapters/ch00.js'), 1: () => import('./chapters/ch01.js'), 2: () => import('./chapters/ch02.js'),
-  3: () => import('./chapters/ch03.js'), 4: () => import('./chapters/ch04.js'), 5: () => import('./chapters/ch05.js')
+  3: () => import('./chapters/ch03.js'), 4: () => import('./chapters/ch04.js'), 5: () => import('./chapters/ch05.js'),
+  6: () => import('./chapters/ch06.js'), 7: () => import('./chapters/ch07.js'), 8: () => import('./chapters/ch08.js'),
+  9: () => import('./chapters/ch09.js'), 10: () => import('./chapters/ch10.js'), 11: () => import('./chapters/ch11.js'),
+  12: () => import('./chapters/ch12.js'), 13: () => import('./chapters/ch13.js'), 14: () => import('./chapters/ch14.js'),
+  15: () => import('./chapters/ch15.js'), 16: () => import('./chapters/ch16.js'), 17: () => import('./chapters/ch17.js'),
+  18: () => import('./chapters/ch18.js'), 19: () => import('./chapters/ch19.js'), 20: () => import('./chapters/ch20.js'),
+  21: () => import('./chapters/ch21.js'), 22: () => import('./chapters/ch22.js'), 23: () => import('./chapters/ch23.js'),
+  24: () => import('./chapters/ch24.js'), 25: () => import('./chapters/ch25.js'), 26: () => import('./chapters/ch26.js')
 };
 
 const $ = id => document.getElementById(id);
@@ -303,7 +312,7 @@ async function startDay(n) {
   $('hud').classList.remove('hidden');
   $('touch').classList.toggle('hidden', !engine.touch);
   playing = true;
-  const WM = { nazareth: ['day', 'village'], jerusalem: ['temple', 'city'], bethlehem: ['night', 'night'], jordan: ['holy', 'river'] };
+  const WM = { nazareth: ['day', 'village'], jerusalem: ['temple', 'city'], bethlehem: ['night', 'night'], jordan: ['holy', 'river'], galilee: ['day', 'sea'], judea: ['day', 'village'] };
   const [mu, am] = WM[mod.world] || ['day', 'village'];
   music(mod.music || mu); ambience(mod.amb || am);
   updateObjectives();
@@ -400,6 +409,7 @@ function makeApi(world) {
     },
     fact(id) { showFact(id, 'Знаеш ли?'); },
     pray: () => pray(),
+    finish() { setTimeout(() => { flags.finished = true; persist(); pausePlay(); startQuiz(); }, 60); },
     look(shots, cb) { api.cine(shots, cb); }
   };
 }
@@ -809,6 +819,7 @@ engine.start((dt, t) => {
       }
     }
     if (!n.moving && !n.lie) o.position.y = 0;
+    if (n.down || o.rotation.x) { o.rotation.x = n.down ? -Math.PI / 2 : 0; if (n.down) o.position.y = n.downY ?? 0.32; }
     if (dpl < 40 || cine.active) animatePerson(o, n.pose || (n.moving ? 'walk' : n.talking ? 'talk' : 'idle'), t, dt, n.seed || (n.seed = Math.random() * 10));
   }
   for (const s of scrolls) if (!s.taken) { s.obj.rotation.y = t * 1.5; s.obj.position.y = 1.1 + Math.sin(t * 2) * 0.12; }

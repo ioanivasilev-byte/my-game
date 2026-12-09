@@ -3,7 +3,9 @@
 // ch: в коя глава се появява. text.syn е вграденият текст (Синодален превод, по памет:
 // трябва да се сверят с изданието). Други преводи от YouVersion идват от js/data/yv-verses.js.
 
-export const BOOKS = { ISA: 'Исая', MIC: 'Михей', LUK: 'Лука', MAT: 'Матей', DEU: 'Второзаконие', JHN: 'Йоан', EXO: 'Изход', PSA: 'Псалми', MRK: 'Марк', COL: 'Колосяни', HEB: 'Евреи' };
+import { MORE } from './verses2.js';
+
+export const BOOKS = { ZEC: 'Захария', '1CO': '1 Коринтяни', ISA: 'Исая', MIC: 'Михей', LUK: 'Лука', MAT: 'Матей', DEU: 'Второзаконие', JHN: 'Йоан', EXO: 'Изход', PSA: 'Псалми', MRK: 'Марк', COL: 'Колосяни', HEB: 'Евреи' };
 
 export const VERSES = {
   // ── Пролог: Рождество ──
@@ -382,3 +384,4 @@ export const VERSES = {
     }
   },
 };
+Object.assign(VERSES, MORE);

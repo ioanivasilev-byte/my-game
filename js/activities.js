@@ -418,4 +418,225 @@ const ROOF = {
   doneText: 'Покривът е гладък. Дъждът няма да тече вътре.'
 };
 
-export const ACTIVITIES = { milk: MILK, olives: OLIVES, write: WRITE, net: NET, laundry: LAUNDRY, roof: ROOF, door: DOOR, fire: FIRE, wash: WASH, knead: KNEAD, well: WELL, yoke: YOKE, plane: PLANE, saw: SAW, grind: GRIND, pottery: POTTERY, pet: PET };
+// ── Изцеление: ръцете върху болния ──
+const HEAL = {
+  title: 'Положи ръце', kicker: 'Изцеление',
+  build(r) {
+    r.mat = add(r, B(0.9, 0.06, 1.6), mat('#a8432f', { tex: 'cloth' }), 0, -0.25, -0.5);
+    r.body = add(r, B(0.42, 0.18, 1.2), mat('#c9b48a', { tex: 'cloth' }), 0, -0.13, -0.55);
+    r.head = add(r, new THREE.SphereGeometry(0.11, 12, 10), mat('#c99668', { tex: 'skin' }), 0, -0.1, 0.12);
+    r.glow = add(r, new THREE.SphereGeometry(0.2, 14, 10), new THREE.MeshBasicMaterial({ color: '#fff2c0', transparent: true, opacity: 0, depthWrite: false }), 0, -0.02, 0.05);
+  },
+  steps: [
+    { hint: 'Хвани ръката му', input: 'push', need: 1, sfx: 'whoosh',
+      hands: (h, s) => { h.R.position.lerp(V(0.12, -0.05, -0.15), s.dt * 6); h.L.position.lerp(V(-0.18, 0.08, 0.15), s.dt * 5); } },
+    { hint: 'Помоли се на Отца: задръж', input: 'hold', need: 2.4, sfx: 'pray',
+      update: (r, s) => { r.glow.material.opacity = s.p * 0.6; r.glow.scale.setScalar(1 + s.p * 2.5); },
+      hands: (h, s) => { h.L.position.lerp(V(-0.06, 0.02, 0.08), s.dt * 5); h.R.position.lerp(V(0.06, 0.02, 0.08), s.dt * 5); } }
+  ],
+  done(r, t) { r.glow.material.opacity *= 0.97; r.head.position.y = Math.min(0.15, r.head.position.y + 0.006); r.body.rotation.x = Math.min(0.5, r.body.rotation.x + 0.01); burst(r, 1, '#fff2c0', V(0, 0.1, 0), 0.3, 0.012, 0.6); },
+  doneText: 'Стани! Болестта си отиде.'
+};
+
+// ── Благословия и разчупване на хляба ──
+const BREAK = {
+  title: 'Благослови и разчупи хляба', kicker: 'Хлябът',
+  build(r) {
+    add(r, C(0.32, 0.26, 0.08, 18), mat('#8a6a45', { tex: 'wood' }), 0, -0.04, 0);
+    r.L = add(r, C(0.14, 0.14, 0.06, 14, 1), '#d9a45a', -0.002, 0.03, 0); r.L.scale.x = 0.5;
+    r.R = add(r, C(0.14, 0.14, 0.06, 14, 1), '#d9a45a', 0.002, 0.03, 0); r.R.scale.x = 0.5;
+    r.L.position.x = -0.07; r.R.position.x = 0.07; r.glow = add(r, new THREE.SphereGeometry(0.25, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff4d0', transparent: true, opacity: 0, depthWrite: false }), 0, 0.3, 0);
+  },
+  steps: [
+    { hint: 'Вдигни хляба и благослови: задръж', input: 'hold', need: 1.8, sfx: 'pray',
+      update: (r, s) => { const y = 0.03 + s.p * 0.35; r.L.position.y = y; r.R.position.y = y; r.glow.material.opacity = s.p * 0.4; },
+      hands: (h, s) => { const y = 0.05 + s.p * 0.35; h.L.position.lerp(V(-0.09, y, 0.02), s.dt * 8); h.R.position.lerp(V(0.09, y, 0.02), s.dt * 8); } },
+    { hint: 'Разчупи хляба: дърпай ту наляво, ту надясно', input: 'alt', need: 6, sfx: 'crack',
+      stroke: (r, d, p) => { burst(r, 4, '#c08a4a', V(0, 0.36, 0), 0.08, 0.01, 0.2); r.L.position.x = -0.07 - p * 0.12; r.R.position.x = 0.07 + p * 0.12; },
+      hands: (h, s, r) => { h.L.position.lerp(V(r.L.position.x - 0.03, 0.38, 0.02), s.dt * 12); h.R.position.lerp(V(r.R.position.x + 0.03, 0.38, 0.02), s.dt * 12); } },
+    { hint: 'Подай хляба напред', input: 'push', need: 2, sfx: 'whoosh',
+      update: (r, s) => { r.R.position.z = -s.p * 0.5; r.L.position.z = -s.p * 0.5; } }
+  ],
+  doneText: 'Хлябът е благословен и разчупен.'
+};
+
+// ── Пълната мрежа: изтегли улова в лодката ──
+const HAUL = {
+  title: 'Изтегли пълната мрежа', kicker: 'Езерото',
+  build(r) {
+    add(r, B(1.2, 0.08, 0.2), mat('#5a4030', { tex: 'wood' }), 0, -0.04, 0.05);
+    r.water = add(r, B(3, 0.02, 2.4), mat('#3d7a8e', { transparent: true, opacity: 0.85 }), 0, -0.45, -1.2);
+    r.net = add(r, new THREE.SphereGeometry(0.34, 14, 10), mat('#d9cdb2', { wireframe: true }), 0, -0.55, -0.9);
+    r.fish = [];
+    for (let i = 0; i < 30; i++) { const f = add(r, new THREE.SphereGeometry(0.045, 7, 5), i % 3 ? '#a8b4b8' : '#c8c0a0', 0, 0, 0, r.net); f.position.set((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6); f.scale.set(0.6, 0.5, 1.8); r.fish.push(f); }
+  },
+  steps: [
+    { hint: 'Мрежата е тежка! Дърпай: ръка след ръка', input: 'alt', need: 16, sfx: 'splash',
+      stroke: (r, d, p) => { burst(r, 5, '#bfe6f0', V(0, -0.4, -0.9 + p * 0.6), 0.4, 0.015, 0.5); r.net.position.set(d * 0.03, -0.55 + p * 0.45, -0.9 + p * 0.6); },
+      update: (r, s, t) => { r.fish.forEach((f, i) => { f.rotation.y = Math.sin(s.p * 20 + i) * 0.8; }); },
+      hands: (h, s) => { h.L.position.lerp(V(-0.08, 0.05 + (s.dir < 0 ? 0.15 : 0), -0.05), s.dt * 12); h.R.position.lerp(V(0.08, 0.05 + (s.dir > 0 ? 0.15 : 0), -0.05), s.dt * 12); } },
+    { hint: 'Изсипи рибата в лодката', input: 'push', need: 1, sfx: 'splash',
+      update: (r, s) => { r.net.position.set(0, -0.1, 0.3 * s.p); r.net.rotation.x = s.p * 1.2; } }
+  ],
+  doneText: 'Толкова риба, че мрежата започва да се къса!'
+};
+
+// ── Умиване на нозете ──
+const FEET = {
+  title: 'Умий нозете', kicker: 'Горницата',
+  build(r) {
+    r.basin = add(r, C(0.32, 0.24, 0.16, 18), mat('#a8603a'), 0, -0.55, -0.1);
+    r.water = add(r, C(0.29, 0.29, 0.01, 18), mat('#7aa8b8', { transparent: true, opacity: 0.8 }), 0, -0.49, -0.1);
+    for (const x of [-0.08, 0.08]) { const f = add(r, B(0.09, 0.07, 0.26), mat('#b07f55', { tex: 'skin' }), x, -0.45, -0.12); f.name = 'foot'; }
+    r.jug = add(r, C(0.07, 0.1, 0.25, 10), '#b0683a', 0.25, -0.2, 0.1);
+    r.towel = add(r, B(0.5, 0.02, 0.18), mat('#efe6d2', { tex: 'cloth' }), -0.22, -0.3, 0.2);
+  },
+  steps: [
+    { hint: 'Излей вода от каната', input: 'hold', need: 1.4, sfx: 'pour',
+      update: (r, s) => { r.jug.position.set(0.1, -0.15, -0.1); r.jug.rotation.z = s.p * 1.6; if (Math.random() < 0.4) burst(r, 1, '#bfe6f0', V(0.05, -0.2, -0.1), 0.02, 0.01, -0.3); },
+      hands: (h, s) => { h.R.position.lerp(V(0.12, -0.12, -0.08), s.dt * 8); h.L.position.lerp(V(-0.1, -0.3, 0), s.dt * 6); } },
+    { hint: 'Измий нозете с ръце', input: 'circle', need: 1.6, sfx: 'splash',
+      stroke: r => burst(r, 3, '#bfe6f0', V(0, -0.42, -0.1), 0.1, 0.01, 0.3) },
+    { hint: 'Подсуши с кърпата', input: 'alt', need: 6, sfx: 'flour',
+      start: r => { r.towel.position.set(0, -0.38, -0.12); },
+      update: (r, s) => { r.towel.position.x = s.dir * 0.06; },
+      hands: (h, s) => { h.L.position.lerp(V(-0.08 + s.dir * 0.06, -0.36, -0.1), s.dt * 12); h.R.position.lerp(V(0.08 + s.dir * 0.06, -0.36, -0.1), s.dt * 12); } }
+  ],
+  doneText: '„Ако Аз, Господ и Учител, умих нозете ви, и вие сте длъжни да миете нозете един на друг“ (Йоан 13:14).'
+};
+
+// ── Каменните делви в Кана ──
+const JARS = {
+  title: 'Напълни делвите', kicker: 'Кана',
+  build(r) {
+    r.jars = [];
+    for (let i = 0; i < 3; i++) { const j = add(r, C(0.17, 0.13, 0.55, 14), mat('#d9cdb2', { tex: 'stone' }), -0.4 + i * 0.4, -0.3, -0.25); r.jars.push(j); }
+    r.lv = []; for (let i = 0; i < 3; i++) { const l = add(r, C(0.15, 0.15, 0.01, 14), mat('#7aa8b8'), -0.4 + i * 0.4, -0.56, -0.25); r.lv.push(l); }
+    r.bucket = add(r, C(0.1, 0.08, 0.16, 10), '#7a5232', 0.35, 0.05, 0.1);
+  },
+  steps: [0, 1, 2].map(k => ({ hint: k ? 'Още една делва: лей до горе' : 'Налей вода в делвата: лей до горе', input: 'hold', need: 1.2, sfx: 'pour',
+    update: (r, s) => { r.bucket.position.set(-0.4 + k * 0.4 + 0.1, 0.12, -0.25); r.bucket.rotation.z = 1.4; r.lv[k].position.y = -0.56 + s.p * 0.5; if (Math.random() < 0.5) burst(r, 1, '#bfe6f0', V(-0.4 + k * 0.4, 0.05, -0.25), 0.02, 0.01, -0.3); },
+    hands: (h, s) => { h.R.position.lerp(V(-0.3 + k * 0.4, 0.12, -0.2), s.dt * 8); h.L.position.lerp(V(-0.45 + k * 0.4, 0.05, -0.2), s.dt * 8); } })),
+  done(r) { for (const l of r.lv) { l.material = mat('#6a1426', { roughness: 0.3 }); } },
+  doneText: 'Делвите са пълни догоре. Сега почерпи и занеси на устроителя на пира.'
+};
+
+// ── Гребане ──
+const ROW = {
+  title: 'Греби', kicker: 'Лодката',
+  build(r) {
+    for (const s of [-1, 1]) { const o = add(r, B(0.05, 0.05, 1.6), mat('#5a4030', { tex: 'wood' }), s * 0.28, 0, -0.3); o.rotation.y = s * 0.2; r[s < 0 ? 'oL' : 'oR'] = o; }
+    r.water = add(r, B(4, 0.02, 3), mat('#3d7a8e', { transparent: true, opacity: 0.85 }), 0, -0.5, -1);
+  },
+  steps: [
+    { hint: 'Греби: дърпай веслата към себе си и пак напред', input: 'alt', need: 14, sfx: 'splash',
+      stroke: (r, d) => burst(r, 6, '#bfe6f0', V(d * 0.6, -0.45, -0.9), 0.3, 0.015, 0.5),
+      update: (r, s) => { const a = s.dir * 0.35; r.oL.rotation.y = 0.2 + a; r.oR.rotation.y = -0.2 - a; r.water.position.z = -1 + ((s.p * 6) % 1); },
+      hands: (h, s) => { const z = 0.1 + s.dir * 0.12; h.L.position.lerp(V(-0.26, 0.02, z), s.dt * 10); h.R.position.lerp(V(0.26, 0.02, z), s.dt * 10); } }
+  ],
+  doneText: 'Лодката се плъзга по водата.'
+};
+
+// ── Изгубената драхма: запали светилника и помети ──
+const BROOM = {
+  title: 'Намери изгубената драхма', kicker: 'Притчата',
+  build(r) {
+    add(r, B(2, 0.02, 1.6), mat('#8a7a5a', { tex: 'ground' }), 0, -0.6, -0.4);
+    r.lamp = add(r, C(0.06, 0.08, 0.05, 10), '#b0683a', -0.3, -0.05, 0.05);
+    r.flame = add(r, new THREE.SphereGeometry(0.02, 6, 5), new THREE.MeshBasicMaterial({ color: '#ffcc55' }), -0.3, 0, 0.05); r.flame.visible = false;
+    r.broom = add(r, C(0.015, 0.015, 0.9, 6), '#8a6a45', 0.1, -0.2, -0.1); r.broom.rotation.x = 0.7;
+    r.coin = add(r, C(0.03, 0.03, 0.006, 12), mat('#d6d0c0', { metalness: 0.8, roughness: 0.3 }), 0.25, -0.585, -0.5);
+    r.dust = add(r, B(0.5, 0.01, 0.4), '#a8946a', 0.2, -0.585, -0.5);
+  },
+  steps: [
+    { hint: 'Запали светилника', input: 'tap', need: 2, sfx: 'crack',
+      end: r => { r.flame.visible = true; } },
+    { hint: 'Мети внимателно: наляво и надясно', input: 'alt', need: 10, sfx: 'flour',
+      stroke: (r, d, p) => { burst(r, 4, '#a8946a', V(0.2, -0.55, -0.5), 0.2, 0.012, 0.2); r.dust.scale.set(1 - p * 0.95, 1, 1 - p * 0.95); r.broom.position.x = 0.1 + d * 0.1; } },
+    { hint: 'Ето я! Вдигни монетата', input: 'push', need: 1, sfx: 'coins',
+      update: (r, s) => { r.coin.position.set(0.25, -0.585 + s.p * 0.6, -0.5 + s.p * 0.4); } }
+  ],
+  doneText: '„Радвайте се с мене, защото намерих изгубената драхма!“ (Лука 15:9)'
+};
+
+// ── Изгубената овца: вдигни я на рамене ──
+const LIFT = {
+  title: 'Вдигни овцата', kicker: 'Притчата',
+  build(r) {
+    r.sheep = new THREE.Group();
+    add(r, new THREE.SphereGeometry(0.28, 12, 9), mat('#eee8dc', { tex: 'cloth' }), 0, 0, 0, r.sheep).scale.set(1, 0.8, 1.5);
+    add(r, new THREE.SphereGeometry(0.11, 10, 8), '#3a3230', 0, 0.08, 0.42, r.sheep);
+    r.sheep.position.set(0, -0.35, -0.4); r.rig.add(r.sheep);
+    add(r, B(1.6, 0.4, 1), mat('#8a7e6a', { tex: 'stone', flatShading: true }), 0, -0.7, -0.6);
+  },
+  steps: [
+    { hint: 'Освободи я от тръните: дърпай внимателно', input: 'alt', need: 6, sfx: 'bleat',
+      stroke: r => burst(r, 3, '#5a6a3a', V(0, -0.3, -0.4), 0.2, 0.012, 0.3) },
+    { hint: 'Вдигни я на раменете си: задръж', input: 'hold', need: 1.6, sfx: 'whoosh',
+      update: (r, s) => { r.sheep.position.set(0, -0.35 + s.p * 0.75, -0.4 + s.p * 0.35); r.sheep.rotation.y = s.p * 1.5; },
+      hands: (h, s) => { const y = -0.2 + s.p * 0.6; h.L.position.lerp(V(-0.2, y, -0.2 + s.p * 0.2), s.dt * 8); h.R.position.lerp(V(0.2, y, -0.2 + s.p * 0.2), s.dt * 8); } }
+  ],
+  doneText: '„Радвайте се с мене, защото намерих изгубената си овца!“ (Лука 15:6)'
+};
+
+// ── Масите на менячите ──
+const TABLES = {
+  title: 'Преобърни масите', kicker: 'Храмът',
+  build(r) {
+    r.table = new THREE.Group(); r.rig.add(r.table);
+    add(r, B(1.1, 0.06, 0.6), mat('#7a5232', { tex: 'wood' }), 0, -0.05, -0.3, r.table);
+    for (const [x, z] of [[-0.5, -0.55], [0.5, -0.55], [-0.5, -0.05], [0.5, -0.05]]) add(r, B(0.06, 0.8, 0.06), '#5a3a22', x, -0.45, z, r.table);
+    r.coins = []; for (let i = 0; i < 14; i++) { const c = add(r, C(0.025, 0.025, 0.006, 10), mat('#d6b154', { metalness: 0.7, roughness: 0.3 }), -0.4 + Math.random() * 0.8, 0, -0.5 + Math.random() * 0.4, r.table); r.coins.push(c); }
+  },
+  steps: [
+    { hint: 'Хвани ръба на масата', input: 'hold', need: 0.8,
+      hands: (h, s) => { h.L.position.lerp(V(-0.3, 0.0, 0.0), s.dt * 8); h.R.position.lerp(V(0.3, 0.0, 0.0), s.dt * 8); } },
+    { hint: '„Не правете дома на Моя Отец търговски дом!“ Бутни масата', input: 'push', need: 2, sfx: 'coins',
+      update: (r, s) => { r.table.rotation.x = -s.p * 1.6; r.table.position.y = -s.p * 0.2; r.coins.forEach((c, i) => { c.position.y = -s.p * (0.5 + (i % 4) * 0.1); c.position.z = -0.5 - s.p * (0.3 + (i % 5) * 0.1); }); } }
+  ],
+  doneText: '„Домът Ми ще се нарече дом за молитва“ (Матей 21:13).'
+};
+
+// ── Свитъкът на пророк Исая ──
+const SCROLL = {
+  title: 'Разгъни свитъка', kicker: 'Синагогата',
+  build(r) {
+    add(r, B(0.9, 0.05, 0.5), mat('#6b4a2b', { tex: 'wood' }), 0, -0.03, 0);
+    r.sheet = add(r, B(0.1, 0.005, 0.34), mat('#efe0bc', { tex: 'cloth' }), 0, 0.01, 0);
+    r.rl = add(r, C(0.035, 0.035, 0.42, 10), '#e6d2a6', -0.05, 0.04, 0); r.rl.rotation.x = Math.PI / 2;
+    r.rr = add(r, C(0.035, 0.035, 0.42, 10), '#e6d2a6', 0.05, 0.04, 0); r.rr.rotation.x = Math.PI / 2;
+    r.lines = [];
+    for (let i = 0; i < 9; i++) { const l = add(r, B(0.6, 0.002, 0.012), '#3a2a1a', 0, 0.014, -0.13 + i * 0.032); l.scale.x = 0.01; r.lines.push(l); }
+  },
+  steps: [
+    { hint: 'Разгъни свитъка: дърпай ту лявата, ту дясната пръчка', input: 'alt', need: 8, sfx: 'flour',
+      update: (r, s) => { const w = 0.1 + s.p * 0.6; r.sheet.scale.x = w / 0.1; r.rl.position.x = -w / 2; r.rr.position.x = w / 2; r.lines.forEach(l => { l.scale.x = Math.max(0.01, s.p * 0.95); }); },
+      hands: (h, s, r) => { h.L.position.lerp(V(r.rl.position.x - 0.02, 0.06, 0.02), s.dt * 10); h.R.position.lerp(V(r.rr.position.x + 0.02, 0.06, 0.02), s.dt * 10); } },
+    { hint: 'Намери мястото: „Дух Господен е върху Мене…“ Задръж', input: 'hold', need: 1.6, sfx: 'verse',
+      update: (r, s) => { r.lines.forEach((l, i) => { l.material = mat(i === 3 && s.p > 0.3 ? '#a8432f' : '#3a2a1a'); }); } }
+  ],
+  doneText: 'Исая, глава 61. Всички очи в синагогата гледат към Тебе.'
+};
+
+// ── „Млъкни, утихни!“: вълните се успокояват ──
+const CALM = {
+  title: 'Запрети на вятъра и на морето', kicker: 'Бурята',
+  build(r) {
+    const g = new THREE.PlaneGeometry(6, 4, 30, 20); g.rotateX(-Math.PI / 2);
+    r.sea = add(r, g, mat('#2a3e4a', { transparent: true, opacity: 0.9, roughness: 0.3 }), 0, -0.6, -1.6);
+    r.base = Float32Array.from(g.attributes.position.array); r.amp = 0.35;
+    add(r, B(1.3, 0.08, 0.2), mat('#4a3220', { tex: 'wood' }), 0, -0.05, 0.05);
+  },
+  steps: [
+    { hint: 'Застани и протегни ръка над водата', input: 'push', need: 1, sfx: 'whoosh',
+      hands: (h, s) => { h.R.position.lerp(V(0.1, 0.35, -0.35), s.dt * 6); h.L.position.lerp(V(-0.2, 0.05, 0.1), s.dt * 5); } },
+    { hint: '„Млъкни, престани!“ Задръж', input: 'hold', need: 2.6, sfx: 'wave',
+      update: (r, s) => { r.amp = 0.35 * (1 - s.p) + 0.01; },
+      hands: (h, s) => { h.R.position.lerp(V(0.1 + s.p * 0.1, 0.4, -0.4), s.dt * 6); h.L.position.lerp(V(-0.1 - s.p * 0.1, 0.4, -0.4), s.dt * 6); } }
+  ],
+  tick(r, t) { const p = r.sea.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(r.base[i * 3] * 2 + t * 2.4) * r.amp + Math.cos(r.base[i * 3 + 2] * 3 + t * 3) * r.amp * 0.6); p.needsUpdate = true; },
+  done(r) { r.amp *= 0.95; },
+  doneText: 'Настана голяма тишина.'
+};
+
+export const ACTIVITIES = { calm: CALM, scroll: SCROLL, heal: HEAL, break: BREAK, haul: HAUL, feet: FEET, jars: JARS, row: ROW, broom: BROOM, lift: LIFT, tables: TABLES, milk: MILK, olives: OLIVES, write: WRITE, net: NET, laundry: LAUNDRY, roof: ROOF, door: DOOR, fire: FIRE, wash: WASH, knead: KNEAD, well: WELL, yoke: YOKE, plane: PLANE, saw: SAW, grind: GRIND, pottery: POTTERY, pet: PET };

@@ -135,6 +135,7 @@ export class Activity {
     const r = this.run;
     if (!r) return;
     r.t += dt;
+    if (r.def.tick) r.def.tick(r.refs, r.t);
     const cam = this.engine.camera; cam.position.copy(this.camPos); cam.lookAt(this.camLook);
     if (r.finishing) {
       r.finishing -= dt;

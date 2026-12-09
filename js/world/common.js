@@ -155,7 +155,7 @@ export function wall(engine, x1, z1, x2, z2, h = 7, t = 2, color = '#cdb487') {
 
 // Сграда, в която може да се влезе: четири стени с врата, покрив, под и светлина.
 // door: 'n' 's' 'e' 'w'; doorPos: отместване на вратата по стената.
-export function room(engine, { x, z, w, d, h = 3.4, door = 's', doorPos = 0, doorW = 1.8, color = '#dcc59a', floor = '#b89a6a', light = null }) {
+export function room(engine, { x, z, w, d, h = 3.4, door = 's', doorPos = 0, doorW = 1.8, color = '#dcc59a', floor = '#b89a6a', light = null, hole = null }) {
   const sc = engine.scene, t = 0.3, dh = 2.5;
   const wallM = mat(color);
   const seg = (cx, cz, sw, sd) => { box(sc, sw, h, sd, wallM, cx, h / 2, cz); engine.addCollider(cx, cz, sw, sd); };
@@ -180,7 +180,12 @@ export function room(engine, { x, z, w, d, h = 3.4, door = 's', doorPos = 0, doo
     else box(sc, t, h - dh, doorW, wallM, sd.cx, dh + (h - dh) / 2, z + doorPos);
   }
   // покрив и парапет
-  box(sc, w + 0.5, 0.3, d + 0.5, wallM, x, h + 0.15, z);
+  if (!hole) box(sc, w + 0.5, 0.3, d + 0.5, wallM, x, h + 0.15, z);
+  else { // покрив с отвор (hole = [ширина, дълбочина])
+    const [hw, hd] = hole, W = w + 0.5, D = d + 0.5;
+    box(sc, (W - hw) / 2, 0.3, D, wallM, x - (W + hw) / 4, h + 0.15, z); box(sc, (W - hw) / 2, 0.3, D, wallM, x + (W + hw) / 4, h + 0.15, z);
+    box(sc, hw, 0.3, (D - hd) / 2, wallM, x, h + 0.15, z - (D + hd) / 4); box(sc, hw, 0.3, (D - hd) / 2, wallM, x, h + 0.15, z + (D + hd) / 4);
+  }
   box(sc, w + 0.5, 0.35, 0.2, wallM, x, h + 0.45, z - d / 2 - 0.15);
   box(sc, w + 0.5, 0.35, 0.2, wallM, x, h + 0.45, z + d / 2 + 0.15);
   // под и тавански греди
@@ -210,4 +215,59 @@ export function clutter(scene, { area = [-120, 120, -120, 120], stones = 500, gr
   const gg = new THREE.ConeGeometry(0.12, 0.35, 5, 1, true); gg.translate(0, 0.17, 0);
   const gr = new THREE.InstancedMesh(gg, mat(grassColor, { side: THREE.DoubleSide }), grass);
   place(gr, grass, 1, 0);
+}
+
+// Небе и светлина според часа: day | evening | night | storm | dark (затъмнение посред бял ден) | dawn
+export function timeOfDay(scene, time = 'day', fog = 0.005) {
+  const T = {
+    day:     { sky: { top: '#4a86c8', horizon: '#f2dcb2' }, l: { dir: [60, 95, 40] } },
+    evening: { sky: { top: '#34407e', horizon: '#f2a066' }, l: { dir: [-90, 30, 20], sun: '#ffb27a', intensity: 1.8, amb: '#9a96c0', ground: '#6a5a3a' } },
+    dawn:    { sky: { top: '#5a6aa8', horizon: '#f6c08a' }, l: { dir: [90, 22, -10], sun: '#ffc89a', intensity: 1.6, amb: '#a8a8c8', ground: '#6a5a3a' } },
+    night:   { sky: { top: '#070b24', horizon: '#26305e', stars: true }, l: { dir: [-40, 80, 30], sun: '#a8b8ff', intensity: 0.9, amb: '#6a78b8', ground: '#3a3428' } },
+    storm:   { sky: { top: '#141a24', horizon: '#3a4450' }, l: { dir: [-40, 80, -60], sun: '#8a98b0', intensity: 0.8, amb: '#5a6678', ground: '#1a1e22' }, fog: 0.016 },
+    dark:    { sky: { top: '#16121a', horizon: '#4a3a34' }, l: { dir: [40, 80, 20], sun: '#a08a7a', intensity: 0.7, amb: '#6a5e66', ground: '#2a2220' }, fog: 0.012 }
+  }[time] || null;
+  const c = T || { sky: {}, l: {} };
+  sky(scene, { ...c.sky, fog: c.fog || fog });
+  return daylight(scene, c.l);
+}
+
+// Рибарска лодка от Галилея (около 8 м): корпус, пейки, мачта, прибрано платно.
+export function makeBoat(len = 8) {
+  const g = new THREE.Group();
+  const wood = mat('#6b4a2e', { tex: 'wood', side: THREE.DoubleSide }), dk = mat('#4a3220', { tex: 'wood' });
+  const hull = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), wood);
+  hull.scale.set(1.15, 0.85, len / 2); hull.position.y = 0.85; hull.castShadow = true; g.add(hull);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 28), dk); rim.rotation.x = Math.PI / 2; rim.scale.set(1.15, len / 2, 1); rim.position.y = 0.86; g.add(rim);
+  for (const z of [-len * 0.22, 0, len * 0.22]) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.08, 0.32), dk); b.position.set(0, 0.62, z); g.add(b); }
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 6, 8), dk); mast.position.set(0, 3.4, -len * 0.12); mast.castShadow = true; g.add(mast);
+  const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.4, 6), dk); yard.rotation.z = Math.PI / 2; yard.position.set(0, 5.6, -len * 0.12); g.add(yard);
+  const sail = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.2, 8), mat('#e0d4b8', { tex: 'cloth' })); sail.rotation.z = Math.PI / 2; sail.position.set(0, 5.35, -len * 0.12); g.add(sail);
+  const oarM = dk;
+  for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, 0.12), oarM); o.position.set(s * 1.9, 0.75, len * 0.1); o.rotation.z = s * 0.35; g.add(o); }
+  g.userData.sail = sail;
+  return g;
+}
+
+// Хълмове на хоризонта (меки, неравни купчини)
+export function lumpGeo(rad, h, segs = 14, seed = 1) {
+  const g = new THREE.SphereGeometry(1, segs, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i); const an = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + (Math.sin(an * 5 + seed) * 0.08 + Math.sin(an * 11 + seed * 2) * 0.05) * (1 - y); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+  g.scale(rad, h, rad); g.computeVertexNormals(); return g;
+}
+
+// Дъжд около камерата (за бурята)
+export function rain(engine, n = 2200) {
+  const pts = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { pts[i * 3] = (Math.random() - 0.5) * 60; pts[i * 3 + 1] = Math.random() * 25; pts[i * 3 + 2] = (Math.random() - 0.5) * 60; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ color: '#b8c4d4', size: 0.09, transparent: true, opacity: 0.6 }));
+  m.frustumCulled = false; engine.scene.add(m);
+  engine.updaters.push(dt => {
+    const c = engine.camera.position; m.position.set(c.x, 0, c.z);
+    for (let i = 0; i < n; i++) { let y = pts[i * 3 + 1] - dt * 22; if (y < 0) y += 25; pts[i * 3 + 1] = y; pts[i * 3] += dt * 4; if (pts[i * 3] > 30) pts[i * 3] -= 60; }
+    g.attributes.position.needsUpdate = true;
+  });
+  return m;
 }

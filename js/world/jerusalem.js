@@ -1,6 +1,6 @@
 // Йерусалим: стени, Южната порта, пазарът, Храмът, дворецът на Ирод, къпалнята.
 import * as THREE from 'three';
-import { sky, daylight, groundPlane, box, house, wall, rng, room } from './common.js';
+import { timeOfDay, lumpGeo, sky, daylight, groundPlane, box, house, wall, rng, room } from './common.js';
 import { mat, makeCamel, makePalm, makeOlive } from '../models.js';
 
 export const JERUSALEM = {
@@ -15,8 +15,11 @@ export const JERUSALEM = {
     [-48, 48, -82, -16],   // Храмовият двор
     [8, 18.5, 35, 45],     // пекарната
     [-18.5, -8, 25, 35],   // грънчарницата
-    [11, 25.5, 13.5, 25.5] // странноприемницата
-  ]
+    [11, 25.5, 13.5, 25.5], // странноприемницата
+    [-66, -38, 20, 38],    // Горницата
+    [-66, -38, 41, 62]     // дворът на първосвещеника
+  ],
+  upper: [-52, 29], caiaphas: [-52, 51], pilate: [-40, -3], golgotha: [-104, 8], tomb: [-106, 38], gethsemane: [104, -20], westGate: [-72, 9]
 };
 
 function inOpen(x, z, w, d) {
@@ -39,7 +42,8 @@ function columnRow(engine, x1, z1, x2, z2, n, h, color = '#efe6d2') {
 export function buildJerusalem(engine, opts = {}) {
   const sc = engine.scene;
   const r = rng(2024);
-  if (opts.time === 'evening') {
+  if (['night', 'dark', 'dawn'].includes(opts.time)) timeOfDay(sc, opts.time, 0.0042);
+  else if (opts.time === 'evening') {
     sky(sc, { top: '#34407e', horizon: '#f2a066', fog: 0.0048 });
     daylight(sc, { dir: [-90, 35, 20], sun: '#ffb27a', intensity: 1.9, amb: '#9a96c0', ground: '#7a5a3a' });
   } else {
@@ -58,7 +62,10 @@ export function buildJerusalem(engine, opts = {}) {
   wall(engine, -72, 64, -6, 64, 8, 2.4, W);
   wall(engine, 6, 64, 72, 64, 8, 2.4, W);
   wall(engine, -72, -82, 72, -82, 8, 2.4, W);
-  wall(engine, -72, -82, -72, 64, 8, 2.4, W);
+  wall(engine, -72, -82, -72, 3, 8, 2.4, W);   // западната стена с портата (към Голгота)
+  wall(engine, -72, 15, -72, 64, 8, 2.4, W);
+  for (const z of [0, 18]) { box(sc, 5, 11, 5, '#bfa271', -72, 5.5, z); engine.addCollider(-72, z, 5, 5); }
+  box(sc, 3, 3, 12, '#bfa271', -72, 9.5, 9);
   wall(engine, 72, -82, 72, 64, 8, 2.4, W);
   // кули на Южната порта
   for (const s of [-1, 1]) {
@@ -177,6 +184,7 @@ export function buildJerusalem(engine, opts = {}) {
     const a = r() * Math.PI * 2, d = 90 + r() * 70;
     const o = makeOlive(0.8 + r() * 0.7); o.position.set(Math.cos(a) * d, 0, Math.sin(a) * d + (a > 0.3 && a < 2.8 ? 20 : 0));
     if (Math.abs(o.position.x) < 14 && o.position.z > 64) continue; // пътят към портата
+    if ([JERUSALEM.golgotha, JERUSALEM.tomb, JERUSALEM.westGate].some(([x, z]) => Math.hypot(o.position.x - x, o.position.z - z) < 16) || (o.position.x < -70 && Math.abs(o.position.z - 9) < 6)) continue;
     sc.add(o);
   }
   for (let i = 0; i < 9; i++) {
@@ -198,6 +206,8 @@ export function buildJerusalem(engine, opts = {}) {
   const fl = new THREE.PointLight('#ff8a30', 2, 8); fl.position.set(-4, 1, 76); sc.add(fl);
   engine.updaters.push((dt, t) => { fl.intensity = 1.6 + Math.sin(t * 13) * 0.3 + Math.sin(t * 7) * 0.2; });
 
+  const refs = buildPassion(engine, opts);
+
   // граница на света
   engine.addBox(-200, 200, 150, 152); engine.addBox(-200, 200, -152, -150);
   engine.addBox(150, 152, -200, 200); engine.addBox(-152, -150, -200, 200);
@@ -213,7 +223,8 @@ export function buildJerusalem(engine, opts = {}) {
       [[-8, -28], [-30, -30], [-35, -70], [-30, -30]],
       [[30, 9], [45, 18], [56, 18], [45, 18]],
       [[0, 80], [0, 66], [0, 40], [0, 66]]
-    ]
+    ],
+    refs
   };
 }
 
@@ -264,4 +275,71 @@ function buildInteriors(engine) {
   engine.addCollider(23, 16.4, 1.4, 1.4);
   for (let i = 0; i < 5; i++) { const j = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.8, 7), mat('#b0683a')); j.position.set(12.8 + i * 0.6, 0.4, 24); sc.add(j); }
   engine.addCollider(14, 24, 3.2, 0.6);
+}
+
+// Местата от Страстната седмица: Горницата, дворът на Каиафа, мястото на Пилат,
+// Голгота, гробът в градината и Гетсиманската градина.
+function buildPassion(engine, opts) {
+  const sc = engine.scene, r = rng(33), wood = mat('#6b4a2e', { tex: 'wood' });
+  const lamp = (x, y, z, i = 1.6, d = 7) => { const l = new THREE.PointLight('#ffb862', i, d, 1.5); l.position.set(x, y, z); sc.add(l); const f = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffd27a' })); f.position.set(x, y - 0.25, z); sc.add(f); return l; };
+  // ── Горницата: голяма постлана стая ──
+  const [ux, uz] = JERUSALEM.upper;
+  room(engine, { x: ux, z: uz, w: 14, d: 10, h: 3.8, door: 'e', doorPos: 3, color: '#e2cfa6', floor: '#a88a5c' });
+  // ниска маса във формата на П и възглавници около нея
+  box(sc, 7, 0.4, 1.2, wood, ux - 0.5, 0.2, uz - 2.4); box(sc, 1.2, 0.4, 4.6, wood, ux - 3.5, 0.2, uz); box(sc, 1.2, 0.4, 4.6, wood, ux + 2.5, 0.2, uz);
+  for (const [x, z, w, d] of [[ux - 0.5, uz - 2.4, 7, 1.2], [ux - 3.5, uz, 1.2, 4.6], [ux + 2.5, uz, 1.2, 4.6]]) engine.addCollider(x, z, w, d);
+  const cush = ['#8a2a2a', '#2f5a6a', '#7a5a2a', '#5a3a6a'];
+  for (let i = 0; i < 13; i++) { const a = i / 12; const [x, z] = a < 0.33 ? [ux - 3.8 + a * 3 * 6.6, uz - 3.5] : a < 0.66 ? [ux - 4.6, uz - 2 + (a - 0.33) * 3 * 4] : [ux + 3.6, uz - 2 + (a - 0.66) * 3 * 4]; box(sc, 0.8, 0.2, 0.8, cush[i % 4], x, 0.1, z, { cast: false }); }
+  const breadM = mat('#d9a45a'), wineM = mat('#5a1020', { roughness: 0.3 });
+  for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 10), breadM); b.position.set(ux - 3 + i * 1.3, 0.43, uz - 2.4); sc.add(b); }
+  const cup = new THREE.Group(); cup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.03, 0.1, 10), mat('#b0683a'))); const wn = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.01, 10), wineM); wn.position.y = 0.04; cup.add(wn); cup.position.set(ux - 0.5, 0.46, uz - 2.2); sc.add(cup);
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.3, 0.2, 14), mat('#a8603a')); basin.position.set(ux + 5.5, 0.1, uz + 3.2); sc.add(basin);
+  for (const [x, z] of [[ux - 4, uz - 3], [ux + 3, uz - 3], [ux - 0.5, uz + 1]]) lamp(x, 2.4, z, opts.time === 'night' ? 2.2 : 0.8);
+  // ── Дворът на Каиафа: открит двор с огън, стълби към залата ──
+  const [cx, cz] = JERUSALEM.caiaphas;
+  wall(engine, cx - 13, cz - 9, cx + 13, cz - 9, 4, 0.6, '#d2bd94'); wall(engine, cx - 13, cz + 9, cx - 2, cz + 9, 4, 0.6, '#d2bd94'); wall(engine, cx + 2, cz + 9, cx + 13, cz + 9, 4, 0.6, '#d2bd94');
+  wall(engine, cx - 13, cz - 9, cx - 13, cz + 9, 4, 0.6, '#d2bd94'); wall(engine, cx + 13, cz - 9, cx + 13, cz + 9, 4, 0.6, '#d2bd94');
+  const yard = new THREE.Mesh(new THREE.PlaneGeometry(26, 18), mat('#cbb68c', { tex: 'stone' })); yard.rotation.x = -Math.PI / 2; yard.position.set(cx, 0.03, cz); sc.add(yard);
+  for (let i = 0; i < 4; i++) box(sc, 8, 0.3, 1, '#d6c39c', cx, 0.15 + i * 0.3, cz - 7.8 + i * 0.6);
+  const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.4, 0.6, 10), mat('#3a2e26')); brazier.position.set(cx + 4, 0.3, cz + 2); sc.add(brazier); engine.addCollider(cx + 4, cz + 2, 1.2, 1.2);
+  const coals = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 10), new THREE.MeshBasicMaterial({ color: '#ff6a20' })); coals.position.set(cx + 4, 0.62, cz + 2); sc.add(coals);
+  const fireL = lamp(cx + 4, 1.2, cz + 2, opts.time === 'night' ? 3.5 : 1, 12);
+  // ── Пилат: каменна площадка (Гаввата) пред кулата Антония ──
+  const [plx, plz] = JERUSALEM.pilate;
+  box(sc, 10, 1.1, 4, mat('#d8c8a4', { tex: 'stone' }), plx, 0.55, plz); engine.addCollider(plx, plz, 10, 4);
+  for (let i = 0; i < 3; i++) box(sc, 4, 0.35, 0.6, '#d0bf9a', plx, 0.18 + i * 0.35, plz + 2.6 - i * 0.3);
+  const seat = new THREE.Group(); seat.add(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.6, 1), mat('#efe6d2'))); const bk = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 0.2), mat('#efe6d2')); bk.position.set(0, 0.6, -0.45); seat.add(bk); seat.position.set(plx, 1.4, plz - 0.6); sc.add(seat);
+  for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3, 6), mat('#8a6a2a')); st.position.set(plx + s * 4.5, 2.6, plz - 1.5); sc.add(st); const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.2), mat('#8a1a1a', { side: THREE.DoubleSide })); fl.position.set(plx + s * 4.5 + 0.45, 3.4, plz - 1.5); sc.add(fl); }
+  // ── Голгота: скалист хълм извън западната порта ──
+  const [gx, gz] = JERUSALEM.golgotha;
+  const hill = new THREE.Mesh(lumpGeo(11, 4.2, 16, 5), mat(opts.time === 'dark' ? '#7a6a58' : '#a89274', { tex: 'stone', flatShading: true })); hill.position.set(gx - 6, 0, gz); sc.add(hill);
+  engine.addCollider(gx - 6, gz, 13, 13);
+  const crosses = [];
+  for (const [dx, dz, k] of [[-6, 0, 1], [-6, -3.6, 0.9], [-6, 3.6, 0.9]]) {
+    const c = new THREE.Group(); const v = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.6 * k, 0.24), wood); v.position.y = 2.3 * k; c.add(v);
+    const h = new THREE.Mesh(new THREE.BoxGeometry(2.4 * k, 0.24, 0.22), wood); h.position.y = 3.7 * k; c.add(h);
+    c.position.set(gx + dx, 4.0, gz + dz); c.rotation.y = Math.PI / 2; c.visible = false; sc.add(c); crosses.push(c);
+  }
+  // ── Гробът в градината: скален склон, вход и голям кръгъл камък ──
+  const [tx, tz] = JERUSALEM.tomb;
+  const cliff = new THREE.Mesh(lumpGeo(12, 8, 16, 8), mat('#b8a07a', { tex: 'stone', flatShading: true })); cliff.scale.set(1.5, 1, 0.8); cliff.rotation.y = Math.PI / 2; cliff.position.set(tx - 8, 0, tz); sc.add(cliff);
+  engine.addCollider(tx - 8, tz, 15, 34);
+  const mouth = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.8), mat('#0d0b09')); mouth.rotation.y = Math.PI / 2; mouth.position.set(tx - 1.55, 0.9, tz); sc.add(mouth);
+  const stone = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.4, 22), mat('#9a8a6e', { tex: 'stone' })); stone.rotation.z = Math.PI / 2; stone.position.set(tx - 1.2, 1.2, tz); stone.castShadow = true; sc.add(stone);
+  engine.addCollider(tx - 1.2, tz, 0.6, 2.6);
+  const shroud = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 1.8), mat('#f4efe2', { tex: 'cloth' })); shroud.position.set(tx - 2.6, 0.5, tz); shroud.visible = false; sc.add(shroud);
+  for (let i = 0; i < 26; i++) { const x = tx + 2 + r() * 18, z = tz - 12 + r() * 26; if (Math.abs(z - tz) < 3 && x < tx + 8) continue; const o = r() < 0.5 ? makeOlive(0.7 + r() * 0.4) : makePalm(4 + r() * 2); o.position.set(x, 0, z); sc.add(o); }
+  const flM = mat('#f0e6f0'), flM2 = mat('#e0c040');
+  for (let i = 0; i < 120; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.06, 5, 4), i % 2 ? flM : flM2); f.position.set(tx + 1 + r() * 14, 0.12, tz - 10 + r() * 20); sc.add(f); }
+  // ── Гетсимания: маслини и камък за молитва ──
+  const [ex, ez] = JERUSALEM.gethsemane;
+  for (let i = 0; i < 34; i++) { const a = r() * 6.28, d = 3 + r() * 24; const x = ex + Math.cos(a) * d, z = ez + Math.sin(a) * d; if (Math.hypot(x - ex, z - ez + 6) < 4) continue; const o = makeOlive(0.9 + r() * 0.6); o.position.set(x, 0, z); o.rotation.y = r() * 6; sc.add(o); engine.addCollider(x, z, 0.8, 0.8); }
+  const prayRock = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 1), mat('#9a9078', { tex: 'stone', flatShading: true })); prayRock.scale.set(1.4, 0.6, 1); prayRock.position.set(ex, 0.3, ez - 6); sc.add(prayRock); engine.addCollider(ex, ez - 6, 2.4, 1.6);
+  const press = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.5, 16), mat('#a89a80', { tex: 'stone' })); press.position.set(ex + 8, 0.25, ez + 6); sc.add(press); engine.addCollider(ex + 8, ez + 6, 2.4, 2.4);
+  const angel = new THREE.PointLight('#fff2c8', 0, 12, 1); angel.position.set(ex, 4, ez - 6); sc.add(angel);
+  // факлите на стражата (запалват се в главата)
+  const torches = [];
+  for (let i = 0; i < 6; i++) { const l = new THREE.PointLight('#ff9040', 0, 9, 1.5); l.position.set(ex - 30, 2, ez + 10); sc.add(l); torches.push(l); }
+  engine.updaters.push((dt, t) => { fireL.intensity = (opts.time === 'night' ? 3.5 : 1) + Math.sin(t * 11) * 0.4; for (const l of torches) if (l.intensity > 0) l.intensity = 2 + Math.sin(t * 13 + l.id) * 0.4; });
+  return { cup, crosses, stone, mouth, shroud, angel, torches, seat };
 }
