@@ -1,10 +1,10 @@
-// Моделите, направени в Blender (tools/blender/build_assets.py → assets/models.glb).
+// Моделите, направени в Blender (tools/blender/build_assets.py → assets/models.json).
 // Зареждат се веднъж при старта; ако файлът липсва, играта използва простите форми.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 
 export const GEO = {};
-export async function loadAssets(url = 'assets/models.glb') {
+export async function loadAssets(url = 'assets/models.json') {
   try {
     const gltf = await new GLTFLoader().loadAsync(url);
     gltf.scene.updateMatrixWorld(true);

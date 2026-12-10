@@ -1,4 +1,4 @@
-# Изгражда 3D моделите на играта в Blender и ги записва в assets/models.glb.
+# Изгражда 3D моделите на играта в Blender и ги записва в assets/models.glb и assets/models.json (вграден glTF).
 # Пуска се без екран:  python3 tools/blender/build_assets.py   (нужен е модулът bpy: pip install bpy)
 # Всички мерки са в метри. Blender: Z е нагоре, лицето гледа към -Y (при запис става +Z в играта).
 import bpy, bmesh, math, random, os, sys
@@ -524,5 +524,12 @@ def main():
     for o in EXPORT:
         if o.name in bpy.data.objects: tris += sum(len(pz.vertices) - 2 for pz in o.data.polygons)
     print('triangles total', tris, 'size', os.path.getsize(OUT))
+    # Сайтът не сервира .glb, затова записваме и вграден glTF (JSON с base64 буфер)
+    import json, struct, base64
+    b = open(OUT, 'rb').read()
+    jl = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + jl])
+    bl = struct.unpack('<I', b[20 + jl:24 + jl])[0]; data = b[28 + jl:28 + jl + bl]
+    j['buffers'][0]['uri'] = 'data:application/octet-stream;base64,' + base64.b64encode(data).decode()
+    with open(OUT[:-4] + '.json', 'w') as f: f.write(json.dumps(j, separators=(',', ':')))
 
 main()
