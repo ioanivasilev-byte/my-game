@@ -1,5 +1,6 @@
 # Изгражда 3D моделите на играта в Blender и ги записва в assets/models.glb и assets/models.json (вграден glTF).
 # Пуска се без екран:  python3 tools/blender/build_assets.py   (нужен е модулът bpy: pip install bpy)
+# С истински лица от MakeHuman:  MH_BASE=.../base.obj MH_TARGETS=.../targets.npz python3 tools/blender/build_assets.py
 # Всички мерки са в метри. Blender: Z е нагоре, лицето гледа към -Y (при запис става +Z в играта).
 import bpy, bmesh, math, random, os, sys
 import numpy as np
@@ -210,37 +211,37 @@ def shell(head, name, sel, off, noise=0.0, seed=1, drop=None):
     sol = o.modifiers.new('t', 'SOLIDIFY'); sol.thickness = 0.004; sol.offset = -1; apply_mods(o)
     return keep(o)
 
-def make_hair(head, kind):
-    zc = 0.17
+def make_hair(head, kind, zc=0.17, name=None):
     if kind == 'f':  # дълга коса, видима под булото отпред
         sel = lambda c: (c.z > zc + 0.03 and c.y > -0.075) or (c.y > 0.0 and c.z > zc - 0.09)
     else:
         sel = lambda c: (c.z > zc + 0.045 and c.y > -0.07) or (c.y > 0.02 and c.z > zc - 0.07) or (c.z > zc + 0.0 and abs(c.x) > 0.06 and c.y > -0.035)
-    return shell(head, 'hair_' + kind, sel, 0.006, 0.006, 3)
+    return shell(head, name or 'hair_' + kind, sel, 0.006, 0.006, 3)
 
-def make_beard(head, full=1.0, name='beard'):
-    zc = 0.17
+def make_beard(head, full=1.0, name='beard', zc=0.17, mouth=None):
+    mz = (mouth - zc) if mouth is not None else -0.043
     def sel(c):
         if c.z > zc - 0.002: return False
         if c.y > 0.035: return False
-        if abs(c.x) < 0.022 and zc - 0.058 < c.z < zc - 0.028 and c.y < 0: return False  # устата
+        if abs(c.x) < 0.022 and zc + mz - 0.013 < c.z < zc + mz + 0.013 and c.y < 0: return False  # устата
         if c.z < 0.06: return False
         return True
     def drop(c):  # брадата пада надолу при брадичката
         return max(0.0, (zc - 0.07 - c.z)) * 0.6 * full + (0.012 * full if c.z < zc - 0.06 and c.y < 0 else 0)
     return shell(head, name, sel, 0.007, 0.007 * full, 5, drop)
 
-def make_mustache(head):
-    bm = bmesh.new(); zc = 0.17
+def make_mustache(head, zc=0.17, mouth=None, name='mustache'):
+    bm = bmesh.new()
+    top = (mouth + 0.012) if mouth is not None else zc - 0.03
     for sx in (-1, 1):
         prev = None
         for i in range(7):
-            t = i / 6; xx = sx * (0.003 + t * 0.026); zz = zc - 0.03 - t * 0.012
+            t = i / 6; xx = sx * (0.003 + t * 0.026); zz = top - t * 0.012
             hit = raycast_y(head, xx, zz); yy = (hit.y - 0.004) if hit else -0.1
             a = bm.verts.new((xx, yy, zz + 0.004)); b = bm.verts.new((xx, yy - 0.003, zz - 0.004))
             if prev: bm.faces.new((prev[0], a, b, prev[1]))
             prev = (a, b)
-    o = from_bm('mustache', bm)
+    o = from_bm(name, bm)
     sol = o.modifiers.new('t', 'SOLIDIFY'); sol.thickness = 0.004; apply_mods(o); smooth(o)
     return keep(o)
 
@@ -300,7 +301,8 @@ def make_foot():
          ('ell', (0, 0.025, 0.025), 0.035, (0.85, 0.9, 0.7))]
     for i, dx in enumerate((-0.022, -0.008, 0.005, 0.016, 0.026)):
         B.append(('ball', (dx, -0.118 + abs(dx) * 0.6, 0.012), 0.011 - i * 0.0008, None))
-    o = metaballs('foot', B, res=0.004, thresh=0.6); decimate(o, 0.5); keep(o)
+    o = metaballs('foot', B, res=0.004, thresh=0.6); decimate(o, 0.5)
+    if 'foot' not in [e.name for e in EXPORT]: keep(o)
     # подметка и каишки
     bpy.ops.mesh.primitive_cube_add(size=1); s = bpy.context.active_object; s.name = 'sole'
     s.scale = (0.085, 0.26, 0.014); s.location = (0, -0.035, 0.006)
@@ -495,16 +497,154 @@ def make_vessels():
     keep(bu)
 
 # ───────── сглобяване ─────────
+
+# ───────── ХОРА ОТ MAKEHUMAN (CC0): истински глави, ръце и стъпала ─────────
+# Нужни са base.obj (github.com/makehumancommunity/makehuman, makehuman/data/3dobjs/base.obj)
+# и targets.npz (пакетът makehuman от PyPI, makehuman/data/targets.npz). Двата са с лиценз CC0.
+# Пътищата се дават с MH_BASE и MH_TARGETS; ако липсват, остават простите глави.
+MH_BASE = os.environ.get('MH_BASE', '')
+MH_TARGETS = os.environ.get('MH_TARGETS', '')
+
+def mh_load():
+    V, groups, cur = [], {}, None
+    for l in open(MH_BASE):
+        if l.startswith('v '): V.append([float(t) for t in l.split()[1:4]])
+        elif l.startswith('g '): cur = l.split()[1]
+        elif l.startswith('f '): groups.setdefault(cur, []).append([int(t.split('/')[0]) - 1 for t in l.split()[1:]])
+    return np.array(V), groups
+
+def mh_morph(V, T, gender, age, race=(('caucasian', 0.7), ('african', 0.15), ('asian', 0.15))):
+    if age < 0.1875: ages = {'baby': (0.1875 - age) / 0.1875, 'child': age / 0.1875}
+    elif age < 0.5: ages = {'child': (0.5 - age) / 0.3125, 'young': (age - 0.1875) / 0.3125}
+    else: ages = {'young': 1 - (age - 0.5) * 2, 'old': (age - 0.5) * 2}
+    V = V.copy()
+    def add(name, w):
+        k = 'targets/macrodetails/' + name
+        if w <= 0 or k + '.index' not in T.files: return
+        idx = T[k + '.index'].astype(np.int64)
+        if len(idx): V[idx] += T[k + '.vector'].astype(np.float64) * 1e-3 * w
+    for gname, gw in (('female', 1 - gender), ('male', gender)):
+        for aname, aw in ages.items():
+            add('universal-%s-%s-averagemuscle-averageweight' % (gname, aname), gw * aw)
+            for rname, rw in race: add('%s-%s-%s' % (rname, gname, aname), rw * gw * aw)
+    return V
+
+def mh_joint(V, G, name):
+    return V[np.unique(np.concatenate([np.array(f) for f in G[name]]))].mean(0)
+
+def to_bl(P):  # MakeHuman (Y нагоре, лицето към +Z, дециметри) → Blender (Z нагоре, лицето към -Y)
+    return np.stack([P[..., 0], -P[..., 2], P[..., 1]], -1)
+
+def sub_mesh(name, V, faces, keep_v):
+    fs = [f for f in faces if all(keep_v[i] for i in f)]
+    used = sorted({i for f in fs for i in f}); remap = {o: n for n, o in enumerate(used)}
+    return mesh_obj(name, V[used], [[remap[i] for i in f] for f in fs])
+
+def mh_head(V0, G, T, name, gender, age, head_h):
+    V = mh_morph(V0, T, gender, age)
+    J = lambda n: mh_joint(V, G, n)
+    top = V[np.unique(np.concatenate([np.array(f) for f in G['body']]))][:, 1].max()
+    eye = (J('joint-l-eye') + J('joint-r-eye')) / 2
+    # мащаб: височина от брадичката до темето
+    body = np.unique(np.concatenate([np.array(f) for f in G['body']]))
+    Bv = V[body]; front = Bv[(np.abs(Bv[:, 0]) < 0.3) & (Bv[:, 1] < eye[1]) & (Bv[:, 1] > J('joint-neck')[1])]
+    chin_y = front[front[:, 2] > eye[2] - 0.2][:, 1].min() if len(front) else J('joint-jaw')[1]
+    s = head_h / (top - chin_y)
+    P = to_bl(V) * s
+    neck = to_bl(J('joint-neck')) * s
+    LIFT = 0.045  # шията е по-дълга от яката на дрехата
+    P -= np.array([0, 0, neck[2] + 0.006 - LIFT])
+    # центърът на черепа по дълбочина = 0 (по него са нагласени косата и кърпата)
+    eyeb = to_bl(eye) * s - np.array([0, 0, neck[2] + 0.006 - LIFT])
+    sk = P[body][(P[body][:, 2] > eyeb[2]) & (P[body][:, 2] < eyeb[2] + 0.04)]
+    P[:, 1] -= (sk[:, 1].min() + sk[:, 1].max()) / 2
+    eyeb = to_bl(eye) * s; eyeb[2] -= neck[2] + 0.006 - LIFT; eyeb[1] = 0
+    keep_v = np.zeros(len(P), bool)
+    keep_v[body] = (P[body][:, 2] > -0.02) & ~((P[body][:, 2] < 0.095) & (np.abs(P[body][:, 0]) > 0.065))
+    h = sub_mesh(name, P, G['body'], keep_v); smooth(h)
+    # очи: очните ябълки от помощната мрежа; ирисът е предната шапка
+    whites, irises = [], []
+    for side in ('l', 'r'):
+        ev = np.unique(np.concatenate([np.array(f) for f in G['helper-%s-eye' % side]]))
+        c = P[ev].mean(0); r = np.linalg.norm(P[ev] - c, axis=1).mean()
+        kv = np.zeros(len(P), bool); kv[ev] = True
+        w = sub_mesh(name + '_ew', P, G['helper-%s-eye' % side], kv)
+        sd = w.modifiers.new('s', 'SUBSURF'); sd.levels = 2; apply_mods(w); smooth(w); whites.append(w)
+        q = coords(w); d = (q - c) / np.linalg.norm(q - c, axis=1)[:, None]
+        bm = bmesh.new(); bm.from_mesh(w.data); bm.verts.ensure_lookup_table()
+        kill = [v for v in bm.verts if -(v.co - Vector(c)).normalized().y < 0.82]
+        bmesh.ops.delete(bm, geom=kill, context='VERTS')
+        for v in bm.verts: v.co = Vector(c) + (v.co - Vector(c)) * 1.012
+        irises.append(from_bm(name + '_ei', bm))
+    kk = {'head_m': 'm', 'head_f': 'f', 'head_c': 'c', 'head_o': 'o'}[name]
+    keep(join(whites, 'eyes_%s_white' % kk)); ir = join(irises, 'eyes_%s_iris' % kk); smooth(ir); keep(ir)
+    # вежди: дъги над очите, по повърхността на лицето
+    brows = []
+    for sx in (-1, 1):
+        ec = [P[np.unique(np.concatenate([np.array(f) for f in G['helper-%s-eye' % sd_]]))].mean(0) for sd_ in ('l', 'r')]
+        ex = max(abs(ec[0][0]), abs(ec[1][0])); ez = ec[0][2]
+        bm = bmesh.new(); vs = []
+        for i in range(9):
+            t = i / 8; xx = sx * (ex - 0.018 + t * 0.036); zz = ez + 0.016 + math.sin(t * math.pi) * 0.004 - t * 0.003
+            hit = raycast_y(h, xx, zz); yy = (hit.y - 0.0012) if hit else -0.1
+            vs.append(bm.verts.new((xx, yy, zz + 0.0026))); vs.append(bm.verts.new((xx, yy - 0.0018, zz - 0.0026)))
+        for i in range(8): bm.faces.new((vs[2 * i], vs[2 * i + 2], vs[2 * i + 3], vs[2 * i + 1]))
+        brows.append(from_bm(name + '_brow', bm))
+    keep(join(brows, 'eyes_%s_brows' % kk))
+    keep(h)
+    mouth = (to_bl(J('joint-mouth')) * s)[2] - (neck[2] + 0.006 - LIFT)
+    return h, {'zc': eyeb[2] - 0.017, 'mouth': mouth, 's': s, 'V': V, 'P': P}
+
+def mh_hand(V, G, s):
+    J = lambda n: to_bl(mh_joint(V, G, n))
+    P = to_bl(V)
+    w, el = J('joint-l-hand'), J('joint-l-elbow')
+    ax = (w - el) / np.linalg.norm(w - el)
+    body = np.unique(np.concatenate([np.array(f) for f in G['body']]))
+    kv = np.zeros(len(P), bool); kv[body] = (P[body][:, 0] > 0) & (((P[body] - w) @ ax) > -0.25) & (np.linalg.norm(P[body] - w, axis=1) < 2.6)
+    a = J('joint-l-finger-3-4') - w; a /= np.linalg.norm(a)
+    t = J('joint-l-finger-1-4') - w; t -= a * (t @ a); t /= np.linalg.norm(t)
+    Ms = np.stack([a, t, np.cross(a, t)], 1)
+    Mt = np.stack([np.array([0, 0, -1.0]), np.array([0, -1.0, 0]), np.array([-1.0, 0, 0])], 1)
+    R = Mt @ Ms.T
+    Q = ((P - w) @ R.T) * s
+    o = sub_mesh('hand', Q, G['body'], kv); smooth(o)
+    return keep(o)
+
+def mh_foot(V, G, s):
+    P = to_bl(V); an = to_bl(mh_joint(V, G, 'joint-l-ankle'))
+    body = np.unique(np.concatenate([np.array(f) for f in G['body']]))
+    kv = np.zeros(len(P), bool); kv[body] = (P[body][:, 0] > 0.5) & (P[body][:, 2] < an[2] + 0.35)
+    Q = (P - np.array([an[0], 0, 0])) * s
+    sel = Q[kv]; Q[:, 2] -= sel[:, 2].min() - 0.004; Q[:, 1] -= sel[:, 1].max() - 0.095
+    o = sub_mesh('foot', Q, G['body'], kv); smooth(o)
+    return keep(o)
+
+def mh_people():
+    V0, G = mh_load(); T = np.load(MH_TARGETS)
+    hm, Lm = mh_head(V0, G, T, 'head_m', 1.0, 0.62, 0.232)
+    ho, Lo = mh_head(V0, G, T, 'head_o', 1.0, 0.97, 0.228)
+    hf, Lf = mh_head(V0, G, T, 'head_f', 0.0, 0.56, 0.218)
+    hc, Lc = mh_head(V0, G, T, 'head_c', 0.55, 0.2, 0.25)
+    make_hair(hm, 'm', Lm['zc']); make_hair(hf, 'f', Lf['zc']); make_hair(hc, 'c', Lc['zc'])
+    make_beard(hm, 1.0, 'beard', Lm['zc'], Lm['mouth']); make_beard(ho, 2.2, 'beard_old', Lo['zc'], Lo['mouth'])
+    make_mustache(hm, Lm['zc'], Lm['mouth']); make_mustache(ho, Lo['zc'], Lo['mouth'], 'mustache_old')
+    mh_hand(Lm['V'], G, Lm['s'] * 0.97); mh_foot(Lm['V'], G, Lm['s'])
+
 def main():
     reset()
-    hm = make_head('head_m', 'm'); make_eyes(hm, 'eyes_m', 'm')
-    hf = make_head('head_f', 'f'); make_eyes(hf, 'eyes_f', 'f')
-    hc = make_head('head_c', 'c'); make_eyes(hc, 'eyes_c', 'c')
-    make_hair(hm, 'm'); make_hair(hf, 'f'); h2 = make_hair(hc, 'c'); h2.name = 'hair_c'
-    make_beard(hm, 1.0, 'beard'); make_beard(hm, 2.2, 'beard_old'); make_mustache(hm)
+    if MH_BASE and MH_TARGETS and os.path.exists(MH_BASE) and os.path.exists(MH_TARGETS):
+        mh_people()
+    else:
+        hm = make_head('head_m', 'm'); make_eyes(hm, 'eyes_m', 'm')
+        hf = make_head('head_f', 'f'); make_eyes(hf, 'eyes_f', 'f')
+        hc = make_head('head_c', 'c'); make_eyes(hc, 'eyes_c', 'c')
+        make_hair(hm, 'm'); make_hair(hf, 'f'); h2 = make_hair(hc, 'c'); h2.name = 'hair_c'
+        make_beard(hm, 1.0, 'beard'); make_beard(hm, 2.2, 'beard_old'); make_mustache(hm)
     make_hood('hood_m', 'm'); make_hood('veil_f', 'f')
     make_band()
-    make_hand(); make_foot()
+    if not (MH_BASE and os.path.exists(MH_BASE)): make_hand()
+    make_foot()
     make_torso('m'); make_torso('f')
     make_robe(); make_sleeve()
     make_olive(); make_palm(); make_rocks(); make_vessels()

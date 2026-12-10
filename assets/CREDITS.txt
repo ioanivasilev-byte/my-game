@@ -1,0 +1,6 @@
+Източници на 3D моделите и текстурите (всички са със свободен лиценз CC0 – обществено достояние):
+
+- Човешки глави, ръце и стъпала: MakeHuman (base.obj и макро-целевите форми), https://github.com/makehumancommunity/makehuman
+  Обработени в Blender от tools/blender/build_assets.py.
+- Снимани текстури (камък, мазилка, дърво, лен, земя, скала) и небето за осветлението (HDRI „Goegap“): Poly Haven, https://polyhaven.com
+  Превърнати в сиви детайли и карти на релефа (assets/tex).

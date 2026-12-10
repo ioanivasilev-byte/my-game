@@ -11,7 +11,11 @@ export function mat(color, opts = {}) {
   if (!matCache.has(key)) {
     const { tex: tn = 'noise', ...rest } = opts;
     const m = new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, flatShading: false, ...rest });
-    if (tn && !rest.map && !rest.wireframe) m.map = tex(tn);
+    if (tn && !rest.map && !rest.wireframe) {
+      m.map = tex(tn);
+      const nm = m.map && m.map.userData.normal;
+      if (nm && tn !== 'skin') { m.normalMap = nm; const k = tn === 'cloth' ? 0.35 : tn === 'plaster' ? 0.7 : 1.0; m.normalScale.set(k, k); }
+    }
     matCache.set(key, m);
   }
   return matCache.get(key);
@@ -140,7 +144,7 @@ function makePersonHQ(look = {}) {
   const robe2 = mat(robe2C, { tex: 'cloth', side: THREE.DoubleSide, roughness: 0.95 });
   const dark = c => { const x = new THREE.Color(c); x.multiplyScalar(0.55); return '#' + x.getHexString(); };
   const hairC = look.hair || (look.old ? '#cfc8bb' : child ? '#3a2616' : '#2b1d12');
-  const hairM = mat(hairC, { tex: 'cloth', roughness: 1 });
+  const hairM = mat(hairC, { tex: '', roughness: 1 });
   // долната дреха
   const robeM = bm('robe', robe); g.add(robeM);
   if (!fem && kind !== 'soldier' && !look.plain) for (const sx of [-0.085, 0.085]) { const st = mesh(new THREE.BoxGeometry(0.03, 1.12, 0.008), mat(look.stripe || dark(robeC), { tex: 'cloth' }), sx, 0.6, 0.27); st.rotation.x = -0.13; robeM.add(st); }
@@ -167,14 +171,14 @@ function makePersonHQ(look = {}) {
   }
   // глава: шия, лице, очи, вежди, коса, брада
   const head = new THREE.Group(); head.position.set(0, 1.6, 0); upper.add(head);
-  const hk = fem ? 'f' : child ? 'c' : 'm';
+  const hk = fem ? 'f' : child ? 'c' : (look.old && GEO.head_o) ? 'o' : 'm';
   head.add(bm('head_' + hk, skin));
   head.add(bm('eyes_' + hk + '_white', mat('#efe9df', { roughness: 0.3 }), false));
   head.add(bm('eyes_' + hk + '_iris', mat(look.eyes || '#2a1a0e', { roughness: 0.2 }), false));
   head.add(bm('eyes_' + hk + '_brows', hairM, false));
   if (look.beard && !fem && !child) {
     head.add(bm(look.old ? 'beard_old' : 'beard', hairM));
-    head.add(bm('mustache', hairM, false));
+    head.add(bm(look.old && GEO.mustache_old ? 'mustache_old' : 'mustache', hairM, false));
   }
   const capC = look.head || (fem ? '#c9b48a' : '#e9dfc8');
   if (kind === 'soldier') {

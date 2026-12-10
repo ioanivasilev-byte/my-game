@@ -1,7 +1,7 @@
 // Общи части за всички места: небе, светлина, земя, къщи, стени.
 import * as THREE from 'three';
 import { mat, rockGeo } from '../models.js';
-import { boxUV, scaleUV } from '../tex.js';
+import { boxUV, scaleUV, tex } from '../tex.js';
 
 export function rng(seed = 1) {
   let s = seed >>> 0;
@@ -34,7 +34,9 @@ export function sky(scene, { top = '#4a86c8', horizon = '#f2d9b0', stars = false
 }
 
 export function daylight(scene, { sun = '#fff1d6', amb = '#b8c6dc', ground = '#8a6f4a', intensity = 2.4, dir = [60, 90, 40] } = {}) {
-  scene.add(new THREE.HemisphereLight(amb, ground, 0.75));
+  const env = tex('sky_env');
+  if (env) { scene.environment = env; scene.environmentIntensity = Math.min(1, Math.max(0.12, intensity / 2.4)) * 0.55; }
+  scene.add(new THREE.HemisphereLight(amb, ground, env ? 0.5 : 0.75));
   const d = new THREE.DirectionalLight(sun, intensity * 1.2);
   d.position.set(...dir);
   d.castShadow = true;

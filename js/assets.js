@@ -1,21 +1,24 @@
 // Моделите, направени в Blender (tools/blender/build_assets.py → assets/models.json).
 // Зареждат се веднъж при старта; ако файлът липсва, играта използва простите форми.
 import * as THREE from 'three';
+import { preloadPhotoTex } from './tex.js';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 
 export const GEO = {};
 export async function loadAssets(url = 'assets/models.json') {
+  const photos = preloadPhotoTex();
   try {
     const gltf = await new GLTFLoader().loadAsync(url);
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse(o => {
       if (!o.isMesh) return;
       const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld);
-      if (!geo.attributes.uv) boxUV(geo, /rock|olive|palm_trunk/.test(o.name) ? 0.8 : 4);
+      if (!geo.attributes.uv) boxUV(geo, /rock|olive|palm_trunk/.test(o.name) ? 0.8 : /robe|torso|sleeve|hood|veil/.test(o.name) ? 9 : 4);
       geo.computeBoundingSphere();
       GEO[o.name] = geo;
     });
   } catch (e) { console.warn('Моделите от Blender не се заредиха:', e && e.message); }
+  await photos;
   return GEO;
 }
 

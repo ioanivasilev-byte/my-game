@@ -85,7 +85,32 @@ const MAKERS = {
   skin: () => canvas(64, (x, n) => { const r = rnd(13); x.fillStyle = '#f4f4f4'; x.fillRect(0, 0, n, n); blotch(x, n, r, 12, 0.05); speckle(x, n, r, 0.4, 215, 255); })
 };
 
+// Снимани текстури (Poly Haven, CC0), превърнати в сиви детайли + карти на релефа (normal map).
+// Зареждат се преди първата сцена; ако не се заредят, остават рисуваните с код.
+const PHOTO = ['stone', 'plaster', 'wood', 'cloth', 'ground', 'noise'];
+function loadImg(url) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }); }
+function imgTex(img, srgb) {
+  const t = new THREE.Texture(img); t.needsUpdate = true;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  return t;
+}
+export async function preloadPhotoTex(base = 'assets/tex/') {
+  if (typeof document === 'undefined') return;
+  await Promise.all([...PHOTO.map(async n => {
+    try {
+      const [a, b] = await Promise.all([loadImg(base + n + '.jpg'), loadImg(base + n + '_n.jpg')]);
+      const t = imgTex(a, true); t.userData.normal = imgTex(b, false);
+      cache.set(n, t);
+    } catch (e) { /* остава процедурната */ }
+  }), loadImg(base + 'sky_env.jpg').then(img => {
+    // снимано небе и земя (HDRI, Poly Haven) – отразена светлина от всички посоки
+    const t = imgTex(img, true); t.mapping = THREE.EquirectangularReflectionMapping; cache.set('sky_env', t);
+  }).catch(() => {})]);
+}
+
 export function tex(name) {
+  if (cache.has(name)) return cache.get(name);
   if (!MAKERS[name] || typeof document === 'undefined') return null;
   if (!cache.has(name)) cache.set(name, MAKERS[name]());
   return cache.get(name);
