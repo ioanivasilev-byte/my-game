@@ -2,7 +2,7 @@
 // Витания (домът на Марта и Мария, гробът в скалата) и върхът на високата планина (Преображението).
 // opts.place: sychar | jericho | bethany | tabor; opts.time: day | evening | night
 import * as THREE from 'three';
-import { groundPlane, box, house, rng, room, clutter, timeOfDay, lumpGeo, makeWell } from './common.js';
+import { makeCave, groundPlane, box, house, rng, room, clutter, timeOfDay, lumpGeo, makeWell } from './common.js';
 import { mat, makePalm, makeOlive, makeSheep, makeDonkey, makeCamel, makeGlow } from '../models.js';
 
 export const JUD = {
@@ -71,11 +71,13 @@ export function buildJudea(engine, opts = {}) {
     for (const [x, z] of [[hx - 3.2, hz + 1.8], [hx - 3.2, hz - 2.4]]) box(sc, 1.8, 0.25, 0.9, '#8a4a3a', x, 0.12, z, { cast: false });
     // гробът: пещера в скалата, затворена с камък
     const [tx, tz] = JUD.tomb;
-    const cliff = new THREE.Mesh(lumpGeo(14, 9, 16, 4), mat('#b49a72', { tex: 'stone', flatShading: true })); cliff.scale.set(1.6, 1, 0.8); cliff.position.set(tx, 0, tz - 9); sc.add(cliff);
-    engine.addCollider(tx, tz - 9, 42, 17);
-    const mouth = new THREE.Mesh(new THREE.CircleGeometry(1.3, 18), mat('#0d0b09')); mouth.position.set(tx, 1.25, tz - 1.7); sc.add(mouth);
+    // скалата с гробницата: тунел и зала, в която е положен Лазар
+    const cave = makeCave(engine, tx, tz - 1.55, { Ro: 6, Ri: 3, ky: 0.85, archW: 0.75, archH: 2.05, color: '#b49a72', light: 0.5, seed: 9 });
+    for (const s of [-1, 1]) { const c2 = new THREE.Mesh(lumpGeo(9, 7, 14, 4 + s), mat('#b49a72', { tex: 'stone', flatShading: true })); c2.scale.set(1.2, 1, 0.8); c2.position.set(tx + s * 11, 0, tz - 9); sc.add(c2); engine.addCollider(tx + s * 11, tz - 9, 14, 10); }
+    { const [bx, bz] = cave.inside(-1.6, 0); const bench = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 2.2), mat('#a08a66', { tex: 'stone' })); bench.position.set(bx, 0.35, bz); sc.add(bench); }
+    const mouth = new THREE.Group(); mouth.position.set(tx, 1.25, tz - 1.7);
     const stone = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.45, 20), mat('#9a8a6e', { tex: 'stone' })); stone.rotation.x = Math.PI / 2; stone.position.set(tx, 1.45, tz - 1.35); stone.castShadow = true; sc.add(stone);
-    engine.addCollider(tx, tz - 1.3, 3, 0.8);
+    engine.addCollider(tx, tz - 1.3, 3, 0.8); refs.stoneBox = engine.colliders[engine.colliders.length - 1];
     for (let i = 0; i < 10; i++) { const o = makeOlive(0.8 + r() * 0.5); o.position.set(tx - 18 + r() * 36, 0, tz + 6 + r() * 14); if (Math.abs(o.position.x - tx) < 4) continue; sc.add(o); }
     // Елеонският хълм и Йерусалим в далечината
     const olv = new THREE.Mesh(lumpGeo(90, 30, 18, 2), mat('#8a8a5a', { flatShading: true })); olv.scale.set(2, 1, 1); olv.position.set(-40, -2, -220); sc.add(olv);

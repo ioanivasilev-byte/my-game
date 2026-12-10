@@ -354,3 +354,65 @@ export function wellSpot(w, yaw = 0) {
   const d = w.rI + 0.42, [x, , z] = w.group.position.toArray();
   return { at: [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d], y: w.h, yaw, cam: [0, 0.75, -0.5], look: [0, -6, -d - 0.05], well: w, d };
 }
+
+// ───────── Пещера с вход, в която може да се влезе ─────────
+// (x, z): входът; yaw: накъде гледа входът (0 = на юг, +z). Отвътре: куполна зала, тунел до нея и под.
+export function makeCave(engine, x, z, { yaw = 0, Ro = 6, Ri = 3.6, ky = 0.8, archW = 0.9, archH = 2.25, color = '#9c8460', light = 0.7, seed = 3 } = {}) {
+  const sc = engine.scene, g = new THREE.Group();
+  const dir = [Math.sin(yaw), Math.cos(yaw)];
+  const cx = x - dir[0] * Ro, cz = z - dir[1] * Ro;
+  g.position.set(cx, 0, cz); g.rotation.y = yaw; sc.add(g);
+  const rock = mat(color, { tex: 'noise', flatShading: true, side: THREE.DoubleSide });
+  const rockIn = new THREE.MeshStandardMaterial({ color: shade(color, 0.8), map: rock.map, roughness: 1, flatShading: true, side: THREE.DoubleSide, emissive: '#2a2016', emissiveIntensity: 0.35 });
+  const nz = (a, b) => Math.sin(a * 3.1 + seed) * Math.cos(b * 2.3 + seed * 1.7) * 0.5 + Math.sin(a * 7.3 + b * 5.1 + seed) * 0.3 + Math.sin(a * 13.7 - b * 9.2 + seed * 3) * 0.2;
+  // купол без отвор пред входа
+  const dome = (R, k, m, amp) => {
+    const geo = new THREE.SphereGeometry(R, 56, 22, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(), p = geo.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i); const a = Math.atan2(v.x, v.z), b = Math.asin(Math.min(1, v.y / R));
+      const nearHole = v.z > 0 && Math.abs(v.x) < archW + 1.2 && v.y < archH + 1.2;
+      const s = 1 + (nearHole ? 0 : nz(a, b) * amp) * (v.y > 0.05 ? 1 : 0.3);
+      p.setXYZ(i, v.x * s, v.y * k * s, v.z * s);
+    }
+    const keep = [], uv = geo.attributes.uv, nk = [];
+    for (let t = 0; t < p.count; t += 3) {
+      let mx = 0, my = 0, mz = 0; for (let j = 0; j < 3; j++) { mx += p.getX(t + j) / 3; my += p.getY(t + j) / 3; mz += p.getZ(t + j) / 3; }
+      if (mz > 0 && Math.abs(mx) < archW && my < archH) continue;
+      for (let j = 0; j < 3; j++) { keep.push(p.getX(t + j), p.getY(t + j), p.getZ(t + j)); nk.push(uv.getX(t + j) * R / 2, uv.getY(t + j) * R / 4); }
+    }
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); out.setAttribute('uv', new THREE.Float32BufferAttribute(nk, 2)); out.computeVertexNormals();
+    const o = new THREE.Mesh(out, m); g.add(o); return o;
+  };
+  const outer = dome(Ro, 0.78, rock, 0.28); outer.scale.set(1.15, 1, 1); outer.castShadow = true; outer.receiveShadow = true;
+  const inner = dome(Ri, ky, rockIn, 0.07); inner.receiveShadow = true;
+  // тунелът от външната до вътрешната стена
+  const z0 = Math.sqrt(Math.max(0.1, Ri * Ri - archW * archW)) - 0.25, z1 = Ro + 0.15, L = z1 - z0, zm = (z0 + z1) / 2;
+  const tg = new THREE.CylinderGeometry(1, 1, L, 18, Math.max(2, Math.round(L * 2)), true, -Math.PI / 2, Math.PI);
+  { const p = tg.attributes.position; for (let i = 0; i < p.count; i++) { const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i), k = 1 + Math.sin(vy * 4.1 + vx * 3 + seed) * 0.06 + Math.sin(vy * 9.7 - vz * 5 + seed) * 0.04; p.setXYZ(i, vx * k, vy, vz * k); } tg.computeVertexNormals(); }
+  const tun = new THREE.Mesh(tg, rockIn); tun.rotation.x = -Math.PI / 2; tun.scale.set(archW + 0.1, 1, archH + 0.1); tun.position.set(0, 0, zm); tun.castShadow = true; g.add(tun);
+  // неравни скали около входа
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 8) * Math.PI - Math.PI / 2, rr = archW + 0.95 + (i % 3) * 0.2, sz = 0.45 + (i % 4) * 0.14;
+    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(sz, 0), rock);
+    b.position.set(Math.sin(a) * rr, Math.max(0.2, Math.cos(a) * (archH + sz + 0.15)), Ro + 0.1 - Math.abs(Math.sin(a)) * 0.3); b.rotation.set(i, i * 2, 0); b.castShadow = true; g.add(b);
+  }
+  // подът
+  const floorM = mat(shade(color, 0.7), { tex: 'noise' });
+  const fl = new THREE.Mesh(new THREE.CircleGeometry(Ri * 0.99, 32), floorM); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.03; fl.receiveShadow = true; g.add(fl);
+  const tf = new THREE.Mesh(new THREE.PlaneGeometry(2 * archW, L), floorM); tf.rotation.x = -Math.PI / 2; tf.position.set(0, 0.035, zm); tf.receiveShadow = true; g.add(tf);
+  // приглушена светлина вътре, за да се вижда
+  const lamp = new THREE.PointLight('#ffcf9a', light, Ri * 2.6, 1.6); lamp.position.set(0, Ri * ky * 0.7, -Ri * 0.2); g.add(lamp);
+  // стени за сблъсък: пръстен около залата (без входа) и стените на тунела
+  const W = (lx, lz) => [cx + lx * Math.cos(yaw) + lz * Math.sin(yaw), cz - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+  const rC = Math.min(Ri - 0.25, Math.sqrt(Math.max(1, Ri * Ri - Math.pow(1.95 / ky, 2))));
+  const step = 0.55;
+  for (let a = 0; a < Math.PI * 2; a += step / (rC + 0.3)) {
+    const lx = Math.sin(a) * (rC + 0.3), lz = Math.cos(a) * (rC + 0.3);
+    if (lz > 0 && Math.abs(lx) < archW + 0.1) continue;
+    const [wx, wz] = W(lx, lz); engine.addCollider(wx, wz, 0.6, 0.6);
+  }
+  for (let lz = rC; lz < Ro + 0.3; lz += 0.45) for (const s of [-1, 1]) { const [wx, wz] = W(s * (archW + 0.3), lz); engine.addCollider(wx, wz, 0.55, 0.55); }
+  // отвън: масивът на скалата
+  for (let a = 0.35; a < Math.PI * 2 - 0.35; a += 0.4) { const [wx, wz] = W(Math.sin(a) * (Ro - 0.8), Math.cos(a) * (Ro - 0.8)); engine.addCollider(wx, wz, 1.6, 1.6); }
+  return { group: g, center: [cx, cz], entrance: [x, z], dir, lamp, inside: (lx, lz) => W(lx, lz) };
+}

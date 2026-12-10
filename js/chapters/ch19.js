@@ -88,10 +88,11 @@ export default {
     MOURN.forEach((_, i) => { if (!api.flags['m' + i]) api.npc('mo' + i).pose = 'sit'; });
     crowd(api, { x: STONE[0], z: STONE[1] + 6, n: 12, r1: 3, r2: 7, arc: [-1.2, 1.2], face: [STONE[0], STONE[1]], poses: [null, 'pray', 'kneel'], seed: 191 });
     if (api.flags.raised) { api.world.refs.stone.position.x = TX + 3.2; api.world.refs.stone.position.y = 1.4; }
+    if (api.flags.raised || api.flags._roll) { const b = api.world.refs.stoneBox; if (b) b.minX = b.maxX = 1e9; }
   },
   update(api, dt, t) {
     if (!api.flags.martha) follow(api, ['thomas'], t);
-    const s = api.world.refs.stone; if (api.flags._roll && s.position.x < TX + 3.2) { s.position.x += dt * 1.1; s.rotation.y -= dt * 0.8; }
+    const s = api.world.refs.stone; if (api.flags._roll && api.world.refs.stoneBox) api.world.refs.stoneBox.minX = api.world.refs.stoneBox.maxX = 1e9; if (api.flags._roll && s.position.x < TX + 3.2) { s.position.x += dt * 1.1; s.rotation.y -= dt * 0.8; }
   },
 
   quiz: [
@@ -117,7 +118,7 @@ function raise(api) {
       { cam: [STONE[0] + 2, 1.6, STONE[1] + 5], look: [STONE[0], 1.4, STONE[1] - 2], dur: 7, name: 'Исус', text: 'Исус вдига очи към небето:', quote: 'JHN.11.41' },
       { cam: [STONE[0] - 1, 1.7, STONE[1] + 3.5], look: [STONE[0], 1.3, STONE[1] - 2.4], dur: 6, name: 'Исус', text: 'Исус извиква със силен глас:', quote: 'JHN.11.43', sfx: 'thunder', music: 'holy' },
       { cam: [STONE[0] + 3, 1.5, STONE[1] + 4], look: [STONE[0], 1.2, STONE[1] - 1.5], dur: 7, sfx: 'crowd',
-        do: a => { a.set('raised'); a.update(); a.place('laz', STONE[0] - 0.1, STONE[1] - 1.4, 0); a.moveNPC('laz', [[STONE[0] + 1.6, STONE[1] + 0.6]], null, 0.6); },
+        do: a => { a.set('raised'); a.update(); a.place('laz', STONE[0] - 0.1, STONE[1] - 5.5, 0); a.moveNPC('laz', [[STONE[0] - 0.1, STONE[1] - 1.4], [STONE[0] + 1.6, STONE[1] + 0.6]], null, 0.9); },
         text: { k: 'И мъртвецът излязъл, повит по ръцете и краката с погребални пелени, а лицето му – обвито с кърпа.', t: 'Умрелият излиза, повит по ръцете и нозете с пелени, и лицето му обвито с кърпа.', f: 'Лазар излиза от гроба.' } },
       { cam: [STONE[0] + 4, 1.7, STONE[1] + 5], look: [STONE[0] + 1.6, 1.3, STONE[1] + 0.6], dur: 6, name: 'Исус', text: 'Исус казва на хората:', quote: 'JHN.11.44',
         do: a => { a.npc('martha').pose = 'praise'; a.npc('mary').pose = 'kneel'; } }

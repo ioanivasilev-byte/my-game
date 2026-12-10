@@ -22,9 +22,9 @@ export default {
     { fade: true, title: 'Глава 26', sub: 'Той възкръсна!', cam: [TX + 12, 3, TZ + 6], to: [TX + 9, 2.6, TZ + 4], look: [TX - 1.2, 1.2, TZ], dur: 7,
       text: { k: 'Първият ден на седмицата. Още е тъмно. Пред гроба стоят римски стражи.', t: 'Неделя, рано сутринта. Гробът е запечатан, а пред него стоят стражи, за да не откраднат учениците тялото.', f: 'Неделя, преди изгрев.' } },
     { cam: [TX + 6, 1.8, TZ + 3], look: [TX - 1.2, 1.4, TZ], dur: 8, sfx: 'thunder', music: 'angels',
-      do: a => { const R = a.world.refs; R.stone.position.z = TZ + 2.8; R.angel.position.set(TX - 0.5, 3, TZ + 2.6); R.angel.intensity = 6; R.shroud.visible = true; a.flags._glow = true; },
+      do: a => { const R = a.world.refs; R.stone.position.z = TZ + 2.8; if (R.stoneBox) R.stoneBox.minX = R.stoneBox.maxX = 1e9; R.angel.position.set(TX - 0.5, 3, TZ + 2.6); R.angel.intensity = 6; R.shroud.visible = true; a.flags._glow = true; },
       text: { k: 'Изведнъж земята се разтресла. Ангел Господен слязъл от небето, отвалил камъка и седнал на него. Стражите треперели от страх и паднали като мъртви.', t: 'Става голям трус. Ангел Господен слиза от небето, отваля камъка от входа и сяда върху него. Видът му е като светкавица, а дрехата му – бяла като сняг. Стражите треперят и стават като мъртви.', f: 'Трус. Ангел отваля камъка.' } },
-    { cam: [TX + 1.8, 1.6, TZ + 0.2], look: [TX - 3, 0.6, TZ], dur: 7, text: 'Гробът е празен. Остават само ленените плащеници, сгънати на мястото си.' }
+    { cam: [TX + 1.8, 1.6, TZ + 0.2], look: [TX - 8, 0.7, TZ], dur: 7, text: 'Гробът е празен. Остават само ленените плащеници, сгънати на мястото си.' }
   ],
 
   objectives: [
@@ -34,7 +34,7 @@ export default {
     { text: 'Седни на трапезата с учениците', done: f => f.fish, show: f => f.peace, at: [FISH[0], FISH[1]] },
     { text: 'Осем дни по-късно: покажи раните Си на Тома', done: f => f.thomas, show: f => f.week, at: [UX - 5.6, UZ - 0.6] },
     { text: 'Изведи учениците на Елеонския хълм', done: f => f.finished, show: f => f.thomas, at: [EX - 4, EZ + 20] },
-    { text: 'По желание: погледни сгънатите плащеници', done: f => f.shroud, at: [TX + 0.8, TZ] },
+    { text: 'По желание: влез в гроба и виж сгънатите плащеници', done: f => f.shroud, at: [TX - 6.3, TZ] },
     { text: 'По желание: разходи се из градината при изгрев', done: f => f.walk, show: f => f.garden && !f.peace, at: [TX + 14, TZ + 9] }
   ],
 
@@ -47,7 +47,7 @@ export default {
   ],
 
   spots: [
-    { x: TX + 0.8, z: TZ, model: 'none', label: 'Погледни в гроба', when: f => !f.shroud,
+    { x: TX - 6.3, z: TZ, model: 'none', label: 'Виж плащениците', when: f => !f.shroud,
       act: api => { api.set('shroud'); api.reward({ id: 'tomb26', fact: 'gardentomb' }); } },
     { x: FISH[0], z: FISH[1], model: 'none', label: 'Яж печена риба с тях', when: f => f.peace && !f.fish,
       act: api => api.activity('break', { at: FISH, y: 0.45, yaw: 0, eye: 0.9 }, () => api.say([
@@ -85,7 +85,7 @@ export default {
 
   setup(api) {
     const R = api.world.refs;
-    R.stone.position.z = TZ + 2.8; R.shroud.visible = true;
+    R.stone.position.z = TZ + 2.8; R.shroud.visible = true; if (R.stoneBox) R.stoneBox.minX = R.stoneBox.maxX = 1e9;
     R.angel.position.set(TX - 0.5, 3, TZ + 2.6); R.angel.intensity = api.flags.magd ? 0 : 3;
     if (api.flags.magd) api.place('magd', UX + 8, UZ + 3, Math.PI);
     APOS.forEach(([id]) => { const n = api.npc(id); if (n) n.pose = 'sit'; });

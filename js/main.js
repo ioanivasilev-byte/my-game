@@ -1088,9 +1088,20 @@ $('gm-canvas').addEventListener('click', e => {
   setWaypoint(hit || { x, z, name: s ? s.name : 'Отбелязаното място' });
 });
 
+// ───────── Текстът може да се скрие (гласът продължава да чете) ─────────
+function setCaps(off) {
+  document.documentElement.classList.toggle('caps-off', off);
+  try { localStorage.setItem('put-caps-off', off ? '1' : ''); } catch (e) {}
+  for (const b of document.querySelectorAll('.cap-toggle, #btn-cine-caps')) b.textContent = off ? 'Покажи текста' : 'Скрий текста';
+}
+setCaps(!!(() => { try { return localStorage.getItem('put-caps-off'); } catch (e) { return ''; } })());
+const toggleCaps = () => setCaps(!document.documentElement.classList.contains('caps-off'));
+for (const b of document.querySelectorAll('.cap-toggle, #btn-cine-caps')) b.addEventListener('click', e => { e.stopPropagation(); toggleCaps(); });
+
 // ───────── Клавиши и бутони ─────────
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'KeyT' && !e.repeat) { toggleCaps(); return; }
   if (mini) { if ((e.code === 'Space' || e.code === 'KeyE') && !e.repeat) { e.preventDefault(); miniPress(); } return; }
   if (!$('dialog').classList.contains('hidden')) {
     const btns = $('dlg-choices').querySelectorAll('button');

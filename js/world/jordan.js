@@ -2,7 +2,7 @@
 // Юг: пътят, станът на хората, дошли да слушат Йоан. Река: бродът за кръщението.
 // Север: камениста пустиня, пещера, висока планина. В скрит ъгъл: покривът на Храма („крилото“).
 import * as THREE from 'three';
-import { waterMat, sky, daylight, groundPlane, box, rng, clutter } from './common.js';
+import { makeCave, waterMat, sky, daylight, groundPlane, box, rng, clutter } from './common.js';
 import { animatePerson } from '../anim.js';
 import { mat, makePalm, makeOlive, makeSheep, makeDonkey, makeAngel, makeGlow, makePerson } from '../models.js';
 
@@ -109,9 +109,11 @@ export function buildJordan(engine) {
   const mount = new THREE.Mesh(lump(46, 41.8, 22), rockM[1]); mount.scale.set(1.7, 1, 1); mount.rotation.y = 0.5; mount.position.set(mx, 0, mz); sc.add(mount);
   // пещерата: скален навес
   const [cx, cz] = JORD.camp;
-  const cave = new THREE.Mesh(new THREE.SphereGeometry(4.5, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#9c7e58', { side: THREE.DoubleSide }));
-  cave.scale.set(1.3, 0.8, 1); cave.position.set(cx, 0, cz - 3); cave.rotation.y = Math.PI; sc.add(cave);
-  engine.addCollider(cx, cz - 6.5, 11, 2);
+  // входът е на 1,5 м зад огнището; вътре има зала, в която може да се влезе
+  const cave = makeCave(engine, cx, cz - 1.6, { Ro: 7.5, Ri: 4.6, ky: 0.72, archW: 1.1, archH: 2.5, color: '#a3855c', light: 0.9, seed: 5 });
+  // постеля от кожи и стомна вътре
+  { const [bx, bz] = cave.inside(-1.5, -0.8); const bed = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 2), mat('#6b4a2e', { tex: 'cloth' })); bed.position.set(bx, 0.07, bz); sc.add(bed);
+    const [jx, jz] = cave.inside(1.8, -1.4); const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.55, 10), mat('#b0683a')); jar.position.set(jx, 0.28, jz); sc.add(jar); }
   const fire = new THREE.PointLight('#ff9a4a', 0, 10, 1.5); fire.position.set(cx + 1.5, 0.8, cz + 1); sc.add(fire);
   for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), rockM[1]); s.position.set(cx + 1.5 + Math.cos(i) * 0.5, 0.1, cz + 1 + Math.sin(i) * 0.5); sc.add(s); }
   // камъните като хлябове (първото изкушение)

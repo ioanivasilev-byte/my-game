@@ -1,6 +1,6 @@
 // Йерусалим: стени, Южната порта, пазарът, Храмът, дворецът на Ирод, къпалнята.
 import * as THREE from 'three';
-import { timeOfDay, lumpGeo, sky, daylight, groundPlane, box, house, wall, rng, room } from './common.js';
+import { makeCave, timeOfDay, lumpGeo, sky, daylight, groundPlane, box, house, wall, rng, room } from './common.js';
 import { mat, makeCamel, makePalm, makeOlive } from '../models.js';
 
 export const JERUSALEM = {
@@ -322,12 +322,15 @@ function buildPassion(engine, opts) {
   }
   // ── Гробът в градината: скален склон, вход и голям кръгъл камък ──
   const [tx, tz] = JERUSALEM.tomb;
-  const cliff = new THREE.Mesh(lumpGeo(12, 8, 16, 8), mat('#b8a07a', { tex: 'stone', flatShading: true })); cliff.scale.set(1.5, 1, 0.8); cliff.rotation.y = Math.PI / 2; cliff.position.set(tx - 8, 0, tz); sc.add(cliff);
-  engine.addCollider(tx - 8, tz, 15, 34);
-  const mouth = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.8), mat('#0d0b09')); mouth.rotation.y = Math.PI / 2; mouth.position.set(tx - 1.55, 0.9, tz); sc.add(mouth);
+  // гробът, изсечен в скалата: вход от изток, тунел и зала с каменна пейка
+  const cave = makeCave(engine, tx - 1.55, tz, { yaw: Math.PI / 2, Ro: 6, Ri: 3.1, ky: 0.85, archW: 0.75, archH: 2.05, color: '#b8a07a', light: 0.55, seed: 11 });
+  for (const s of [-1, 1]) { const c2 = new THREE.Mesh(lumpGeo(8, 6.5, 14, 8 + s), mat('#b8a07a', { tex: 'stone', flatShading: true })); c2.scale.set(0.8, 1, 1.2); c2.position.set(tx - 9, 0, tz + s * 11); sc.add(c2); engine.addCollider(tx - 9, tz + s * 11, 10, 13); }
+  const [bx, bz] = cave.inside(-1.7, 0);
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 2.2), mat('#a8926e', { tex: 'stone' })); bench.position.set(bx, 0.35, bz); bench.rotation.y = Math.PI / 2; sc.add(bench);
+  const mouth = new THREE.Group();
   const stone = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.4, 22), mat('#9a8a6e', { tex: 'stone' })); stone.rotation.z = Math.PI / 2; stone.position.set(tx - 1.2, 1.2, tz); stone.castShadow = true; sc.add(stone);
-  engine.addCollider(tx - 1.2, tz, 0.6, 2.6);
-  const shroud = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 1.8), mat('#f4efe2', { tex: 'cloth' })); shroud.position.set(tx - 2.6, 0.5, tz); shroud.visible = false; sc.add(shroud);
+  engine.addCollider(tx - 1.2, tz, 0.6, 2.6); const stoneBox = engine.colliders[engine.colliders.length - 1];
+  const shroud = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 0.5), mat('#f4efe2', { tex: 'cloth' })); shroud.position.set(bx, 0.74, bz); shroud.visible = false; sc.add(shroud);
   for (let i = 0; i < 26; i++) { const x = tx + 2 + r() * 18, z = tz - 12 + r() * 26; if (Math.abs(z - tz) < 3 && x < tx + 8) continue; const o = r() < 0.5 ? makeOlive(0.7 + r() * 0.4) : makePalm(4 + r() * 2); o.position.set(x, 0, z); sc.add(o); }
   const flM = mat('#f0e6f0'), flM2 = mat('#e0c040');
   for (let i = 0; i < 120; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.06, 5, 4), i % 2 ? flM : flM2); f.position.set(tx + 1 + r() * 14, 0.12, tz - 10 + r() * 20); sc.add(f); }
@@ -341,5 +344,5 @@ function buildPassion(engine, opts) {
   const torches = [];
   for (let i = 0; i < 6; i++) { const l = new THREE.PointLight('#ff9040', 0, 9, 1.5); l.position.set(ex - 30, 2, ez + 10); sc.add(l); torches.push(l); }
   engine.updaters.push((dt, t) => { fireL.intensity = (opts.time === 'night' ? 3.5 : 1) + Math.sin(t * 11) * 0.4; for (const l of torches) if (l.intensity > 0) l.intensity = 2 + Math.sin(t * 13 + l.id) * 0.4; });
-  return { cup, crosses, stone, mouth, shroud, angel, torches, seat };
+  return { cup, crosses, stone, stoneBox, mouth, shroud, angel, torches, seat, tombIn: [bx + 1.4, bz] };
 }
