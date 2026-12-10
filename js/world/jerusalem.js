@@ -1,7 +1,7 @@
 // Йерусалим: стени, Южната порта, пазарът, Храмът, дворецът на Ирод, къпалнята.
 import * as THREE from 'three';
 import { makeCave, timeOfDay, lumpGeo, sky, daylight, groundPlane, box, house, wall, rng, room } from './common.js';
-import { mat, makeCamel, makePalm, makeOlive } from '../models.js';
+import { rockGeo, mat, makeCamel, makePalm, makeOlive } from '../models.js';
 
 export const JERUSALEM = {
   // зони, в които не се строят къщи: улици, площади, Храмът
@@ -337,7 +337,7 @@ function buildPassion(engine, opts) {
   // ── Гетсимания: маслини и камък за молитва ──
   const [ex, ez] = JERUSALEM.gethsemane;
   for (let i = 0; i < 34; i++) { const a = r() * 6.28, d = 3 + r() * 24; const x = ex + Math.cos(a) * d, z = ez + Math.sin(a) * d; if (Math.hypot(x - ex, z - ez + 6) < 4) continue; const o = makeOlive(0.9 + r() * 0.6); o.position.set(x, 0, z); o.rotation.y = r() * 6; sc.add(o); engine.addCollider(x, z, 0.8, 0.8); }
-  const prayRock = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 1), mat('#9a9078', { tex: 'stone', flatShading: true })); prayRock.scale.set(1.4, 0.6, 1); prayRock.position.set(ex, 0.3, ez - 6); sc.add(prayRock); engine.addCollider(ex, ez - 6, 2.4, 1.6);
+  const prayRock = new THREE.Mesh(rockGeo(1, 3), mat('#9a9078', { tex: 'stone', flatShading: true })); prayRock.scale.set(1.4, 0.6, 1); prayRock.position.set(ex, 0.3, ez - 6); sc.add(prayRock); engine.addCollider(ex, ez - 6, 2.4, 1.6);
   const press = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.5, 16), mat('#a89a80', { tex: 'stone' })); press.position.set(ex + 8, 0.25, ez + 6); sc.add(press); engine.addCollider(ex + 8, ez + 6, 2.4, 2.4);
   const angel = new THREE.PointLight('#fff2c8', 0, 12, 1); angel.position.set(ex, 4, ez - 6); sc.add(angel);
   // факлите на стражата (запалват се в главата)

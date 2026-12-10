@@ -1,5 +1,6 @@
 // Low-poly модели, построени с код: хора, камили, дървета, свитъци.
 import * as THREE from 'three';
+import { GEO } from './assets.js';
 import { tex } from './tex.js';
 
 const matCache = new Map();
@@ -31,6 +32,7 @@ export const SKIN = ['#e0b48a', '#c99668', '#b07f55', '#d6a57c', '#8d6040'];
  * userData.rig = { robe, upper, armL, armR, head } – виж js/anim.js
  */
 export function makePerson(look = {}) {
+  if (GEO.head_m) return makePersonHQ(look);
   const g = new THREE.Group();
   const kind = look.kind || 'man';
   const skin = mat(look.skin || SKIN[0], { tex: 'skin', roughness: 0.75 });
@@ -126,6 +128,93 @@ export function makePerson(look = {}) {
   return g;
 }
 
+// ───────── Хора от моделите в Blender: истинско лице, ръце, стъпала, дрехи ─────────
+const bm = (name, m, cast = true) => { const o = new THREE.Mesh(GEO[name], m); o.castShadow = cast; o.receiveShadow = true; return o; };
+function makePersonHQ(look = {}) {
+  const g = new THREE.Group();
+  const kind = look.kind || 'man';
+  const fem = kind === 'woman', child = kind === 'child';
+  const skin = mat(look.skin || SKIN[0], { tex: 'skin', roughness: 0.62 });
+  const robeC = look.robe || '#8a6a45', robe2C = look.robe2 || look.robe || '#6d5234';
+  const robe = mat(robeC, { tex: 'cloth', side: THREE.DoubleSide, roughness: 0.95 });
+  const robe2 = mat(robe2C, { tex: 'cloth', side: THREE.DoubleSide, roughness: 0.95 });
+  const dark = c => { const x = new THREE.Color(c); x.multiplyScalar(0.55); return '#' + x.getHexString(); };
+  const hairC = look.hair || (look.old ? '#cfc8bb' : child ? '#3a2616' : '#2b1d12');
+  const hairM = mat(hairC, { tex: 'cloth', roughness: 1 });
+  // долната дреха
+  const robeM = bm('robe', robe); g.add(robeM);
+  if (!fem && kind !== 'soldier' && !look.plain) for (const sx of [-0.085, 0.085]) { const st = mesh(new THREE.BoxGeometry(0.03, 1.12, 0.008), mat(look.stripe || dark(robeC), { tex: 'cloth' }), sx, 0.6, 0.27); st.rotation.x = -0.13; robeM.add(st); }
+  // стъпала и сандали
+  for (const sx of [-0.1, 0.1]) { const f = bm('foot', skin); f.position.set(sx, 0, 0.12); g.add(f); const sd = bm('sandal', mat('#4a3020', { tex: 'wood' })); sd.position.set(sx, 0, 0.12); g.add(sd); }
+  const upper = new THREE.Group(); g.add(upper);
+  upper.add(bm(fem ? 'torso_f' : 'torso_m', robe2));
+  const belt = mesh(new THREE.TorusGeometry(0.235, 0.028, 6, 28), mat(look.belt || '#5a3b1f', { tex: 'wood' }), 0, 1.17, 0); belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.78, 1); upper.add(belt);
+  // плащ през рамото
+  if ((kind === 'man' || kind === 'priest') && !look.noMantle) {
+    const mg = new THREE.CylinderGeometry(0.27, 0.32, 0.72, 24, 1, true, -0.4, Math.PI * 1.25);
+    const m = mesh(mg, mat(look.mantle || dark(robe2C), { tex: 'cloth', side: THREE.DoubleSide }), 0, 1.25, 0);
+    m.rotation.set(0.12, Math.PI * 0.75, 0.32); upper.add(m);
+  }
+  // ръце: ръкав, китка, длан с пръсти
+  const arms = [];
+  for (const sx of [-1, 1]) {
+    const sh = new THREE.Group(); sh.position.set(sx * 0.29, 1.51, 0);
+    sh.add(bm('sleeve', robe2));
+    sh.add(mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.12, 12), skin, 0, -0.6, 0.005));
+    const hand = bm('hand', skin); hand.position.set(0, -0.62, 0.01); hand.scale.set(sx, 1, 1); sh.add(hand);
+    sh.rotation.z = sx * 0.1; sh.userData.hand = hand;
+    upper.add(sh); arms.push(sh);
+  }
+  // глава: шия, лице, очи, вежди, коса, брада
+  const head = new THREE.Group(); head.position.set(0, 1.6, 0); upper.add(head);
+  const hk = fem ? 'f' : child ? 'c' : 'm';
+  head.add(bm('head_' + hk, skin));
+  head.add(bm('eyes_' + hk + '_white', mat('#efe9df', { roughness: 0.3 }), false));
+  head.add(bm('eyes_' + hk + '_iris', mat(look.eyes || '#2a1a0e', { roughness: 0.2 }), false));
+  head.add(bm('eyes_' + hk + '_brows', hairM, false));
+  if (look.beard && !fem && !child) {
+    head.add(bm(look.old ? 'beard_old' : 'beard', hairM));
+    head.add(bm('mustache', hairM, false));
+  }
+  const capC = look.head || (fem ? '#c9b48a' : '#e9dfc8');
+  if (kind === 'soldier') {
+    head.add(bm('hair_m', hairM));
+    const hel = mesh(new THREE.SphereGeometry(0.108, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat('#b8893a', { roughness: 0.35, metalness: 0.65 }), 0, 0.2, 0.005); hel.scale.set(1, 1, 1.15); head.add(hel);
+    head.add(mesh(new THREE.BoxGeometry(0.03, 0.08, 0.22), mat('#9c2f22'), 0, 0.34, 0));
+    upper.add(mesh(new THREE.CylinderGeometry(0.265, 0.24, 0.42, 18), mat('#8a7a5a', { roughness: 0.45, metalness: 0.55 }), 0, 1.38, 0));
+    upper.add(mesh(new THREE.BoxGeometry(0.08, 0.9, 0.6), mat('#9c2f22', { tex: 'cloth' }), 0.45, 1.0, 0.1));
+    upper.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.1, 6), mat('#5a3b1f', { tex: 'wood' }), -0.42, 1.05, 0.1));
+    upper.add(mesh(new THREE.ConeGeometry(0.04, 0.18, 6), mat('#9aa0a6', { roughness: 0.3, metalness: 0.8 }), -0.42, 2.18, 0.1));
+  } else if (kind === 'priest') {
+    head.add(bm('hair_m', hairM));
+    head.add(mesh(new THREE.CylinderGeometry(0.1, 0.095, 0.11, 22), mat('#f4f1ea', { tex: 'cloth' }), 0, 0.29, 0.0));
+    upper.add(mesh(new THREE.BoxGeometry(0.28, 0.3, 0.03), mat('#2c5aa0', { tex: 'cloth' }), 0, 1.36, 0.21));
+  } else if (fem) {
+    head.add(bm('hair_f', hairM));
+    head.add(bm('veil_f', mat(capC, { tex: 'cloth', side: THREE.DoubleSide })));
+  } else if (child && !look.head) {
+    head.add(bm('hair_c', hairM));
+  } else {
+    head.add(bm(child ? 'hair_c' : 'hair_m', hairM));
+    head.add(bm('hood_m', mat(capC, { tex: 'cloth', side: THREE.DoubleSide })));
+    if (!child) head.add(bm('band', mat('#4a3423', { tex: 'cloth' })));
+  }
+  const sc = child ? 0.68 : (look.scale || 1);
+  g.scale.setScalar(sc);
+  g.userData.height = 2.0 * sc;
+  g.userData.rig = { robe: robeM, upper, armL: arms[0], armR: arms[1], head };
+  return g;
+}
+
+// Камък от Blender (неравен, с пукнатини); иначе прост многостен
+const rockCache = new Map();
+export function rockGeo(s = 1, i = 0) {
+  if (!GEO.rock0) return new THREE.DodecahedronGeometry(s, 0);
+  const k = 'r' + (i & 3) + ':' + s.toFixed(2);
+  if (!rockCache.has(k)) { const g = GEO['rock' + (i & 3)].clone(); g.scale(s * 0.85, s * 0.85, s * 0.85); rockCache.set(k, g); }
+  return rockCache.get(k);
+}
+
 export function makeCamel() {
   const g = new THREE.Group();
   const c = mat('#b98d55'), d = mat('#8b6438');
@@ -141,6 +230,7 @@ export function makeCamel() {
 }
 
 export function makePalm(h = 6) {
+  if (GEO.palm_trunk) { const g = new THREE.Group(); const t = new THREE.Mesh(GEO.palm_trunk, mat('#7d6248', { tex: 'wood' })); t.castShadow = true; g.add(t); const f = new THREE.Mesh(GEO.palm_fronds, mat('#56803a', { side: THREE.DoubleSide, roughness: 0.8 })); f.castShadow = true; g.add(f); g.scale.setScalar(h / 6); g.rotation.y = Math.random() * 6.28; return g; }
   const g = new THREE.Group();
   const trunk = mesh(new THREE.CylinderGeometry(0.14, 0.24, h, 6), mat('#8b6a45'), 0, h / 2, 0);
   g.add(trunk);
@@ -156,6 +246,7 @@ export function makePalm(h = 6) {
 }
 
 export function makeOlive(s = 1) {
+  if (GEO.olive_trunk) { const g = new THREE.Group(); const t = new THREE.Mesh(GEO.olive_trunk, mat('#6b5a48', { tex: 'wood' })); t.castShadow = true; g.add(t); const l = new THREE.Mesh(GEO.olive_leaves, mat('#7a8c58', { flatShading: true, roughness: 0.85 })); l.castShadow = true; l.receiveShadow = true; g.add(l); g.scale.setScalar(s); g.rotation.y = Math.random() * 6.28; return g; }
   const g = new THREE.Group();
   g.add(mesh(new THREE.CylinderGeometry(0.15, 0.25, 1.6, 6), mat('#6b5541'), 0, 0.8, 0));
   const lm = mat('#7d8f5a');
@@ -221,7 +312,9 @@ export function makeSheep() {
 // Малки предмети за задачите в града.
 export function makeItem(kind) {
   const g = new THREE.Group();
-  if (kind === 'jar') {
+  if (kind === 'jar' && GEO.jar) {
+    g.add(new THREE.Mesh(GEO.jar, mat('#b0683a', { tex: 'stone', roughness: 0.85 })));
+  } else if (kind === 'jar') {
     g.add(mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.7, 8), mat('#b0683a'), 0, 0.35, 0));
     g.add(mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.16, 8), mat('#9a5a30'), 0, 0.76, 0));
   } else if (kind === 'oil') {
@@ -242,6 +335,8 @@ export function makeItem(kind) {
     for (const s of [-1, 1]) { const wng = mesh(new THREE.BoxGeometry(0.3, 0.02, 0.18), mat('#e4e0d6'), s * 0.15, 0.25, 0); g.add(wng); g.userData.wings = (g.userData.wings || []).concat(wng); }
   } else if (kind === 'sheep') {
     g.add(makeSheep());
+  } else if (kind === 'basket' && GEO.basket) {
+    g.add(new THREE.Mesh(GEO.basket, mat('#a8864e', { tex: 'wood' })));
   } else if (kind === 'sack') {
     g.add(mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.6, 8), mat('#cbb287'), 0, 0.3, 0));
   }

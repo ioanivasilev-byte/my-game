@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { makeCave, waterMat, sky, daylight, groundPlane, box, rng, clutter } from './common.js';
 import { animatePerson } from '../anim.js';
-import { mat, makePalm, makeOlive, makeSheep, makeDonkey, makeAngel, makeGlow, makePerson } from '../models.js';
+import { rockGeo, mat, makePalm, makeOlive, makeSheep, makeDonkey, makeAngel, makeGlow, makePerson } from '../models.js';
 
 export const JORD = {
   river: -20,          // средата на реката (по z)
@@ -62,7 +62,7 @@ export function buildJordan(engine) {
   }
   // камъкът на Йоан
   const [jx, jz] = JORD.john;
-  const jr = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), mat('#a89474')); jr.scale.set(1.3, 0.45, 1); jr.position.set(jx, 0.2, jz - 0.4); sc.add(jr);
+  const jr = new THREE.Mesh(rockGeo(0.9, 2), mat('#a89474')); jr.scale.set(1.3, 0.45, 1); jr.position.set(jx, 0.2, jz - 0.4); sc.add(jr);
 
   // ── Станът на юг: шатри, огнища, магарета ──
   const tentC = ['#6b4a2b', '#8a6a45', '#5a4636', '#7a5a3a', '#4a3a2a'];
@@ -88,7 +88,7 @@ export function buildJordan(engine) {
     if (Math.abs(x) < 3 && z > -60) continue;
     if (Math.hypot(x - JORD.camp[0], z - JORD.camp[1]) < 9) continue;
     const s = 0.4 + r() * 2.2;
-    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockM[i % 3]);
+    const m = new THREE.Mesh(rockGeo(s, i), rockM[i % 3]);
     m.position.set(x, s * 0.3, z); m.rotation.set(r() * 3, r() * 3, 0); m.castShadow = true; sc.add(m);
     if (s > 1.2) engine.addCollider(x, z, s * 1.4, s * 1.4);
   }

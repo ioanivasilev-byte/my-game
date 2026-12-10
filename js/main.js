@@ -1,6 +1,7 @@
 // Пътят: животът на Исус. Основна логика (менюта, глави, разговори, филмови сцени, свитък, викторина).
 import * as THREE from 'three';
 import { Engine } from './engine.js';
+import { loadAssets } from './assets.js';
 import { makePerson, makeScroll, makeMarker, makeLabel, makeItem, SKIN } from './models.js';
 import { FACTS } from './data/facts.js';
 import { expandLife } from './life.js';
@@ -302,10 +303,12 @@ function goLandscape() {
   const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (_) {} };
   if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(lock).catch(lock); else lock();
 }
+const assetsReady = loadAssets();
 async function startDay(n) {
   goLandscape();
   showScreen(null);
   $('boot').classList.add('show'); $('boot-msg').textContent = 'Пътуваме…';
+  await assetsReady;
   const mod = typeof n === 'string' ? freeMod(n) : (await DAYS[n]()).default;
   day = mod; waypoint = null; lastWhere = '';
   if (save.days[n]?.done) save.flags[n] = {};

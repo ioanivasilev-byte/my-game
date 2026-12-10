@@ -1,6 +1,6 @@
 // Общи части за всички места: небе, светлина, земя, къщи, стени.
 import * as THREE from 'three';
-import { mat } from '../models.js';
+import { mat, rockGeo } from '../models.js';
 import { boxUV, scaleUV } from '../tex.js';
 
 export function rng(seed = 1) {
@@ -393,7 +393,7 @@ export function makeCave(engine, x, z, { yaw = 0, Ro = 6, Ri = 3.6, ky = 0.8, ar
   // неравни скали около входа
   for (let i = 0; i < 9; i++) {
     const a = (i / 8) * Math.PI - Math.PI / 2, rr = archW + 0.95 + (i % 3) * 0.2, sz = 0.45 + (i % 4) * 0.14;
-    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(sz, 0), rock);
+    const b = new THREE.Mesh(rockGeo(sz, i), rock);
     b.position.set(Math.sin(a) * rr, Math.max(0.2, Math.cos(a) * (archH + sz + 0.15)), Ro + 0.1 - Math.abs(Math.sin(a)) * 0.3); b.rotation.set(i, i * 2, 0); b.castShadow = true; g.add(b);
   }
   // подът

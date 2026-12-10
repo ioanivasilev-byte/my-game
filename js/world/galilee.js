@@ -3,7 +3,7 @@
 // opts.time: day | evening | night | storm; opts.walkWater: може да се ходи по водата.
 import * as THREE from 'three';
 import { waterMat, groundPlane, box, house, rng, room, clutter, timeOfDay, makeBoat, lumpGeo, rain } from './common.js';
-import { mat, makePalm, makeOlive, makeSheep, makeDonkey } from '../models.js';
+import { rockGeo, mat, makePalm, makeOlive, makeSheep, makeDonkey } from '../models.js';
 
 export const GAL = {
   shore: -10,
@@ -125,7 +125,7 @@ export function buildGalilee(engine, opts = {}) {
   const m4 = new THREE.Matrix4();
   for (const [im, n] of [[fl, 900], [fl2, 500]]) { for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 46; m4.makeTranslation(GAL.meadow[0] + Math.cos(a) * d, 0.15, GAL.meadow[1] + Math.sin(a) * d); im.setMatrixAt(i, m4); } sc.add(im); }
   const [mx, mz] = GAL.mount;
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 1), mat('#8a8070', { tex: 'stone', flatShading: true })); rock.scale.set(1.4, 0.45, 1); rock.position.set(mx, 0.25, mz); sc.add(rock);
+  const rock = new THREE.Mesh(rockGeo(1.4, 1), mat('#8a8070', { tex: 'stone', flatShading: true })); rock.scale.set(1.4, 0.45, 1); rock.position.set(mx, 0.25, mz); sc.add(rock);
   // „хълмът“: мек склон зад поляната
   const hill = new THREE.Mesh(lumpGeo(30, 9, 20, 3), mat('#7a8c44', { tex: 'cloth' })); hill.position.set(mx - 10, -1, mz - 36); sc.add(hill);
   engine.addCollider(mx - 10, mz - 36, 50, 40);

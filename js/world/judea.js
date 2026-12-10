@@ -3,7 +3,7 @@
 // opts.place: sychar | jericho | bethany | tabor; opts.time: day | evening | night
 import * as THREE from 'three';
 import { makeCave, groundPlane, box, house, rng, room, clutter, timeOfDay, lumpGeo, makeWell } from './common.js';
-import { mat, makePalm, makeOlive, makeSheep, makeDonkey, makeCamel, makeGlow } from '../models.js';
+import { rockGeo, mat, makePalm, makeOlive, makeSheep, makeDonkey, makeCamel, makeGlow } from '../models.js';
 
 export const JUD = {
   well: [0, 2], gate: [0, 40], tree: [10, 27], martha: [-17, -8], tomb: [-38, -34], road: [0, 70], summit: [0, 0]
@@ -111,7 +111,7 @@ function buildSummit(engine, opts) {
   const top = new THREE.Mesh(new THREE.CircleGeometry(30, 40), mat('#8f8a62', { tex: 'ground' })); top.rotation.x = -Math.PI / 2; top.receiveShadow = true; sc.add(top);
   const edge = new THREE.Mesh(new THREE.CylinderGeometry(30, 60, 80, 40, 1, true), mat('#7a7050', { tex: 'stone', flatShading: true })); edge.position.y = -40.02; sc.add(edge);
   clutter(sc, { area: [-28, 28, -28, 28], stones: 300, grass: 500, avoid: (x, z) => Math.hypot(x, z) > 28, grassColor: '#8a9a4a' });
-  for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 6 + r() * 20, s = 0.4 + r() * 1.4; const m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), mat('#9a9070', { tex: 'stone', flatShading: true })); m.position.set(Math.cos(a) * d, s * 0.3, Math.sin(a) * d); sc.add(m); if (s > 1) engine.addCollider(m.position.x, m.position.z, s * 1.3, s * 1.3); }
+  for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 6 + r() * 20, s = 0.4 + r() * 1.4; const m = new THREE.Mesh(rockGeo(s, i), mat('#9a9070', { tex: 'stone', flatShading: true })); m.position.set(Math.cos(a) * d, s * 0.3, Math.sin(a) * d); sc.add(m); if (s > 1) engine.addCollider(m.position.x, m.position.z, s * 1.3, s * 1.3); }
   for (let i = 0; i < 6; i++) { const o = makeOlive(0.7); const a = i * 1.1; o.position.set(Math.cos(a) * 24, 0, Math.sin(a) * 24); sc.add(o); }
   const valley = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), mat('#7d8a52', { tex: 'ground' })); valley.rotation.x = -Math.PI / 2; valley.position.y = -80; sc.add(valley);
   for (let i = 0; i < 16; i++) { const h = new THREE.Mesh(lumpGeo(60 + r() * 50, 40 + r() * 30, 14, i), mat(i % 2 ? '#7d8a52' : '#8a8a5a', { flatShading: true })); const a = r() * 6.28, d = 220 + r() * 200; h.position.set(Math.cos(a) * d, -80, Math.sin(a) * d); sc.add(h); }
