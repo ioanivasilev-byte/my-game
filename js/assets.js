@@ -8,7 +8,12 @@ export const GEO = {};
 export async function loadAssets(url = 'assets/models.json') {
   const photos = preloadPhotoTex();
   try {
-    const gltf = await new GLTFLoader().loadAsync(url);
+    // Буферът е вграден като base64; страницата не позволява fetch на data: адреси,
+    // затова от JSON-а сглобяваме двоичен GLB в паметта и го подаваме направо на зареждача.
+    const j = await (await fetch(url)).json();
+    const b64 = j.buffers[0].uri.split(',')[1]; delete j.buffers[0].uri;
+    const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const gltf = await new GLTFLoader().parseAsync(toGLB(j, bin), '');
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse(o => {
       if (!o.isMesh) return;
@@ -33,4 +38,15 @@ function boxUV(geo, k) {
     uv[i * 2] = u * k; uv[i * 2 + 1] = v * k;
   }
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+function toGLB(json, bin) {
+  const pad = (n) => (n + 3) & ~3;
+  const js = new TextEncoder().encode(JSON.stringify(json));
+  const jl = pad(js.length), bl = pad(bin.length), total = 12 + 8 + jl + 8 + bl;
+  const out = new ArrayBuffer(total), dv = new DataView(out), u8 = new Uint8Array(out);
+  dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+  dv.setUint32(12, jl, true); dv.setUint32(16, 0x4E4F534A, true); u8.set(js, 20); for (let i = js.length; i < jl; i++) u8[20 + i] = 0x20;
+  const o = 20 + jl; dv.setUint32(o, bl, true); dv.setUint32(o + 4, 0x004E4942, true); u8.set(bin, o + 8);
+  return out;
 }
