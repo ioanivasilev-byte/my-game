@@ -1,6 +1,6 @@
 // Low-poly модели, построени с код: хора, камили, дървета, свитъци.
 import * as THREE from 'three';
-import { GEO } from './assets.js';
+import { GEO, EXTRA } from './assets.js';
 import { tex } from './tex.js';
 
 const matCache = new Map();
@@ -36,6 +36,7 @@ export const SKIN = ['#e0b48a', '#c99668', '#b07f55', '#d6a57c', '#8d6040'];
  * userData.rig = { robe, upper, armL, armR, head } – виж js/anim.js
  */
 export function makePerson(look = {}) {
+  if (GEO.p_m_robe) return makePersonMH(look);
   if (GEO.head_m) return makePersonHQ(look);
   const g = new THREE.Group();
   const kind = look.kind || 'man';
@@ -128,6 +129,77 @@ export function makePerson(look = {}) {
   const sc = kind === 'child' ? 0.68 : (look.scale || 1);
   g.scale.setScalar(sc);
   g.userData.height = 2.0 * sc;
+  g.userData.rig = { robe: robeM, upper, armL: arms[0], armR: arms[1], head };
+  return g;
+}
+
+
+// ───────── Цял човек от MakeHuman (през Blender): тялото, дрехата, ръцете и главата са от едно тяло ─────────
+function makePersonMH(look = {}) {
+  const g = new THREE.Group();
+  const kind = look.kind || 'man';
+  const fem = kind === 'woman', child = kind === 'child';
+  const K = fem ? 'f' : child ? 'c' : look.old ? 'o' : 'm';
+  const X = EXTRA['p_' + K + '_robe'] || {};
+  const P = n => GEO['p_' + K + '_' + n];
+  const part = (n, m, cast = true) => { const o = new THREE.Mesh(P(n), m); o.castShadow = cast; o.receiveShadow = true; return o; };
+  const skin = mat(look.skin || SKIN[0], { tex: 'skin', roughness: 0.6 });
+  const robeC = look.robe || '#8a6a45', robe2C = look.robe2 || look.robe || '#6d5234';
+  const robe = mat(robeC, { tex: 'cloth', side: THREE.DoubleSide, roughness: 0.95 });
+  const robe2 = mat(robe2C, { tex: 'cloth', side: THREE.DoubleSide, roughness: 0.95 });
+  const hairC = look.hair || (look.old ? '#cfc8bb' : child ? '#3a2616' : '#2b1d12');
+  const hairM = mat(hairC, { tex: '', roughness: 1 });
+  const soldier = kind === 'soldier', priest = kind === 'priest';
+  // долната дреха и стъпалата
+  const robeM = part('robe', soldier ? mat('#9c2f22', { tex: 'cloth', side: THREE.DoubleSide }) : robe); g.add(robeM);
+  g.add(part('feet', skin)); g.add(part('sole', mat('#4a3020', { tex: 'wood' })));
+  // горната част: торс с колан, ръце, глава
+  const upper = new THREE.Group(); g.add(upper);
+  upper.add(part('torso', soldier ? mat('#8a7a5a', { roughness: 0.45, metalness: 0.55 }) : robe2));
+  if (X.waist) { const belt = mesh(new THREE.TorusGeometry(X.waist[1] * 0.97, 0.018, 6, 32), mat(look.belt || (soldier ? '#5a3b1f' : '#5a3b1f'), { tex: 'wood' }), 0, X.waist[0] + 0.01, 0.02); belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.72, 1); upper.add(belt); }
+  const arms = [];
+  for (const sd of ['r', 'l']) {
+    const p = X['shoulder_' + sd] || [sd === 'l' ? 0.19 : -0.19, 1.42, 0];
+    const sh = new THREE.Group(); sh.position.set(p[0], p[1], p[2]);
+    sh.add(part('sleeve_' + sd, soldier ? mat('#9c2f22', { tex: 'cloth', side: THREE.DoubleSide }) : robe2));
+    const hand = part('hand_' + sd, skin); sh.add(hand); sh.userData.hand = hand;
+    upper.add(sh); arms.push(sh);
+  }
+  const hp = X.head || [0, 1.53, 0.05];
+  const head = new THREE.Group(); head.position.set(hp[0], hp[1], hp[2]); upper.add(head);
+  head.add(part('head', skin));
+  head.add(part('eyew', mat('#efe9df', { roughness: 0.3 }), false));
+  head.add(part('eyei', mat(look.eyes || '#2a1a0e', { roughness: 0.2 }), false));
+  head.add(part('brows', hairM, false));
+  if ((K === 'm' || K === 'o') && look.beard && P('beard')) { head.add(part('beard', hairM)); head.add(part('must', hairM, false)); }
+  const capC = look.head || (fem ? '#c9b48a' : '#e9dfc8');
+  const hb = P('head').boundingBox || (P('head').computeBoundingBox(), P('head').boundingBox);
+  if (soldier) {
+    head.add(part('hair', hairM));
+    const r = (hb.max.x - hb.min.x) * 0.62;
+    const hel = mesh(new THREE.SphereGeometry(r, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat('#b8893a', { roughness: 0.35, metalness: 0.65 }), 0, hb.max.y - r * 0.85, 0); hel.scale.set(1, 1, 1.15); head.add(hel);
+    head.add(mesh(new THREE.BoxGeometry(0.03, 0.08, 0.22), mat('#9c2f22'), 0, hb.max.y + 0.05, 0));
+    const sp = X.shoulder_r || [-0.19, 1.42, 0];
+    upper.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.1, 6), mat('#5a3b1f', { tex: 'wood' }), sp[0] - 0.12, 1.0, 0.1));
+    upper.add(mesh(new THREE.ConeGeometry(0.04, 0.18, 6), mat('#9aa0a6', { roughness: 0.3, metalness: 0.8 }), sp[0] - 0.12, 2.13, 0.1));
+  } else if (priest) {
+    head.add(part('hair', hairM));
+    const r = (hb.max.x - hb.min.x) * 0.55;
+    head.add(mesh(new THREE.CylinderGeometry(r, r * 0.95, 0.11, 22), mat('#f4f1ea', { tex: 'cloth' }), 0, hb.max.y - 0.02, 0));
+    upper.add(mesh(new THREE.BoxGeometry(0.24, 0.26, 0.02), mat('#2c5aa0', { tex: 'cloth' }), 0, (X.waist ? X.waist[0] : 1.2) + 0.17, 0.17));
+  } else if (fem) {
+    head.add(part('hair', hairM));
+    head.add(part('veil', mat(capC, { tex: 'cloth', side: THREE.DoubleSide })));
+  } else if (child && !look.head) {
+    head.add(part('hair', hairM));
+  } else {
+    head.add(part('hair', hairM));
+    head.add(part('hood', mat(capC, { tex: 'cloth', side: THREE.DoubleSide })));
+    if (P('band')) head.add(part('band', mat('#4a3423', { tex: 'cloth' })));
+  }
+  const sc = look.scale || 1;
+  g.scale.setScalar(sc);
+  g.userData.height = (hp[1] + 0.27) * sc;
   g.userData.rig = { robe: robeM, upper, armL: arms[0], armR: arms[1], head };
   return g;
 }

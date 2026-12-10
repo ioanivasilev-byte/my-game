@@ -5,6 +5,7 @@ import { preloadPhotoTex } from './tex.js';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 
 export const GEO = {};
+export const EXTRA = {};  // данни от Blender (напр. къде са рамото и шията)
 export async function loadAssets(url = 'assets/models.json') {
   const photos = preloadPhotoTex();
   try {
@@ -18,9 +19,10 @@ export async function loadAssets(url = 'assets/models.json') {
     gltf.scene.traverse(o => {
       if (!o.isMesh) return;
       const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld);
-      if (!geo.attributes.uv) boxUV(geo, /rock|olive|palm_trunk/.test(o.name) ? 0.8 : /robe|torso|sleeve|hood|veil/.test(o.name) ? 9 : 4);
+      if (!geo.attributes.uv) boxUV(geo, /rock|olive|palm_trunk/.test(o.name) ? 0.8 : /robe|torso|sleeve|hood|veil/.test(o.name) ? 9 : /head|hand|feet/.test(o.name) ? 6 : 4);
       geo.computeBoundingSphere();
       GEO[o.name] = geo;
+      if (o.userData && Object.keys(o.userData).length) { const x = {}; for (const [k, v] of Object.entries(o.userData)) { try { x[k] = JSON.parse(v); } catch (e) { x[k] = v; } } EXTRA[o.name] = x; }
     });
   } catch (e) { console.warn('Моделите от Blender не се заредиха:', e && e.message); }
   await photos;

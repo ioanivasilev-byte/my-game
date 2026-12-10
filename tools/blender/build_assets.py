@@ -631,22 +631,239 @@ def mh_people():
     make_mustache(hm, Lm['zc'], Lm['mouth']); make_mustache(ho, Lo['zc'], Lo['mouth'], 'mustache_old')
     mh_hand(Lm['V'], G, Lm['s'] * 0.97); mh_foot(Lm['V'], G, Lm['s'])
 
+# ───────── ЦЕЛИ ХОРА ОТ MAKEHUMAN: тяло, дреха по формата на тялото, ръце, глава ─────────
+# Всичко идва от едно и също тяло, затова няма празнини, а пропорциите са човешки.
+# Имената са p_<вид>_<част>; вид: m (мъж), o (старец), f (жена), c (дете).
+import json as _json
+BODY_KINDS = {'m': (1.0, 0.62, 1.78), 'o': (1.0, 0.97, 1.72), 'f': (0.0, 0.56, 1.64), 'c': (0.55, 0.22, 1.34)}
+
+def seg_dist(P, a, b):
+    ab = b - a; t = np.clip(((P - a) @ ab) / max(ab @ ab, 1e-9), 0, 1)
+    return np.linalg.norm(P - (a + t[:, None] * ab), axis=1)
+
+def rot_to(u, v):  # матрица, която завърта посоката u към v
+    u = u / np.linalg.norm(u); v = v / np.linalg.norm(v)
+    ax = np.cross(u, v); s = np.linalg.norm(ax); c = u @ v
+    if s < 1e-8: return np.eye(3)
+    ax /= s; K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
+    return np.eye(3) + K * s + K @ K * (1 - c)
+
+def section_mesh(name, rings):  # rings: списък от (z, център xy, радиуси по ъгъл) → тръба
+    if rings[0][0] > rings[-1][0]: rings = rings[::-1]  # отдолу нагоре, за да гледат нормалите навън
+    n = len(rings[0][2]); verts, faces = [], []
+    for (z, c, R) in rings:
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            verts.append((c[0] + math.sin(a) * R[i], c[1] - math.cos(a) * R[i], z))
+    for j in range(len(rings) - 1):
+        for i in range(n):
+            a, b = j * n + i, j * n + (i + 1) % n
+            faces.append((a, b, b + n, a + n))
+    o = mesh_obj(name, verts, faces); smooth(o); return o
+
+def radii(Q, c, n, fill=True):  # най-далечната точка на тялото във всяка посока
+    d = Q[:, :2] - c; ang = np.mod(np.arctan2(d[:, 0], -d[:, 1]), 2 * math.pi); r = np.linalg.norm(d, axis=1)
+    bins = (ang / (2 * math.pi) * n).astype(int) % n
+    R = np.zeros(n); np.maximum.at(R, bins, r)
+    if fill:
+        for _ in range(3):  # запълваме празните посоки и вдлъбнатините (между краката)
+            R = np.maximum(R, (np.roll(R, 1) + np.roll(R, -1)) * 0.5 * 0.985)
+    return R
+
+def put_props(o, **kw):
+    for k, v in kw.items(): o[k] = _json.dumps(v)
+
+def gl(p):  # Blender → glTF координати
+    return [round(float(p[0]), 4), round(float(p[2]), 4), round(float(-p[1]), 4)]
+
+def mh_body(V0, G, T, K):
+    gender, age, height = BODY_KINDS[K]
+    V = mh_morph(V0, T, gender, age)
+    Jm = lambda n: to_bl(mh_joint(V, G, n))
+    body = np.unique(np.concatenate([np.array(f) for f in G['body']]))
+    P = to_bl(V)
+    ground = Jm('joint-ground')[2]; top = P[body][:, 2].max(); s = height / (top - ground)
+    P = (P - np.array([0, 0, ground])) * s
+    J = lambda n: (Jm(n) - np.array([0, 0, ground])) * s
+    j = {n: J('joint-' + n) for n in ['pelvis', 'spine-3', 'spine-1', 'neck', 'head', 'head-2', 'l-clavicle', 'l-shoulder', 'l-elbow', 'l-hand',
+                                       'l-finger-3-4', 'l-finger-1-4', 'l-finger-5-4', 'l-upper-leg', 'l-knee', 'l-ankle', 'l-foot-2',
+                                       'r-clavicle', 'r-shoulder', 'r-elbow', 'r-hand', 'r-finger-3-4', 'r-finger-1-4', 'r-finger-5-4', 'r-upper-leg', 'r-knee', 'r-ankle', 'r-foot-2',
+                                       'l-eye', 'r-eye', 'mouth', 'jaw']}
+    segs = {'trunk': [('pelvis', 'spine-3'), ('spine-3', 'spine-1'), ('spine-1', 'neck'), ('l-clavicle', 'l-shoulder'), ('r-clavicle', 'r-shoulder'), ('l-upper-leg', 'pelvis'), ('r-upper-leg', 'pelvis')],
+            'head': [('neck', 'head'), ('head', 'head-2')]}
+    for sd in 'lr':
+        segs['arm_' + sd] = [(sd + '-shoulder', sd + '-elbow'), (sd + '-elbow', sd + '-hand')]
+        segs['hand_' + sd] = [(sd + '-hand', sd + '-finger-3-4'), (sd + '-hand', sd + '-finger-1-4'), (sd + '-hand', sd + '-finger-5-4')]
+        segs['leg_' + sd] = [(sd + '-upper-leg', sd + '-knee'), (sd + '-knee', sd + '-ankle')]
+        segs['foot_' + sd] = [(sd + '-ankle', sd + '-foot-2')]
+    names = list(segs); D = np.full((len(names), len(body)), 9.0)
+    for i, nm in enumerate(names):
+        for a, b in segs[nm]: D[i] = np.minimum(D[i], seg_dist(P[body], j[a], j[b]))
+    lab = np.array(names)[D.argmin(0)]
+    L = {nm: body[lab == nm] for nm in names}
+    props = {}
+    pre = 'p_%s_' % K
+    # ── ръце: завъртат се надолу около рамото ──
+    zn = j['neck'][2]
+    arms = {}
+    for sd in 'lr':
+        sh = j[sd + '-shoulder']; wr = j[sd + '-hand']
+        R3 = rot_to(wr - sh, np.array([0, 0, -1.0]))
+        idx = np.concatenate([L['arm_' + sd], L['hand_' + sd]])
+        A = (P[idx] - sh) @ R3.T
+        AP = np.zeros_like(P); AP[idx] = A
+        wz = ((wr - sh) @ R3.T)[2]
+        # ръкав: по формата на ръката, по-широк към китката
+        armv = (P[L['arm_' + sd]] - sh) @ R3.T
+        armv = armv[np.linalg.norm(armv[:, :2], axis=1) < 0.075]
+        rings = []; zs = np.linspace(0.035, wz + 0.035, 16)
+        for z in zs:
+            band = armv[np.abs(armv[:, 2] - z) < 0.03]
+            c = np.array([0.0, 0.0]) if len(band) < 5 else band[:, :2].mean(0)
+            Rr = radii(band, c, 20) if len(band) >= 5 else np.full(20, 0.05)
+            t = (0.035 - z) / (0.035 - wz)
+            rings.append((z, c, Rr + 0.012 + 0.03 * t ** 1.5))
+        sl = section_mesh(pre + 'sleeve_' + sd, rings); keep(sl)
+        # длан с китката (кожа)
+        kv = np.zeros(len(P), bool); kv[L['hand_' + sd]] = True
+        fore = L['arm_' + sd]; kv[fore[A[:len(fore)][:, 2] < wz + 0.06]] = True
+        h = sub_mesh(pre + 'hand_' + sd, AP, G['body'], kv); smooth(h); keep(h)
+        props['shoulder_' + sd] = gl(sh)
+    # ── дрехата: напречни сечения на тялото (без ръцете), от глезена до шията ──
+    cl = np.concatenate([L['trunk'], L['leg_l'], L['leg_r'], L['head']])
+    Q = P[cl]
+    z_hem = j['l-ankle'][2] + 0.035; z_hip = j['l-upper-leg'][2]; z_w = (j['spine-3'][2] + j['spine-1'][2]) / 2
+    z_top = zn + 0.01
+    zs = list(np.arange(z_hem, z_top, 0.018)) + [z_top]
+    hipband = Q[np.abs(Q[:, 2] - z_hip) < 0.03]
+    hc = hipband[:, :2].mean(0); hipR = radii(hipband, hc, 64)
+    rings = []
+    for z in zs:
+        band = Q[np.abs(Q[:, 2] - z) < 0.022]
+        if z > zn - 0.05: band = band[np.linalg.norm(band[:, :2] - band[:, :2].mean(0), axis=1) < 0.25]
+        c = band[:, :2].mean(0) if len(band) > 8 else hc
+        R = radii(band, c, 64) if len(band) > 8 else hipR
+        if z < z_hip:  # пола: пада свободно и се разширява към подгъва
+            t = (z_hip - z) / (z_hip - z_hem); c = hc
+            ang = np.arange(64) / 64 * 2 * math.pi
+            folds = 1 + (0.03 * np.sin(ang * 9 + z * 4) + 0.018 * np.sin(ang * 4 + 1)) * t
+            R = np.maximum(R, hipR * (1 + 0.28 * t)) * folds
+        marg = 0.006 if z > zn - 0.03 else (0.03 if z > z_hip else 0.018)
+        if z > z_hip: R = np.convolve(np.concatenate([R[-3:], R, R[:3]]), np.ones(7) / 7, 'valid')  # без релефа на мускулите
+        rings.append((z, c, R + marg))
+    iw = int(np.argmin([abs(r[0] - z_w) for r in rings]))
+    robe = section_mesh(pre + 'robe', rings[:iw + 1]); keep(robe)
+    torso = section_mesh(pre + 'torso', rings[iw:]); keep(torso)
+    wr = rings[iw]; props['waist'] = [round(float(wr[0]), 4), round(float(wr[2].max()), 4)]
+    # ── стъпала (кожа) и подметки ──
+    kv = np.zeros(len(P), bool); kv[np.concatenate([L['foot_l'], L['foot_r']])] = True
+    for sd in 'lr':
+        lg = L['leg_' + sd]; kv[lg[P[lg][:, 2] < j[sd + '-ankle'][2] + 0.03]] = True
+    FP = P.copy()  # краката в основната поза са разкрачени: стъпалата отиват под дрехата
+    for sd in 'lr':
+        fi = np.concatenate([L['foot_' + sd], L['leg_' + sd]]); ax_ = j[sd + '-ankle'][0]
+        FP[fi, 0] -= ax_ - np.sign(ax_) * 0.095
+    ft = sub_mesh(pre + 'feet', FP, G['body'], kv); smooth(ft); keep(ft)
+    soles = []
+    for sd in 'lr':
+        fv = FP[np.concatenate([L['foot_' + sd]])]
+        bpy.ops.mesh.primitive_cube_add(size=1); so = bpy.context.active_object
+        mn, mx = fv.min(0), fv.max(0)
+        so.scale = (mx[0] - mn[0] + 0.012, mx[1] - mn[1] + 0.014, 0.012); so.location = ((mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, 0.004)
+        bpy.ops.object.transform_apply(location=True, scale=True)
+        bv = so.modifiers.new('b', 'BEVEL'); bv.width = 0.01; bv.segments = 3; apply_mods(so); soles.append(so)
+    keep(join(soles, pre + 'sole'))
+    # ── глава: от основата на шията; центърът на черепа по дълбочина е 0 ──
+    eye = (j['l-eye'] + j['r-eye']) / 2
+    hv = L['head']
+    sk = P[hv][(P[hv][:, 2] > eye[2]) & (P[hv][:, 2] < eye[2] + 0.04)]
+    cy = (sk[:, 1].min() + sk[:, 1].max()) / 2
+    piv = np.array([0.0, cy, zn])
+    HP = P - piv
+    kv = np.zeros(len(P), bool); kv[hv] = HP[hv][:, 2] > -0.035
+    head = sub_mesh(pre + 'head', HP, G['body'], kv); smooth(head); keep(head)
+    props['head'] = gl(piv)
+    whites, irises = [], []
+    for side in ('l', 'r'):
+        ev = np.unique(np.concatenate([np.array(f) for f in G['helper-%s-eye' % side]]))
+        c = HP[ev].mean(0)
+        kv2 = np.zeros(len(P), bool); kv2[ev] = True
+        w = sub_mesh(pre + 'ew', HP, G['helper-%s-eye' % side], kv2)
+        sd_ = w.modifiers.new('s', 'SUBSURF'); sd_.levels = 2; apply_mods(w); smooth(w); whites.append(w)
+        bm = bmesh.new(); bm.from_mesh(w.data); bm.verts.ensure_lookup_table()
+        kill = [v for v in bm.verts if -(v.co - Vector(c)).normalized().y < 0.82]
+        bmesh.ops.delete(bm, geom=kill, context='VERTS')
+        for v in bm.verts: v.co = Vector(c) + (v.co - Vector(c)) * 1.012
+        irises.append(from_bm(pre + 'ei', bm))
+    keep(join(whites, pre + 'eyew')); ir = join(irises, pre + 'eyei'); smooth(ir); keep(ir)
+    ez = (eye - piv)[2]; ex = abs((j['l-eye'] - piv)[0])
+    brows = []
+    for sx in (-1, 1):
+        bm = bmesh.new(); vs = []
+        for i in range(9):
+            t = i / 8; xx = sx * (ex - 0.018 + t * 0.036); zz = ez + 0.016 + math.sin(t * math.pi) * 0.004 - t * 0.003
+            hit = raycast_y(head, xx, zz); yy = (hit.y - 0.0012) if hit else -0.1
+            vs.append(bm.verts.new((xx, yy, zz + 0.0026))); vs.append(bm.verts.new((xx, yy - 0.0018, zz - 0.0026)))
+        for i in range(8): bm.faces.new((vs[2 * i], vs[2 * i + 2], vs[2 * i + 3], vs[2 * i + 1]))
+        brows.append(from_bm(pre + 'brow', bm))
+    keep(join(brows, pre + 'brows'))
+    zc = ez - 0.017; mouth = (j['mouth'] - piv)[2]
+    make_hair(head, 'f' if K == 'f' else 'm', zc, pre + 'hair')
+    if K in ('m', 'o'):
+        make_beard(head, 1.0 if K == 'm' else 2.2, pre + 'beard', zc, mouth)
+        make_mustache(head, zc, mouth, pre + 'must')
+    # кърпа / було, нагласени по главата
+    hv2 = HP[hv][HP[hv][:, 2] > ez - 0.01]
+    cz = ez + 0.012
+    Rh = np.array([np.abs(hv2[:, 0]).max() + 0.024, (hv2[:, 1].max() - hv2[:, 1].min()) / 2 + 0.026, hv2[:, 2].max() - cz + 0.024])
+    make_hood2(pre + ('veil' if K == 'f' else 'hood'), 'f' if K == 'f' else 'm', cz, Rh)
+    if K != 'f': make_band2(pre + 'band', cz, Rh)
+    put_props(robe, **props)
+    return props
+
+def make_hood2(name, kind, cz, R):
+    o = uv_sphere(name, 1.0, 56, 36); p = coords(o)
+    x, y, z = p[:, 0] * R[0], p[:, 1] * R[1], p[:, 2] * R[2]
+    lowk = np.clip(-p[:, 2], 0, 1)
+    x *= 1 + lowk * (1.9 if kind == 'f' else 1.4); y = np.where(y > 0, y * (1 + lowk * 1.2), y * (1 + lowk * 0.4))
+    z = np.where(p[:, 2] < 0, z * (2.2 if kind == 'f' else 1.6), z)
+    ang = np.arctan2(p[:, 0], p[:, 1]); fold = (np.sin(ang * 11) * 0.006 + np.sin(ang * 5 + 1) * 0.004) * lowk
+    x += np.sin(ang) * fold; y += np.cos(ang) * fold
+    set_coords(o, np.stack([x, y, z + cz], 1))
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    kill = [v for v in bm.verts if v.co.y < -0.02 and abs(v.co.x) < R[0] * (0.85 if kind == 'm' else 0.82) and v.co.z < cz + R[2] * 0.48]
+    kill += [v for v in bm.verts if v.co.y < -0.05 and v.co.z < cz - 0.075]
+    bmesh.ops.delete(bm, geom=list(set(kill)), context='VERTS')
+    bm.to_mesh(o.data); bm.free(); o.data.update(); smooth(o)
+    sol = o.modifiers.new('t', 'SOLIDIFY'); sol.thickness = 0.004; apply_mods(o)
+    return keep(o)
+
+def make_band2(name, cz, R):
+    bpy.ops.mesh.primitive_torus_add(major_radius=1, minor_radius=0.12, major_segments=48, minor_segments=8)
+    o = bpy.context.active_object; o.name = name
+    p = coords(o); p[:, 0] *= R[0] + 0.004; p[:, 1] *= R[1] + 0.004; p[:, 2] = p[:, 2] * 0.09 + cz + R[2] * 0.48
+    set_coords(o, p); smooth(o); return keep(o)
+
+def mh_bodies():
+    V0, G = mh_load(); T = np.load(MH_TARGETS)
+    for K in BODY_KINDS: mh_body(V0, G, T, K)
+
 def main():
     reset()
-    if MH_BASE and MH_TARGETS and os.path.exists(MH_BASE) and os.path.exists(MH_TARGETS):
-        mh_people()
+    MH = MH_BASE and MH_TARGETS and os.path.exists(MH_BASE) and os.path.exists(MH_TARGETS)
+    if MH:
+        mh_bodies()
     else:
         hm = make_head('head_m', 'm'); make_eyes(hm, 'eyes_m', 'm')
         hf = make_head('head_f', 'f'); make_eyes(hf, 'eyes_f', 'f')
         hc = make_head('head_c', 'c'); make_eyes(hc, 'eyes_c', 'c')
         make_hair(hm, 'm'); make_hair(hf, 'f'); h2 = make_hair(hc, 'c'); h2.name = 'hair_c'
         make_beard(hm, 1.0, 'beard'); make_beard(hm, 2.2, 'beard_old'); make_mustache(hm)
-    make_hood('hood_m', 'm'); make_hood('veil_f', 'f')
-    make_band()
-    if not (MH_BASE and os.path.exists(MH_BASE)): make_hand()
-    make_foot()
-    make_torso('m'); make_torso('f')
-    make_robe(); make_sleeve()
+    if not MH:
+        make_hood('hood_m', 'm'); make_hood('veil_f', 'f'); make_band()
+        make_hand(); make_foot()
+        make_torso('m'); make_torso('f')
+        make_robe(); make_sleeve()
     make_olive(); make_palm(); make_rocks(); make_vessels()
     # всичко без родители, с приложени трансформации
     bpy.ops.object.select_all(action='DESELECT')
@@ -658,7 +875,7 @@ def main():
     bpy.context.view_layer.objects.active = EXPORT[0]
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=OUT, use_selection=True, export_format='GLB', export_apply=True, export_materials='NONE', export_normals=True, export_texcoords=True, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=OUT, use_selection=True, export_format='GLB', export_apply=True, export_materials='NONE', export_normals=True, export_texcoords=True, export_yup=True, export_extras=True)
     print('EXPORTED', len(names), 'objects:', ', '.join(sorted(names)))
     tris = 0
     for o in EXPORT:
