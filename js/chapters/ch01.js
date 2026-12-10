@@ -1,6 +1,7 @@
 // ГЛАВА 1: Детето от Назарет. Исус е на около седем години.
 // Евангелията казват само: „А Младенецът растеше и крепнеше духом“ (Лука 2:40).
 // Денят в тази глава показва как вероятно е изглеждал един Негов обикновен ден.
+import { wellSpot } from '../world/common.js';
 import { sfx, speak } from '../audio.js';
 
 const MARY_HOME = [-26.6, -9.6];
@@ -70,7 +71,7 @@ export default {
     { x: 1.4, z: -40.6, model: 'none', label: 'Упражнявай буквите на восъчната дъсчица', when: f => f.school && !f.wrote,
       act: api => api.activity('write', { at: [1.4, -41.5], y: 0.72, yaw: 0, eye: 0.62 }, () => { api.set('wrote'); api.reward({ id: 'write' }); api.toast('Учителят кима доволно: „Много добре, Исусе!“'); }) },
     { x: 0, z: 27.7, model: 'none', label: 'Извади вода с ведрото', when: f => f.carry === 'празна стомна',
-      act: api => api.activity('well', { at: [0, 28.75], y: 0.92, yaw: Math.PI }, () => { api.carry('пълна стомна'); api.set('water'); api.toast('Стомната е пълна! Децата при извора те викат.'); }) },
+      act: api => api.activity('well', wellSpot(api.world.refs.well, Math.PI), () => { api.carry('пълна стомна'); api.set('water'); api.toast('Стомната е пълна! Децата при извора те викат.'); }) },
     { x: -29.6, z: -12.4, model: 'none', label: 'Омеси тестото', when: f => f.waterHome && !f.bread,
       act: api => api.activity('knead', { at: [-29.6, -13.3], y: 0.86, yaw: 0 }, () => {
         api.set('bread');

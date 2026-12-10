@@ -1,4 +1,5 @@
 // ГЛАВА 9: Жената при кладенеца (Йоан 4:1-42).
+import { wellSpot } from '../world/common.js';
 import { sfx } from '../audio.js';
 import { JUD } from '../world/judea.js';
 import { LOOK, HANDS, crowd, follow } from '../data/people.js';
@@ -53,7 +54,7 @@ export default {
 
   spots: [
     { x: WX, z: WZ + 2.2, model: 'none', label: 'Извади вода', when: f => f.food && !f.water,
-      act: api => api.activity('well', { at: [WX, WZ + 1.5], y: 0.9, yaw: 0 }, () => { api.set('water'); api.reward({ id: 'well9', fact: 'samaria' }); }) },
+      act: api => api.activity('well', wellSpot(api.world.refs.well, 0), () => { api.set('water'); api.reward({ id: 'well9', fact: 'samaria' }); }) },
     { x: 33, z: 62, model: 'none', label: 'Погали агнето', when: f => !f.lamb,
       act: api => api.activity('pet', { at: [33, 61.2], y: 0.5, yaw: 0, eye: 0.8 }, () => { api.set('lamb'); api.reward({ id: 'lamb9' }); api.toast('Пастирчето: „Ти познаваш овцете като истински пастир!“'); }) }
   ],

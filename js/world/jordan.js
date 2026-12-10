@@ -2,7 +2,7 @@
 // Юг: пътят, станът на хората, дошли да слушат Йоан. Река: бродът за кръщението.
 // Север: камениста пустиня, пещера, висока планина. В скрит ъгъл: покривът на Храма („крилото“).
 import * as THREE from 'three';
-import { sky, daylight, groundPlane, box, rng, clutter } from './common.js';
+import { waterMat, sky, daylight, groundPlane, box, rng, clutter } from './common.js';
 import { animatePerson } from '../anim.js';
 import { mat, makePalm, makeOlive, makeSheep, makeDonkey, makeAngel, makeGlow, makePerson } from '../models.js';
 
@@ -34,10 +34,17 @@ export function buildJordan(engine) {
     b.rotation.x = -Math.PI / 2; b.position.set(0, 0.025, RZ + dz); b.receiveShadow = true; sc.add(b);
   }
   // реката
-  const wm = mat('#3f7f92', { transparent: true, opacity: 0.82 });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 12, 80, 4), wm);
+  // Йордан: зеленикаво-кафява, бавна вода, която тече на изток (към Мъртво море на юг)
+  const wm = waterMat(engine, { color: '#3e6a5e', sky: '#8fb4c6', flow: [0.55, 0.06], scale: 0.85, amp: 0.3, opacity: 0.8 });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 12.6, 80, 4), wm);
   water.rotation.x = -Math.PI / 2; water.position.set(0, 0.12, RZ); sc.add(water);
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(400, 12), mat('#4d5a3a'));
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(400, 12), mat('#4d5a3a', { tex: 'stone' }));
+  // камъчета по дъното, които се виждат през водата при брода
+  for (let i = 0; i < 160; i++) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08 + r() * 0.16, 0), mat(r() < 0.5 ? '#7d7260' : '#5f5a48')); st.scale.y = 0.45; st.position.set((r() - 0.5) * 40, 0.05, RZ + (r() - 0.5) * 11); sc.add(st); }
+  // пяна и отблясъци покрай бреговете
+  const foamM = new THREE.MeshBasicMaterial({ color: '#e8efe6', transparent: true, opacity: 0.22, depthWrite: false });
+  for (const dz of [-6.05, 6.05]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(400, 0.35), foamM); f.rotation.x = -Math.PI / 2; f.position.set(0, 0.14, RZ + dz); sc.add(f); }
+  engine.updaters.push((dt, t) => { foamM.opacity = 0.16 + Math.sin(t * 1.3) * 0.06; });
   bed.rotation.x = -Math.PI / 2; bed.position.set(0, 0.03, RZ); sc.add(bed);
   // тръстика и тамариски по бреговете (бродът остава свободен)
   const reed = mat('#7f8f45'), reed2 = mat('#a6a35a');

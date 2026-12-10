@@ -70,11 +70,14 @@ export class Activity {
     const hands = makeHands(o.hands?.skin, o.hands?.sleeve);
     hands.L.position.set(-0.16, 0.12, 0.22); hands.R.position.set(0.16, 0.12, 0.22);
     rig.add(hands.L, hands.R);
-    const refs = { rig, hands, THREE, mat, sc };
+    const refs = { rig, hands, THREE, mat, sc, opts: o };
     def.build(refs);
     rig.updateMatrixWorld(true);
     const eye = o.eye ?? 0.55;
-    this.camPos = rig.localToWorld(V(0, eye, 0.62)); this.camLook = rig.localToWorld(V(0, 0, -0.1));
+    this.camPos = rig.localToWorld(o.cam ? V(...o.cam) : V(0, eye, 0.62)); this.camLook = rig.localToWorld(o.look ? V(...o.look) : V(0, 0, -0.1));
+    this.camPosT = this.camPos.clone(); this.camLookT = this.camLook.clone();
+    // действието може само да мести камерата (плавно): refs.view([x,y,z], [x,y,z]) в местни координати
+    refs.view = (c, l) => { this.camPosT = rig.localToWorld(V(...c)); this.camLookT = rig.localToWorld(V(...l)); };
     this.engine.camOverride = true;
     const cam = this.engine.camera; cam.position.copy(this.camPos); cam.lookAt(this.camLook);
     this.run = { def, refs, i: -1, p: 0, t: 0, dir: 1, ph: 0, held: false, done, spinV: 0, parts: [] };
@@ -135,7 +138,8 @@ export class Activity {
     const r = this.run;
     if (!r) return;
     r.t += dt;
-    if (r.def.tick) r.def.tick(r.refs, r.t);
+    if (r.def.tick) r.def.tick(r.refs, r.t, dt);
+    if (this.camPosT) { const k = Math.min(1, dt * 2.2); this.camPos.lerp(this.camPosT, k); this.camLook.lerp(this.camLookT, k); }
     const cam = this.engine.camera; cam.position.copy(this.camPos); cam.lookAt(this.camLook);
     if (r.finishing) {
       r.finishing -= dt;
@@ -172,6 +176,7 @@ export class Activity {
     const r = this.run;
     this.run = null;
     this.engine.scene.remove(r.refs.rig);
+    if (r.def.cleanup) r.def.cleanup(r.refs);
     this.engine.camOverride = false;
     $('act').classList.add('hidden');
     r.done && r.done(ok);

@@ -1,7 +1,7 @@
 // Назарет: малко селце в хълмовете на Галилея. Изворът, синагогата,
 // работилницата на Йосиф, домът на Мария, маслиновата горичка, лозето, кошарата.
 import * as THREE from 'three';
-import { sky, daylight, groundPlane, box, house, rng, room, clutter } from './common.js';
+import { sky, daylight, groundPlane, box, house, rng, room, clutter, makeWell } from './common.js';
 import { mat, makeOlive, makeSheep, makePalm, makeCamel } from '../models.js';
 
 export const NAZ = {
@@ -49,15 +49,9 @@ export function buildNazareth(engine, opts = {}) {
 
   // ── Изворът ──
   const [wx, wz] = NAZ.well;
-  const stone = mat('#bfae8a');
-  const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.9, 12), stone);
-  ring.position.set(wx, 0.45, wz); ring.castShadow = true; sc.add(ring);
-  const water = new THREE.Mesh(new THREE.CircleGeometry(1.35, 12), mat('#3f7f9a', { flatShading: false }));
-  water.rotation.x = -Math.PI / 2; water.position.set(wx, 0.8, wz); sc.add(water);
-  box(sc, 4, 0.5, 1, '#bfae8a', wx + 3.4, 0.25, wz);   // корито
-  for (const s of [-1, 1]) box(sc, 0.25, 2.2, 0.25, '#6b5541', wx + s * 1.5, 1.1, wz);
-  box(sc, 3.4, 0.2, 0.2, '#6b5541', wx, 2.2, wz);
-  engine.addCollider(wx, wz, 3.4, 3.4); engine.addCollider(wx + 3.4, wz, 4, 1);
+  const well = makeWell(engine, wx, wz, { rI: 0.95, color: '#bfae8a' });
+  box(sc, 4, 0.5, 1, '#bfae8a', wx + 3.6, 0.25, wz);   // корито
+  engine.addCollider(wx + 3.6, wz, 4, 1);
   for (let i = 0; i < 5; i++) {
     const j = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.65, 7), mat(i % 2 ? '#b0683a' : '#c99a62'));
     j.position.set(wx - 3 + i * 0.6, 0.33, wz + 3); j.castShadow = true; sc.add(j);
@@ -134,7 +128,7 @@ export function buildNazareth(engine, opts = {}) {
 
   // ── Маслобойната ──
   const [px, pz] = NAZ.press;
-  const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2, 0.8, 14), stone);
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2, 0.8, 14), mat('#bfae8a'));
   basin.position.set(px, 0.4, pz); sc.add(basin);
   const mill = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.5, 12), mat('#a89878'));
   mill.rotation.z = Math.PI / 2; mill.position.set(px + 0.7, 1.25, pz); sc.add(mill);
@@ -236,6 +230,7 @@ export function buildNazareth(engine, opts = {}) {
   engine.addBox(128, 130, -150, 150); engine.addBox(-130, -128, -150, 150);
 
   return {
+    refs: { well },
     spawn: { x: 0, z: 84, yaw: 0 },
     lines: [
       'Шалом! Отдалеч ли идеш?', 'Тук всички се познаваме. Ти си нов, нали?', 'Дано маслините тази година дадат много масло.',

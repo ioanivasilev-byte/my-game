@@ -1,4 +1,5 @@
 // ГЛАВА 18: Закхей и слепият Вартимей (Лука 19:1-10; Марк 10:46-52).
+import { wellSpot } from '../world/common.js';
 import { sfx } from '../audio.js';
 import { JUD } from '../world/judea.js';
 import { LOOK, HANDS, crowd, follow } from '../data/people.js';
@@ -42,7 +43,7 @@ export default {
 
   spots: [
     { x: JUD.well[0], z: JUD.well[1] + 2.2, model: 'none', label: 'Извади вода за камилите', when: f => f.bart && !f.camels,
-      act: api => api.activity('well', { at: [JUD.well[0], JUD.well[1] + 1.5], y: 0.9, yaw: 0 }, () => { api.set('camels'); api.reward({ id: 'camel18', fact: 'jericho' }); }) },
+      act: api => api.activity('well', wellSpot(api.world.refs.well, 0), () => { api.set('camels'); api.reward({ id: 'camel18', fact: 'jericho' }); }) },
     ...DEBT.map(([x, z], i) => ({ x, z: z + 1.4, model: 'none', label: 'Върни парите', when: f => f.feast && !f['d' + i],
       act: api => { api.set('d' + i); sfx('coins'); api.toast(['Вдовицата: „Четири пъти повече? Закхей?! Бог е чул молитвите ми!“', 'Земеделецът: „Не вярвам на очите си. Митарят връща парите!“', 'Търговецът: „Значи човек наистина може да се промени…“'][i]); } }))
   ],

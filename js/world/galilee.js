@@ -2,7 +2,7 @@
 // къщата на Петър (с отвор в покрива) и митницата. Запад: зелената поляна и хълмът на проповедта.
 // opts.time: day | evening | night | storm; opts.walkWater: може да се ходи по водата.
 import * as THREE from 'three';
-import { groundPlane, box, house, rng, room, clutter, timeOfDay, makeBoat, lumpGeo, rain } from './common.js';
+import { waterMat, groundPlane, box, house, rng, room, clutter, timeOfDay, makeBoat, lumpGeo, rain } from './common.js';
 import { mat, makePalm, makeOlive, makeSheep, makeDonkey } from '../models.js';
 
 export const GAL = {
@@ -32,7 +32,10 @@ export function buildGalilee(engine, opts = {}) {
   const sand = new THREE.Mesh(new THREE.PlaneGeometry(520, 12), mat('#cbb48a', { tex: 'stone' }));
   sand.rotation.x = -Math.PI / 2; sand.position.set(0, 0.02, GAL.shore + 3); sand.receiveShadow = true; sc.add(sand);
   const wg = new THREE.PlaneGeometry(520, 260, 110, 55); wg.rotateX(-Math.PI / 2);
-  const wm = mat(time === 'storm' ? '#2a3e4a' : night ? '#1c2c48' : '#3d7a8e', { transparent: true, opacity: 0.9, roughness: 0.25 });
+  const wm = waterMat(engine, time === 'storm' ? { color: '#24363f', sky: '#5d6b74', amp: 0.9, scale: 0.6, flow: [1.4, 0.9], opacity: 0.95 }
+    : night ? { color: '#14233a', sky: '#33456e', amp: 0.4, scale: 0.5, flow: [0.2, 0.1], opacity: 0.95 }
+    : time === 'evening' ? { color: '#2f5e6c', sky: '#e6b48a', amp: 0.35, scale: 0.5, flow: [0.25, 0.1], opacity: 0.9 }
+    : { color: '#2f6e82', sky: '#b9d4e4', amp: 0.35, scale: 0.5, flow: [0.25, 0.12], opacity: 0.9 });
   const water = new THREE.Mesh(wg, wm); water.position.set(0, 0.1, GAL.shore - 130); water.receiveShadow = true; sc.add(water);
   const base = Float32Array.from(wg.attributes.position.array);
   // отсрещният бряг: Голанските възвишения

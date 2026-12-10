@@ -42,32 +42,43 @@ const KNEAD = {
   doneText: 'Питката е готова за фурната! Мирише на топъл хляб.'
 };
 
-// ── Вода от кладенеца ──
+// ── Вода от кладенеца: ведрото се спуска в шахтата до водата на дъното и се изкачва обратно ──
 const WELL = {
   title: 'Извади вода от кладенеца', kicker: 'Изворът',
   build(r) {
-    r.bucket = add(r, C(0.1, 0.08, 0.16, 10), '#7a5232', 0, 0.25, -0.35);
-    r.rope = add(r, C(0.008, 0.008, 1, 5), '#c9b48a', 0, 0.8, -0.35);
-    add(r, C(0.04, 0.04, 0.9, 8), '#6b5541', 0, 1.25, -0.35).rotation.z = Math.PI / 2; // макара
-    r.jar = add(r, C(0.12, 0.15, 0.35, 10), '#b0683a', 0.32, -0.15, 0.05);
-    r.water = add(r, C(0.1, 0.1, 0.01, 10), new THREE.MeshLambertMaterial({ color: '#3f7f9a' }), 0.32, -0.3, 0.05);
-    r.by = 0.25;
+    const o = r.opts || {}, w = o.well;
+    r.d = o.d || 0.35; r.wy = w ? w.waterY - w.h : -2.2; r.top = 1.15;
+    if (w && w.bucket) { w.bucket.visible = false; w.rope.visible = false; }
+    r.bucket = new THREE.Group(); r.rig.add(r.bucket);
+    const bk = new THREE.Mesh(C(0.17, 0.13, 0.26, 12), mat('#7a5232', { tex: 'wood' })); r.bucket.add(bk);
+    const hd = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.012, 4, 14, Math.PI), mat('#4a4038')); hd.position.y = 0.13; r.bucket.add(hd);
+    r.bw = new THREE.Mesh(new THREE.CircleGeometry(0.15, 14), mat('#3f7f9a', { roughness: 0.2 })); r.bw.rotation.x = -Math.PI / 2; r.bw.position.y = 0.1; r.bw.visible = false; r.bucket.add(r.bw);
+    r.rope = add(r, C(0.012, 0.012, 1, 5), '#c9b48a', 0, 0, -r.d);
+    for (const m of [r.bucket, r.rope]) m.traverse(x => { x.renderOrder = -3; });
+    r.jar = add(r, C(0.12, 0.15, 0.35, 10), '#b0683a', 0.42, 0.18, 0.1);
+    r.water = add(r, C(0.1, 0.1, 0.01, 10), new THREE.MeshLambertMaterial({ color: '#3f7f9a' }), 0.42, 0.04, 0.1);
+    r.by = 0.15; r.bx = 0; r.bz = -r.d;
   },
   steps: [
-    { hint: 'Спусни ведрото в кладенеца', input: 'hold', need: 1.6,
-      update: (r, s) => { r.by = 0.25 - s.p * 2.2; if (s.p > 0.98 && !r.spl) { r.spl = 1; sfx('splash'); } } },
-    { hint: 'Изтегли въжето: ръка след ръка', input: 'alt', need: 10, sfx: 'creak',
-      update: (r, s) => { r.by = -1.95 + s.p * 2.2; },
+    { hint: 'Спусни ведрото надолу в кладенеца: задръж', input: 'hold', need: 2,
+      update: (r, s) => { r.by = 0.15 + (r.wy + 0.08 - 0.15) * s.p; r.bucket.rotation.z = Math.sin(r.by * 3) * 0.06;
+        if (s.p > 0.98 && !r.spl) { r.spl = 1; sfx('splash'); r.opts.well && r.opts.well.splash(); r.bw.visible = true; } } },
+    { hint: 'Изтегли въжето: ръка след ръка. Гледай как ведрото се изкачва!', input: 'alt', need: 16, sfx: 'creak',
+      start: r => r.view([0, 0.8, -0.42], [0, -3, -r.d]),
+      update: (r, s) => { r.by = r.wy + 0.08 + (0.15 - r.wy - 0.08) * s.p; r.bucket.rotation.z = Math.sin(s.p * 40) * 0.05;
+        if (Math.random() < 0.25 && r.by < -0.3) burst(r, 1, '#bfe6f0', V(0, r.by - 0.12, -r.d), 0.05, 0.012, -2); },
       hands: (h, s) => { h.L.position.lerp(V(-0.06, 0.2 + (s.dir < 0 ? 0.16 : 0), -0.25), s.dt * 10); h.R.position.lerp(V(0.06, 0.2 + (s.dir > 0 ? 0.16 : 0), -0.25), s.dt * 10); } },
     { hint: 'Излей водата в стомната', input: 'tap', need: 1, sfx: 'pour',
-      update: (r, s) => { r.by = 0.25; } }
+      start: r => r.view([0, 0.85, 0.55], [0.3, 0.05, -0.1]),
+      update: (r, s) => { r.bx = 0.32; r.bz = -0.05; r.by = 0.42; r.bucket.rotation.z = -0.3; } }
   ],
-  done(r) { r.bucket.position.set(0.25, 0.2, 0.0); r.bucket.rotation.z = -1.2; r.water.position.y = Math.min(0.0, r.water.position.y + 0.004); r.rope.visible = false; },
-  doneText: 'Стомната е пълна със студена вода!'
+  done(r) { r.bx = 0.32; r.bz = -0.05; r.by = 0.42; r.bucket.rotation.z = -1.2; r.bw.visible = false; r.water.position.y = Math.min(0.2, r.water.position.y + 0.004); r.rope.visible = false; r.bucket.position.set(r.bx, r.by, r.bz); },
+  cleanup(r) { const w = r.opts && r.opts.well; if (w && w.bucket) { w.bucket.visible = true; w.rope.visible = true; } },
+  doneText: 'Стомната е пълна със студена вода от дъното на кладенеца!'
 };
 for (const st of WELL.steps) {
   const u = st.update;
-  st.update = (r, s) => { u(r, s); r.bucket.position.y = r.by; r.rope.scale.y = Math.max(0.05, 1.25 - r.by); r.rope.position.y = (1.25 + r.by) / 2 + 0.05; };
+  st.update = (r, s) => { u(r, s); r.bucket.position.set(r.bx, r.by, r.bz); const top = r.top, len = Math.max(0.05, top - r.by - 0.13); r.rope.scale.y = len; r.rope.position.set(r.bx, top - len / 2, r.bz); };
 }
 
 // ── Хомот: дялане, рендосване, шлифоване ──
@@ -430,7 +441,7 @@ const HEAL = {
   steps: [
     { hint: 'Хвани ръката му', input: 'push', need: 1, sfx: 'whoosh',
       hands: (h, s) => { h.R.position.lerp(V(0.12, -0.05, -0.15), s.dt * 6); h.L.position.lerp(V(-0.18, 0.08, 0.15), s.dt * 5); } },
-    { hint: 'Помоли се на Отца: задръж', input: 'hold', need: 2.4, sfx: 'pray',
+    { hint: 'Помоли се на Отца: задръж', input: 'hold', need: 2, sfx: 'pray',
       update: (r, s) => { r.glow.material.opacity = s.p * 0.6; r.glow.scale.setScalar(1 + s.p * 2.5); },
       hands: (h, s) => { h.L.position.lerp(V(-0.06, 0.02, 0.08), s.dt * 5); h.R.position.lerp(V(0.06, 0.02, 0.08), s.dt * 5); } }
   ],

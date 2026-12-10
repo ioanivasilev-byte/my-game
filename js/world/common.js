@@ -271,3 +271,86 @@ export function rain(engine, n = 2200) {
   });
   return m;
 }
+
+// ───────── Жива вода: вълнички, отблясъци от слънцето и небе в далечината ─────────
+const WT = { value: 0 };
+export function waterMat(engine, { color = '#2f6f82', sky = '#a9c8d8', flow = [0.6, 0], scale = 1, amp = 0.35, opacity = 0.86, glow = 0, rough = 0.14 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
+  const U = { uTime: WT, uFlow: { value: new THREE.Vector2(...flow) }, uScale: { value: scale }, uAmp: { value: amp }, uSky: { value: new THREE.Color(sky) }, uGlow: { value: glow } };
+  m.userData.u = U;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = `varying vec3 vWPos; uniform float uTime, uScale, uAmp, uGlow; uniform vec2 uFlow; uniform vec3 uSky;
+      vec2 wg(vec2 p, vec2 d, float f, float s) { return d * f * cos(dot(d, p) * f + uTime * s); }
+      ` + sh.fragmentShader
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 p = vWPos.xz * uScale - uFlow * uTime;
+        vec2 g = wg(p, normalize(vec2(1.0, 0.35)), 1.1, 1.3) * 0.5 + wg(p, normalize(vec2(-0.6, 1.0)), 1.7, 1.7) * 0.32
+               + wg(p, normalize(vec2(0.2, -1.0)), 2.9, 2.3) * 0.18 + wg(p, normalize(vec2(-1.0, -0.4)), 5.3, 3.1) * 0.1
+               + wg(p * 1.9 + 3.0, normalize(vec2(0.8, 0.9)), 7.7, 4.0) * 0.06;
+        vec3 nW = normalize(vec3(-g.x * uAmp, 1.0, -g.y * uAmp));
+        normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);`)
+      .replace('#include <opaque_fragment>', `
+        float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
+        outgoingLight = mix(outgoingLight, uSky, clamp(fr * 0.85, 0.0, 0.85));
+        outgoingLight += uSky * uGlow * (0.35 + 0.65 * fr);
+        diffuseColor.a = mix(diffuseColor.a, 1.0, fr);
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'water1';
+  if (engine && !engine._waterTick) { engine._waterTick = true; }
+  if (engine) engine.updaters.push((dt, t) => { WT.value = t; });
+  return m;
+}
+
+// ───────── Кладенец с истинска шахта: дупка надолу, вода на дъното ─────────
+// Шахтата и всичко в нея се рисуват преди земята, после „маска“ с формата на отвора закрива земята там.
+export const WELL_DEPTH = 7;
+export function makeWell(engine, x, z, { rI = 0.9, h = 0.85, depth = WELL_DEPTH, yaw = 0, frame = true, color = '#b8a684' } = {}) {
+  const sc = engine.scene, g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; sc.add(g);
+  const rO = rI + 0.35, stone = mat(color, { tex: 'stone' });
+  const outer = new THREE.Mesh(new THREE.CylinderGeometry(rO, rO + 0.06, h, 24, 1, true), stone); outer.position.y = h / 2; outer.castShadow = outer.receiveShadow = true; g.add(outer);
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(rI, rI, h, 24, 1, true), mat(color, { tex: 'stone', side: THREE.BackSide })); inner.position.y = h / 2; g.add(inner);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(rI - 0.02, rO + 0.04, 28), mat('#a8977a', { tex: 'stone', side: THREE.DoubleSide })); rim.rotation.x = -Math.PI / 2; rim.position.y = h; rim.receiveShadow = true; g.add(rim);
+  // шахтата: камъкът потъмнява надолу
+  const sg = new THREE.CylinderGeometry(rI, rI * 0.96, depth, 24, 10, true), pos = sg.attributes.position, cols = [];
+  for (let i = 0; i < pos.count; i++) { const k = 0.25 + 0.75 * Math.pow((pos.getY(i) + depth / 2) / depth, 1.6); cols.push(k, k * 0.96, k * 0.9); }
+  sg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  const shaft = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: '#8c7c62', map: stone.map, vertexColors: true, roughness: 1, side: THREE.BackSide, emissive: '#3a3020', emissiveIntensity: 0.6 }));
+  shaft.position.y = -depth / 2 + 0.01; shaft.renderOrder = -3; g.add(shaft);
+  const wy = -depth + 0.35;
+  const water = new THREE.Mesh(new THREE.CircleGeometry(rI * 0.97, 28), waterMat(engine, { color: '#1d3b44', sky: '#7fa6b8', scale: 3, amp: 0.25, opacity: 1, glow: 0.5, rough: 0.08 }));
+  water.rotation.x = -Math.PI / 2; water.position.y = wy; water.renderOrder = -3; g.add(water);
+  const mask = new THREE.Mesh(new THREE.CircleGeometry(rI, 28), new THREE.MeshBasicMaterial({ colorWrite: false }));
+  mask.rotation.x = -Math.PI / 2; mask.position.y = 0.06; mask.renderOrder = -1; g.add(mask);
+  // кръгчета по водата (когато ведрото цопне)
+  const rip = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32), new THREE.MeshBasicMaterial({ color: '#cfe6ee', transparent: true, opacity: 0, depthWrite: false }));
+  rip.rotation.x = -Math.PI / 2; rip.position.y = wy + 0.01; rip.renderOrder = -2; g.add(rip);
+  // въже и ведро, когато никой не вади вода
+  let bucket = null, rope = null;
+  if (frame) {
+    const wood = mat('#6b5541', { tex: 'wood' });
+    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.3, 0.2), wood); p.position.set(s * (rO + 0.05), 1.15, 0); p.castShadow = true; g.add(p); }
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2 * rO + 0.5, 10), wood); bar.rotation.z = Math.PI / 2; bar.position.y = 2.05; bar.castShadow = true; g.add(bar);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 6, 14), wood); wheel.position.y = 1.9; g.add(wheel);
+    rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 5), mat('#c9b48a')); g.add(rope);
+    bucket = new THREE.Group();
+    const bk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.26, 12, 1, true), mat('#7a5232', { tex: 'wood', side: THREE.DoubleSide })); bk.castShadow = true; bucket.add(bk);
+    const bb = new THREE.Mesh(new THREE.CircleGeometry(0.13, 12), mat('#5a3b1f')); bb.rotation.x = -Math.PI / 2; bb.position.y = -0.12; bucket.add(bb);
+    const hd = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.012, 4, 14, Math.PI), mat('#4a4038')); hd.position.y = 0.13; bucket.add(hd);
+    bucket.position.set(0.25, 1.15, 0); g.add(bucket);
+    rope.position.set(0.25, 1.6, 0); rope.scale.y = 0.6;
+    for (const o of [bucket, rope]) o.traverse(m => { m.renderOrder = -3; });
+  }
+  engine.addCollider(x, z, 2 * rO + 0.3, 2 * rO + 0.3);
+  let ripT = 9;
+  engine.updaters.push((dt, t) => { ripT += dt; const k = ripT / 1.6; rip.material.opacity = k < 1 ? 0.55 * (1 - k) : 0; rip.scale.setScalar(0.1 + Math.min(k, 1) * 0.85); });
+  return { group: g, water, bucket, rope, waterY: wy, h, rI, splash: () => { ripT = 0; } };
+}
+
+// къде застава Исус, за да вади вода (yaw: от коя страна; 0 = от юг)
+export function wellSpot(w, yaw = 0) {
+  const d = w.rI + 0.42, [x, , z] = w.group.position.toArray();
+  return { at: [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d], y: w.h, yaw, cam: [0, 0.75, -0.5], look: [0, -6, -d - 0.05], well: w, d };
+}

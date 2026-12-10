@@ -1,4 +1,5 @@
 // ГЛАВА 7: Сватбата в Кана (Йоан 2:1-11).
+import { wellSpot } from '../world/common.js';
 import { sfx } from '../audio.js';
 import { LOOK, HANDS, crowd, follow } from '../data/people.js';
 
@@ -44,7 +45,7 @@ export default {
     { x: OVEN[0], z: OVEN[1] + 1.4, model: 'none', label: 'Омеси хляб', when: f => f.arrived && !f.bread,
       act: api => api.activity('knead', { at: [OVEN[0], OVEN[1] + 0.6], y: 0.85, yaw: 0 }, () => { api.set('bread'); api.reward({ id: 'bread7' }); }) },
     { x: 0, z: 4.2, model: 'none', label: 'Извади вода', when: f => f.arrived && !f.water,
-      act: api => api.activity('well', { at: [0, 3.4], y: 0.9, yaw: 0 }, () => { api.set('water'); api.reward({ id: 'well7' }); }) }
+      act: api => api.activity('well', wellSpot(api.world.refs.well, 0), () => { api.set('water'); api.reward({ id: 'well7' }); }) }
   ],
 
   npcs: [

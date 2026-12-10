@@ -12,6 +12,7 @@ import { animatePerson } from './anim.js';
 import { Activity } from './activity.js';
 import { ACTIVITIES } from './activities.js';
 import { LOCAL, localKey, whereAt } from './data/places.js';
+import { wellSpot } from './world/common.js';
 import { mapSVG, placeChapters, placeName, badgesHTML, newBadges } from './map.js';
 import { music, ambience, sfx, speak, speakSoft, stopSpeak, hasVoice, voiceInfo, setOptions, listVoices, recVoiceReady, preloadVoice } from './audio.js';
 import { karaoke } from './karaoke.js';
@@ -227,6 +228,7 @@ const PLACE_FREE = { nazareth: 'nazareth', jerusalem: 'jerusalem', bethlehem: 'b
 const FREE_ACTS = {
   galilee: [[GAL.fire[0], GAL.fire[1] + 1.4, 'Запали огън на брега', 'fire', { y: 0.2, yaw: 0 }, 'Огънят пука. Рибарите идват да се стоплят.'],
     [GAL.nets[0], GAL.nets[1] + 1.4, 'Изпери и хвърли мрежата', 'net', { y: 0.6, yaw: 0 }, 'Хубав улов! Рибарите се смеят.']],
+  nazareth: [[0, 30 + 2.2, 'Извади вода от кладенеца', 'well', {}, 'Водата е студена и бистра.']],
   judea: [[JUD.well[0], JUD.well[1] + 2.2, 'Извади вода от кладенеца', 'well', { y: 0.9, yaw: 0 }, 'Водата е студена и бистра.']]
 };
 function freeMod(key) {
@@ -236,7 +238,7 @@ function freeMod(key) {
     objectives: [{ text: 'Разгледай свободно: говори с хората и помагай. Изход: пауза → Към главите.', done: () => false }],
     npcs: [], quiz: [],
     spots: (f.o?.place === 'tabor' ? [] : FREE_ACTS[f.world] || []).map(([x, z, label, name, o, msg]) => ({ x, z, model: 'none', label,
-      act: api => api.activity(name, { at: [x, z - 0.8], ...o }, () => { api.toast(msg); sfx('chime'); }) })),
+      act: api => api.activity(name, name === 'well' && api.world.refs && api.world.refs.well ? wellSpot(api.world.refs.well, 0) : { at: [x, z - 0.8], ...o }, () => { api.toast(msg); sfx('chime'); }) })),
     setup(api) { api.flags.introSeen = true; }
   };
 }
@@ -457,7 +459,7 @@ function makeApi(world) {
         pausePlay(); $('hud').classList.add('cine-on');
         const hid = (o.hide || []).map(n => engine.scene.getObjectByName(n)).filter(Boolean);
         hid.forEach(x => { x.visible = false; });
-        activity.start(ACTIVITIES[name], { at, y: o.y ?? 0.85, yaw: o.yaw ?? p.yaw, eye: (o.eye ?? 0.55) * (day.eye ? Math.max(0.75, day.eye / 1.6) : 1), hands: day.hands }, ok => {
+        activity.start(ACTIVITIES[name], { at, y: o.y ?? 0.85, yaw: o.yaw ?? p.yaw, eye: (o.eye ?? 0.55) * (day.eye ? Math.max(0.75, day.eye / 1.6) : 1), hands: day.hands, cam: o.cam, look: o.look, well: o.well, d: o.d }, ok => {
           hid.forEach(x => { x.visible = true; });
           $('hud').classList.remove('cine-on'); updateObjectives(); persist(); resumePlay();
           if (ok) cb && cb(api); else toast('Можеш да опиташ отново по-късно.');

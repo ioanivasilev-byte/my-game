@@ -2,7 +2,7 @@
 // Витания (домът на Марта и Мария, гробът в скалата) и върхът на високата планина (Преображението).
 // opts.place: sychar | jericho | bethany | tabor; opts.time: day | evening | night
 import * as THREE from 'three';
-import { groundPlane, box, house, rng, room, clutter, timeOfDay, lumpGeo } from './common.js';
+import { groundPlane, box, house, rng, room, clutter, timeOfDay, lumpGeo, makeWell } from './common.js';
 import { mat, makePalm, makeOlive, makeSheep, makeDonkey, makeCamel, makeGlow } from '../models.js';
 
 export const JUD = {
@@ -24,12 +24,7 @@ export function buildJudea(engine, opts = {}) {
 
   // кладенецът (Якововият в Сихар е дълбок над 30 м)
   const [wx, wz] = JUD.well;
-  const well = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.3, 0.9, 16, 1, true), mat('#b8a280', { tex: 'stone', side: THREE.DoubleSide })); well.position.set(wx, 0.45, wz); well.castShadow = true; sc.add(well);
-  const lid = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.3, 16), mat('#a89070', { tex: 'stone' })); lid.rotation.x = -Math.PI / 2; lid.position.set(wx, 0.91, wz); sc.add(lid);
-  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.9, 16), mat('#0c1418')); hole.rotation.x = -Math.PI / 2; hole.position.set(wx, 0.5, wz); sc.add(hole);
-  for (const s of [-1, 1]) box(sc, 0.15, 2.2, 0.15, '#5a4030', wx + s * 1.25, 1.1, wz);
-  box(sc, 2.7, 0.14, 0.14, '#5a4030', wx, 2.15, wz);
-  engine.addCollider(wx, wz, 2.6, 2.6);
+  const well = makeWell(engine, wx, wz, { rI: 0.85, color: '#b8a280', depth: 9 });
   for (let i = 0; i < 3; i++) { const j = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.65, 8), mat('#b0683a')); j.position.set(wx + 2 + i * 0.6, 0.33, wz + 1.6); sc.add(j); }
 
   // къщите на селото
