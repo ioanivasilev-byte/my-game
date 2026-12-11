@@ -38,7 +38,51 @@ export function buildWorld(scene, key, opts = {}) {
     return { ...it, x: tp.pos.x, z: tp.pos.z, mesh, active: true, timer: 0 };
   });
 
-  return { key, def, data, world, obstacles, items, theme };
+  // промени по трасето на всяка обиколка (скрити до съответния етап)
+  const events = lapEvents(data, def).map((e) => {
+    const ob = makeObstacle(e, data, def, 0);
+    ob.mesh.visible = false;
+    world.add(ob.mesh);
+    return ob;
+  });
+
+  return { key, def, data, world, obstacles, items, events, theme };
+}
+
+// Детерминирано избира места без препятствия и предмети:
+// етап 1 (2-ра обиколка) – свлачища и нова рампа; етап 2 (последна) – срутен мост.
+export function lapEvents(data, def) {
+  const used = [...def.obstacles, ...def.items].map((o) => o.s);
+  const free = (s) => s > 0.08 && s < 0.95 && used.every((u) => Math.abs(u - s) > 0.035);
+  const pick = (target) => {
+    let best = null;
+    for (let s = 0.06; s < 0.96; s += 0.005) {
+      if (!free(s)) continue;
+      if (!best || Math.abs(s - target) < Math.abs(best - target)) best = s;
+    }
+    if (best !== null) used.push(best);
+    return best;
+  };
+  const ev = [];
+  const add = (stage, type, target, side) => {
+    const s = pick(target);
+    if (s !== null) ev.push({ stage, type, s: Math.round(s * 1000) / 1000, side, d: 0 });
+  };
+  add(1, 'rocks', 0.25, 1);
+  add(1, 'rocks', 0.62, -1);
+  add(1, 'ramp', 0.45, 0);
+  add(2, 'pit', 0.35, -1);
+  add(2, 'pit', 0.8, 1);
+  return ev;
+}
+
+// показва промените до дадения етап
+export function setLapStage(events, stage) {
+  for (const e of events) {
+    const on = stage >= e.stage;
+    if (on && !e.mesh.visible) e.shownAt = undefined;
+    e.mesh.visible = on;
+  }
 }
 
 export function disposeWorld(scene, w) {
@@ -71,6 +115,14 @@ function makeObstacle(o, data, def, phase) {
     ob.x = c.pos.x; ob.z = c.pos.z;
     ob.amp = hw - 1.8;
   }
+  if (o.type === 'rocks' || o.type === 'pit') {
+    const c = trackPoint(data, o.s, 0);
+    ob.x = c.pos.x; ob.z = c.pos.z;
+    ob.hw = hw;
+    ob.ext = hw * (o.type === 'pit' ? 1.15 : 1.05); // колко от пътя е затворено
+    ob.halfL = o.type === 'pit' ? 7 : 3;
+  }
+  if (o.type === 'ramp') { o.type = 'boost'; ob.type = 'boost'; ob.ramp = true; ob.r = 4.2; }
   if (o.type === 'oil') ob.r = 3.3;
   if (o.type === 'boost') ob.r = 3.2;
   if (o.type === 'barrels') {
@@ -97,6 +149,10 @@ export function updateObstacles(obstacles, t) {
     }
     Scenery.animateObstacle(o, t);
   }
+}
+
+export function updateEvents(events, t) {
+  for (const o of events) if (o.mesh.visible) Scenery.animateObstacle(o, t);
 }
 
 export function animateItems(items, t) {
@@ -133,9 +189,12 @@ export function makeLabel(name, color, highlight = false) {
   g.fillStyle = color;
   g.beginPath(); g.arc(32, 32, 12, 0, Math.PI * 2); g.fill();
   g.fillStyle = highlight ? '#111' : '#fff';
-  g.font = 'bold 28px Segoe UI, sans-serif';
+  const text = name.slice(0, 22);
+  let size = 28;
+  g.font = `bold ${size}px Segoe UI, sans-serif`;
+  while (size > 16 && g.measureText(text).width > 190) { size -= 2; g.font = `bold ${size}px Segoe UI, sans-serif`; }
   g.textBaseline = 'middle';
-  g.fillText(name.slice(0, 12), 54, 33);
+  g.fillText(text, 54, 33);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, sizeAttenuation: false }));
@@ -143,4 +202,20 @@ export function makeLabel(name, color, highlight = false) {
   s.position.set(0, 4, 0);
   s.renderOrder = 10;
   return s;
+}
+
+// полупрозрачна кола (призрак)
+export function setGhostLook(mesh, on) {
+  mesh.traverse((o) => {
+    if (!o.isMesh || o.userData.noGhost) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach((m) => {
+      if (m.userData.ghostBase === undefined) m.userData.ghostBase = { transparent: m.transparent, opacity: m.opacity };
+      const b = m.userData.ghostBase;
+      m.transparent = on ? true : b.transparent;
+      m.opacity = on ? Math.min(b.opacity, 0.3) : b.opacity;
+      m.depthWrite = !on;
+      m.needsUpdate = true;
+    });
+  });
 }

@@ -171,3 +171,22 @@ h3 { margin: 14px 0 6px; font-size: .95rem; opacity: .8; text-align: left; width
 .res-champ { width: 100%; max-width: 360px; background: rgba(255,255,255,.06); border-radius: 16px; padding: 12px; }
 .res-champ b { color: #ffd60a; }
 .award { color: #ff9f1c; font-weight: 800; }
+
+/* клаксон, отбори, призрак, снимка */
+.rec-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.rec-row .btn { width: auto; margin: 0; padding: 10px 14px; font-size: .95rem; }
+.rec-row .btn.recording { background: #e63946; color: #fff; border-color: #e63946; }
+.chip.horn { font-size: 1rem; }
+.team-box { margin: 10px 0; }
+.ghost-banner {
+  position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: min(92%, 520px);
+  background: rgba(119, 50, 168, .85); color: #fff; border-radius: 14px; padding: 8px 12px;
+  text-align: center; font-weight: 700; font-size: .9rem; pointer-events: none; z-index: 5;
+}
+.ctl.weapon.boo { background: #7b2cbf; border-color: #c77dff; }
+.ctl.weapon.boo.wait { opacity: .45; }
+.res-photo { margin: 12px 0; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.res-photo img { width: 100%; max-width: 480px; border-radius: 12px; border: 2px solid rgba(255,255,255,.2); }
+.res-photo .btn { width: auto; }
+.ctl.horn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 214, 10, .85); font-size: 1.6rem; line-height: 1; padding: 0; }
+.race.view3d .ctl.horn { width: 54px; height: 54px; background: rgba(255, 214, 10, .7); }

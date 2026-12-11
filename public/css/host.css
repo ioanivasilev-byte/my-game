@@ -219,3 +219,23 @@ h2 { font-size: 1.3rem; letter-spacing: .5px; }
 .standings .pts { opacity: .9; }
 .champ-box .next { margin: 10px 0 0; opacity: .85; }
 .award { margin: 12px 0 0; font-weight: 800; font-size: 1.1rem; color: #ff9f1c; }
+
+/* настройки в лобито */
+.settings-box { margin-top: 12px; display: grid; gap: 6px; font-size: .95rem; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.set-note { opacity: .7; font-weight: 600; font-size: .85rem; }
+.stepper { display: inline-flex; align-items: center; gap: 8px; }
+.stepper b { min-width: 1.4em; text-align: center; }
+.stepper button, .seg button, .tgl {
+  font: inherit; color: #fff; background: rgba(255, 255, 255, .08); border: 2px solid rgba(255, 255, 255, .18);
+  border-radius: 10px; padding: 3px 10px; cursor: pointer;
+}
+.seg { display: inline-flex; gap: 4px; }
+.seg button.on, .tgl.on { border-color: #ffd60a; background: rgba(255, 214, 10, .2); }
+.tgl { min-width: 58px; font-weight: 700; font-size: .8rem; }
+.team-chip { border: 0; border-radius: 8px; padding: 1px 6px; cursor: pointer; margin-left: auto; }
+.team-line, .record-line { font-weight: 700; margin: 0 0 10px; color: #ffd60a; }
+.photo-box { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
+.photo-box img { width: 240px; border-radius: 10px; border: 2px solid rgba(255, 255, 255, .2); }
+.photo-box .muted { opacity: .7; font-size: .9rem; }
+.btn.small { padding: 6px 12px; font-size: .9rem; margin-top: 6px; display: inline-block; text-decoration: none; }

@@ -4,7 +4,7 @@ import { BODIES, WHEELS, EXTRAS, COLORS, buildVehicle, displayStats, sanitizeVeh
 import { TRACKS, SAMPLES, buildTrackData } from './tracks.js';
 import { WEAPONS, DROPS } from './combat.js';
 import { PhoneView } from './phoneview.js';
-import { GameAudio } from './audio.js';
+import { GameAudio, HORNS } from './audio.js';
 
 // ---------- 3D изглед и звук ----------
 const view = new PhoneView(document.getElementById('raceView'));
@@ -84,6 +84,7 @@ function handle(m) {
       if (m.spectator) { spectator = true; showSpec(); break; }
       if (hadSavedVehicle && vehicle) send({ t: 'vehicle', vehicle });
       else { vehicle = sanitizeVehicle(m.vehicle); }
+      sendHornClip();
       renderGarage();
       break;
     case 'phase':
@@ -93,12 +94,20 @@ function handle(m) {
       phoneCount(m.n);
       break;
     case 'race':
-      if (!spectator) view.setup(m, myId);
+      raceInfo = { track: m.track, laps: m.laps, mode: m.mode };
+      myPath = []; myPathNext = 0;
+      if (!spectator) {
+        view.setup(m, myId);
+        const pb = m.mode !== 'elim' ? loadPB() : null;
+        view.setGhost(pb);
+        if (pb) setTimeout(() => toast(`👻 Твоят рекорд: ${fmt(pb.time)} – бий призрака!`, '#c77dff', [30]), 4200);
+      }
       raceCars = new Map(m.cars.map((c) => [c.id, { name: c.name, color: c.vehicle.color }]));
       setupSpecMap(m.track);
       break;
     case 'snap':
       lastSnap = m;
+      recordMyPath(m);
       if (current === 's-spec') drawSpecMap();
       if (spectator) break;
       view.onSnap(m);
@@ -115,6 +124,11 @@ function handle(m) {
       break;
     case 'results':
       showResults(m);
+      break;
+    case 'photo':
+      photoUrl = m.data;
+      $('resPhoto').src = m.data;
+      $('resPhotoBox').classList.remove('hidden');
       break;
     case 'energy':
       energy = m;
@@ -147,6 +161,7 @@ function onPhase(m) {
     if (prev !== 'lobby') ready = false;
     show(ready ? 's-wait' : 's-garage');
     renderVip(m.track);
+    renderTeams(m);
   } else if (phase === 'countdown' || phase === 'race') {
     if (racing && !audience) {
       if (current !== 's-race') enterRace();
@@ -214,6 +229,11 @@ function renderGarage() {
   const extraEmoji = { none: '➖', spoiler: '🪽', crown: '👑', horns: '🐂', flag: '🚩', duck: '🦆' };
   for (const [k, x] of Object.entries(EXTRAS)) {
     optButton(oe, vehicle.extra === k, `<span class="e">${extraEmoji[k]}</span>${x.name}`, () => setPart('extra', k));
+  }
+  const oh = $('o-horn'); oh.innerHTML = '';
+  for (const [k, h] of Object.entries(HORNS)) {
+    if (k === 'custom' && !localStorage.getItem('tpr-horn-rec')) continue;
+    optButton(oh, (vehicle.horn || 'classic') === k, `<span class="e">${h.emoji}</span>${h.name}`, () => { setPart('horn', k); playMyHorn(); });
   }
   const s = displayStats(vehicle);
   const row = (label, v) => `<span>${label}</span><div class="bar"><i style="width:${(v / 5) * 100}%"></i></div>`;
@@ -417,10 +437,22 @@ function updateHud(m) {
   t.classList.toggle('empty', m.turbo === 0 && !m.turboActive);
   t.classList.toggle('active', !!m.turboActive);
   const w = $('weapon');
-  w.textContent = m.weapon ? WEAPONS[m.weapon].icon : '🎁';
-  w.classList.toggle('empty', !m.weapon);
-  w.classList.toggle('ready', !!m.weapon);
+  lapsTotal = m.laps;
+  if (m.ghost) {
+    w.textContent = '👻';
+    w.classList.add('boo');
+    w.classList.toggle('wait', !m.booReady);
+    w.classList.remove('empty', 'ready');
+  } else {
+    w.classList.remove('boo', 'wait');
+    w.textContent = m.weapon ? WEAPONS[m.weapon].icon : '🎁';
+    w.classList.toggle('empty', !m.weapon);
+    w.classList.toggle('ready', !!m.weapon);
+  }
+  $('ghostBanner').classList.toggle('hidden', !m.ghost);
+  if (m.mode === 'elim' && !m.finished) $('rLap').textContent = `${m.lap}/${m.laps} · 💀${m.alive}`;
 }
+let lapsTotal = 3;
 
 const FX = {
   engine:  { text: '+⚡ ДВИГАТЕЛ!', color: '#ff8c1a', vib: [40, 30, 40] },
@@ -432,11 +464,20 @@ const FX = {
   hit:     { text: '💥 БАМ!',        color: '#ff6b6b', vib: [150, 50, 150] },
   oil:     { text: '🌀 Масло!',      color: '#b388ff', vib: [80, 40, 80, 40, 80] },
   shieldBreak: { text: '🛡️ Щитът те спаси!', color: '#4cc9f0', vib: [60] },
+  eliminated: { text: '💀 Отпадна! Сега си призрак 👻', color: '#c77dff', vib: [300, 100, 300] },
+  fall:    { text: '🕳️ Пропадна!',  color: '#ff8c1a', vib: [200, 60, 200] },
+  spooked: { text: '👻 Призрак те изплаши!', color: '#c77dff', vib: [80, 40, 80] },
+  trackChange: { text: '🪨 Трасето се промени!', color: '#ff8c1a', vib: [60, 40, 60] },
 };
-const FX_SOUND = { weapon: 'tires', fire: 'turboGo', hitConfirmed: 'finish', shieldBreak: 'bump', thrown: 'whoosh' };
+const FX_SOUND = {
+  weapon: 'tires', fire: 'turboGo', hitConfirmed: 'finish', shieldBreak: 'bump', thrown: 'whoosh',
+  eliminated: 'hit', fall: 'hit', spooked: 'oil', boo: 'oil', trackChange: 'bump',
+};
 function onFx(m) {
   let f = FX[m.kind];
-  if (m.kind === 'lap') f = { text: m.lap === 3 ? '🔔 ПОСЛЕДНА ОБИКОЛКА!' : `Обиколка ${m.lap}`, color: '#ffd60a', vib: [100] };
+  if (m.kind === 'lap') f = { text: m.lap === lapsTotal ? '🔔 ПОСЛЕДНА ОБИКОЛКА!' : `Обиколка ${m.lap}`, color: '#ffd60a', vib: [100] };
+  if (m.kind === 'trackChange') f = { ...FX.trackChange, text: m.stage === 1 ? '🪨 Свлачище! Внимавай – трасето се промени!' : '🕳️ Пътят пропадна! Заобиколи дупките!' };
+  if (m.kind === 'boo') f = { text: m.scared ? `👻 БУ! Изплаши ${m.scared}!` : '👻 БУ!', color: '#c77dff', vib: [40] };
   if (m.kind === 'finish') {
     f = { text: `🏁 ${m.place}-во място!`, color: '#ffd60a', vib: [100, 50, 100, 50, 300] };
     // след финала ставаш публика и можеш да хвърляш по другите
@@ -449,14 +490,18 @@ function onFx(m) {
   if (m.kind === 'hitConfirmed') f = { text: `🎯 Уцели ${m.victim}!`, color: '#ffd60a', vib: [50, 30, 50, 30, 150] };
   if (FX_SOUND[m.kind]) audio.sfx(FX_SOUND[m.kind], { gap: 0.1 });
   if (!f) return;
+  toast(f.text, f.color, f.vib);
+  audio.sfx(m.kind, { gap: 0.1 });
+}
+
+function toast(text, color, vib) {
   const el = current === 's-spec' ? $('specToast') : $('toast');
-  el.textContent = f.text;
-  el.style.color = f.color;
+  el.textContent = text;
+  el.style.color = color;
   el.classList.remove('show');
   void el.offsetWidth;
   el.classList.add('show');
-  navigator.vibrate?.(f.vib);
-  audio.sfx(m.kind, { gap: 0.1 });
+  if (vib) navigator.vibrate?.(vib);
 }
 
 function showResults(m) {
@@ -466,6 +511,13 @@ function showResults(m) {
   $('resWait').classList.toggle('hidden', isVip);
   $('resAward').textContent = m.award || '';
   $('resAward').classList.toggle('hidden', !m.award);
+  $('resTeam').textContent = m.teamLine || '';
+  $('resTeam').classList.toggle('hidden', !m.teamLine);
+  $('resPhotoBox').classList.add('hidden');
+  let recText = m.record ? `🏆 Нов рекорд на пистата: ${m.record}!` : '';
+  if (!m.spectator && m.rawTime && m.mode !== 'elim' && savePB(m)) recText = (recText ? recText + ' ' : '') + `👻 Нов личен рекорд: ${fmt(m.rawTime)}!`;
+  $('resRecord').textContent = recText;
+  $('resRecord').classList.toggle('hidden', !recText);
   if (m.spectator) {
     $('resEmoji').textContent = '🍿';
     $('resPlace').textContent = m.winner ? `Победител: ${m.winner}` : 'Край на състезанието';
@@ -477,7 +529,7 @@ function showResults(m) {
   const emoji = m.place === 1 ? '🏆' : m.place === 2 ? '🥈' : m.place === 3 ? '🥉' : '🏁';
   $('resEmoji').textContent = emoji;
   $('resPlace').textContent = `${m.place}-во място от ${m.total}`;
-  $('resTime').textContent = m.finished ? `Време: ${m.time}` : 'Не успя да завършиш навреме';
+  $('resTime').textContent = m.finished ? `Време: ${m.time}` : m.ghost ? '💀 Отпадна – но беше страшен призрак!' : 'Не успя да завършиш навреме';
   const ch = m.champ;
   $('resChamp').classList.toggle('hidden', !ch);
   if (ch) {
@@ -628,3 +680,118 @@ if (roomFromUrl && $('name').value) {
   // нека играчът потвърди името си с едно натискане
   $('joinBtn').focus();
 }
+
+// ================= Клаксон =================
+function playMyHorn() {
+  audio.unlock();
+  const kind = vehicle?.horn || 'classic';
+  if (kind === 'custom') {
+    if (!myHornBuf) audio.decodeClip(localStorage.getItem('tpr-horn-rec')).then((b) => { myHornBuf = b; audio.horn('custom', 0.7, b); });
+    else audio.horn('custom', 0.7, myHornBuf);
+  } else audio.horn(kind, 0.7);
+}
+let myHornBuf = null;
+$('hornBtn').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  send({ t: 'horn' });
+  playMyHorn();
+  navigator.vibrate?.(20);
+});
+addEventListener('keydown', (e) => { if (current === 's-race' && (e.key === 'h' || e.key === 'х')) { send({ t: 'horn' }); playMyHorn(); } });
+
+function sendHornClip() {
+  const data = localStorage.getItem('tpr-horn-rec');
+  if (data) send({ t: 'hornClip', data });
+}
+
+// запис с микрофона (работи само на https или localhost)
+const canRecord = !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+$('recInfo').textContent = canRecord
+  ? 'До 2 секунди – викни, пей или мяучи!'
+  : 'Записът с микрофон работи само в онлайн версията (https).';
+$('recBtn').disabled = !canRecord;
+let recorderMic = null;
+$('recBtn').onclick = async () => {
+  if (recorderMic) { recorderMic.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = [];
+    const rec = new MediaRecorder(stream);
+    recorderMic = rec;
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    rec.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      recorderMic = null;
+      $('recBtn').classList.remove('recording');
+      $('recBtn').textContent = '🎤 Запиши отново';
+      const blob = new Blob(chunks, { type: rec.mimeType });
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+      const b64 = btoa(bin);
+      if (b64.length > 380000) { $('recInfo').textContent = 'Записът е твърде дълъг – опитай по-кратко.'; return; }
+      try { localStorage.setItem('tpr-horn-rec', b64); } catch { $('recInfo').textContent = 'Няма място за записа.'; return; }
+      myHornBuf = null;
+      $('recInfo').textContent = '✅ Записано! Избран е „Моят глас“.';
+      sendHornClip();
+      setPart('horn', 'custom');
+      playMyHorn();
+    };
+    rec.start();
+    $('recBtn').classList.add('recording');
+    $('recBtn').textContent = '⏺ Записва… (натисни за стоп)';
+    setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, 2000);
+  } catch {
+    $('recInfo').textContent = 'Няма достъп до микрофона.';
+  }
+};
+
+// ================= Отбори =================
+const TEAM_INFO = [{ name: 'Червени', icon: '🔴' }, { name: 'Сини', icon: '🔵' }];
+function renderTeams(m) {
+  $('teamBox').classList.toggle('hidden', !m.teams);
+  if (!m.teams) return;
+  const tp = $('teamPick');
+  tp.innerHTML = '';
+  TEAM_INFO.forEach((t, i) => optButton(tp, m.team === i, `<span class="e">${t.icon}</span>${t.name}`, () => send({ t: 'team', team: i })));
+}
+
+// ================= Личен рекорд (призрак на телефона) =================
+let raceInfo = null;
+let myPath = [], myPathNext = 0;
+const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
+const pbKey = () => raceInfo ? `tpr-pb-${raceInfo.track}-${raceInfo.laps}` : '';
+function loadPB() {
+  try { return JSON.parse(localStorage.getItem(pbKey())); } catch { return null; }
+}
+function recordMyPath(m) {
+  if (phase !== 'race' || spectator || !raceInfo) return;
+  const me = m.c.find((c) => c[0] === myId);
+  if (!me || m.rt < myPathNext) return;
+  while (myPathNext <= m.rt) {
+    myPath.push([Math.round(me[1] * 10) / 10, Math.round(me[2] * 10) / 10, Math.round(me[3] * 100) / 100]);
+    myPathNext += 0.1;
+  }
+}
+function savePB(m) {
+  const old = loadPB();
+  if (old && old.time <= m.rawTime) return false;
+  if (myPath.length < 20) return false;
+  try { localStorage.setItem(pbKey(), JSON.stringify({ time: m.rawTime, path: myPath, step: 0.1, vehicle })); } catch { return false; }
+  return true;
+}
+
+// ================= Снимка =================
+let photoUrl = null;
+$('shareBtn').onclick = async () => {
+  if (!photoUrl) return;
+  const blob = await (await fetch(photoUrl)).blob();
+  const file = new File([blob], 'turbo-party-race.jpg', { type: 'image/jpeg' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Turbo Party Race', text: 'Вижте финала ни! 🏁' }); return; } catch { /* отказано */ }
+  }
+  const a = document.createElement('a');
+  a.href = photoUrl;
+  a.download = 'turbo-party-race.jpg';
+  a.click();
+};

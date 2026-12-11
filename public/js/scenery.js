@@ -521,6 +521,58 @@ function obstacleMesh(o) {
       }
       break;
     }
+    case 'rocks': {
+      // свлачище: камъни затварят половината път
+      const pile = new THREE.Group();
+      pile.name = 'pile';
+      const rockMat = new THREE.MeshStandardMaterial({ color: '#7d6b5d', roughness: 1, flatShading: true });
+      const cx = o.side * (o.hw - o.ext / 2);
+      for (let i = 0; i < 9; i++) {
+        const r = 1 + Math.random() * 1.3;
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat);
+        rock.position.set(cx + (Math.random() - 0.5) * (o.ext - 1.5), r * 0.6, (Math.random() - 0.5) * (o.halfL * 2 - 1.5));
+        rock.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        pile.add(rock);
+      }
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(o.ext, 0.5, 0.3), new THREE.MeshStandardMaterial({ map: stripes() }));
+      sign.position.set(cx, 0.25, -o.halfL - 1.2);
+      g.add(sign);
+      g.add(pile);
+      break;
+    }
+    case 'pit': {
+      // пропаднал път: дупка с пукнатини
+      const tex = canvasTex(128, 256, (c, w, h) => {
+        c.clearRect(0, 0, w, h);
+        c.fillStyle = '#050505';
+        c.beginPath();
+        for (let i = 0; i <= 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          const rr = 0.42 + Math.random() * 0.08;
+          const x = w / 2 + Math.cos(a) * w * rr, y = h / 2 + Math.sin(a) * h * rr;
+          i ? c.lineTo(x, y) : c.moveTo(x, y);
+        }
+        c.fill();
+        c.strokeStyle = '#1b1b1b'; c.lineWidth = 3;
+        for (let i = 0; i < 10; i++) {
+          c.beginPath(); c.moveTo(w / 2, h / 2);
+          const a = Math.random() * Math.PI * 2;
+          c.lineTo(w / 2 + Math.cos(a) * w * 0.55, h / 2 + Math.sin(a) * h * 0.55); c.stroke();
+        }
+      }, false);
+      const hole = new THREE.Mesh(new THREE.PlaneGeometry(o.ext + 1, o.halfL * 2 + 1.5), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+      hole.rotation.x = -Math.PI / 2;
+      hole.position.set(o.side * (o.hw - o.ext / 2), 0.07, 0);
+      hole.name = 'hole';
+      g.add(hole);
+      const coneMat = new THREE.MeshStandardMaterial({ color: '#ff8c1a' });
+      for (const z of [-o.halfL - 1, o.halfL + 1]) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.2, 10), coneMat);
+        cone.position.set(o.side * (o.hw - o.ext), 0.6, z);
+        g.add(cone);
+      }
+      break;
+    }
     case 'boost': {
       const tex = canvasTex(64, 128, (c, w, h) => {
         c.fillStyle = '#0b3d91'; c.fillRect(0, 0, w, h);
@@ -534,6 +586,7 @@ function obstacleMesh(o) {
       pad.rotation.x = -Math.PI / 2;
       pad.position.y = 0.06;
       pad.name = 'pad';
+      if (o.ramp) pad.scale.set(1.6, 1.5, 1);
       g.add(pad);
       break;
     }
@@ -553,6 +606,12 @@ function animateObstacle(o, t) {
     block.position.x = o.side * (o.hw - o.ext + o.blockW / 2);
   } else if (o.type === 'oil') {
     g.getObjectByName('sheen').rotation.z = t * 0.5;
+  } else if (o.type === 'rocks' || o.type === 'pit') {
+    // появяване: камъните падат отгоре, дупката се отваря
+    if (o.shownAt === undefined) o.shownAt = t;
+    const u = Math.min(1, Math.max(0, (t - o.shownAt) / 0.9));
+    if (o.type === 'rocks') g.getObjectByName('pile').position.y = (1 - u) * (1 - u) * 28;
+    else g.getObjectByName('hole').scale.setScalar(0.05 + 0.95 * u);
   } else if (o.type === 'boost') {
     g.getObjectByName('pad').material.map.offset.y = -t * 1.5;
   }

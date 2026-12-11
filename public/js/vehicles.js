@@ -1,6 +1,7 @@
 // Превозни средства: части, статистики и 3D модел.
 // Използва се и от гаража на телефона, и от главния екран.
 import * as THREE from 'three';
+import { HORNS } from './audio.js';
 
 export const BODIES = {
   sport:  { name: 'Спортна',  emoji: '🏎️', speed: 5, accel: 3, handling: 3, mass: 1.0 },
@@ -37,6 +38,7 @@ export function defaultVehicle() {
     color: COLORS[Math.floor(Math.random() * COLORS.length)],
     wheels: 'standard',
     extra: 'none',
+    horn: 'classic',
   };
 }
 
@@ -47,6 +49,7 @@ export function sanitizeVehicle(v) {
     color: COLORS.includes(v.color) ? v.color : COLORS[0],
     wheels: WHEELS[v.wheels] ? v.wheels : 'standard',
     extra: EXTRAS[v.extra] ? v.extra : 'none',
+    horn: HORNS[v.horn] ? v.horn : 'classic',
   };
 }
 

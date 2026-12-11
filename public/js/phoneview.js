@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { buildVehicle } from './vehicles.js';
 import { PropSync } from './props.js';
-import { buildWorld, disposeWorld, updateObstacles, animateItems, syncCarMesh, makeLabel } from './world.js';
+import { buildWorld, disposeWorld, updateObstacles, animateItems, syncCarMesh, makeLabel, setLapStage, updateEvents, setGhostLook } from './world.js';
+import { Weather } from './weather.js';
 
 const INTERP_DELAY = 0.1; // секунди назад във времето за плавност при чуждите коли
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -35,6 +36,7 @@ export class PhoneView {
     const sun = new THREE.DirectionalLight('#fff4dd', 1.8);
     sun.position.set(60, 140, 40);
     this.scene.add(sun);
+    this.weather = new Weather(this.scene, { hemi: this.hemi, sun, drops: 700 });
     this.props = new PropSync(this.scene);
     this.dyn = [];
   }
@@ -49,10 +51,16 @@ export class PhoneView {
     this.w = buildWorld(this.scene, msg.track, {
       hemi: this.hemi, phases: msg.phases, decor: 0.35, fogNear: 120, fogFar: 520,
     });
+    this.weather.setBase(this.w.theme, 1.8);
+    this.weather.set(msg.w || 'sun', true);
+    this.lapStage = msg.ls || 0;
+    setLapStage(this.w.events, this.lapStage);
+    this.rt = 0; this.rtAt = 0;
     for (const car of msg.cars) {
       const mesh = buildVehicle(car.vehicle);
       const mine = car.id === myId;
-      const label = makeLabel(mine ? 'ТИ' : car.name, car.vehicle.color, mine);
+      const team = car.team === 0 ? '🔴 ' : car.team === 1 ? '🔵 ' : '';
+      const label = makeLabel(mine ? 'ТИ' : team + car.name, car.vehicle.color, mine);
       mesh.add(label);
       label.visible = !mine;
       this.scene.add(mesh);
@@ -83,6 +91,9 @@ export class PhoneView {
       if (k.snaps.length > 12) k.snaps.shift();
     }
     if (msg.o) this.dyn = msg.o;
+    if (msg.w && this.weather && msg.w !== this.weather.kind) this.weather.set(msg.w);
+    if (msg.ls !== undefined && msg.ls !== this.lapStage && this.w) { this.lapStage = msg.ls; setLapStage(this.w.events, msg.ls); }
+    if (msg.rt !== undefined) { this.rt = msg.rt; this.rtAt = msg.tm; }
     if (msg.it !== this.items && this.w) {
       this.items = msg.it;
       this.w.items.forEach((it, i) => { it.mesh.visible = msg.it[i] !== '0'; });
@@ -170,12 +181,45 @@ export class PhoneView {
       c.turboTime = flags & 4 ? 1 : 0;
       c.boost = flags & 8 ? 1 : 0;
       c.shield = flags & 32 ? 1 : 0;
+      const ghost = !!(flags & 64);
+      if (ghost !== !!k.ghost) { k.ghost = ghost; setGhostLook(k.p.mesh, ghost); }
       syncCarMesh(k.p, c, steer, dt);
     }
 
     this.props.sync(this.dyn, hostNow, dt, 14);
+    updateEvents(this.w.events, hostNow);
+    this.updateGhost(hostNow);
     this.updateCamera(dt);
+    this.weather.update(dt, this.camera, [...this.cars.values()].map((k) => k.p));
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // личен рекорд: полупрозрачна кола по записания път
+  setGhost(pb) {
+    if (this.ghost) { this.scene.remove(this.ghost.mesh); this.ghost = null; }
+    if (!pb?.path?.length) return;
+    const mesh = buildVehicle(pb.vehicle);
+    setGhostLook(mesh, true);
+    const label = makeLabel(`👻 Рекорд ${Math.floor(pb.time / 60)}:${(pb.time % 60).toFixed(1).padStart(4, '0')}`, '#c77dff');
+    mesh.add(label);
+    mesh.visible = false;
+    this.scene.add(mesh);
+    this.ghost = { pb, mesh };
+  }
+
+  updateGhost(hostNow) {
+    const g = this.ghost;
+    if (!g) return;
+    const t = this.rt + Math.max(0, hostNow - this.rtAt) - 0.1;
+    const path = g.pb.path, step = g.pb.step || 0.1;
+    const i = Math.floor(t / step);
+    g.mesh.visible = this.rt > 0 && i >= 0 && i < path.length - 1;
+    if (!g.mesh.visible) return;
+    const a = path[i], b = path[i + 1];
+    const u = t / step - i;
+    const dh = Math.atan2(Math.sin(b[2] - a[2]), Math.cos(b[2] - a[2]));
+    g.mesh.position.set(a[0] + (b[0] - a[0]) * u, 0, a[1] + (b[1] - a[1]) * u);
+    g.mesh.rotation.y = a[2] + dh * u;
   }
 
   updateCamera(dt) {

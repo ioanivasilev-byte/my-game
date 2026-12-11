@@ -66,7 +66,8 @@ export class Combat {
     if (w === 'rocket') {
       const ranked = this.g.ranking();
       const i = ranked.indexOf(p);
-      const target = ranked.slice(0, Math.max(0, i)).reverse().find((q) => !q.car.finished) || null;
+      const mate = (q) => this.g.teams?.() && q.team === p.team;
+      const target = ranked.slice(0, Math.max(0, i)).reverse().find((q) => !q.car.finished && !q.car.ghost && !mate(q)) || null;
       this.list.push({
         id, kind: 'rocket', x: c.x + fx * 3, z: c.z + fz * 3, h: c.heading,
         idx: c.idx, owner: p, target, life: 4, speed: Math.max(75, Math.abs(c.speed) + 35),
@@ -173,7 +174,7 @@ export class Combat {
     this.g.onBoom?.(x, z);
     for (const p of this.g.racers()) {
       const c = p.car;
-      if (c.finished) continue;
+      if (c.finished || c.ghost) continue;
       const dd = d2(c.x, c.z, x, z);
       if (dd < 5.5 * 5.5) {
         const d = Math.sqrt(dd) || 1;
@@ -233,7 +234,7 @@ export class Combat {
   landingHits(o) {
     for (const p of this.g.racers()) {
       const c = p.car;
-      if (c.finished) continue;
+      if (c.finished || c.ghost) continue;
       const r = (o.kind === 'oil' ? 0 : o.r) + CAR_R;
       if (o.kind !== 'oil' && d2(c.x, c.z, o.x, o.z) < r * r) {
         o.done.add(p.id);

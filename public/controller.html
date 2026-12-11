@@ -42,6 +42,12 @@
       <div class="opts" id="o-wheels"></div>
       <h3>Украса</h3>
       <div class="opts" id="o-extra"></div>
+      <h3>Клаксон</h3>
+      <div class="opts" id="o-horn"></div>
+      <div class="rec-row">
+        <button id="recBtn" class="btn ghost">🎤 Запиши своя клаксон</button>
+        <span id="recInfo" class="muted small"></span>
+      </div>
     </div>
     <button id="readyBtn" class="btn big sticky">Готов! ✅</button>
   </section>
@@ -51,6 +57,10 @@
     <div class="big-emoji">🏁</div>
     <h2>Готов си!</h2>
     <p id="waitText">Чакаме старта…</p>
+    <div id="teamBox" class="team-box hidden">
+      <p class="vip-title">Твоят отбор</p>
+      <div class="opts" id="teamPick"></div>
+    </div>
     <div id="vipBox" class="vip hidden">
       <p class="vip-title">👑 Ти си водачът на стаята</p>
       <div class="opts" id="trackPick"></div>
@@ -85,6 +95,7 @@
         <button class="ctl" id="right">▶</button>
       </div>
       <div class="mid">
+        <button class="ctl horn" id="hornBtn" aria-label="Клаксон">📯</button>
         <button class="ctl weapon empty" id="weapon">🎁</button>
         <button class="ctl turbo" id="turbo">💨<br><span id="rTurbo">0</span></button>
       </div>
@@ -94,6 +105,7 @@
       </div>
     </div>
     <div id="toast" class="toast"></div>
+    <div id="ghostBanner" class="ghost-banner hidden">👻 Ти си призрак! Минаваш през всичко. Натисни 👻 до кола – БУ!</div>
     <div id="phoneCount" class="phone-count hidden"></div>
   </section>
 
@@ -116,6 +128,12 @@
     <h2 id="resPlace">1-во място!</h2>
     <p id="resTime"></p>
     <div id="resChamp" class="res-champ hidden"></div>
+    <p id="resTeam" class="award hidden"></p>
+    <p id="resRecord" class="award hidden"></p>
+    <div id="resPhotoBox" class="res-photo hidden">
+      <img id="resPhoto" alt="Снимка от финала">
+      <button id="shareBtn" class="btn">📸 Сподели снимката</button>
+    </div>
     <p id="resAward" class="award hidden"></p>
     <div id="vipRes" class="vip hidden">
       <button id="vipAgain" class="btn big">Още едно! 🔁</button>

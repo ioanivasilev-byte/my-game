@@ -4,6 +4,23 @@
 
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
+// Клаксони (синтезирани). custom = записан с микрофона на телефона.
+export const HORNS = {
+  classic: { name: 'Класически', emoji: '📯' },
+  truck:   { name: 'Камион',     emoji: '🚛' },
+  duck:    { name: 'Патица',     emoji: '🦆' },
+  clown:   { name: 'Клоун',      emoji: '🤡' },
+  cow:     { name: 'Крава',      emoji: '🐄' },
+  laser:   { name: 'Лазер',      emoji: '👾' },
+  fanfare: { name: 'Фанфари',    emoji: '🎺' },
+  custom:  { name: 'Моят глас',  emoji: '🎤' },
+};
+
+// сила на звука по групи (0..1) – от настройките
+function loadVolumes() {
+  try { return { music: 1, sfx: 1, engine: 1, ...JSON.parse(localStorage.getItem('tpr-volumes')) }; } catch { return { music: 1, sfx: 1, engine: 1 }; }
+}
+
 // ---------- Песни ----------
 // Акорди: [основен тон (MIDI), минор?]. Мелодия: MIDI ноти по осмини (null = пауза).
 const SONGS = {
@@ -61,6 +78,17 @@ export class GameAudio {
     this.timer = null;
     this.engine = null;
     this.lastSfx = {};
+    this.volumes = loadVolumes();
+  }
+
+  setVolumes(v) {
+    this.volumes = { ...this.volumes, ...v };
+    localStorage.setItem('tpr-volumes', JSON.stringify(this.volumes));
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.musicBus.gain.setTargetAtTime(0.45 * this.volumes.music, t, 0.05);
+    this.sfxBus.gain.setTargetAtTime(0.8 * this.volumes.sfx, t, 0.05);
+    this.engineBus.gain.setTargetAtTime(this.volumes.engine, t, 0.05);
   }
 
   get ready() { return !!this.ctx && this.ctx.state === 'running'; }
@@ -78,11 +106,14 @@ export class GameAudio {
       comp.ratio.value = 4;
       this.master.connect(comp).connect(ctx.destination);
       this.musicBus = ctx.createGain();
-      this.musicBus.gain.value = 0.45;
+      this.musicBus.gain.value = 0.45 * this.volumes.music;
       this.musicBus.connect(this.master);
       this.sfxBus = ctx.createGain();
-      this.sfxBus.gain.value = 0.8;
+      this.sfxBus.gain.value = 0.8 * this.volumes.sfx;
       this.sfxBus.connect(this.master);
+      this.engineBus = ctx.createGain();
+      this.engineBus.gain.value = this.volumes.engine;
+      this.engineBus.connect(this.master);
       const len = ctx.sampleRate;
       this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = this.noise.getChannelData(0);
@@ -316,6 +347,72 @@ export class GameAudio {
     }
   }
 
+  // ---------- Клаксони ----------
+  horn(kind, vol = 1, clip = null) {
+    if (!this.can('horn', 0.35)) return;
+    const t = this.ctx.currentTime + 0.01;
+    const out = this.sfxBus;
+    const v = vol;
+    if (kind === 'custom' && clip) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = clip;
+      const g = this.ctx.createGain();
+      g.gain.value = 1.4 * v;
+      src.connect(g).connect(out);
+      src.start(t);
+      src.stop(t + Math.min(2.5, clip.duration));
+      return;
+    }
+    const slide = (type, f1, f2, start, dur, vv) => {
+      const o = this.tone(type, f1, t + start, dur, vv * v, out, 0.01);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, t + start + dur);
+      return o;
+    };
+    switch (kind) {
+      case 'truck':
+        slide('sawtooth', 147, 147, 0, 0.75, 0.12); slide('sawtooth', 185, 185, 0, 0.75, 0.1); slide('square', 220, 220, 0, 0.75, 0.05);
+        break;
+      case 'duck':
+        for (const st of [0, 0.22]) {
+          const o = slide('sawtooth', 700, 380, st, 0.16, 0.13);
+          const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 2;
+          o.disconnect(); const g = this.ctx.createGain(); this.env(g, t + st, 0.25 * v, 0.01, 0.16);
+          o.connect(f).connect(g).connect(out);
+        }
+        break;
+      case 'clown':
+        slide('square', 300, 900, 0, 0.25, 0.08); slide('square', 900, 250, 0.25, 0.3, 0.08);
+        break;
+      case 'cow': {
+        const o = slide('sawtooth', 190, 120, 0, 0.9, 0.14);
+        o.disconnect();
+        const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700;
+        const g = this.ctx.createGain(); this.env(g, t, 0.3 * v, 0.08, 0.9);
+        o.connect(f).connect(g).connect(out);
+        break;
+      }
+      case 'laser':
+        slide('square', 1800, 200, 0, 0.18, 0.08); slide('square', 1800, 200, 0.2, 0.18, 0.08);
+        break;
+      case 'fanfare':
+        [[67, 0], [72, 0.12], [76, 0.24], [79, 0.36]].forEach(([n, d], i) => this.tone('square', midi(n), t + d, i === 3 ? 0.45 : 0.11, 0.11 * v, out));
+        break;
+      default: // classic
+        slide('square', 392, 392, 0, 0.42, 0.09); slide('square', 494, 494, 0, 0.42, 0.07);
+    }
+  }
+
+  // записан клаксон: base64 -> AudioBuffer
+  async decodeClip(b64) {
+    if (!this.ctx || !b64) return null;
+    try {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return await this.ctx.decodeAudioData(bytes.buffer);
+    } catch { return null; }
+  }
+
   sweep(t, f1, f2, dur, vol, out) {
     const flt = this.noiseHit(t, dur, vol, out, 'bandpass', f1, 2);
     flt.frequency.exponentialRampToValueAtTime(f2, t + dur);
@@ -354,7 +451,7 @@ export class GameAudio {
       const o2 = ctx.createOscillator(); o2.type = 'square';
       const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.Q.value = 3;
       const g = ctx.createGain(); g.gain.value = 0;
-      o1.connect(flt); o2.connect(flt); flt.connect(g).connect(this.sfxBus);
+      o1.connect(flt); o2.connect(flt); flt.connect(g).connect(this.engineBus);
       o1.start(); o2.start();
       this.engine = { o1, o2, flt, g };
     }
