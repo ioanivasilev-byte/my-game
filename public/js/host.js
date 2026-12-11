@@ -168,11 +168,13 @@ audio.music('lobby');
 const vol = (p) => (p.bot ? 0.45 : 1);
 function renderSoundBtn() {
   const b = $('soundBtn');
-  b.textContent = !audio.ctx ? '🔇 Кликни за звук' : audio.muted ? '🔇 Звук: изкл. (M)' : '🔊 Звук: вкл. (M)';
+  b.textContent = !audio.ready ? '🔇 Кликни за звук' : audio.muted ? '🔇 Звукът е спрян – пусни (M)' : '🔊 Звукът е пуснат – спри (M)';
   b.classList.toggle('off', !audio.ready || audio.muted);
 }
 let justUnlocked = false;
-addEventListener('pointerdown', () => { justUnlocked = !audio.ctx; audio.unlock(); renderSoundBtn(); setTimeout(renderSoundBtn, 300); }, true);
+for (const ev of ['pointerdown', 'click']) {
+  addEventListener(ev, () => { if (ev === 'pointerdown') justUnlocked = !audio.ready; audio.unlock(); renderSoundBtn(); setTimeout(renderSoundBtn, 300); }, true);
+}
 addEventListener('keydown', (e) => {
   const first = !audio.ctx;
   audio.unlock();
@@ -2153,7 +2155,7 @@ requestAnimationFrame(frame);
 // за тестове от конзолата
 window.__game = {
   state, players, spectators, addBot, startRace, toLobby, loadTrack, showResults, finishRace, nextRace, setMode,
-  director, ranking, combat, recorder, onLeaderLap, onLineCrossed, eliminate, settings, changeSetting, weather,
+  director, ranking, combat, recorder, onLeaderLap, onLineCrossed, eliminate, settings, changeSetting, weather, audio,
 };
 
 // ================= Онлайн: екрани на другите компютри и бърза игра =================

@@ -96,7 +96,7 @@ const EN = {
   '5 покупки от магазина': '5 shop purchases', '1000 монети наведнъж': '1000 coins at once',
   // главен екран
   'Сканирай с телефона: карай или влез в 🍿 публиката!': 'Scan with your phone: drive or join the 🍿 audience!', 'Код на стаята:': 'Room code:',
-  '🔇 Кликни за звук': '🔇 Click for sound', '🔇 Звук: изкл. (M)': '🔇 Sound: off (M)', '🔊 Звук: вкл. (M)': '🔊 Sound: on (M)',
+  '🔇 Кликни за звук': '🔇 Click for sound', '🔇 Звукът е спрян – пусни (M)': '🔇 Sound is off – turn on (M)', '🔊 Звукът е пуснат – спри (M)': '🔊 Sound is on – turn off (M)',
   '🌍 Бърза игра онлайн': '🌍 Quick online game', '📺 Влез в стая с код': '📺 Join a room by code', '🔗 Въведи код на писта': '🔗 Enter a track code',
   '🏁 Едно състезание': '🏁 Single race', '🏆 Шампионат · 3 писти': '🏆 Championship · 3 tracks', '💀 Последният отпада': '💀 Last one out',
   'В края на всяка обиколка последният отпада и става призрак': 'At the end of each lap the last car is out and becomes a ghost',

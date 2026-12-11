@@ -69,7 +69,8 @@ export class GameAudio {
   constructor({ music = true } = {}) {
     this.ctx = null;
     this.withMusic = music;
-    this.muted = localStorage.getItem('tpr-mute') === '1';
+    // всеки път започваме със звук (запазеното „изключено“ объркваше хората)
+    this.muted = false;
     this.song = null;
     this.wantSong = null;
     this.step = 0;
@@ -87,20 +88,22 @@ export class GameAudio {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.musicBus.gain.setTargetAtTime(0.45 * this.volumes.music, t, 0.05);
-    this.sfxBus.gain.setTargetAtTime(0.8 * this.volumes.sfx, t, 0.05);
+    this.sfxBus.gain.setTargetAtTime(1.1 * this.volumes.sfx, t, 0.05);
     this.engineBus.gain.setTargetAtTime(this.volumes.engine, t, 0.05);
   }
 
   get ready() { return !!this.ctx && this.ctx.state === 'running'; }
 
   unlock() {
+    // iPhone: звукът да се чува и когато страничният бутон е на „тихо“
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       const ctx = new AC();
       this.ctx = ctx;
       this.master = ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.9;
+      this.master.gain.value = this.muted ? 0 : 1.15;
       const comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -14;
       comp.ratio.value = 4;
@@ -109,7 +112,7 @@ export class GameAudio {
       this.musicBus.gain.value = 0.45 * this.volumes.music;
       this.musicBus.connect(this.master);
       this.sfxBus = ctx.createGain();
-      this.sfxBus.gain.value = 0.8 * this.volumes.sfx;
+      this.sfxBus.gain.value = 1.1 * this.volumes.sfx;
       this.sfxBus.connect(this.master);
       this.engineBus = ctx.createGain();
       this.engineBus.gain.value = this.volumes.engine;
@@ -120,14 +123,20 @@ export class GameAudio {
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.timer = setInterval(() => this.schedule(), 25);
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state !== 'running') {
+      this.ctx.resume();
+      // кратък тих звук – някои телефони отключват звука едва след първия изсвирен буфер
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.ctx.createBuffer(1, 1, 22050);
+      src.connect(this.ctx.destination);
+      src.start(0);
+    }
     if (this.wantSong && this.song !== this.wantSong) this.music(this.wantSong);
   }
 
   setMuted(m) {
     this.muted = m;
-    localStorage.setItem('tpr-mute', m ? '1' : '0');
-    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.05);
+    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 1.15, this.ctx.currentTime, 0.05);
   }
 
   // ---------- Музика ----------

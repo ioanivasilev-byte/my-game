@@ -161,9 +161,9 @@ $('msgHome').onclick = () => { location.href = '/'; };
 
 // звук
 function renderSound() {
-  $('soundBtn').textContent = !audio.ctx ? '🔇 Кликни за звук' : audio.muted ? '🔇 Звук: изкл. (M)' : '🔊 Звук: вкл. (M)';
+  $('soundBtn').textContent = !audio.ready ? '🔇 Кликни за звук' : audio.muted ? '🔇 Звукът е спрян – пусни (M)' : '🔊 Звукът е пуснат – спри (M)';
 }
-addEventListener('pointerdown', () => { audio.unlock(); if (phase === 'lobby') audio.music('lobby'); setTimeout(renderSound, 200); }, { once: true });
+for (const ev of ['pointerdown', 'click', 'keydown']) addEventListener(ev, () => { audio.unlock(); if (phase === 'lobby' && !audio.song) audio.music('lobby'); setTimeout(renderSound, 200); }, true);
 renderSound();
 
 window.__screen = { view, get tv() { return tv; }, myCars };

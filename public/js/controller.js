@@ -14,7 +14,8 @@ import { GameAudio, HORNS } from './audio.js';
 const view = new PhoneView(document.getElementById('raceView'));
 let view3d = localStorage.getItem('tpr-3d') !== '0';
 const audio = new GameAudio({ music: false });
-addEventListener('pointerdown', () => audio.unlock(), true);
+// звукът се отключва при първото докосване (различните телефони реагират на различни събития)
+for (const ev of ['pointerdown', 'touchend', 'click']) addEventListener(ev, () => audio.unlock(), true);
 
 const $ = (id) => document.getElementById(id);
 const screens = ['s-join', 's-garage', 's-wait', 's-race', 's-spec', 's-results', 's-msg', 's-profile', 's-settings', 's-editor'];
