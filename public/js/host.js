@@ -1545,7 +1545,7 @@ async function honk(p) {
 
 // ================= Рекорд на пистата (призрак) =================
 let recordGhost = null; // { rec, mesh, label }
-const recordKey = () => `tpr-record-${state.trackKey}-${state.laps}`;
+const recordKey = () => `tpr-record2-${state.trackKey}-${state.laps}`;
 function loadRecord() {
   try { return JSON.parse(localStorage.getItem(recordKey())); } catch { return null; }
 }
@@ -2130,6 +2130,12 @@ function frame(now) {
   props.sync(state.phase === 'replay' ? replayDyn : combat.snapshot(), state.time);
   updateEvents(state.w.events, state.time);
   weather.update(dt, camera, players.values());
+  // високите кадри (цялото трасе, хеликоптер) – мъглата се отдръпва според височината на камерата
+  if (scene.fog && camera.position.y > 40) {
+    const h = camera.position.y;
+    scene.fog.near = Math.max(scene.fog.near, h * 1.6);
+    scene.fog.far = Math.max(scene.fog.far, h * 4);
+  }
   updateRecordGhost();
   updateBursts(dt);
   updateCamera(dt);

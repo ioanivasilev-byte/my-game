@@ -164,7 +164,18 @@ export const TRACKS = {
   },
 };
 
-export const SAMPLES = 1200;
+// Вградените писти са по-дълги: точките се разтягат, а препятствията и предметите
+// се повтарят два пъти на обиколка (по-гъсто от преди). Обиколка ≈ 45–60 сек.
+export const TRACK_STRETCH = 1.7;
+function stretch(def, k) {
+  const twice = (list) => list.flatMap((o) => [{ ...o, s: o.s / 2 }, { ...o, s: o.s / 2 + 0.5 }]);
+  def.points = def.points.map(([x, z]) => [x * k, z * k]);
+  def.obstacles = twice(def.obstacles);
+  def.items = twice(def.items);
+}
+for (const def of Object.values(TRACKS)) stretch(def, TRACK_STRETCH);
+
+export const SAMPLES = 1600;
 
 // Изчислява точки по средата на пистата, посоки и нормали.
 export function buildTrackData(def) {

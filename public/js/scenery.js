@@ -230,8 +230,10 @@ function buildDecor(world, data, theme, density = 1) {
   const b = bounds(data);
   const hw = data.halfWidth;
   const spots = [];
-  const tries = 1600;
-  for (let i = 0; i < tries && spots.length < 420 * density; i++) {
+  // по-голяма писта – повече дървета, за да не изглежда празно
+  const area = Math.max(1, ((b.maxX - b.minX + 360) * (b.maxZ - b.minZ + 360)) / (700 * 650));
+  const tries = Math.round(1600 * area);
+  for (let i = 0; i < tries && spots.length < 420 * density * area; i++) {
     const x = b.minX - 180 + Math.random() * (b.maxX - b.minX + 360);
     const z = b.minZ - 180 + Math.random() * (b.maxZ - b.minZ + 360);
     const ni = nearestIndex(data, x, z);

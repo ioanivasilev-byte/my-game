@@ -921,7 +921,7 @@ function renderTeams(m) {
 let raceInfo = null;
 let myPath = [], myPathNext = 0;
 const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
-const pbKey = () => raceInfo ? `tpr-pb-${raceInfo.track}-${raceInfo.laps}` : '';
+const pbKey = () => raceInfo ? `tpr-pb2-${raceInfo.track}-${raceInfo.laps}` : '';
 function loadPB() {
   try { return JSON.parse(localStorage.getItem(pbKey())); } catch { return null; }
 }

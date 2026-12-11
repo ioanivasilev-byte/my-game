@@ -41,7 +41,7 @@ export class PhoneView {
     r.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer = r;
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 900);
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 1600);
     this.hemi = new THREE.HemisphereLight('#cfe8ff', '#5a5040', 1.4);
     this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight('#fff4dd', 1.8);
@@ -209,8 +209,8 @@ export class PhoneView {
     this.weather.update(dt, this.camera, [...this.cars.values()].map((k) => k.p));
     // изглед на цялото трасе отгоре: мъглата се отдръпва
     if (this.scene.fog && this.camMode === 'track' && this.trackBox) {
-      this.scene.fog.near = Math.max(this.scene.fog.near, this.trackBox.r * 2);
-      this.scene.fog.far = Math.max(this.scene.fog.far, this.trackBox.r * 4);
+      this.scene.fog.near = Math.max(this.scene.fog.near, this.trackBox.r * 2.2);
+      this.scene.fog.far = Math.max(this.scene.fog.far, this.trackBox.r * 5);
     }
     this.renderer.render(this.scene, this.camera);
   }
