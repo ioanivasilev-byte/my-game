@@ -12,6 +12,7 @@ import QRCode from 'qrcode';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_PLAYERS = 8;
+const MAX_SPECTATORS = 30;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -140,8 +141,13 @@ wss.on('connection', (ws, req) => {
       if (!room) return send(ws, { t: 'error', text: 'Няма такава стая. Провери кода.' });
       let id = typeof msg.id === 'string' && /^[a-z0-9]{6,16}$/.test(msg.id) ? msg.id : null;
       const rejoin = id && room.players.has(id);
-      if (!rejoin && room.players.size >= MAX_PLAYERS) {
-        return send(ws, { t: 'error', text: 'Стаята е пълна (макс. 8 играчи).' });
+      const spectator = !!msg.spectator;
+      const count = [...room.players.values()].filter((p) => !!p.spectator === spectator).length;
+      if (!rejoin && spectator && count >= MAX_SPECTATORS) {
+        return send(ws, { t: 'error', text: 'Публиката е пълна.' });
+      }
+      if (!rejoin && !spectator && count >= MAX_PLAYERS) {
+        return send(ws, { t: 'error', text: 'Пилотите са 8 (максимумът). Влез като 🍿 публика!' });
       }
       if (!id) id = Math.random().toString(36).slice(2, 10);
       if (rejoin) {
@@ -150,11 +156,12 @@ wss.on('connection', (ws, req) => {
         old.close();
       }
       ws.role = 'player';
+      ws.spectator = spectator;
       ws.code = code;
       ws.id = id;
       room.players.set(id, ws);
       send(ws, { t: 'joined', id, code });
-      send(room.host, { t: 'join', id, name: String(msg.name || 'Играч').slice(0, 14) });
+      send(room.host, { t: 'join', id, name: String(msg.name || 'Играч').slice(0, 14), spectator });
       return;
     }
     if (ws.role === 'player') {

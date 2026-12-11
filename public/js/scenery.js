@@ -339,13 +339,25 @@ function addMesas(world, b) {
 // ---------- Предмети ----------
 function itemMesh(type) {
   const g = new THREE.Group();
-  const colors = { engine: '#ff8c1a', tires: '#52b788', turbo: '#3a86ff' };
+  const colors = { engine: '#ff8c1a', tires: '#52b788', turbo: '#3a86ff', box: '#ff4fa3' };
   const color = colors[type];
   const icon = new THREE.Group();
   icon.name = 'icon';
   const glow = (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.5, roughness: 0.3, metalness: 0.3 });
 
-  if (type === 'engine') {
+  if (type === 'box') {
+    const q = canvasTex(64, 64, (g, w, h) => {
+      const grd = g.createLinearGradient(0, 0, w, h);
+      grd.addColorStop(0, '#ff4fa3'); grd.addColorStop(0.5, '#ffd60a'); grd.addColorStop(1, '#3a86ff');
+      g.fillStyle = grd; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+      g.fillStyle = '#fff'; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('?', w / 2, h / 2 + 2);
+    }, false);
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), new THREE.MeshStandardMaterial({ map: q, emissive: '#ffffff', emissiveIntensity: 0.15, transparent: true, opacity: 0.92 }));
+    cube.rotation.set(0.4, 0, 0.4);
+    icon.add(cube);
+  } else if (type === 'engine') {
     icon.add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 1.2), glow(color)));
     for (const x of [-0.45, 0, 0.45]) {
       const pist = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.6, 8), glow('#ffd60a'));
@@ -567,10 +579,19 @@ function updateCarFx(p, c, scene, dt) {
     flame.rotation.x = -Math.PI / 2;
     flame.position.set(0, 0.8, -3);
     root.add(flame);
+    const bubble = new THREE.Mesh(
+      new THREE.SphereGeometry(2.6, 20, 14),
+      new THREE.MeshStandardMaterial({ color: '#4cc9f0', emissive: '#4cc9f0', emissiveIntensity: 0.4, transparent: true, opacity: 0.28, depthWrite: false })
+    );
+    bubble.position.y = 1.2;
+    bubble.scale.set(1, 0.8, 1.3);
+    root.add(bubble);
     m.add(root);
-    p.fx = { root, stars, flame };
+    p.fx = { root, stars, flame, bubble };
   }
   p.fx.stars.visible = c.stun > 0 || c.spin > 0;
+  p.fx.bubble.visible = c.shield > 0;
+  if (c.shield > 0) p.fx.bubble.material.opacity = 0.2 + Math.abs(Math.sin(performance.now() / 200)) * 0.15;
   p.fx.stars.rotation.y += dt * 8;
   const boosting = c.turboTime > 0 || c.boost > 0;
   p.fx.flame.visible = boosting;

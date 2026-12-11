@@ -21,7 +21,9 @@
     <label id="codeWrap">Код на стаята
       <input id="code" maxlength="4" autocapitalize="characters" placeholder="ABCD">
     </label>
-    <button id="joinBtn" class="btn big">Влез 🚗</button>
+    <button id="joinBtn" class="btn big">Карай 🏎️</button>
+    <button id="specBtn" class="btn ghost">Само гледам · 🍿 Публика</button>
+    <p class="muted small">Публиката хвърля бъчви, масло и крави по пистата!</p>
     <p id="joinErr" class="err"></p>
   </section>
 
@@ -83,6 +85,7 @@
         <button class="ctl" id="right">▶</button>
       </div>
       <div class="mid">
+        <button class="ctl weapon empty" id="weapon">🎁</button>
         <button class="ctl turbo" id="turbo">💨<br><span id="rTurbo">0</span></button>
       </div>
       <div class="pedals">
@@ -94,11 +97,26 @@
     <div id="phoneCount" class="phone-count hidden"></div>
   </section>
 
+  <!-- Публика -->
+  <section id="s-spec" class="screen hidden">
+    <div class="spec-head">
+      <h2>🍿 Публика</h2>
+      <div class="energy"><span id="charges">●○</span><div class="bar"><i id="chargeBar"></i></div></div>
+    </div>
+    <p id="specText" class="muted">Чакаме състезанието…</p>
+    <canvas id="specMap"></canvas>
+    <div class="opts drop-pick" id="dropPick"></div>
+    <p class="muted small" id="specHint">1. Избери предмет 2. Докосни пистата – пада от небето!</p>
+    <div id="specToast" class="toast"></div>
+  </section>
+
   <!-- Резултати -->
   <section id="s-results" class="screen hidden">
     <div class="big-emoji" id="resEmoji">🏆</div>
     <h2 id="resPlace">1-во място!</h2>
     <p id="resTime"></p>
+    <div id="resChamp" class="res-champ hidden"></div>
+    <p id="resAward" class="award hidden"></p>
     <div id="vipRes" class="vip hidden">
       <button id="vipAgain" class="btn big">Още едно! 🔁</button>
       <button id="vipLobby" class="btn ghost">Към лобито</button>

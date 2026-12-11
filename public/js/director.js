@@ -91,6 +91,10 @@ export class Director {
     const phase = ctx.phase();
     const all = ctx.ranked();
     if (phase === 'countdown') return { type: 'grid', dur: 9999 };
+    if (phase === 'replay') {
+      const target = ctx.replayTarget?.();
+      return target ? { type: 'heli', target, dur: 9999, replay: true } : { type: 'aerial', dur: 9999 };
+    }
     if (phase === 'results') {
       return all.length ? { type: 'heli', target: all[0], dur: 9999, winner: true } : { type: 'aerial', dur: 9999 };
     }

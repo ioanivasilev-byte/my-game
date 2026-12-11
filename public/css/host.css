@@ -116,7 +116,7 @@ h2 { font-size: 1.3rem; letter-spacing: .5px; }
 .result-list .medal { width: 40px; text-align: center; }
 .result-list .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); }
 .result-list .nm { flex: 1; font-weight: 800; }
-.result-list .time { font-family: monospace; opacity: .85; }
+.result-list .time { font-variant-numeric: tabular-nums; opacity: .85; font-size: .95em; }
 .result-list .ups { font-size: .9rem; opacity: .8; }
 
 /* ---------- ТВ режим ---------- */
@@ -177,3 +177,45 @@ h2 { font-size: 1.3rem; letter-spacing: .5px; }
 .sound-btn { margin-top: 14px; font-size: .95rem; padding: 8px 16px; }
 .sound-btn.off { background: rgba(255, 214, 10, .2); animation: soundHint 1.2s infinite alternate; }
 @keyframes soundHint { to { background: rgba(255, 214, 10, .4); } }
+
+/* ---------- Режими, публика ---------- */
+.modes { display: flex; gap: 10px; margin-top: 12px; }
+.mode {
+  flex: 1; border: 3px solid transparent; border-radius: 12px; padding: 10px; cursor: pointer;
+  background: rgba(255, 255, 255, .08); color: #fff; font-weight: 800; font-size: 1rem;
+}
+.mode.selected { border-color: #ffd60a; background: rgba(255, 214, 10, .15); }
+.spec-line { font-size: .9rem; color: #ffd60a; }
+
+/* ---------- Повторение ---------- */
+.replay-badge { display: none; }
+#hud.replaying .replay-badge {
+  display: block; position: fixed; top: 16px; left: 16px; padding: 12px 18px; border-radius: 14px;
+  background: rgba(13, 27, 42, .88); border-left: 6px solid #e10600; max-width: 520px;
+  animation: ltIn .4s ease-out;
+}
+.rb-top { font-weight: 900; font-style: italic; font-size: 1.5rem; letter-spacing: 1px; }
+.rb-top small { margin-left: 8px; font-size: .9rem; background: #ffd60a; color: #111; padding: 2px 8px; border-radius: 6px; font-style: normal; }
+.rb-count { font-size: .95rem; opacity: .7; margin-left: 6px; }
+.rb-icon { display: inline-block; animation: spinIcon 1.2s linear infinite; }
+@keyframes spinIcon { to { transform: rotate(-360deg); } }
+.rb-cap { font-size: 1.2rem; font-weight: 700; margin-top: 6px; }
+.rb-skip { font-size: .8rem; opacity: .6; margin-top: 4px; }
+#hud.replaying .leaderboard, #hud.replaying .minimap, #hud.replaying .race-info,
+#hud.replaying .feed, #hud.replaying .legend { display: none; }
+#hud.replaying .lower-third { bottom: 16px; }
+#hud.replaying ~ #game, body:has(#hud.replaying) #game { filter: saturate(.85) contrast(1.05); }
+
+/* ---------- Резултати / шампионат ---------- */
+.results-panel { max-height: 92vh; overflow: auto; }
+.result-list .pts { font-weight: 900; color: #ffd60a; width: 48px; text-align: right; }
+.champ-box { margin-top: 10px; padding-top: 10px; border-top: 2px solid rgba(255,255,255,.12); }
+.champ-box h2 { color: #ffd60a; }
+.standings { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+.standings li { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.standings .pos { width: 22px; color: #ffd60a; text-align: right; }
+.standings .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); }
+.standings .nm { flex: 1; }
+.standings .pts { opacity: .9; }
+.champ-box .next { margin: 10px 0 0; opacity: .85; }
+.award { margin: 12px 0 0; font-weight: 800; font-size: 1.1rem; color: #ff9f1c; }

@@ -1,7 +1,8 @@
 // Телефонът: вход, гараж, волан и резултати.
 import * as THREE from 'three';
 import { BODIES, WHEELS, EXTRAS, COLORS, buildVehicle, displayStats, sanitizeVehicle } from './vehicles.js';
-import { TRACKS } from './tracks.js';
+import { TRACKS, SAMPLES, buildTrackData } from './tracks.js';
+import { WEAPONS, DROPS } from './combat.js';
 import { PhoneView } from './phoneview.js';
 import { GameAudio } from './audio.js';
 
@@ -12,7 +13,7 @@ const audio = new GameAudio({ music: false });
 addEventListener('pointerdown', () => audio.unlock(), true);
 
 const $ = (id) => document.getElementById(id);
-const screens = ['s-join', 's-garage', 's-wait', 's-race', 's-results', 's-msg'];
+const screens = ['s-join', 's-garage', 's-wait', 's-race', 's-spec', 's-results', 's-msg'];
 function show(id) {
   screens.forEach((s) => $(s).classList.toggle('hidden', s !== id));
   current = id;
@@ -41,10 +42,13 @@ let isVip = false;
 let racing = false;
 let ready = false;
 let reconnectTimer = null;
+let spectator = false;   // влязъл е като публика
+let audience = false;    // пилот, който е финиширал / чака – временно е публика
 
 function send(m) { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); }
 
-function connect() {
+function connect(asSpectator = spectator) {
+  spectator = asSpectator;
   const name = $('name').value.trim() || 'Играч';
   roomCode = ($('code').value || '').trim().toUpperCase();
   if (roomCode.length !== 4) { $('joinErr').textContent = 'Въведи 4-буквения код от екрана.'; return; }
@@ -53,14 +57,14 @@ function connect() {
   ws = new WebSocket(`${proto}://${location.host}`);
   ws.onopen = () => {
     const savedId = sessionStorage.getItem('tpr-id-' + roomCode);
-    send({ t: 'join', code: roomCode, name, id: savedId });
+    send({ t: 'join', code: roomCode, name, id: savedId, spectator });
   };
   ws.onmessage = (e) => handle(JSON.parse(e.data));
   ws.onclose = () => {
     if (current === 's-join') return;
     message('📡', 'Връзката прекъсна', 'Опитваме да се свържем отново…');
     clearTimeout(reconnectTimer);
-    reconnectTimer = setTimeout(connect, 1500);
+    reconnectTimer = setTimeout(() => connect(spectator), 1500);
   };
 }
 
@@ -77,6 +81,7 @@ function handle(m) {
       sessionStorage.setItem('tpr-id-' + roomCode, myId);
       break;
     case 'welcome':
+      if (m.spectator) { spectator = true; showSpec(); break; }
       if (hadSavedVehicle && vehicle) send({ t: 'vehicle', vehicle });
       else { vehicle = sanitizeVehicle(m.vehicle); }
       renderGarage();
@@ -88,9 +93,14 @@ function handle(m) {
       phoneCount(m.n);
       break;
     case 'race':
-      view.setup(m, myId);
+      if (!spectator) view.setup(m, myId);
+      raceCars = new Map(m.cars.map((c) => [c.id, { name: c.name, color: c.vehicle.color }]));
+      setupSpecMap(m.track);
       break;
     case 'snap':
+      lastSnap = m;
+      if (current === 's-spec') drawSpecMap();
+      if (spectator) break;
       view.onSnap(m);
       if (current === 's-race') {
         const me = view.mySpeed();
@@ -105,6 +115,10 @@ function handle(m) {
       break;
     case 'results':
       showResults(m);
+      break;
+    case 'energy':
+      energy = m;
+      renderEnergy();
       break;
     case 'hostgone':
       ws.onclose = null;
@@ -122,16 +136,26 @@ function onPhase(m) {
   phase = m.phase;
   isVip = m.vip;
   racing = m.racing;
+  if (m.track) setupSpecMap(m.track);
+  if (phase === 'lobby') audience = false;
+  if (spectator) {
+    if (phase === 'replay') message('🔁', 'Повторение', 'Гледай най-яките моменти на големия екран 📺');
+    else if (phase !== 'results') showSpec();
+    return;
+  }
   if (phase === 'lobby') {
     if (prev !== 'lobby') ready = false;
     show(ready ? 's-wait' : 's-garage');
     renderVip(m.track);
   } else if (phase === 'countdown' || phase === 'race') {
-    if (racing) {
+    if (racing && !audience) {
       if (current !== 's-race') enterRace();
     } else {
-      message('🏎️', 'Състезанието вече тече', 'Ще караш в следващото! Междувременно си направи колата.');
+      showSpec();
     }
+  } else if (phase === 'replay') {
+    message('🔁', 'Повторение', 'Гледай най-яките моменти на големия екран 📺',
+      isVip ? { label: '⏭ Пропусни', onClick: () => send({ t: 'skip' }) } : null);
   } else if (phase === 'results') {
     $('vipRes').classList.toggle('hidden', !isVip);
     $('resWait').classList.toggle('hidden', isVip);
@@ -139,14 +163,17 @@ function onPhase(m) {
   }
 }
 
-function message(emoji, title, text) {
+function message(emoji, title, text, btn = null) {
   $('msgEmoji').textContent = emoji;
   $('msgTitle').textContent = title;
   $('msgText').textContent = text;
+  $('msgBtn').classList.toggle('hidden', !btn);
+  if (btn) { $('msgBtn').textContent = btn.label; $('msgBtn').onclick = btn.onClick; }
   show('s-msg');
 }
 
-$('joinBtn').onclick = () => { audio.unlock(); $('joinErr').textContent = ''; connect(); };
+$('joinBtn').onclick = () => { audio.unlock(); $('joinErr').textContent = ''; connect(false); };
+$('specBtn').onclick = () => { audio.unlock(); $('joinErr').textContent = ''; connect(true); };
 $('name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
 
 // ================= Гараж =================
@@ -303,6 +330,11 @@ bindHold('right', 'right');
 bindHold('gas', 'gas');
 bindHold('brake', 'brake');
 
+$('weapon').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  send({ t: 'weapon' });
+});
+
 $('turbo').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   send({ t: 'turbo' });
@@ -346,6 +378,7 @@ const keyMap = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', 
 addEventListener('keydown', (e) => {
   if (current !== 's-race') return;
   if (e.key === ' ') { send({ t: 'turbo' }); return; }
+  if (e.key === 'e' || e.key === 'Shift') { send({ t: 'weapon' }); return; }
   const k = keyMap[e.key];
   if (k) { input[k] = true; sendInput(); }
 });
@@ -383,6 +416,10 @@ function updateHud(m) {
   const t = $('turbo');
   t.classList.toggle('empty', m.turbo === 0 && !m.turboActive);
   t.classList.toggle('active', !!m.turboActive);
+  const w = $('weapon');
+  w.textContent = m.weapon ? WEAPONS[m.weapon].icon : '🎁';
+  w.classList.toggle('empty', !m.weapon);
+  w.classList.toggle('ready', !!m.weapon);
 }
 
 const FX = {
@@ -394,13 +431,25 @@ const FX = {
   boost:   { text: '⏩ БУУСТ!',      color: '#4cc9f0', vib: [60] },
   hit:     { text: '💥 БАМ!',        color: '#ff6b6b', vib: [150, 50, 150] },
   oil:     { text: '🌀 Масло!',      color: '#b388ff', vib: [80, 40, 80, 40, 80] },
+  shieldBreak: { text: '🛡️ Щитът те спаси!', color: '#4cc9f0', vib: [60] },
 };
+const FX_SOUND = { weapon: 'tires', fire: 'turboGo', hitConfirmed: 'finish', shieldBreak: 'bump', thrown: 'whoosh' };
 function onFx(m) {
   let f = FX[m.kind];
   if (m.kind === 'lap') f = { text: m.lap === 3 ? '🔔 ПОСЛЕДНА ОБИКОЛКА!' : `Обиколка ${m.lap}`, color: '#ffd60a', vib: [100] };
-  if (m.kind === 'finish') f = { text: `🏁 ${m.place}-во място!`, color: '#ffd60a', vib: [100, 50, 100, 50, 300] };
+  if (m.kind === 'finish') {
+    f = { text: `🏁 ${m.place}-во място!`, color: '#ffd60a', vib: [100, 50, 100, 50, 300] };
+    // след финала ставаш публика и можеш да хвърляш по другите
+    setTimeout(() => {
+      if (phase === 'race' && current === 's-race') { audience = true; showSpec(); }
+    }, 2500);
+  }
+  if (m.kind === 'weapon') f = { text: `🎁 ${WEAPONS[m.weapon].icon} ${WEAPONS[m.weapon].name}!`, color: '#ff4fa3', vib: [30, 30, 60] };
+  if (m.kind === 'fire') f = m.weapon === 'shield' ? { text: '🛡️ Щит!', color: '#4cc9f0', vib: [40] } : null;
+  if (m.kind === 'hitConfirmed') f = { text: `🎯 Уцели ${m.victim}!`, color: '#ffd60a', vib: [50, 30, 50, 30, 150] };
+  if (FX_SOUND[m.kind]) audio.sfx(FX_SOUND[m.kind], { gap: 0.1 });
   if (!f) return;
-  const el = $('toast');
+  const el = current === 's-spec' ? $('specToast') : $('toast');
   el.textContent = f.text;
   el.style.color = f.color;
   el.classList.remove('show');
@@ -411,16 +460,167 @@ function onFx(m) {
 }
 
 function showResults(m) {
+  wakeLock?.release?.().catch(() => {});
+  audio.engineStop();
+  $('vipRes').classList.toggle('hidden', !isVip);
+  $('resWait').classList.toggle('hidden', isVip);
+  $('resAward').textContent = m.award || '';
+  $('resAward').classList.toggle('hidden', !m.award);
+  if (m.spectator) {
+    $('resEmoji').textContent = '🍿';
+    $('resPlace').textContent = m.winner ? `Победител: ${m.winner}` : 'Край на състезанието';
+    $('resTime').textContent = `Твоите попадения: ${m.hits}`;
+    $('resChamp').classList.add('hidden');
+    show('s-results');
+    return;
+  }
   const emoji = m.place === 1 ? '🏆' : m.place === 2 ? '🥈' : m.place === 3 ? '🥉' : '🏁';
   $('resEmoji').textContent = emoji;
   $('resPlace').textContent = `${m.place}-во място от ${m.total}`;
   $('resTime').textContent = m.finished ? `Време: ${m.time}` : 'Не успя да завършиш навреме';
-  $('vipRes').classList.toggle('hidden', !isVip);
-  $('resWait').classList.toggle('hidden', isVip);
-  wakeLock?.release?.().catch(() => {});
-  audio.engineStop();
-  if (m.place === 1) audio.sfx('victory');
+  const ch = m.champ;
+  $('resChamp').classList.toggle('hidden', !ch);
+  if (ch) {
+    $('resChamp').innerHTML = `🏆 Шампионат: <b>+${ch.points} т.</b> · общо <b>${ch.total} т.</b> · ${ch.standing}-во място`
+      + (ch.last ? `<br>👑 Шампион: <b>${escapeText(ch.champion)}</b>` : '');
+  }
+  if (m.nextLabel) $('vipAgain').textContent = m.nextLabel;
+  if (m.place === 1 || (ch && ch.last && ch.standing === 1)) audio.sfx('victory');
   show('s-results');
+}
+
+function escapeText(t) {
+  const d = document.createElement('div');
+  d.textContent = t;
+  return d.innerHTML;
+}
+
+// ================= Публика =================
+let raceCars = new Map();
+let lastSnap = null;
+let specTrack = null;
+let dropKind = 'cow';
+let energy = { charges: 0, max: 2, regen: 0 };
+
+function showSpec() {
+  show('s-spec');
+  $('specText').textContent = phase === 'race' || phase === 'countdown'
+    ? (audience ? '🏁 Ти финишира (или чакаш) – сега си публика. Хвърляй по другите! 😈' : 'Изненадай пилотите! 😈')
+    : spectator ? 'Чакаме състезанието… Пилотите си правят колите.' : 'Чакаме…';
+  renderDropPick();
+  renderEnergy();
+  requestAnimationFrame(drawSpecMap);
+}
+
+function setupSpecMap(key) {
+  if (!key || specTrack?.key === key) return;
+  const data = buildTrackData(TRACKS[key]);
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const p of data.pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+  specTrack = { key, data, minX, maxX, minZ, maxZ };
+}
+
+function specTransform(cv) {
+  const t = specTrack;
+  const pad = 26 * devicePixelRatio;
+  const sc = Math.min((cv.width - pad * 2) / (t.maxX - t.minX), (cv.height - pad * 2) / (t.maxZ - t.minZ));
+  const ox = (cv.width - (t.maxX - t.minX) * sc) / 2, oz = (cv.height - (t.maxZ - t.minZ) * sc) / 2;
+  return (x, z) => [ox + (x - t.minX) * sc, oz + (z - t.minZ) * sc];
+}
+
+function drawSpecMap() {
+  const cv = $('specMap');
+  if (!specTrack || current !== 's-spec') return;
+  const w = Math.round(cv.clientWidth * devicePixelRatio), h = Math.round(cv.clientHeight * devicePixelRatio);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const g = cv.getContext('2d');
+  const tf = specTransform(cv);
+  const dpr = devicePixelRatio;
+  g.clearRect(0, 0, w, h);
+  g.lineJoin = 'round';
+  g.beginPath();
+  specTrack.data.pts.forEach((p, i) => { const [x, y] = tf(p.x, p.z); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.closePath();
+  g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 26 * dpr; g.stroke();
+  g.strokeStyle = '#5c677d'; g.lineWidth = 18 * dpr; g.stroke();
+  const [sx, sy] = tf(specTrack.data.pts[0].x, specTrack.data.pts[0].z);
+  g.fillStyle = '#fff'; g.fillRect(sx - 6 * dpr, sy - 6 * dpr, 12 * dpr, 12 * dpr);
+  if (!lastSnap) return;
+  g.font = `${18 * dpr}px sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const icons = { cow: '🐄', barrel: '🛢️', oil: '🌀', rocket: '🚀', bomb: '💣', boom: '💥' };
+  for (const [, kind, x, z, y] of lastSnap.o || []) {
+    const [px, py] = tf(x, z);
+    if (y > 0.3) { g.globalAlpha = 0.5; }
+    g.fillText(icons[kind] || '•', px, py);
+    g.globalAlpha = 1;
+  }
+  g.font = `bold ${12 * dpr}px sans-serif`;
+  for (const [id, x, z] of lastSnap.c) {
+    const info = raceCars.get(id);
+    const [px, py] = tf(x, z);
+    g.fillStyle = info?.color || '#fff';
+    g.strokeStyle = '#fff'; g.lineWidth = 2 * dpr;
+    g.beginPath(); g.arc(px, py, 8 * dpr, 0, Math.PI * 2); g.fill(); g.stroke();
+    if (info) {
+      g.fillStyle = '#fff';
+      g.fillText(info.name.slice(0, 8), px, py - 16 * dpr);
+    }
+  }
+}
+
+function renderDropPick() {
+  const el = $('dropPick');
+  el.innerHTML = '';
+  for (const [k, d] of Object.entries(DROPS)) {
+    optButton(el, dropKind === k, `<span class="e">${d.icon}</span>${d.name}`, () => { dropKind = k; renderDropPick(); });
+  }
+}
+
+function renderEnergy() {
+  const max = energy.max || 2;
+  $('charges').textContent = '●'.repeat(energy.charges) + '○'.repeat(Math.max(0, max - energy.charges));
+  $('chargeBar').style.width = `${energy.charges >= max ? 100 : Math.round(energy.regen * 100)}%`;
+}
+
+$('specMap').addEventListener('pointerdown', (e) => {
+  if (!specTrack || phase !== 'race') {
+    specToast('Изчакай състезанието да започне!', '#fff');
+    return;
+  }
+  if (energy.charges <= 0) {
+    specToast('⏳ Зарежда се… изчакай малко', '#ffd60a');
+    return;
+  }
+  const cv = $('specMap');
+  const r = cv.getBoundingClientRect();
+  const px = (e.clientX - r.left) * devicePixelRatio, py = (e.clientY - r.top) * devicePixelRatio;
+  const tf = specTransform(cv);
+  let best = -1, bestD = Infinity;
+  specTrack.data.pts.forEach((p, i) => {
+    const [x, y] = tf(p.x, p.z);
+    const d = (x - px) ** 2 + (y - py) ** 2;
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  if (Math.sqrt(bestD) > 40 * devicePixelRatio) {
+    specToast('Докосни върху пистата 👆', '#fff');
+    return;
+  }
+  send({ t: 'drop', kind: dropKind, idx: best });
+  energy.charges--;
+  renderEnergy();
+  audio.sfx('whoosh');
+  navigator.vibrate?.(40);
+  specToast(`${DROPS[dropKind].icon} Пада!`, '#ffd60a');
+});
+
+function specToast(text, color) {
+  const el = $('specToast');
+  el.textContent = text;
+  el.style.color = color;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
 }
 
 // автоматично влизане, ако вече знаем името и стаята

@@ -144,3 +144,30 @@ h3 { margin: 14px 0 6px; font-size: .95rem; opacity: .8; text-align: left; width
   .race.view3d .steer { grid-column: 1; }
   .race.view3d .pedals { grid-column: 3; }
 }
+
+/* ---------- Оръжие ---------- */
+.mid { flex-direction: column; gap: 10px; }
+.weapon { width: 84px; height: 84px; border-radius: 22px; background: #ff4fa3; font-size: 2.4rem; line-height: 1; }
+.weapon.empty { background: rgba(255, 79, 163, .2); opacity: .55; font-size: 1.8rem; }
+.weapon.ready { animation: pulse .5s infinite alternate; }
+.race.view3d .mid { flex-direction: row; gap: 8px; align-items: flex-end; }
+.race.view3d .weapon { width: 78px; height: 78px; background: rgba(255, 79, 163, .85); }
+.race.view3d .weapon.empty { background: rgba(255, 79, 163, .2); }
+.small { font-size: .85rem; }
+
+/* ---------- Публика ---------- */
+.spec-head { display: flex; width: 100%; max-width: 520px; justify-content: space-between; align-items: center; }
+.energy { display: flex; align-items: center; gap: 8px; font-size: 1.4rem; color: #ffd60a; }
+.energy .bar { width: 90px; }
+#specMap {
+  width: 100%; max-width: 520px; aspect-ratio: 1; border-radius: 20px; touch-action: none;
+  background: radial-gradient(circle at 50% 50%, #1d3557, #0d1b2a); border: 2px solid rgba(255,255,255,.12);
+}
+.drop-pick { width: 100%; max-width: 520px; }
+.drop-pick .opt { font-size: 1rem; }
+.drop-pick .opt .e { font-size: 2rem; }
+#s-spec .toast { top: 40%; }
+
+.res-champ { width: 100%; max-width: 360px; background: rgba(255,255,255,.06); border-radius: 16px; padding: 12px; }
+.res-champ b { color: #ffd60a; }
+.award { color: #ff9f1c; font-weight: 800; }

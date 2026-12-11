@@ -3,6 +3,7 @@
 // а телефонът ги показва плавно между снимките.
 import * as THREE from 'three';
 import { buildVehicle } from './vehicles.js';
+import { PropSync } from './props.js';
 import { buildWorld, disposeWorld, updateObstacles, animateItems, syncCarMesh, makeLabel } from './world.js';
 
 const INTERP_DELAY = 0.1; // секунди назад във времето за плавност при чуждите коли
@@ -34,6 +35,8 @@ export class PhoneView {
     const sun = new THREE.DirectionalLight('#fff4dd', 1.8);
     sun.position.set(60, 140, 40);
     this.scene.add(sun);
+    this.props = new PropSync(this.scene);
+    this.dyn = [];
   }
 
   // msg: { track, phases, time, cars: [{id, name, vehicle}] }
@@ -61,6 +64,8 @@ export class PhoneView {
         mine,
       });
     }
+    this.props.clear();
+    this.dyn = [];
     this.timeOffset = msg.time - performance.now() / 1000;
     this.cam.init = false;
   }
@@ -77,6 +82,7 @@ export class PhoneView {
       k.snaps.push({ t: msg.tm, x, z, h, sp, flags, steer });
       if (k.snaps.length > 12) k.snaps.shift();
     }
+    if (msg.o) this.dyn = msg.o;
     if (msg.it !== this.items && this.w) {
       this.items = msg.it;
       this.w.items.forEach((it, i) => { it.mesh.visible = msg.it[i] !== '0'; });
@@ -163,9 +169,11 @@ export class PhoneView {
       c.spin = flags & 2 ? 1 : 0;
       c.turboTime = flags & 4 ? 1 : 0;
       c.boost = flags & 8 ? 1 : 0;
+      c.shield = flags & 32 ? 1 : 0;
       syncCarMesh(k.p, c, steer, dt);
     }
 
+    this.props.sync(this.dyn, hostNow, dt, 14);
     this.updateCamera(dt);
     this.renderer.render(this.scene, this.camera);
   }

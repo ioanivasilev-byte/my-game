@@ -5,6 +5,9 @@ import { buildVehicle, physicsStats, sanitizeVehicle, defaultVehicle, BODIES } f
 import { buildWorld, disposeWorld, updateObstacles, animateItems, syncCarMesh as syncShared, makeLabel as makeSharedLabel } from './world.js';
 import { Director, SHOT_NAMES } from './director.js';
 import { GameAudio } from './audio.js';
+import { Combat, WEAPONS, DROPS } from './combat.js';
+import { Recorder } from './replay.js';
+import { PropSync } from './props.js';
 
 const LAPS = 3;
 const MAX_PLAYERS = 8;
@@ -15,7 +18,15 @@ const ITEM_INFO = {
   engine: { icon: '⚡', name: 'Двигател', color: '#ff8c1a' },
   tires:  { icon: '🛞', name: 'Гуми',     color: '#52b788' },
   turbo:  { icon: '💨', name: 'Турбо',    color: '#3a86ff' },
+  box:    { icon: '🎁', name: 'Кутия',    color: '#ff4fa3' },
 };
+const BOX_RESPAWN = 4;
+// точки като във Формула 1
+const POINTS = [25, 18, 15, 12, 10, 8, 6, 4];
+const CHAMP_RACES = 3;
+// публика: заряди за хвърляне
+const MAX_CHARGES = 2;
+const CHARGE_TIME = 12;
 const BOT_NAMES = ['Бот Пешо', 'Бот Гошо', 'Бот Мими', 'Бот Тошко', 'Бот Ваня', 'Бот Кольо', 'Бот Ели', 'Бот Митко'];
 
 const $ = (id) => document.getElementById(id);
@@ -38,7 +49,7 @@ function connect() {
       $('roomCode').textContent = msg.code;
       $('joinUrl').textContent = msg.joinUrl;
       $('qr').src = `/qr.svg?text=${encodeURIComponent(msg.joinUrl)}`;
-    } else if (msg.t === 'join') onJoin(msg.id, msg.name);
+    } else if (msg.t === 'join') onJoin(msg.id, msg.name, msg.spectator);
     else if (msg.t === 'leave') onLeave(msg.id);
     else if (msg.t === 'msg') onPlayerMsg(msg.id, msg.m);
   };
@@ -76,7 +87,11 @@ resize();
 
 // ================= Състояние =================
 const state = {
-  phase: 'lobby',           // lobby | countdown | race | results
+  phase: 'lobby',           // lobby | countdown | race | replay | results
+  mode: 'single',           // single | champ
+  champ: null,              // { order: [писти], round, points: Map(id -> точки), names }
+  finalRanking: null,
+  leaderId: null,
   trackKey: 'valley',
   track: null,              // данни от buildTrackData
   world: null,              // THREE.Group на пистата
@@ -90,6 +105,7 @@ const state = {
   vipId: null,
 };
 const players = new Map(); // id -> player
+const spectators = new Map(); // id -> { id, name, charges, regen, hits, connected }
 
 // ================= Звук =================
 const audio = new GameAudio({ music: true });
@@ -166,7 +182,8 @@ function rebuildMesh(p) {
 
 function makeLabel(p) { return makeSharedLabel(p.name, p.vehicle.color); }
 
-function onJoin(id, name) {
+function onJoin(id, name, spectator = false) {
+  if (spectator || spectators.has(id)) return onSpectatorJoin(id, name);
   let p = players.get(id);
   if (p) { // повторно свързване
     p.connected = true;
@@ -185,7 +202,28 @@ function onJoin(id, name) {
   renderLobby();
 }
 
+function onSpectatorJoin(id, name) {
+  let s = spectators.get(id);
+  if (s) { s.connected = true; s.name = name; }
+  else {
+    s = { id, name, charges: 1, regen: 0, hits: 0, connected: true };
+    spectators.set(id, s);
+    feed(`🍿 ${name} е в публиката`, '#ffd60a');
+    audio.sfx('join');
+  }
+  net.to(id, { t: 'welcome', spectator: true, name });
+  if (state.phase !== 'lobby') net.to(id, raceInitMsg());
+  sendPhase();
+  renderLobby();
+}
+
 function onLeave(id) {
+  if (spectators.has(id)) {
+    spectators.get(id).connected = false;
+    if (state.phase === 'lobby') spectators.delete(id);
+    renderLobby();
+    return;
+  }
   const p = players.get(id);
   if (!p) return;
   if (state.phase === 'lobby' || !p.racing) {
@@ -205,6 +243,7 @@ function onLeave(id) {
 }
 
 function onPlayerMsg(id, m) {
+  if (spectators.has(id)) return onSpectatorMsg(spectators.get(id), m);
   const p = players.get(id);
   if (!p) return;
   switch (m.t) {
@@ -226,6 +265,16 @@ function onPlayerMsg(id, m) {
     case 'turbo':
       useTurbo(p);
       break;
+    case 'weapon':
+      fireWeapon(p);
+      break;
+    case 'drop':
+      // финиширалите и чакащите също могат да хвърлят
+      if (!p.racing || p.car?.finished) throwDrop(thrower(p), m);
+      break;
+    case 'skip':
+      if (id === state.vipId && state.phase === 'replay') endReplay();
+      break;
     case 'pickTrack':
       if (id === state.vipId && state.phase === 'lobby' && TRACKS[m.key]) {
         loadTrack(m.key);
@@ -236,11 +285,65 @@ function onPlayerMsg(id, m) {
       if (id === state.vipId && state.phase === 'lobby') startRace();
       break;
     case 'again':
-      if (id === state.vipId && state.phase === 'results') startRace();
+      if (id === state.vipId && state.phase === 'results') nextRace();
+      break;
+    case 'mode':
+      if (id === state.vipId && state.phase === 'lobby') setMode(m.mode);
       break;
     case 'toLobby':
       if (id === state.vipId && state.phase === 'results') toLobby();
       break;
+  }
+}
+
+function onSpectatorMsg(s, m) {
+  if (m.t === 'drop') throwDrop(s, m);
+}
+
+// всеки, който хвърля (зрител или играч извън състезанието), има заряди
+function thrower(p) {
+  if (!p.thrower) p.thrower = { id: p.id, name: p.name, charges: 1, regen: 0, hits: 0, connected: true, player: true };
+  p.thrower.connected = p.connected;
+  return p.thrower;
+}
+
+function throwDrop(s, m) {
+  if (state.phase !== 'race' || !DROPS[m.kind] || s.charges <= 0) return;
+  const idx = Number(m.idx);
+  if (!Number.isFinite(idx)) return;
+  if (!combat.drop({ id: s.id, name: s.name }, m.kind, idx, Math.random() * 2 - 1)) return;
+  s.charges--;
+  s.drops = (s.drops || 0) + 1;
+  feed(`🍿 ${s.name} хвърли ${DROPS[m.kind].icon} ${DROPS[m.kind].name}!`, '#ffd60a');
+  sendEnergy(s);
+}
+
+function allThrowers() {
+  const list = [...spectators.values()];
+  for (const p of players.values()) if (p.thrower) list.push(p.thrower);
+  return list;
+}
+
+function sendEnergy(s) {
+  if (s.connected) net.to(s.id, { t: 'energy', charges: s.charges, max: MAX_CHARGES, regen: Math.round(s.regen * 100) / 100 });
+}
+
+let energyTimer = 0;
+function updateEnergy(dt) {
+  energyTimer -= dt;
+  const send = energyTimer <= 0;
+  if (send) energyTimer = 0.5;
+  // заряди имат зрителите и играчите, които не карат или са финиширали
+  for (const p of players.values()) if (!p.bot && (!p.racing || p.car?.finished)) thrower(p);
+  for (const s of allThrowers()) {
+    if (s.charges < MAX_CHARGES) {
+      s.regen += dt / CHARGE_TIME;
+      if (s.regen >= 1) { s.regen = 0; s.charges++; }
+    } else s.regen = 0;
+    if (send) {
+      const p = players.get(s.id);
+      if (!p || !p.racing || p.car?.finished) sendEnergy(s);
+    }
   }
 }
 
@@ -264,10 +367,14 @@ function removeOneBot() {
 }
 
 function sendPhase() {
-  const base = { t: 'phase', phase: state.phase, track: state.trackKey, laps: LAPS };
+  const base = {
+    t: 'phase', phase: state.phase, track: state.trackKey, laps: LAPS, mode: state.mode,
+    round: state.champ ? state.champ.round + 1 : 0, rounds: CHAMP_RACES,
+  };
   players.forEach((p) => {
     if (!p.bot) net.to(p.id, { ...base, vip: p.id === state.vipId, racing: p.racing });
   });
+  spectators.forEach((s) => { if (s.connected) net.to(s.id, { ...base, vip: false, racing: false, spectator: true }); });
 }
 
 // ================= Лоби UI =================
@@ -303,6 +410,10 @@ function renderLobby() {
     list.appendChild(li);
   }
   $('playerCount').textContent = `${players.size}/${MAX_PLAYERS}`;
+  const specs = [...spectators.values()].filter((sp) => sp.connected);
+  $('specCount').textContent = specs.length
+    ? `🍿 Публика (${specs.length}): ${specs.map((sp) => sp.name).join(', ')}`
+    : '🍿 Публиката влиза от същия QR код и хвърля изненади по пистата!';
   const humans = humanCount();
   const notReady = [...players.values()].filter((p) => !p.bot && !p.ready).length;
   $('startBtn').disabled = players.size === 0;
@@ -322,7 +433,7 @@ function escapeHtml(s) {
 
 $('addBot').onclick = addBot;
 $('startBtn').onclick = () => startRace();
-$('againBtn').onclick = () => startRace();
+$('againBtn').onclick = () => nextRace();
 $('lobbyBtn').onclick = () => toLobby();
 
 // ================= Старт / подреждане =================
@@ -367,6 +478,17 @@ function startRace() {
   state.raceTime = 0;
   state.finishOrder = [];
   state.endTimer = -1;
+  state.finalRanking = null;
+  state.leaderId = null;
+  if (state.mode === 'champ' && !state.champ) setupChamp();
+  if (state.champ && state.trackKey !== state.champ.order[state.champ.round]) loadTrack(state.champ.order[state.champ.round]);
+  combat.reset();
+  recorder.reset();
+  props.clear();
+  replayDyn = [];
+  $('hud').classList.remove('replaying');
+  for (const p of players.values()) if (p.thrower) { p.thrower.hits = 0; p.thrower.drops = 0; }
+  spectators.forEach((sp) => { sp.hits = 0; sp.drops = 0; sp.charges = 1; sp.regen = 0; });
   state.items.forEach((it) => { it.active = true; it.timer = 0; it.mesh.visible = true; });
   let k = 0;
   // разбъркан стартов ред
@@ -380,7 +502,7 @@ function startRace() {
       x: slot.pos.x, z: slot.pos.z, heading: slot.angle, speed: 0, vx: 0, vz: 0,
       idx: slot.idx, lapsDone: -1, finished: false, finishTime: 0, place: 0,
       stun: 0, spin: 0, spinDir: 1, oilCd: 0, boost: 0, turboTime: 0, hitCd: 0,
-      engine: 0, tires: 0, turbo: 0, collected: 0,
+      engine: 0, tires: 0, turbo: 0, collected: 0, weapon: null, weaponT: 0, shield: 0,
       stats: physicsStats(p.vehicle),
       wheelSpin: 0, lean: 0, lastHudSent: 0,
     };
@@ -394,6 +516,7 @@ function startRace() {
   director.reset();
   sendPhase();
   net.all(raceInitMsg());
+  players.forEach((p) => { delete p.thrower; });
 }
 
 function raceInitMsg() {
@@ -411,17 +534,19 @@ function sendSnapshot(dt) {
   snapTimer -= dt;
   if (snapTimer > 0) return;
   snapTimer = 0.05;
-  const c = racers().map((p) => {
-    const k = p.car;
-    const flags = (k.stun > 0 ? 1 : 0) | (k.spin > 0 ? 2 : 0) | (k.turboTime > 0 ? 4 : 0) | (k.boost > 0 ? 8 : 0) | (k.finished ? 16 : 0);
-    return [p.id, r2(k.x), r2(k.z), r2(k.heading), r2(k.speed), flags, r2(p.input.steer)];
-  });
+  const c = racers().map((p) => [p.id, ...carTuple(p)]);
   const it = state.items.map((i) => (i.active ? 1 : 0)).join('');
-  net.all({ t: 'snap', tm: r2(state.time), c, it });
+  net.all({ t: 'snap', tm: r2(state.time), c, it, o: combat.snapshot() });
 }
 
 function toLobby() {
   state.phase = 'lobby';
+  state.champ = null;
+  combat.reset();
+  props.clear();
+  replayDyn = [];
+  $('hud').classList.remove('replaying');
+  for (const [id, sp] of spectators) if (!sp.connected) spectators.delete(id);
   audio.engineStop();
   audio.music('lobby');
   director.reset();
@@ -450,7 +575,23 @@ function showResults() {
   setTimeout(() => { if (state.phase === 'results') audio.music('lobby'); }, 3500);
   director.lock = null;
   director.cut(director.choose());
-  const ranked = ranking();
+  const ranked = (state.finalRanking || ranking()).filter((p) => p.car);
+  const ch = state.champ;
+  // точки за шампионата
+  if (state.mode === 'champ' && ch && !ch.scored?.has(ch.round)) {
+    ch.scored = ch.scored || new Set();
+    ch.scored.add(ch.round);
+    ranked.forEach((p, i) => {
+      ch.points.set(p.id, (ch.points.get(p.id) || 0) + (POINTS[i] || 0));
+      ch.names.set(p.id, { name: p.name, color: p.vehicle.color, bot: p.bot });
+    });
+  }
+  const champLast = !!ch && ch.round >= CHAMP_RACES - 1;
+  const standings = ch ? [...ch.points.entries()].sort((a, b) => b[1] - a[1]) : [];
+
+  $('resultsTitle').textContent = ch
+    ? (champLast ? '🏆 Шампионатът приключи!' : `🏁 Състезание ${ch.round + 1} от ${CHAMP_RACES}`)
+    : '🏆 Резултати';
   const list = $('resultList');
   list.innerHTML = '';
   const medals = ['🥇', '🥈', '🥉'];
@@ -462,9 +603,48 @@ function showResults() {
       <span class="dot" style="background:${p.vehicle.color}"></span>
       <span class="nm">${escapeHtml(p.name)}</span>
       <span class="ups">⚡${c.engine} 🛞${c.tires}</span>
-      <span class="time">${time}</span>`;
+      <span class="time">${time}</span>
+      ${ch ? `<span class="pts">+${POINTS[i] || 0}</span>` : ''}`;
     list.appendChild(li);
-    if (!p.bot) net.to(p.id, { t: 'results', place: i + 1, total: ranked.length, time, finished: c.finished });
+  });
+
+  // класиране в шампионата
+  const box = $('champBox');
+  box.classList.toggle('hidden', !ch);
+  if (ch) {
+    const champ = standings[0] && ch.names.get(standings[0][0]);
+    box.innerHTML = `<h2>${champLast && champ ? `👑 Шампион: ${escapeHtml(champ.name)}!` : 'Класиране в шампионата'}</h2>
+      <ol class="standings">${standings.map(([id, pts], i) => {
+        const n = ch.names.get(id);
+        return `<li><span class="pos">${i + 1}</span><span class="dot" style="background:${n.color}"></span>
+          <span class="nm">${escapeHtml(n.name)}</span><span class="pts">${pts} т.</span></li>`;
+      }).join('')}</ol>
+      ${champLast ? '' : `<p class="next">Следва: ${TRACKS[ch.order[ch.round + 1]].emoji} ${TRACKS[ch.order[ch.round + 1]].name}</p>`}`;
+  }
+
+  // награда за публиката
+  const best = allThrowers().filter((t) => t.hits > 0).sort((a, b) => b.hits - a.hits)[0];
+  const award = best ? `😈 Най-зловреден зрител: ${best.name} (${best.hits} ${best.hits === 1 ? 'попадение' : 'попадения'})` : '';
+  $('audienceAward').textContent = award;
+  $('audienceAward').classList.toggle('hidden', !best);
+
+  const nextLabel = !ch ? 'Още едно! 🔁' : champLast ? 'Нов шампионат 🏆' : 'Следваща писта ▶';
+  $('againBtn').textContent = nextLabel;
+
+  ranked.forEach((p, i) => {
+    if (p.bot) return;
+    const c = p.car;
+    const standing = ch ? standings.findIndex(([id]) => id === p.id) + 1 : 0;
+    net.to(p.id, {
+      t: 'results', place: i + 1, total: ranked.length, finished: c.finished,
+      time: c.finished ? formatTime(c.finishTime) : '',
+      champ: ch ? { points: POINTS[i] || 0, total: ch.points.get(p.id) || 0, standing, last: champLast,
+        champion: standings[0] ? ch.names.get(standings[0][0]).name : '' } : null,
+      nextLabel, award,
+    });
+  });
+  spectators.forEach((sp) => {
+    if (sp.connected) net.to(sp.id, { t: 'results', spectator: true, hits: sp.hits, award, winner: ranked[0]?.name || '' });
   });
   $('hud').classList.add('hidden');
   $('results').classList.remove('hidden');
@@ -511,6 +691,7 @@ function stepCar(p, dt) {
   c.hitCd = Math.max(0, c.hitCd - dt);
   c.boost = Math.max(0, c.boost - dt);
   c.turboTime = Math.max(0, c.turboTime - dt);
+  c.shield = Math.max(0, (c.shield || 0) - dt);
 
   let inp = p.input;
   if (!racing || c.finished || c.stun > 0 || c.spin > 0 || !p.connected) inp = { steer: 0, gas: false, brake: false };
@@ -578,6 +759,7 @@ function stepCar(p, dt) {
 
   if (racing && !c.finished) {
     obstacleCollisions(p);
+    combat.collide(p);
     itemPickups(p);
   }
 }
@@ -593,7 +775,10 @@ function onLineCrossed(p, dir) {
     feed(`🏁 ${p.name} финишира ${c.place}-${c.place === 1 ? 'ви' : c.place === 2 ? 'ри' : 'ти'}!`, p.vehicle.color);
     if (!p.bot) net.to(p.id, { t: 'fx', kind: 'finish', place: c.place });
     audio.sfx('finish', { gap: 0.5 });
-    if (c.place === 1) audio.sfx('cheer');
+    if (c.place === 1) {
+      audio.sfx('cheer');
+      recorder.event(state.time, 9.5, `🏁 ${p.name} печели!`, [p.id], 'finish');
+    }
     director.event('finish', p);
     if (state.endTimer < 0) state.endTimer = 25; // останалите имат 25 сек да завършат
   } else if (dir > 0 && c.lapsDone > 0 && c.lapsDone < LAPS) {
@@ -605,20 +790,84 @@ function onLineCrossed(p, dir) {
 
 function dist2(ax, az, bx, bz) { return (ax - bx) ** 2 + (az - bz) ** 2; }
 
-function hit(p, kind, nx, nz, power) {
+const HIT_NAMES = {
+  rocket: '🚀 ракета', bomb: '💣 бомба', cow: '🐄 крава', barrel: '🛢️ бъчви', direct: 'пряко попадение', oil: '🌀 масло',
+};
+
+// Щитът поема един удар. Връща true, ако щитът е спрял удара.
+function shieldBlocks(p) {
   const c = p.car;
-  if (c.hitCd > 0) return;
+  if (!(c.shield > 0)) return false;
+  c.shield = 0;
+  spawnBurst(c.x, c.z, '#4cc9f0');
+  if (!p.bot) net.to(p.id, { t: 'fx', kind: 'shieldBreak' });
+  audio.sfx('bump', { vol: vol(p), gap: 0.1 });
+  feed(`🛡️ Щитът спаси ${p.name}!`, p.vehicle.color);
+  return true;
+}
+
+// src: { owner: играч с оръжие } или { by: зрител } – за точките и повторенията
+function hit(p, kind, nx, nz, power, src = null) {
+  const c = p.car;
+  if (c.hitCd > 0) return false;
   c.hitCd = 0.4;
+  if (kind !== 'slider' && kind !== 'barrel' && shieldBlocks(p)) return false;
+  const big = kind === 'hammer' || kind === 'rocket' || kind === 'bomb' || kind === 'direct';
   c.vx += nx * power;
   c.vz += nz * power;
-  c.speed *= kind === 'hammer' ? 0.15 : 0.5;
-  c.stun = kind === 'hammer' ? 0.8 : 0.25;
+  c.speed *= big ? 0.15 : 0.5;
+  c.stun = big ? (kind === 'direct' ? 1.1 : 0.85) : kind === 'cow' ? 0.5 : 0.25;
   if (!p.bot) net.to(p.id, { t: 'fx', kind: 'hit' });
-  audio.sfx(kind === 'hammer' ? 'hit' : 'bump', { vol: vol(p), gap: 0.12 });
+  audio.sfx(big ? 'hit' : 'bump', { vol: vol(p), gap: 0.12 });
   if (kind === 'hammer') {
     feed(`💥 ${p.name} отнесе чука!`, p.vehicle.color);
     director.event('hammer', p);
+    recorder.event(state.time, 6 + (p.bot ? 0 : 1), `💥 ${p.name} отнесе чука!`, [p.id]);
   }
+  if (src) credit(p, kind, src);
+  return true;
+}
+
+function spinOut(p, src = null) {
+  const c = p.car;
+  if (c.oilCd > 0) return false;
+  c.oilCd = 2;
+  if (shieldBlocks(p)) return true;
+  c.spin = 0.9 * c.stats.oilResist;
+  c.spinDir = Math.random() < 0.5 ? -1 : 1;
+  if (!p.bot) net.to(p.id, { t: 'fx', kind: 'oil' });
+  audio.sfx('oil', { vol: vol(p), gap: 0.3 });
+  if (src) credit(p, 'oil', src);
+  return true;
+}
+
+function credit(victim, kind, src) {
+  const what = HIT_NAMES[kind] || kind;
+  if (src.by) {
+    // зрител
+    const s = spectators.get(src.by.id) || players.get(src.by.id)?.thrower;
+    if (s) s.hits++;
+    feed(`🍿 ${src.by.name} уцели ${victim.name} (${what})!`, '#ffd60a');
+    net.to(src.by.id, { t: 'fx', kind: 'hitConfirmed', victim: victim.name });
+    recorder.event(state.time, 8 + (victim.bot ? 0 : 1), `🍿 ${src.by.name} уцели ${victim.name}!`, [victim.id]);
+    audio.sfx('cheer', { vol: 0.5, gap: 1 });
+  } else if (src.owner && src.owner !== victim) {
+    const o = src.owner;
+    feed(`${what.split(' ')[0]} ${o.name} уцели ${victim.name}!`, o.vehicle.color);
+    if (!o.bot) net.to(o.id, { t: 'fx', kind: 'hitConfirmed', victim: victim.name });
+    recorder.event(state.time, 7 + (victim.bot && o.bot ? 0 : 1), `${what.split(' ')[0]} ${o.name} уцели ${victim.name}!`, [victim.id, o.id]);
+  }
+}
+
+function fireWeapon(p) {
+  const c = p.car;
+  if (!c || state.phase !== 'race' || c.finished || !c.weapon) return;
+  const w = combat.useWeapon(p);
+  if (!w) return;
+  if (!p.bot) net.to(p.id, { t: 'fx', kind: 'fire', weapon: w });
+  audio.sfx(w === 'rocket' ? 'turboGo' : w === 'shield' ? 'tires' : 'click', { vol: vol(p), gap: 0.1 });
+  if (w === 'rocket') feed(`🚀 ${p.name} изстреля ракета!`, p.vehicle.color);
+  if (w === 'shield') feed(`🛡️ ${p.name} пусна щит`, p.vehicle.color);
 }
 
 function obstacleCollisions(p) {
@@ -682,13 +931,7 @@ function obstacleCollisions(p) {
         break;
       }
       case 'oil': {
-        if (c.oilCd <= 0 && dist2(c.x, c.z, o.x, o.z) < o.r * o.r && Math.abs(c.speed) > 6) {
-          c.spin = 0.9 * c.stats.oilResist;
-          c.spinDir = Math.random() < 0.5 ? -1 : 1;
-          c.oilCd = 2;
-          if (!p.bot) net.to(p.id, { t: 'fx', kind: 'oil' });
-          audio.sfx('oil', { vol: vol(p), gap: 0.3 });
-        }
+        if (c.oilCd <= 0 && dist2(c.x, c.z, o.x, o.z) < o.r * o.r && Math.abs(c.speed) > 6) spinOut(p);
         break;
       }
       case 'boost': {
@@ -711,18 +954,28 @@ function itemPickups(p) {
     if (!it.active) continue;
     if (dist2(c.x, c.z, it.x, it.z) > (2.3 + CAR_RADIUS * 0.5) ** 2) continue;
     let ok = false;
+    if (it.type === 'box' && !c.weapon) {
+      c.weapon = combat.randomWeapon(p);
+      c.weaponT = 1 + Math.random() * 3; // кога ботът ще го използва
+      ok = true;
+    }
     if (it.type === 'engine' && c.engine < MAX_ENGINE) { c.engine++; ok = true; }
     if (it.type === 'tires' && c.tires < MAX_TIRES) { c.tires++; ok = true; }
     if (it.type === 'turbo' && c.turbo < MAX_TURBO) { c.turbo++; ok = true; }
     if (!ok) continue;
     c.collected++;
     it.active = false;
-    it.timer = ITEM_RESPAWN;
+    it.timer = it.type === 'box' ? BOX_RESPAWN : ITEM_RESPAWN;
     it.mesh.visible = false;
     spawnBurst(it.x, it.z, ITEM_INFO[it.type].color);
-    feed(`${ITEM_INFO[it.type].icon} ${p.name} взе ${ITEM_INFO[it.type].name}!`, p.vehicle.color);
-    if (!p.bot) net.to(p.id, { t: 'fx', kind: it.type });
-    audio.sfx(it.type, { vol: vol(p), gap: 0.1 });
+    if (it.type === 'box') {
+      if (!p.bot) net.to(p.id, { t: 'fx', kind: 'weapon', weapon: c.weapon });
+      audio.sfx('tires', { vol: vol(p) * 0.7, gap: 0.1 });
+    } else {
+      feed(`${ITEM_INFO[it.type].icon} ${p.name} взе ${ITEM_INFO[it.type].name}!`, p.vehicle.color);
+      if (!p.bot) net.to(p.id, { t: 'fx', kind: it.type });
+      audio.sfx(it.type, { vol: vol(p), gap: 0.1 });
+    }
   }
 }
 
@@ -779,7 +1032,141 @@ function botThink(p, dt) {
   p.input.gas = !(Math.abs(diff) > 0.8 && c.speed > 22);
   p.input.brake = Math.abs(diff) > 1.1 && c.speed > 18;
   if (c.turbo > 0 && Math.abs(diff) < 0.08 && Math.random() < 0.01) useTurbo(p);
+  if (c.weapon) {
+    c.weaponT -= dt;
+    if (c.weaponT <= 0) fireWeapon(p);
+  }
 }
+
+// ================= Оръжия, публика, запис =================
+const combat = new Combat({
+  state,
+  racers: () => racers(),
+  ranking: () => ranking(),
+  hit: (p, kind, nx, nz, power, src) => hit(p, kind, nx, nz, power, src),
+  spin: (p, src) => spinOut(p, src),
+  onBoom: (x, z) => { audio.sfx('hit', { gap: 0.05 }); spawnBurst(x, z, '#ff9f1c'); },
+  onDropLanded: (o) => { audio.sfx('bump', { gap: 0.05 }); combat.landingHits(o); },
+});
+const recorder = new Recorder();
+const props = new PropSync(scene);
+let replayDyn = [];
+
+function carTuple(p) {
+  const k = p.car;
+  const flags = (k.stun > 0 ? 1 : 0) | (k.spin > 0 ? 2 : 0) | (k.turboTime > 0 ? 4 : 0) | (k.boost > 0 ? 8 : 0)
+    | (k.finished ? 16 : 0) | (k.shield > 0 ? 32 : 0);
+  return [r2(k.x), r2(k.z), r2(k.heading), r2(k.speed), flags, r2(p.input.steer)];
+}
+
+// ================= Повторения =================
+const replay = { clips: [], i: -1, rt: 0, end: 0, clip: null, played: false, target: null };
+
+function finishRace() {
+  state.finalRanking = ranking();
+  audio.engineStop();
+  director.lock = null;
+  const clips = recorder.pickClips(3);
+  combat.reset();
+  if (!clips.length) return showResults();
+  state.phase = 'replay';
+  replay.clips = clips;
+  replay.i = -1;
+  $('hud').classList.add('replaying');
+  sendPhase();
+  nextClip();
+}
+
+function nextClip() {
+  replay.i++;
+  if (replay.i >= replay.clips.length) return endReplay();
+  const clip = replay.clips[replay.i];
+  replay.clip = clip;
+  replay.rt = clip.t - 2.5;
+  replay.end = clip.t + 1.5;
+  replay.played = false;
+  replay.target = players.get(clip.ids[0]) || racers()[0];
+  applyReplayFrame(0);
+  const r = Math.random();
+  const type = r < 0.55 ? 'chase' : 'heli'; // камерата на пистата често стои зад кутиите 🎁
+  director.cut({ type, target: replay.target, dur: 9999, replay: true }, replay.i === 0);
+  $('replayCaption').textContent = clip.label;
+  $('replayCount').textContent = `${replay.i + 1}/${replay.clips.length}`;
+}
+
+function endReplay() {
+  if (state.phase !== 'replay') return;
+  $('hud').classList.remove('replaying');
+  replayDyn = [];
+  showResults();
+}
+
+function updateReplay(dt) {
+  replay.rt += dt * 0.5; // забавен каданс
+  applyReplayFrame(dt * 0.5);
+  if (!replay.played && replay.rt >= replay.clip.t) {
+    replay.played = true;
+    audio.sfx(replay.clip.sfx || 'hit');
+  }
+  if (replay.rt >= replay.end) nextClip();
+}
+
+function applyReplayFrame(dt) {
+  const f = recorder.at(replay.rt);
+  if (!f) return;
+  for (const p of racers()) {
+    const d = f.cars[p.id];
+    if (!d) continue;
+    const c = p.car;
+    c.x = d[0]; c.z = d[1]; c.heading = d[2]; c.speed = d[3];
+    const flags = d[4];
+    c.stun = flags & 1 ? (replay.rt % 1) + 0.01 : 0;
+    c.spin = flags & 2 ? 1 : 0;
+    c.turboTime = flags & 4 ? 1 : 0;
+    c.boost = flags & 8 ? 1 : 0;
+    c.shield = flags & 32 ? 1 : 0;
+    c.vx = Math.sin(c.heading) * c.speed; c.vz = Math.cos(c.heading) * c.speed;
+    c.idx = nearestIndex(state.track, c.x, c.z, c.idx);
+    syncShared(p, c, d[5], dt);
+  }
+  replayDyn = f.dyn;
+  state.items.forEach((it, i) => { it.mesh.visible = f.items[i] !== '0'; });
+}
+
+// ================= Шампионат =================
+function setMode(mode) {
+  state.mode = mode === 'champ' ? 'champ' : 'single';
+  state.champ = null;
+  renderModeButtons();
+  renderLobby();
+  sendPhase();
+}
+
+function setupChamp() {
+  const keys = Object.keys(TRACKS);
+  const start = keys.indexOf(state.trackKey);
+  const order = [];
+  for (let i = 0; i < CHAMP_RACES; i++) order.push(keys[(start + i) % keys.length]);
+  state.champ = { order, round: 0, points: new Map(), names: new Map() };
+}
+
+function nextRace() {
+  const ch = state.champ;
+  if (state.mode === 'champ' && ch) {
+    if (ch.round < CHAMP_RACES - 1) {
+      ch.round++;
+      loadTrack(ch.order[ch.round]);
+    } else {
+      state.champ = null; // нов шампионат
+    }
+  }
+  startRace();
+}
+
+function renderModeButtons() {
+  document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('selected', b.dataset.mode === state.mode));
+}
+document.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { if (state.phase === 'lobby') setMode(b.dataset.mode); }; });
 
 // ================= Ефекти =================
 const bursts = [];
@@ -826,7 +1213,9 @@ function feed(text, color = '#fff') {
 
 // ================= Обновяване на света =================
 function updateWorld(dt) {
-  updateObstacles(state.obstacles, state.time);
+  const replaying = state.phase === 'replay';
+  updateObstacles(state.obstacles, replaying ? replay.rt : state.time);
+  if (replaying) { animateItems(state.items, state.time); return; }
   for (const it of state.items) {
     if (!it.active) {
       it.timer -= dt;
@@ -847,6 +1236,7 @@ const director = new Director(camera, {
   time: () => state.time,
   ranked: () => ranking(),
   progress: (p) => progress(p),
+  replayTarget: () => replay.target,
   onCut: (shot, prev) => onCut(shot, prev),
   onWipe: () => {
     audio.sfx('whoosh', { gap: 0.3 });
@@ -895,7 +1285,7 @@ function setSun(center, size) {
 const ord = (n) => `${n}-${n === 1 ? 'во' : n === 2 ? 'ро' : n === 7 || n === 8 ? 'мо' : 'то'}`;
 
 function onCut(shot, prev) {
-  $('tvCam').textContent = `КАМЕРА ${shot.camNo} · ${SHOT_NAMES[shot.type]}`;
+  $('tvCam').textContent = state.phase === 'replay' ? `ПОВТОРЕНИЕ · ${SHOT_NAMES[shot.type]}` : `КАМЕРА ${shot.camNo} · ${SHOT_NAMES[shot.type]}`;
   $('tvBadge').classList.toggle('locked', !!director.lock);
   const p = shot.target;
   if (p && !p.bot && p !== prev?.target && state.phase === 'race') net.to(p.id, { t: 'fx', kind: 'onTv' });
@@ -929,7 +1319,10 @@ function renderLowerThird() {
   const ranked = ranking();
   const posOf = (p) => ranked.indexOf(p) + 1;
   let html = '';
-  if (shot.battle) {
+  if (state.phase === 'replay' && replay.clip) {
+    html = `<div class="lt-head">🔁 ${escapeHtml(replay.clip.label)}</div>`
+      + (replay.target?.car ? playerLine(replay.target, (state.finalRanking || ranked).indexOf(replay.target) + 1) : '');
+  } else if (shot.battle) {
     const { front, rear } = shot.battle;
     const place = posOf(front);
     const gapM = Math.max(0, (progress(front) - progress(rear)) * state.track.length);
@@ -954,6 +1347,7 @@ function renderLowerThird() {
 
 // клавиши за ръчна режисура
 addEventListener('keydown', (e) => {
+  if (state.phase === 'replay' && (e.key === ' ' || e.key === 'Enter')) { endReplay(); return; }
   if (state.phase !== 'race') return;
   const k = e.key.toLowerCase();
   if (k === 'c' || k === 'с') director.next();
@@ -1041,6 +1435,7 @@ function updateHud(dt) {
       t: 'hud', pos: i + 1, total: ranked.length,
       lap: Math.min(LAPS, Math.max(1, c.lapsDone + 1)), laps: LAPS,
       engine: c.engine, tires: c.tires, turbo: c.turbo, turboActive: c.turboTime > 0,
+      weapon: c.weapon, shield: c.shield > 0,
       speed: Math.round(Math.hypot(c.vx, c.vz) * 3.6), finished: c.finished,
     });
   });
@@ -1081,7 +1476,9 @@ function frame(now) {
 
   updateWorld(dt);
 
-  if (state.phase === 'countdown' || state.phase === 'race' || state.phase === 'results') {
+  if (state.phase === 'replay') {
+    updateReplay(dt);
+  } else if (state.phase === 'countdown' || state.phase === 'race' || state.phase === 'results') {
     if (state.phase === 'countdown' || (state.phase === 'race' && state.countdown > -1)) updateCountdown(dt);
     if (state.countdown < -0.5 && !countdownEl.classList.contains('hidden')) { countdownEl.classList.add('hidden'); lastCount = null; }
 
@@ -1096,6 +1493,21 @@ function frame(now) {
       acc -= STEP;
     }
     for (const p of racers()) syncCarMesh(p, dt);
+    if (state.phase === 'race') {
+      combat.update(dt);
+      updateEnergy(dt);
+      const cars = {};
+      for (const p of racers()) cars[p.id] = carTuple(p);
+      recorder.record(dt, state.time, cars, combat.snapshot(), state.items.map((i) => (i.active ? 1 : 0)).join(''));
+      // смяна на лидера – момент за повторението
+      const leader = ranking()[0];
+      if (leader && leader.id !== state.leaderId) {
+        if (state.leaderId && state.raceTime > 8 && !leader.car.finished) {
+          recorder.event(state.time, 5 + (leader.bot ? 0 : 1), `⚔️ ${leader.name} поема лидерството!`, [leader.id], 'whoosh');
+        }
+        state.leaderId = leader.id;
+      }
+    }
     sendSnapshot(dt);
     updateEngineSound();
 
@@ -1106,11 +1518,12 @@ function frame(now) {
       const humansLeft = rs.some((p) => !p.bot && p.connected && !p.car.finished);
       if (state.endTimer >= 0) {
         state.endTimer -= dt;
-        if (state.endTimer <= 0 || rs.every((p) => p.car.finished) || (!humansLeft && rs.some((p) => !p.bot))) showResults();
-      } else if (rs.every((p) => p.car.finished)) showResults();
+        if (state.endTimer <= 0 || rs.every((p) => p.car.finished) || (!humansLeft && rs.some((p) => !p.bot))) finishRace();
+      } else if (rs.every((p) => p.car.finished)) finishRace();
     }
   }
 
+  props.sync(state.phase === 'replay' ? replayDyn : combat.snapshot(), state.time);
   updateBursts(dt);
   updateCamera(dt);
   renderer.render(scene, camera);
@@ -1119,8 +1532,12 @@ function frame(now) {
 // ================= Старт =================
 loadTrack('valley');
 renderLobby();
+renderModeButtons();
 connect();
 requestAnimationFrame(frame);
 
 // за тестове от конзолата
-window.__game = { state, players, addBot, startRace, toLobby, loadTrack, showResults, director, ranking };
+window.__game = {
+  state, players, spectators, addBot, startRace, toLobby, loadTrack, showResults, finishRace, nextRace, setMode,
+  director, ranking, combat, recorder,
+};

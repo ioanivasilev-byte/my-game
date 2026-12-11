@@ -6,6 +6,7 @@
 //   engine – Двигател: +макс. скорост (до 5 нива)
 //   tires  – Гуми: +ускорение и завиване (до 5 нива)
 //   turbo  – Турбо: заряд за мощен тласък (до 3)
+//   box    – Кутия с изненада: случайно оръжие (ракета, бомба, щит, масло)
 // Препятствия:
 //   hammer  – въртящ се чук през пистата
 //   slider  – бутало, което се движи наляво-надясно
@@ -42,6 +43,15 @@ export const TRACKS = {
       { type: 'mud', s: 0.94, d: -4, r: 5 },
     ],
     items: [
+      { type: 'box', s: 0.07, d: -5 },
+      { type: 'box', s: 0.07, d: 0 },
+      { type: 'box', s: 0.07, d: 5 },
+      { type: 'box', s: 0.43, d: -5 },
+      { type: 'box', s: 0.43, d: 0 },
+      { type: 'box', s: 0.43, d: 5 },
+      { type: 'box', s: 0.77, d: -5 },
+      { type: 'box', s: 0.77, d: 0 },
+      { type: 'box', s: 0.77, d: 5 },
       { type: 'engine', s: 0.12, d: 0 },
       { type: 'turbo', s: 0.218, d: 0 },
       { type: 'tires', s: 0.3, d: 0 },
@@ -82,6 +92,15 @@ export const TRACKS = {
       { type: 'slider', s: 0.9, speed: 2.3 },
     ],
     items: [
+      { type: 'box', s: 0.06, d: -5 },
+      { type: 'box', s: 0.06, d: 0 },
+      { type: 'box', s: 0.06, d: 5 },
+      { type: 'box', s: 0.35, d: -5 },
+      { type: 'box', s: 0.35, d: 0 },
+      { type: 'box', s: 0.35, d: 5 },
+      { type: 'box', s: 0.7, d: -5 },
+      { type: 'box', s: 0.7, d: 0 },
+      { type: 'box', s: 0.7, d: 5 },
       { type: 'tires', s: 0.09, d: 5 },
       { type: 'engine', s: 0.17, d: 0 },
       { type: 'turbo', s: 0.25, d: 0 },
@@ -122,6 +141,15 @@ export const TRACKS = {
       { type: 'mud', s: 0.93, d: -5, r: 6 },
     ],
     items: [
+      { type: 'box', s: 0.075, d: -6 },
+      { type: 'box', s: 0.075, d: 0 },
+      { type: 'box', s: 0.075, d: 6 },
+      { type: 'box', s: 0.4, d: -6 },
+      { type: 'box', s: 0.4, d: 0 },
+      { type: 'box', s: 0.4, d: 6 },
+      { type: 'box', s: 0.72, d: -6 },
+      { type: 'box', s: 0.72, d: 0 },
+      { type: 'box', s: 0.72, d: 6 },
       { type: 'engine', s: 0.11, d: 0 },
       { type: 'tires', s: 0.195, d: 0 },
       { type: 'turbo', s: 0.27, d: 7 },
