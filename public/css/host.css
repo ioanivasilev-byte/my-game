@@ -173,3 +173,7 @@ h2 { font-size: 1.3rem; letter-spacing: .5px; }
 }
 .wipe.go { animation: wipe .5s cubic-bezier(.6, 0, .4, 1); }
 @keyframes wipe { from { transform: translateX(-160%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+
+.sound-btn { margin-top: 14px; font-size: .95rem; padding: 8px 16px; }
+.sound-btn.off { background: rgba(255, 214, 10, .2); animation: soundHint 1.2s infinite alternate; }
+@keyframes soundHint { to { background: rgba(255, 214, 10, .4); } }

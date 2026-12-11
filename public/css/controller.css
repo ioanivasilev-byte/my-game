@@ -97,3 +97,50 @@ h3 { margin: 14px 0 6px; font-size: .95rem; opacity: .8; text-align: left; width
 .toast.show { animation: toast 1.1s ease-out; }
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 20px) scale(.7); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -30px); } }
 .phone-count { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 8rem; font-weight: 900; background: rgba(13,27,42,.75); pointer-events: none; }
+
+/* ---------- 3D изглед в трето лице ---------- */
+#raceView { display: none; }
+.race.view3d { padding: 0; }
+.race.view3d #raceView { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+.race.view3d .race-top {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+  padding: max(8px, env(safe-area-inset-top)) 12px 18px;
+  background: linear-gradient(rgba(13, 27, 42, .75), rgba(13, 27, 42, 0));
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .6);
+}
+.race.view3d .pad {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 52%; z-index: 2;
+  padding: 0 10px max(10px, env(safe-area-inset-bottom));
+  grid-template-columns: 30% 1fr 30%;
+}
+.race.view3d .mid { align-items: flex-end; padding-bottom: 6px; }
+.race.view3d .ctl { background: rgba(255, 255, 255, .16); box-shadow: none; border: 2px solid rgba(255, 255, 255, .25); text-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.race.view3d .ctl.down { background: rgba(255, 255, 255, .4); }
+.race.view3d .gas { background: rgba(42, 157, 143, .45); }
+.race.view3d .gas.auto { background: rgba(42, 157, 143, .2); }
+.race.view3d .brake { background: rgba(157, 42, 42, .45); }
+.race.view3d .turbo { background: rgba(58, 134, 255, .8); }
+.race.view3d .turbo.empty { background: rgba(58, 134, 255, .25); }
+.race.view3d .turbo.active { background: #ff9f1c; }
+.chips { display: flex; gap: 6px; }
+.chip { min-width: 40px; }
+
+@media (orientation: portrait) {
+  .race.view3d #raceView { height: 60%; }
+  .race.view3d .pad {
+    height: 40%; background: #0d1b2a; padding-top: 10px;
+    grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr;
+  }
+  .race.view3d .mid { position: absolute; top: -110px; left: 50%; transform: translateX(-50%); }
+}
+
+/* Турбо бутонът да не закрива колата */
+.race.view3d .mid { position: absolute; right: 12px; bottom: calc(100% + 10px); padding: 0; }
+.race.view3d .turbo { width: 78px; height: 78px; font-size: 1.5rem; }
+@media (orientation: portrait) {
+  .race.view3d .mid { top: auto; left: auto; transform: none; right: 12px; bottom: calc(100% + 12px); }
+}
+@media (orientation: landscape) {
+  .race.view3d .steer { grid-column: 1; }
+  .race.view3d .pedals { grid-column: 3; }
+}

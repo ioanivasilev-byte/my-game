@@ -2,6 +2,14 @@
 import * as THREE from 'three';
 import { BODIES, WHEELS, EXTRAS, COLORS, buildVehicle, displayStats, sanitizeVehicle } from './vehicles.js';
 import { TRACKS } from './tracks.js';
+import { PhoneView } from './phoneview.js';
+import { GameAudio } from './audio.js';
+
+// ---------- 3D изглед и звук ----------
+const view = new PhoneView(document.getElementById('raceView'));
+let view3d = localStorage.getItem('tpr-3d') !== '0';
+const audio = new GameAudio({ music: false });
+addEventListener('pointerdown', () => audio.unlock(), true);
 
 const $ = (id) => document.getElementById(id);
 const screens = ['s-join', 's-garage', 's-wait', 's-race', 's-results', 's-msg'];
@@ -9,6 +17,8 @@ function show(id) {
   screens.forEach((s) => $(s).classList.toggle('hidden', s !== id));
   current = id;
   if (id === 's-garage') startPreview(); else stopPreview();
+  if (id === 's-race' && view3d) view.start(); else view.stop();
+  if (id !== 's-race') audio.engineStop();
 }
 let current = 's-join';
 
@@ -47,7 +57,7 @@ function connect() {
   };
   ws.onmessage = (e) => handle(JSON.parse(e.data));
   ws.onclose = () => {
-    if (current === 's-join' || current === 's-msg') return;
+    if (current === 's-join') return;
     message('📡', 'Връзката прекъсна', 'Опитваме да се свържем отново…');
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(connect, 1500);
@@ -76,6 +86,16 @@ function handle(m) {
       break;
     case 'count':
       phoneCount(m.n);
+      break;
+    case 'race':
+      view.setup(m, myId);
+      break;
+    case 'snap':
+      view.onSnap(m);
+      if (current === 's-race') {
+        const me = view.mySpeed();
+        audio.engineSet(Math.abs(me.speed) / 40, me.boost, 0.8);
+      }
       break;
     case 'hud':
       updateHud(m);
@@ -126,7 +146,7 @@ function message(emoji, title, text) {
   show('s-msg');
 }
 
-$('joinBtn').onclick = () => { $('joinErr').textContent = ''; connect(); };
+$('joinBtn').onclick = () => { audio.unlock(); $('joinErr').textContent = ''; connect(); };
 $('name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
 
 // ================= Гараж =================
@@ -302,6 +322,25 @@ $('autoGas').onclick = () => {
 };
 renderAutoGas();
 
+function renderToggles() {
+  $('s-race').classList.toggle('view3d', view3d);
+  $('viewToggle').classList.toggle('on', view3d);
+  $('soundToggle').classList.toggle('on', !audio.muted);
+  $('soundToggle').textContent = audio.muted ? '🔇' : '🔊';
+}
+$('viewToggle').onclick = () => {
+  view3d = !view3d;
+  localStorage.setItem('tpr-3d', view3d ? '1' : '0');
+  renderToggles();
+  if (current === 's-race' && view3d) view.start(); else view.stop();
+};
+$('soundToggle').onclick = () => {
+  audio.setMuted(!audio.muted);
+  if (audio.muted) audio.engineStop();
+  renderToggles();
+};
+renderToggles();
+
 // клавиатура (за тест от компютър)
 const keyMap = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'gas', w: 'gas', ArrowDown: 'brake', s: 'brake' };
 addEventListener('keydown', (e) => {
@@ -329,6 +368,7 @@ function phoneCount(n) {
   if (current !== 's-race') return;
   el.classList.remove('hidden');
   el.textContent = n > 0 ? n : 'GO!';
+  audio.sfx(n > 0 ? 'beep' : 'go', { gap: 0.3 });
   navigator.vibrate?.(n > 0 ? 60 : 250);
   if (n <= 0) setTimeout(() => el.classList.add('hidden'), 700);
 }
@@ -367,6 +407,7 @@ function onFx(m) {
   void el.offsetWidth;
   el.classList.add('show');
   navigator.vibrate?.(f.vib);
+  audio.sfx(m.kind, { gap: 0.1 });
 }
 
 function showResults(m) {
@@ -377,6 +418,8 @@ function showResults(m) {
   $('vipRes').classList.toggle('hidden', !isVip);
   $('resWait').classList.toggle('hidden', isVip);
   wakeLock?.release?.().catch(() => {});
+  audio.engineStop();
+  if (m.place === 1) audio.sfx('victory');
   show('s-results');
 }
 

@@ -1,9 +1,10 @@
 // Главен екран: 3D сцена, симулация на състезанието, лоби и резултати.
 import * as THREE from 'three';
-import { TRACKS, SAMPLES, buildTrackData, trackPoint, nearestIndex } from './tracks.js';
+import { TRACKS, SAMPLES, nearestIndex } from './tracks.js';
 import { buildVehicle, physicsStats, sanitizeVehicle, defaultVehicle, BODIES } from './vehicles.js';
-import { Scenery } from './scenery.js';
+import { buildWorld, disposeWorld, updateObstacles, animateItems, syncCarMesh as syncShared, makeLabel as makeSharedLabel } from './world.js';
 import { Director, SHOT_NAMES } from './director.js';
+import { GameAudio } from './audio.js';
 
 const LAPS = 3;
 const MAX_PLAYERS = 8;
@@ -89,77 +90,47 @@ const state = {
   vipId: null,
 };
 const players = new Map(); // id -> player
+
+// ================= Звук =================
+const audio = new GameAudio({ music: true });
+audio.music('lobby');
+const vol = (p) => (p.bot ? 0.45 : 1);
+function renderSoundBtn() {
+  const b = $('soundBtn');
+  b.textContent = !audio.ctx ? '🔇 Кликни за звук' : audio.muted ? '🔇 Звук: изкл. (M)' : '🔊 Звук: вкл. (M)';
+  b.classList.toggle('off', !audio.ready || audio.muted);
+}
+let justUnlocked = false;
+addEventListener('pointerdown', () => { justUnlocked = !audio.ctx; audio.unlock(); renderSoundBtn(); setTimeout(renderSoundBtn, 300); }, true);
+addEventListener('keydown', (e) => {
+  const first = !audio.ctx;
+  audio.unlock();
+  if ((e.key === 'm' || e.key === 'м') && !first) audio.setMuted(!audio.muted);
+  renderSoundBtn();
+}, true);
+$('soundBtn').onclick = () => {
+  // първото натискане само включва звука
+  if (!justUnlocked) audio.setMuted(!audio.muted);
+  justUnlocked = false;
+  renderSoundBtn();
+};
+renderSoundBtn();
 let botCounter = 0;
 
 // ================= Писта =================
 function loadTrack(key) {
   state.trackKey = key;
-  if (state.world) {
-    scene.remove(state.world);
-    state.world.traverse((o) => { o.geometry?.dispose(); });
-  }
-  const def = TRACKS[key];
-  const data = buildTrackData(def);
-  state.track = data;
-  const world = new THREE.Group();
-  state.world = world;
-  scene.add(world);
-
-  const theme = Scenery.themes[def.theme];
-  scene.background = new THREE.Color(theme.sky);
-  scene.fog = new THREE.Fog(theme.sky, 250, 900);
-  hemi.color.set(theme.hemiSky);
-  hemi.groundColor.set(theme.hemiGround);
-
-  Scenery.buildGround(world, data, theme);
-  Scenery.buildRoad(world, data, theme);
-  Scenery.buildStart(world, data);
-  Scenery.buildDecor(world, data, theme);
-
-  // препятствия
-  state.obstacles = def.obstacles.map((o) => makeObstacle(o, data, def));
-  state.obstacles.forEach((o) => world.add(o.mesh));
-  // предмети
-  state.items = def.items.map((it) => {
-    const tp = trackPoint(data, it.s, it.d);
-    const mesh = Scenery.itemMesh(it.type);
-    mesh.position.copy(tp.pos);
-    world.add(mesh);
-    return { ...it, x: tp.pos.x, z: tp.pos.z, mesh, active: true, timer: 0 };
-  });
+  disposeWorld(scene, state.w);
+  const w = buildWorld(scene, key, { hemi });
+  state.w = w;
+  state.track = w.data;
+  state.world = w.world;
+  state.obstacles = w.obstacles;
+  state.items = w.items;
 
   drawMinimapBase();
   placeCarsOnGrid();
   renderTrackCards();
-}
-
-function makeObstacle(o, data, def) {
-  const tp = trackPoint(data, o.s, o.d || 0);
-  const hw = data.halfWidth;
-  const ob = { ...o, x: tp.pos.x, z: tp.pos.z, t: tp.tangent.clone(), n: tp.normal.clone(), angle: tp.angle, phase: Math.random() * 6 };
-  if (o.type === 'slider') {
-    // буталото излиза от страната, където има предмет (иначе отляво)
-    const item = def.items.find((it) => Math.abs(it.s - o.s) < 0.01);
-    ob.side = item && item.d ? Math.sign(item.d) : 1;
-    ob.hw = hw;
-    const c = trackPoint(data, o.s, 0);
-    ob.x = c.pos.x; ob.z = c.pos.z;
-  }
-  if (o.type === 'hammer') {
-    const c = trackPoint(data, o.s, 0);
-    ob.x = c.pos.x; ob.z = c.pos.z;
-    ob.amp = hw - 1.8;
-  }
-  if (o.type === 'oil') ob.r = 3.3;
-  if (o.type === 'boost') ob.r = 3.2;
-  if (o.type === 'barrels') {
-    ob.barrels = [-1.7, 0, 1.7].map((k) => {
-      const p = trackPoint(data, o.s, (o.d || 0) + k);
-      return { x: p.pos.x, z: p.pos.z, r: 0.9 };
-    });
-  }
-  ob.mesh = Scenery.obstacleMesh(ob);
-  return ob;
 }
 
 // ================= Играчи =================
@@ -193,26 +164,7 @@ function rebuildMesh(p) {
   if (p.car) p.car.stats = physicsStats(p.vehicle);
 }
 
-function makeLabel(p) {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 64;
-  const g = c.getContext('2d');
-  g.fillStyle = 'rgba(13,27,42,0.85)';
-  g.beginPath(); g.roundRect(4, 8, 248, 48, 20); g.fill();
-  g.fillStyle = p.vehicle.color;
-  g.beginPath(); g.arc(32, 32, 12, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#fff';
-  g.font = 'bold 28px Segoe UI, sans-serif';
-  g.textBaseline = 'middle';
-  g.fillText(p.name.slice(0, 12), 54, 33);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, sizeAttenuation: false }));
-  s.scale.set(0.16, 0.04, 1);
-  s.position.set(0, 4, 0);
-  s.renderOrder = 10;
-  return s;
-}
+function makeLabel(p) { return makeSharedLabel(p.name, p.vehicle.color); }
 
 function onJoin(id, name) {
   let p = players.get(id);
@@ -223,9 +175,11 @@ function onJoin(id, name) {
     if (humanCount() + botCount() >= MAX_PLAYERS) removeOneBot();
     p = newPlayer(id, name);
     feed(`${name} влезе в играта`, p.vehicle.color);
+    audio.sfx('join');
   }
   if (!state.vipId || !players.get(state.vipId)?.connected) state.vipId = id;
   net.to(id, { t: 'welcome', vehicle: p.vehicle, name: p.name });
+  if (p.racing && state.phase !== 'lobby') net.to(id, raceInitMsg());
   if (state.phase === 'lobby') placeCarsOnGrid();
   sendPhase();
   renderLobby();
@@ -395,8 +349,19 @@ function placeCarsOnGrid() {
   }
 }
 
+// двигателят се чува според колата, която камерата показва
+function updateEngineSound() {
+  if (state.phase !== 'race' && state.phase !== 'countdown') return;
+  const shot = director.shot;
+  const p = shot?.target || ranking()[0];
+  if (!p?.car) return;
+  const close = shot?.target ? 1 : 0.5;
+  audio.engineSet(Math.abs(p.car.speed) / 40, p.car.turboTime > 0 || p.car.boost > 0, close);
+}
+
 function startRace() {
   if (players.size === 0) return;
+  audio.music(null);
   state.phase = 'countdown';
   state.countdown = 3.5;
   state.raceTime = 0;
@@ -428,10 +393,37 @@ function startRace() {
   $('feed').innerHTML = '';
   director.reset();
   sendPhase();
+  net.all(raceInitMsg());
+}
+
+function raceInitMsg() {
+  return {
+    t: 'race', track: state.trackKey, laps: LAPS, time: state.time,
+    phases: state.obstacles.map((o) => o.phase),
+    cars: racers().map((p) => ({ id: p.id, name: p.name, vehicle: p.vehicle })),
+  };
+}
+
+// Снимка на състезанието за 3D изгледа на телефоните (~20 пъти в секунда).
+let snapTimer = 0;
+const r2 = (v) => Math.round(v * 100) / 100;
+function sendSnapshot(dt) {
+  snapTimer -= dt;
+  if (snapTimer > 0) return;
+  snapTimer = 0.05;
+  const c = racers().map((p) => {
+    const k = p.car;
+    const flags = (k.stun > 0 ? 1 : 0) | (k.spin > 0 ? 2 : 0) | (k.turboTime > 0 ? 4 : 0) | (k.boost > 0 ? 8 : 0) | (k.finished ? 16 : 0);
+    return [p.id, r2(k.x), r2(k.z), r2(k.heading), r2(k.speed), flags, r2(p.input.steer)];
+  });
+  const it = state.items.map((i) => (i.active ? 1 : 0)).join('');
+  net.all({ t: 'snap', tm: r2(state.time), c, it });
 }
 
 function toLobby() {
   state.phase = 'lobby';
+  audio.engineStop();
+  audio.music('lobby');
   director.reset();
   director.lock = null;
   players.forEach((p) => { if (p.label) p.label.visible = true; });
@@ -451,6 +443,11 @@ function toLobby() {
 
 function showResults() {
   state.phase = 'results';
+  audio.music(null);
+  audio.song = null;
+  audio.engineStop();
+  audio.sfx('victory');
+  setTimeout(() => { if (state.phase === 'results') audio.music('lobby'); }, 3500);
   director.lock = null;
   director.cut(director.choose());
   const ranked = ranking();
@@ -499,6 +496,7 @@ function useTurbo(p) {
   c.turbo--;
   c.turboTime = 2.2;
   if (!p.bot) net.to(p.id, { t: 'fx', kind: 'turboGo' });
+  audio.sfx('turboGo', { vol: vol(p), gap: 0.2 });
 }
 
 function stepCar(p, dt) {
@@ -594,11 +592,14 @@ function onLineCrossed(p, dir) {
     c.place = state.finishOrder.length;
     feed(`🏁 ${p.name} финишира ${c.place}-${c.place === 1 ? 'ви' : c.place === 2 ? 'ри' : 'ти'}!`, p.vehicle.color);
     if (!p.bot) net.to(p.id, { t: 'fx', kind: 'finish', place: c.place });
+    audio.sfx('finish', { gap: 0.5 });
+    if (c.place === 1) audio.sfx('cheer');
     director.event('finish', p);
     if (state.endTimer < 0) state.endTimer = 25; // останалите имат 25 сек да завършат
   } else if (dir > 0 && c.lapsDone > 0 && c.lapsDone < LAPS) {
     if (!p.bot) net.to(p.id, { t: 'fx', kind: 'lap', lap: c.lapsDone + 1 });
     if (c.lapsDone === LAPS - 1) feed(`${p.name}: последна обиколка!`, p.vehicle.color);
+    if (c.lapsDone === LAPS - 1 && audio.song !== 'final') { audio.music('final'); audio.sfx('lap'); }
   }
 }
 
@@ -613,6 +614,7 @@ function hit(p, kind, nx, nz, power) {
   c.speed *= kind === 'hammer' ? 0.15 : 0.5;
   c.stun = kind === 'hammer' ? 0.8 : 0.25;
   if (!p.bot) net.to(p.id, { t: 'fx', kind: 'hit' });
+  audio.sfx(kind === 'hammer' ? 'hit' : 'bump', { vol: vol(p), gap: 0.12 });
   if (kind === 'hammer') {
     feed(`💥 ${p.name} отнесе чука!`, p.vehicle.color);
     director.event('hammer', p);
@@ -685,12 +687,16 @@ function obstacleCollisions(p) {
           c.spinDir = Math.random() < 0.5 ? -1 : 1;
           c.oilCd = 2;
           if (!p.bot) net.to(p.id, { t: 'fx', kind: 'oil' });
+          audio.sfx('oil', { vol: vol(p), gap: 0.3 });
         }
         break;
       }
       case 'boost': {
         if (dist2(c.x, c.z, o.x, o.z) < o.r * o.r) {
-          if (c.boost <= 0 && !p.bot) net.to(p.id, { t: 'fx', kind: 'boost' });
+          if (c.boost <= 0) {
+            if (!p.bot) net.to(p.id, { t: 'fx', kind: 'boost' });
+            audio.sfx('boost', { vol: vol(p), gap: 0.25 });
+          }
           c.boost = 1.3;
         }
         break;
@@ -716,6 +722,7 @@ function itemPickups(p) {
     spawnBurst(it.x, it.z, ITEM_INFO[it.type].color);
     feed(`${ITEM_INFO[it.type].icon} ${p.name} взе ${ITEM_INFO[it.type].name}!`, p.vehicle.color);
     if (!p.bot) net.to(p.id, { t: 'fx', kind: it.type });
+    audio.sfx(it.type, { vol: vol(p), gap: 0.1 });
   }
 }
 
@@ -819,46 +826,18 @@ function feed(text, color = '#fff') {
 
 // ================= Обновяване на света =================
 function updateWorld(dt) {
-  const t = state.time;
-  for (const o of state.obstacles) {
-    if (o.type === 'hammer') {
-      const ph = t * o.speed + o.phase;
-      o.headD = Math.sin(ph) * o.amp;
-      o.headV = Math.cos(ph) * o.speed;
-    }
-    if (o.type === 'slider') {
-      o.ext = (0.5 + 0.5 * Math.sin(t * o.speed + o.phase)) * o.hw * 1.45;
-    }
-    Scenery.animateObstacle(o, t);
-  }
+  updateObstacles(state.obstacles, state.time);
   for (const it of state.items) {
     if (!it.active) {
       it.timer -= dt;
       if (it.timer <= 0) { it.active = true; it.mesh.visible = true; }
     }
-    Scenery.animateItem(it.mesh, t);
   }
+  animateItems(state.items, state.time);
 }
 
 function syncCarMesh(p, dt) {
-  const c = p.car;
-  const m = p.mesh;
-  m.position.set(c.x, 0, c.z);
-  m.rotation.y = c.heading;
-  const car = m.userData.car;
-  // накланяне в завоите и подскачане при удар
-  const targetLean = -p.input.steer * Math.min(1, Math.abs(c.speed) / 30) * 0.08;
-  c.lean += (targetLean - c.lean) * Math.min(1, dt * 8);
-  car.rotation.z = c.lean;
-  car.position.y = c.stun > 0 ? Math.abs(Math.sin(c.stun * 12)) * 0.6 : 0;
-  c.wheelSpin += c.speed * dt / (m.userData.wheelRadius || 0.4);
-  m.userData.wheels.forEach((w) => { w.rotation.x = c.wheelSpin; });
-  const flame = car.getObjectByName('flame');
-  if (flame) {
-    const on = c.turboTime > 0 || c.boost > 0 ? 1.8 : 0.6 + Math.min(1, Math.abs(c.speed) / 40) * 0.6;
-    flame.scale.setScalar(on * (0.85 + Math.random() * 0.3));
-  }
-  Scenery.updateCarFx(p, c, scene, dt);
+  syncShared(p, p.car, p.input.steer, dt);
 }
 
 // ================= Камера / ТВ режисьор =================
@@ -870,6 +849,7 @@ const director = new Director(camera, {
   progress: (p) => progress(p),
   onCut: (shot, prev) => onCut(shot, prev),
   onWipe: () => {
+    audio.sfx('whoosh', { gap: 0.3 });
     const w = $('wipe');
     w.classList.remove('go');
     void w.offsetWidth;
@@ -1079,6 +1059,8 @@ function updateCountdown(dt) {
     countdownEl.classList.toggle('go', n <= 0);
     countdownEl.innerHTML = `<span>${label}</span>`;
     net.all({ t: 'count', n: Math.max(0, n) });
+    audio.sfx(n > 0 ? 'beep' : 'go', { gap: 0.3 });
+    if (n <= 0) audio.music('race');
   }
   if (state.countdown <= 0.5 && state.phase === 'countdown') {
     state.phase = 'race';
@@ -1114,6 +1096,8 @@ function frame(now) {
       acc -= STEP;
     }
     for (const p of racers()) syncCarMesh(p, dt);
+    sendSnapshot(dt);
+    updateEngineSound();
 
     if (state.phase === 'race') {
       updateHud(dt);

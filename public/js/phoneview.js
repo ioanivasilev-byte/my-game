@@ -1,0 +1,208 @@
+// 3D изглед на телефона: камера в трето лице зад твоята кола.
+// Главният екран изпраща ~20 снимки в секунда (позиции на колите),
+// а телефонът ги показва плавно между снимките.
+import * as THREE from 'three';
+import { buildVehicle } from './vehicles.js';
+import { buildWorld, disposeWorld, updateObstacles, animateItems, syncCarMesh, makeLabel } from './world.js';
+
+const INTERP_DELAY = 0.1; // секунди назад във времето за плавност при чуждите коли
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class PhoneView {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.renderer = null;
+    this.running = false;
+    this.w = null;
+    this.cars = new Map();   // id -> { p: {mesh, label, fx}, c: {...}, snaps: [] }
+    this.myId = null;
+    this.timeOffset = null;  // hostTime - localTime
+    this.items = '';
+    this.cam = { heading: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false };
+  }
+
+  ensureRenderer() {
+    if (this.renderer) return;
+    const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer = r;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 900);
+    this.hemi = new THREE.HemisphereLight('#cfe8ff', '#5a5040', 1.4);
+    this.scene.add(this.hemi);
+    const sun = new THREE.DirectionalLight('#fff4dd', 1.8);
+    sun.position.set(60, 140, 40);
+    this.scene.add(sun);
+  }
+
+  // msg: { track, phases, time, cars: [{id, name, vehicle}] }
+  setup(msg, myId) {
+    this.ensureRenderer();
+    this.myId = myId;
+    disposeWorld(this.scene, this.w);
+    this.cars.forEach((k) => this.scene.remove(k.p.mesh));
+    this.cars.clear();
+    this.w = buildWorld(this.scene, msg.track, {
+      hemi: this.hemi, phases: msg.phases, decor: 0.35, fogNear: 120, fogFar: 520,
+    });
+    for (const car of msg.cars) {
+      const mesh = buildVehicle(car.vehicle);
+      const mine = car.id === myId;
+      const label = makeLabel(mine ? 'ТИ' : car.name, car.vehicle.color, mine);
+      mesh.add(label);
+      label.visible = !mine;
+      this.scene.add(mesh);
+      this.cars.set(car.id, {
+        p: { mesh, label },
+        c: { x: 0, z: 0, heading: 0, speed: 0, stun: 0, spin: 0, turboTime: 0, boost: 0, lean: 0, wheelSpin: 0 },
+        steer: 0,
+        snaps: [],
+        mine,
+      });
+    }
+    this.timeOffset = msg.time - performance.now() / 1000;
+    this.cam.init = false;
+  }
+
+  onSnap(msg) {
+    const local = performance.now() / 1000;
+    const off = msg.tm - local;
+    // по-голямото отместване = най-малко закъснение по мрежата
+    if (this.timeOffset === null || off > this.timeOffset) this.timeOffset = off;
+    else this.timeOffset += (off - this.timeOffset) * 0.02;
+    for (const [id, x, z, h, sp, flags, steer] of msg.c) {
+      const k = this.cars.get(id);
+      if (!k) continue;
+      k.snaps.push({ t: msg.tm, x, z, h, sp, flags, steer });
+      if (k.snaps.length > 12) k.snaps.shift();
+    }
+    if (msg.it !== this.items && this.w) {
+      this.items = msg.it;
+      this.w.items.forEach((it, i) => { it.mesh.visible = msg.it[i] !== '0'; });
+    }
+  }
+
+  start() {
+    if (this.running) return;
+    this.running = true;
+    this.last = performance.now();
+    const loop = (now) => {
+      if (!this.running) return;
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - this.last) / 1000);
+      this.last = now;
+      this.frame(dt);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  stop() { this.running = false; }
+
+  resize() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    if (this.canvas.width !== Math.floor(w * this.renderer.getPixelRatio()) || this.canvas.height !== Math.floor(h * this.renderer.getPixelRatio())) {
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  // скорост на моята кола (за звука на двигателя)
+  mySpeed() {
+    const k = this.cars.get(this.myId);
+    const s = k?.snaps[k.snaps.length - 1];
+    return s ? { speed: s.sp, boost: (s.flags & 12) !== 0 } : { speed: 0, boost: false };
+  }
+
+  frame(dt) {
+    if (!this.w) return;
+    this.resize();
+    const hostNow = performance.now() / 1000 + (this.timeOffset ?? 0);
+    const renderT = hostNow - INTERP_DELAY;
+
+    updateObstacles(this.w.obstacles, hostNow);
+    animateItems(this.w.items, hostNow);
+
+    for (const k of this.cars.values()) {
+      const n = k.snaps.length;
+      if (!n) continue;
+      let x, z, h, sp, flags, steer;
+      if (k.mine) {
+        // моята кола: последната снимка + малко напред по посоката (без забавяне)
+        const s = k.snaps[n - 1];
+        const ahead = Math.min(0.05, Math.max(0, hostNow - s.t));
+        x = s.x + Math.sin(s.h) * s.sp * ahead;
+        z = s.z + Math.cos(s.h) * s.sp * ahead;
+        h = s.h; sp = s.sp; flags = s.flags; steer = s.steer;
+        const c = k.c;
+        const kk = 1 - Math.exp(-dt * 18);
+        if (!k.ready || (x - c.x) ** 2 + (z - c.z) ** 2 > 100) { c.x = x; c.z = z; c.heading = h; k.ready = true; }
+        else {
+          c.x += (x - c.x) * kk; c.z += (z - c.z) * kk;
+          c.heading += wrap(h - c.heading) * kk;
+        }
+      } else {
+        // чужда кола: между двете снимки около renderT
+        let a = k.snaps[0], b = k.snaps[n - 1];
+        for (let i = 0; i < n - 1; i++) {
+          if (k.snaps[i].t <= renderT && k.snaps[i + 1].t >= renderT) { a = k.snaps[i]; b = k.snaps[i + 1]; break; }
+        }
+        const u = b.t > a.t ? Math.max(0, Math.min(1, (renderT - a.t) / (b.t - a.t))) : 1;
+        x = a.x + (b.x - a.x) * u;
+        z = a.z + (b.z - a.z) * u;
+        h = a.h + wrap(b.h - a.h) * u;
+        sp = b.sp; flags = b.flags; steer = b.steer;
+        k.c.x = x; k.c.z = z; k.c.heading = h;
+      }
+      const c = k.c;
+      c.speed = sp;
+      const wob = (performance.now() / 1000) % 1 + 0.01;
+      c.stun = flags & 1 ? wob : 0;
+      c.spin = flags & 2 ? 1 : 0;
+      c.turboTime = flags & 4 ? 1 : 0;
+      c.boost = flags & 8 ? 1 : 0;
+      syncCarMesh(k.p, c, steer, dt);
+    }
+
+    this.updateCamera(dt);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  updateCamera(dt) {
+    const k = this.cars.get(this.myId);
+    if (!k || !k.snaps.length) return;
+    const c = k.c;
+    const cam = this.cam;
+    const finished = k.snaps[k.snaps.length - 1].flags & 16;
+    if (!cam.init) { cam.heading = c.heading; }
+    // камерата следва посоката малко по-бавно – усещане за скорост в завоите
+    cam.heading += wrap(c.heading - cam.heading) * (1 - Math.exp(-dt * 5));
+    const fx = Math.sin(cam.heading), fz = Math.cos(cam.heading);
+    const speedK = Math.min(1, Math.abs(c.speed) / 45);
+    let desired, look;
+    if (finished) {
+      const a = performance.now() / 2500;
+      desired = new THREE.Vector3(c.x + Math.cos(a) * 12, 6, c.z + Math.sin(a) * 12);
+      look = new THREE.Vector3(c.x, 1, c.z);
+    } else {
+      // вертикален телефон: камерата по-назад и по-високо, за да се вижда пътят
+      const portrait = this.camera.aspect < 1;
+      const back = (8 + speedK * 2) * (portrait ? 1.45 : 1);
+      desired = new THREE.Vector3(c.x - fx * back, 3.6 + speedK * 0.6 + (portrait ? 2.2 : 0), c.z - fz * back);
+      look = new THREE.Vector3(c.x + fx * 7, 1.3, c.z + fz * 7);
+    }
+    if (!cam.init) { cam.pos.copy(desired); cam.look.copy(look); cam.init = true; }
+    const kk = 1 - Math.exp(-dt * 10);
+    cam.pos.lerp(desired, kk);
+    cam.look.lerp(look, kk);
+    this.camera.position.copy(cam.pos);
+    this.camera.lookAt(cam.look);
+    const fov = 62 + speedK * 10 + (c.turboTime || c.boost ? 8 : 0);
+    if (Math.abs(this.camera.fov - fov) > 0.05) {
+      this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 4);
+      this.camera.updateProjectionMatrix();
+    }
+  }
+}

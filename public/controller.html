@@ -66,11 +66,16 @@
 
   <!-- Състезание -->
   <section id="s-race" class="screen race hidden">
+    <canvas id="raceView"></canvas>
     <div class="race-top">
       <div class="pos"><span id="rPos">-</span><small id="rTotal">/-</small></div>
       <div class="lap">Обиколка <b id="rLap">1/3</b></div>
       <div class="ups"><span id="rEng">⚡0</span> <span id="rTir">🛞0</span></div>
-      <button id="autoGas" class="chip on">Авто газ</button>
+      <div class="chips">
+        <button id="soundToggle" class="chip on" aria-label="Звук">🔊</button>
+        <button id="viewToggle" class="chip on">3D</button>
+        <button id="autoGas" class="chip on">Авто газ</button>
+      </div>
     </div>
     <div class="pad">
       <div class="steer">
