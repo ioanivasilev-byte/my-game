@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TRACKS, SAMPLES, buildTrackData, trackPoint, nearestIndex } from './tracks.js';
 import { buildVehicle, physicsStats, sanitizeVehicle, defaultVehicle, BODIES } from './vehicles.js';
 import { Scenery } from './scenery.js';
+import { Director, SHOT_NAMES } from './director.js';
 
 const LAPS = 3;
 const MAX_PLAYERS = 8;
@@ -425,12 +426,15 @@ function startRace() {
   $('results').classList.add('hidden');
   $('hud').classList.remove('hidden');
   $('feed').innerHTML = '';
-  camState.init = false;
+  director.reset();
   sendPhase();
 }
 
 function toLobby() {
   state.phase = 'lobby';
+  director.reset();
+  director.lock = null;
+  players.forEach((p) => { if (p.label) p.label.visible = true; });
   for (const [id, p] of players) {
     if (!p.bot && !p.connected) { scene.remove(p.mesh); players.delete(id); continue; }
     p.racing = false;
@@ -447,6 +451,8 @@ function toLobby() {
 
 function showResults() {
   state.phase = 'results';
+  director.lock = null;
+  director.cut(director.choose());
   const ranked = ranking();
   const list = $('resultList');
   list.innerHTML = '';
@@ -588,6 +594,7 @@ function onLineCrossed(p, dir) {
     c.place = state.finishOrder.length;
     feed(`🏁 ${p.name} финишира ${c.place}-${c.place === 1 ? 'ви' : c.place === 2 ? 'ри' : 'ти'}!`, p.vehicle.color);
     if (!p.bot) net.to(p.id, { t: 'fx', kind: 'finish', place: c.place });
+    director.event('finish', p);
     if (state.endTimer < 0) state.endTimer = 25; // останалите имат 25 сек да завършат
   } else if (dir > 0 && c.lapsDone > 0 && c.lapsDone < LAPS) {
     if (!p.bot) net.to(p.id, { t: 'fx', kind: 'lap', lap: c.lapsDone + 1 });
@@ -606,7 +613,10 @@ function hit(p, kind, nx, nz, power) {
   c.speed *= kind === 'hammer' ? 0.15 : 0.5;
   c.stun = kind === 'hammer' ? 0.8 : 0.25;
   if (!p.bot) net.to(p.id, { t: 'fx', kind: 'hit' });
-  if (kind === 'hammer') feed(`💥 ${p.name} отнесе чука!`, p.vehicle.color);
+  if (kind === 'hammer') {
+    feed(`💥 ${p.name} отнесе чука!`, p.vehicle.color);
+    director.event('hammer', p);
+  }
 }
 
 function obstacleCollisions(p) {
@@ -851,8 +861,21 @@ function syncCarMesh(p, dt) {
   Scenery.updateCarFx(p, c, scene, dt);
 }
 
-// ================= Камера =================
-const camState = { init: false, pos: new THREE.Vector3(), look: new THREE.Vector3(), angle: 0 };
+// ================= Камера / ТВ режисьор =================
+const director = new Director(camera, {
+  track: () => state.track,
+  phase: () => state.phase,
+  time: () => state.time,
+  ranked: () => ranking(),
+  progress: (p) => progress(p),
+  onCut: (shot, prev) => onCut(shot, prev),
+  onWipe: () => {
+    const w = $('wipe');
+    w.classList.remove('go');
+    void w.offsetWidth;
+    w.classList.add('go');
+  },
+});
 
 function updateCamera(dt) {
   const data = state.track;
@@ -866,55 +889,101 @@ function updateCamera(dt) {
     const r = 34 + players.size * 2;
     camera.position.set(center.x + Math.cos(a) * r, 16 + players.size, center.z + Math.sin(a) * r);
     camera.lookAt(center.x, 1, center.z);
-    sun.position.set(center.x + 60, 120, center.z + 40);
-    sun.target.position.copy(center);
+    if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
+    setSun(center, 90);
     return;
   }
-  const list = racers().filter((p) => !p.car.finished || state.phase === 'results');
-  const use = list.length ? list : racers();
-  if (!use.length) return;
-  // гледаме основно водача и групата около него
-  const ranked = use.sort((a, b) => progress(b) - progress(a));
-  const leader = ranked[0].car;
-  let minX = leader.x, maxX = leader.x, minZ = leader.z, maxZ = leader.z;
-  for (const p of ranked) {
-    const c = p.car;
-    // хора винаги се показват; ботовете – само ако са наблизо
-    if (p.bot && dist2(c.x, c.z, leader.x, leader.z) > 140 * 140) continue;
-    minX = Math.min(minX, c.x); maxX = Math.max(maxX, c.x);
-    minZ = Math.min(minZ, c.z); maxZ = Math.max(maxZ, c.z);
-  }
-  const center = new THREE.Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
-  const spread = Math.max(maxX - minX, maxZ - minZ);
-  const dist = Math.max(38, Math.min(260, 34 + spread * 1.05));
-  const ci = nearestIndex(data, center.x, center.z);
-  const tan = data.tangents[ci];
-  const angle = Math.atan2(tan.x, tan.z);
-  if (!camState.init) { camState.angle = angle; }
-  let da = angle - camState.angle;
-  da = Math.atan2(Math.sin(da), Math.cos(da));
-  camState.angle += da * Math.min(1, dt * 1.2);
-  const back = new THREE.Vector3(-Math.sin(camState.angle), 0, -Math.cos(camState.angle));
-  const desired = center.clone().addScaledVector(back, dist * 0.55);
-  desired.y = dist * 0.75;
-  const look = center.clone().addScaledVector(back, -dist * 0.12);
-  if (!camState.init) {
-    camState.pos.copy(desired); camState.look.copy(look); camState.init = true;
-  }
-  const k = Math.min(1, dt * 2.5);
-  camState.pos.lerp(desired, k);
-  camState.look.lerp(look, k);
-  camera.position.copy(camState.pos);
-  camera.lookAt(camState.look);
+  director.update(dt);
+  setSun(director.focus, director.focusSize);
+  // имената над колите да са с еднакъв размер и при телеобектив
+  const k = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(25));
+  players.forEach((p) => p.label?.scale.set(0.16 * k, 0.04 * k, 1));
+}
+
+function setSun(center, size) {
   sun.position.set(center.x + 60, 140, center.z + 40);
   sun.target.position.copy(center);
-  const sh = Math.max(90, dist * 1.1);
+  const sh = Math.round(Math.max(70, Math.min(320, size)) / 10) * 10;
   if (sun.shadow.camera.right !== sh) {
     sun.shadow.camera.left = -sh; sun.shadow.camera.right = sh;
     sun.shadow.camera.top = sh; sun.shadow.camera.bottom = -sh;
     sun.shadow.camera.updateProjectionMatrix();
   }
 }
+
+// ---------- ТВ графики ----------
+const ord = (n) => `${n}-${n === 1 ? 'во' : n === 2 ? 'ро' : n === 7 || n === 8 ? 'мо' : 'то'}`;
+
+function onCut(shot, prev) {
+  $('tvCam').textContent = `КАМЕРА ${shot.camNo} · ${SHOT_NAMES[shot.type]}`;
+  $('tvBadge').classList.toggle('locked', !!director.lock);
+  const p = shot.target;
+  if (p && !p.bot && p !== prev?.target && state.phase === 'race') net.to(p.id, { t: 'fx', kind: 'onTv' });
+  renderLowerThird();
+  const lt = $('lowerThird');
+  lt.classList.remove('in');
+  void lt.offsetWidth;
+  lt.classList.add('in');
+}
+
+function playerLine(p, pos) {
+  const c = p.car;
+  const lap = Math.min(LAPS, Math.max(1, c.lapsDone + 1));
+  const kmh = Math.round(Math.hypot(c.vx, c.vz) * 3.6);
+  const ups = `${c.engine ? '⚡' + c.engine : ''} ${c.tires ? '🛞' + c.tires : ''} ${c.turbo ? '💨' + c.turbo : ''}`.trim();
+  return `<div class="lt-row">
+    <div class="lt-pos">${pos}</div>
+    <div class="lt-stripe" style="background:${p.vehicle.color}"></div>
+    <div class="lt-main">
+      <div class="lt-name">${escapeHtml(p.name)}</div>
+      <div class="lt-sub">${BODIES[p.vehicle.body].name} · ${c.finished ? 'финишира 🏁' : `обиколка ${lap}/${LAPS}`} · ${kmh} км/ч</div>
+    </div>
+    ${ups ? `<div class="lt-ups">${ups}</div>` : ''}
+  </div>`;
+}
+
+function renderLowerThird() {
+  const shot = director.shot;
+  const lt = $('lowerThird');
+  if (!shot || state.phase === 'lobby') { lt.innerHTML = ''; return; }
+  const ranked = ranking();
+  const posOf = (p) => ranked.indexOf(p) + 1;
+  let html = '';
+  if (shot.battle) {
+    const { front, rear } = shot.battle;
+    const place = posOf(front);
+    const gapM = Math.max(0, (progress(front) - progress(rear)) * state.track.length);
+    const sp = Math.max(8, Math.hypot(rear.car.vx, rear.car.vz));
+    html = `<div class="lt-head battle">⚔️ БИТКА ЗА ${ord(place).toUpperCase()} МЯСТО</div>
+      ${playerLine(front, place)}
+      <div class="lt-gap">+${(gapM / sp).toFixed(1)} сек</div>
+      ${playerLine(rear, posOf(rear))}`;
+  } else if (shot.target) {
+    const head = shot.winner ? '🏆 ПОБЕДИТЕЛ' : shot.finish ? '🏁 ФИНИШ!' : shot.hammer ? '💥 УДАР!' : '';
+    html = (head ? `<div class="lt-head">${head}</div>` : '') + playerLine(shot.target, posOf(shot.target));
+  } else if (shot.type === 'grid') {
+    html = `<div class="lt-head">${TRACKS[state.trackKey].emoji} ${TRACKS[state.trackKey].name.toUpperCase()}</div>
+      <div class="lt-row"><div class="lt-main"><div class="lt-name">${ranked.length} пилоти · ${LAPS} обиколки</div></div></div>`;
+  } else {
+    const leader = ranked.find((p) => !p.car.finished) || ranked[0];
+    html = `<div class="lt-head">${TRACKS[state.trackKey].emoji} ${TRACKS[state.trackKey].name.toUpperCase()} · ВОДИ</div>`
+      + (leader ? playerLine(leader, posOf(leader)) : '');
+  }
+  lt.innerHTML = html;
+}
+
+// клавиши за ръчна режисура
+addEventListener('keydown', (e) => {
+  if (state.phase !== 'race') return;
+  const k = e.key.toLowerCase();
+  if (k === 'c' || k === 'с') director.next();
+  else if (k === 'a' || k === 'а') director.unlock();
+  else if (k === '0') director.lockAerial();
+  else if (/^[1-8]$/.test(k)) {
+    const p = ranking()[Number(k) - 1];
+    if (p) director.lockOn(p);
+  }
+});
 
 // ================= HUD / миникарта =================
 let minimapBase = null, mmTransform = null;
@@ -977,6 +1046,8 @@ function updateHud(dt) {
       <span class="lap">${c.finished ? '' : lap + '/' + LAPS}</span>
     </div>`;
   }).join('');
+  renderLowerThird();
+  $('hud').classList.toggle('legend-off', state.raceTime > 12);
   const leader = ranked[0];
   const lap = leader ? Math.min(LAPS, Math.max(1, leader.car.lapsDone + 1)) : 1;
   $('raceInfo').textContent = state.endTimer >= 0
@@ -1012,6 +1083,7 @@ function updateCountdown(dt) {
   if (state.countdown <= 0.5 && state.phase === 'countdown') {
     state.phase = 'race';
     sendPhase();
+    director.cut({ type: 'pack', dur: 6 });
   }
 }
 
@@ -1067,4 +1139,4 @@ connect();
 requestAnimationFrame(frame);
 
 // за тестове от конзолата
-window.__game = { state, players, addBot, startRace, toLobby, loadTrack, showResults };
+window.__game = { state, players, addBot, startRace, toLobby, loadTrack, showResults, director, ranking };

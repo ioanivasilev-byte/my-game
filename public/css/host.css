@@ -118,3 +118,58 @@ h2 { font-size: 1.3rem; letter-spacing: .5px; }
 .result-list .nm { flex: 1; font-weight: 800; }
 .result-list .time { font-family: monospace; opacity: .85; }
 .result-list .ups { font-size: .9rem; opacity: .8; }
+
+/* ---------- ТВ режим ---------- */
+.tv-badge {
+  position: fixed; top: 16px; right: 16px; display: flex; align-items: stretch;
+  font-weight: 800; font-size: .85rem; letter-spacing: 1px; border-radius: 8px; overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .35);
+}
+.tv-badge .live { background: #e10600; padding: 7px 10px; animation: blink 1.6s infinite; }
+.tv-badge #tvCam { background: rgba(13, 27, 42, .9); padding: 7px 12px; }
+.tv-badge.locked #tvCam::after { content: ' 🔒'; }
+@keyframes blink { 50% { background: #a00400; } }
+.feed { top: 62px; }
+
+.lower-third {
+  position: fixed; left: 16px; bottom: 16px; width: 440px;
+  display: flex; flex-direction: column; gap: 2px; pointer-events: none;
+}
+.lower-third.in { animation: ltIn .45s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes ltIn { from { transform: translateX(-110%); } }
+.lt-head {
+  align-self: flex-start; background: #e10600; color: #fff; font-weight: 900; font-style: italic;
+  padding: 5px 14px; letter-spacing: 1px; border-radius: 6px 6px 0 0; font-size: .95rem;
+}
+.lt-head.battle { background: linear-gradient(90deg, #e10600, #ff8c1a); }
+.lt-row {
+  display: flex; align-items: center; background: rgba(13, 27, 42, .92); border-radius: 0 8px 8px 0;
+  overflow: hidden; min-height: 54px; box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+}
+.lt-pos {
+  width: 54px; align-self: stretch; display: flex; align-items: center; justify-content: center;
+  background: #fff; color: #111; font-size: 1.7rem; font-weight: 900; font-style: italic;
+}
+.lt-stripe { width: 7px; align-self: stretch; }
+.lt-main { flex: 1; padding: 6px 14px; min-width: 0; }
+.lt-name { font-size: 1.35rem; font-weight: 900; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lt-sub { font-size: .85rem; opacity: .8; }
+.lt-ups { padding: 0 14px; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.lt-gap {
+  align-self: flex-start; margin-left: 61px; background: #ffd60a; color: #111; font-weight: 900;
+  padding: 2px 10px; font-family: monospace; font-size: .95rem; border-radius: 0 0 6px 6px;
+}
+
+.legend { transition: opacity .6s; }
+.legend .keys { margin-top: 4px; font-size: .78rem; opacity: .75; }
+.legend .keys b { background: rgba(255,255,255,.15); padding: 0 5px; border-radius: 4px; }
+#hud.legend-off .legend { opacity: 0; }
+#hud:not(.legend-off) .lower-third { bottom: 150px; }
+
+.wipe {
+  position: fixed; top: -20%; bottom: -20%; left: 0; width: 70vw; pointer-events: none; z-index: 20;
+  background: linear-gradient(90deg, #e10600 0 18%, #0d1b2a 18% 82%, #ffd60a 82% 100%);
+  transform: translateX(-160%) skewX(-18deg);
+}
+.wipe.go { animation: wipe .5s cubic-bezier(.6, 0, .4, 1); }
+@keyframes wipe { from { transform: translateX(-160%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }

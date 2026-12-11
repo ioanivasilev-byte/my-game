@@ -350,6 +350,7 @@ const FX = {
   tires:   { text: '+🛞 ГУМИ!',     color: '#52b788', vib: [40, 30, 40] },
   turbo:   { text: '+💨 ТУРБО!',    color: '#4cc9f0', vib: [40, 30, 40] },
   turboGo: { text: '💨💨💨',         color: '#ff9f1c', vib: [200] },
+  onTv:    { text: '📺 Ти си на екрана!', color: '#ffffff', vib: [30, 30, 30] },
   boost:   { text: '⏩ БУУСТ!',      color: '#4cc9f0', vib: [60] },
   hit:     { text: '💥 БАМ!',        color: '#ff6b6b', vib: [150, 50, 150] },
   oil:     { text: '🌀 Масло!',      color: '#b388ff', vib: [80, 40, 80, 40, 80] },
