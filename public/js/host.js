@@ -43,6 +43,7 @@ const SETTINGS_DEFAULT = {
   laps: 3, weather: 'sun', events: true, ghost: true, teams: false,
   bots: 'normal', weapons: true, audience: true,
   fill: 6, // при старт празните места се пълнят с ботове до толкова коли (0 = без)
+  assist: true, // помощ при управление за играчите
 };
 const BOT_SKILL = { easy: [0.78, 0.86], normal: [0.88, 1.0], hard: [0.98, 1.06] };
 const settings = (() => {
@@ -1047,6 +1048,24 @@ function stepCar(p, dt) {
   const steerFactor = Math.max(-1, Math.min(1, c.speed / 8));
   const highSpeed = 1 - 0.3 * Math.max(0, Math.min(1, (Math.abs(c.speed) - 22) / 25));
   c.heading -= (p.bot ? target : c.steerS) * turn * steerFactor * highSpeed * dt;
+
+  // Помощ при управление (само за хората): колата леко следва посоката на пистата
+  // и сама отпуска газта в острите завои.
+  if (!p.bot && settings.assist && racing && !c.finished && c.spin <= 0 && c.speed > 3) {
+    const ahead = data.tangents[(c.idx + 14) % SAMPLES];
+    // посоката на пистата + леко към средата на пътя (за да не се търка в стената)
+    const Pn = data.pts[c.idx], Nn = data.normals[c.idx];
+    const latNow = (c.x - Pn.x) * Nn.x + (c.z - Pn.z) * Nn.z;
+    const center = Math.abs(c.steerS) < 0.15 ? Math.max(-0.35, Math.min(0.35, -latNow / data.halfWidth * 0.5)) : 0;
+    const want = Math.atan2(ahead.x, ahead.z) + center;
+    const err = Math.atan2(Math.sin(want - c.heading), Math.cos(want - c.heading));
+    // когато играчът не завива – по-силно; когато завива – само малко
+    const k = Math.abs(c.steerS) < 0.15 ? 2.4 : 0.9;
+    c.heading += Math.max(-0.8, Math.min(0.8, err)) * k * dt;
+    // остър завой при висока скорост – малко по-бавно
+    const sharp = Math.abs(err) * Math.abs(c.speed) / 40;
+    if (sharp > 0.25) c.speed -= (sharp - 0.25) * 30 * dt;
+  }
   if (c.spin > 0) {
     c.heading += c.spinDir * 9 * dt;
     c.speed *= 1 - 1.2 * dt;
@@ -1073,9 +1092,18 @@ function stepCar(p, dt) {
     c.z -= N.z * over * sgn;
     const vn = c.vx * N.x + c.vz * N.z;
     if (vn * sgn > 0) {
-      c.vx -= N.x * vn * 1.4;
-      c.vz -= N.z * vn * 1.4;
-      c.speed *= 0.93;
+      const soft = !p.bot && settings.assist;
+      c.vx -= N.x * vn * (soft ? 1.05 : 1.4);
+      c.vz -= N.z * vn * (soft ? 1.05 : 1.4);
+      // скоростта пада само при истински удар, не при всеки кадър допир
+      if (!soft || Math.abs(vn) > 2) c.speed *= soft ? 0.97 : 0.93;
+      if (soft && c.speed > 0) {
+        // изправяме колата покрай стената (напред по пистата) вместо да отскача
+        const T = data.tangents[c.idx];
+        const along = Math.atan2(T.x, T.z);
+        const e = Math.atan2(Math.sin(along - c.heading), Math.cos(along - c.heading));
+        c.heading += Math.max(-1, Math.min(1, e)) * Math.min(1, 5 * dt);
+      }
     }
   }
 
@@ -1655,6 +1683,7 @@ function renderSettings() {
     <div class="set-row"><span>Призрак на рекорда 👻</span>${toggle('ghost')}</div>
     <div class="set-row"><span>Попълни с ботове до</span><span class="seg">${[[0, 'Без'], [4, '4'], [6, '6'], [8, '8']].map(([k, l]) => `<button data-set="fill" data-v="${k}" class="${settings.fill === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
     <div class="set-row"><span>Ботове</span><span class="seg">${[['easy', '😊 Лесни'], ['normal', '😐 Нормални'], ['hard', '😈 Трудни']].map(([k, l]) => `<button data-set="bots" data-v="${k}" class="${settings.bots === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
+    <div class="set-row"><span>Помощ при управление 🛟</span>${toggle('assist')}</div>
     <div class="set-row"><span>Оръжия 🎁</span>${toggle('weapons')}</div>
     <div class="set-row"><span>Публика 🍿</span>${toggle('audience')}</div>`;
   box.querySelectorAll('[data-set]').forEach((b) => {

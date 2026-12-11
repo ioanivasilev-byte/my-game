@@ -111,7 +111,7 @@ export function displayStats(v) {
 export function physicsStats(v) {
   const s = displayStats(v);
   return {
-    maxSpeed: 28 + s.speed * 2.6,    // 30.6..41 единици/сек
+    maxSpeed: 26 + s.speed * 2.3,    // 28.3..37.5 единици/сек
     accel: 12 + s.accel * 4,         // 16..32
     turnRate: 1.5 + s.handling * 0.28,
     grip: 6.5 + s.handling * 1.1,

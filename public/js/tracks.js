@@ -170,6 +170,7 @@ export const TRACK_STRETCH = 1.7;
 function stretch(def, k) {
   const twice = (list) => list.flatMap((o) => [{ ...o, s: o.s / 2 }, { ...o, s: o.s / 2 + 0.5 }]);
   def.points = def.points.map(([x, z]) => [x * k, z * k]);
+  def.width = Math.round(def.width * 1.2); // по-широк път – по-лесно управление
   def.obstacles = twice(def.obstacles);
   def.items = twice(def.items);
 }
