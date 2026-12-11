@@ -111,10 +111,10 @@ export function displayStats(v) {
 export function physicsStats(v) {
   const s = displayStats(v);
   return {
-    maxSpeed: 30 + s.speed * 3,      // 33..45 единици/сек
+    maxSpeed: 28 + s.speed * 2.6,    // 30.6..41 единици/сек
     accel: 12 + s.accel * 4,         // 16..32
     turnRate: 1.5 + s.handling * 0.28,
-    grip: 5 + s.handling * 1.0,
+    grip: 6.5 + s.handling * 1.1,
     mass: BODIES[v.body].mass,
     mudResist: v.wheels === 'big' ? 0.5 : 1,
     oilResist: v.wheels === 'big' ? 0.5 : v.wheels === 'slick' ? 1.5 : 1,

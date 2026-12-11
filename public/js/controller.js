@@ -17,6 +17,18 @@ const audio = new GameAudio({ music: false });
 // звукът се отключва при първото докосване (различните телефони реагират на различни събития)
 for (const ev of ['pointerdown', 'touchend', 'click']) addEventListener(ev, () => audio.unlock(), true);
 
+// Без увеличаване на страницата: двойно докосване и щипване с два пръста.
+let lastTouchEnd = 0;
+document.addEventListener('touchend', (e) => {
+  const now = Date.now();
+  const tag = e.target?.tagName;
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (!typing && now - lastTouchEnd < 350 && !e.target?.closest?.('button')) e.preventDefault();
+  lastTouchEnd = now;
+}, { passive: false });
+for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
 const $ = (id) => document.getElementById(id);
 const screens = ['s-join', 's-garage', 's-wait', 's-race', 's-spec', 's-results', 's-msg', 's-profile', 's-settings', 's-editor'];
 function show(id) {

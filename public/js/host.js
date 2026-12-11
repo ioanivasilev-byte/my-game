@@ -1024,7 +1024,7 @@ function stepCar(p, dt) {
     if (o.type === 'mud' && dist2(c.x, c.z, o.x, o.z) < o.r * o.r) mud = 1 - 0.55 * st.mudResist;
   }
 
-  let maxS = st.maxSpeed * (1 + 0.08 * c.engine) * (p.bot ? p.botSkill : 1);
+  let maxS = st.maxSpeed * (1 + 0.05 * c.engine) * (p.bot ? p.botSkill : 1);
   if (c.boost > 0) maxS *= 1.3;
   if (c.turboTime > 0) maxS *= 1.55;
   maxS *= mud;
@@ -1039,8 +1039,14 @@ function stepCar(p, dt) {
   if (c.speed > maxS) c.speed = Math.max(maxS, c.speed - 35 * dt);
   if (c.speed < -12) c.speed = -12;
 
+  // воланът се завърта плавно (бутоните не дават веднага пълен завой)
+  // и при голяма скорост завива малко по-меко – колата не се изплъзва от контрол
+  const target = inp.steer || 0;
+  const rate = target === 0 || Math.sign(target) !== Math.sign(c.steerS || 0) ? 9 : 5;
+  c.steerS = (c.steerS || 0) + Math.max(-rate * dt, Math.min(rate * dt, target - (c.steerS || 0)));
   const steerFactor = Math.max(-1, Math.min(1, c.speed / 8));
-  c.heading -= inp.steer * turn * steerFactor * dt;
+  const highSpeed = 1 - 0.3 * Math.max(0, Math.min(1, (Math.abs(c.speed) - 22) / 25));
+  c.heading -= (p.bot ? target : c.steerS) * turn * steerFactor * highSpeed * dt;
   if (c.spin > 0) {
     c.heading += c.spinDir * 9 * dt;
     c.speed *= 1 - 1.2 * dt;
