@@ -22,6 +22,9 @@ export class PhoneView {
     this.items = '';
     this.cam = { heading: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false };
     this.quality = 'med';
+    // за екрана на друг компютър: кой е следен и каква камера
+    this.followId = null;
+    this.camMode = 'chase'; // chase | heli | track
   }
 
   // графика: ниска / средна / висока
@@ -88,6 +91,7 @@ export class PhoneView {
     this.dyn = [];
     this.timeOffset = msg.time - performance.now() / 1000;
     this.cam.init = false;
+    this.trackBox = null;
   }
 
   onSnap(msg) {
@@ -203,7 +207,25 @@ export class PhoneView {
     this.updateGhost(hostNow);
     this.updateCamera(dt);
     this.weather.update(dt, this.camera, [...this.cars.values()].map((k) => k.p));
+    // изглед на цялото трасе отгоре: мъглата се отдръпва
+    if (this.scene.fog && this.camMode === 'track' && this.trackBox) {
+      this.scene.fog.near = Math.max(this.scene.fog.near, this.trackBox.r * 2);
+      this.scene.fog.far = Math.max(this.scene.fog.far, this.trackBox.r * 4);
+    }
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // цялото трасе отгоре, бавно въртене
+  trackCamera(dt) {
+    if (!this.trackBox) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const p of this.w.data.pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+      this.trackBox = { cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, r: Math.max(maxX - minX, maxZ - minZ) / 2 };
+    }
+    const b = this.trackBox, a = performance.now() / 14000;
+    this.camera.position.set(b.cx + Math.cos(a) * b.r * 0.9, b.r * 1.15, b.cz + Math.sin(a) * b.r * 0.9);
+    this.camera.lookAt(b.cx, 0, b.cz);
+    this.cam.init = false;
   }
 
   // личен рекорд: полупрозрачна кола по записания път
@@ -235,11 +257,12 @@ export class PhoneView {
   }
 
   updateCamera(dt) {
-    const k = this.cars.get(this.myId);
-    if (!k || !k.snaps.length) return;
+    if (this.camMode === 'track' && this.w) return this.trackCamera(dt);
+    const k = this.cars.get(this.followId ?? this.myId);
+    if (!k || !k.snaps.length) return this.w && this.trackCamera(dt);
     const c = k.c;
     const cam = this.cam;
-    const finished = k.snaps[k.snaps.length - 1].flags & 16;
+    const finished = (k.snaps[k.snaps.length - 1].flags & 16) || this.camMode === 'heli';
     if (!cam.init) { cam.heading = c.heading; }
     // камерата следва посоката малко по-бавно – усещане за скорост в завоите
     cam.heading += wrap(c.heading - cam.heading) * (1 - Math.exp(-dt * 5));

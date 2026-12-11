@@ -1,0 +1,5 @@
+.scr-status { font-size: 1.15rem; margin: 0 0 16px; color: #ffd60a; font-weight: 700; }
+.scr-keys { position: fixed; right: 18px; bottom: 18px; font-size: 13px; padding: 8px 14px; opacity: .8; }
+.scr-msg { text-align: center; display: flex; flex-direction: column; gap: 12px; max-width: 460px; }
+.player-list li.me { outline: 2px solid #ffd60a; }
+.result-list li.me { color: #ffd60a; }

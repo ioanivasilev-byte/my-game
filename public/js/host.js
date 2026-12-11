@@ -14,6 +14,8 @@ import { setLapStage, updateEvents, setGhostLook } from './world.js';
 import { HORNS } from './audio.js';
 import { makePodiumPhoto } from './photo.js';
 import { Scenery } from './scenery.js';
+import { initI18n, getLang, setLang } from './i18n.js';
+initI18n();
 
 const MAX_PLAYERS = 8;
 const CAR_RADIUS = 1.4;
@@ -56,16 +58,41 @@ let ws;
 const net = {
   to(id, m) { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: 'to', id, m })); },
   all(m) { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: 'all', m })); },
+  // към екраните на другите компютри (онлайн игра)
+  scr(m, sid) { if (ws?.readyState === 1 && screens.size) ws.send(JSON.stringify({ t: 'scr', m, sid })); },
+  send(m) { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); },
 };
+const QUICK = new URLSearchParams(location.search).get('quick') === '1';
+const QUICK_WAIT = 30;          // секунди чакане за случайни играчи
+const QUICK_FILL = 6;           // до колко коли допълваме с ботове
+const screens = new Set();      // sid на свързаните екрани
 
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}`);
-  ws.onopen = () => ws.send(JSON.stringify({ t: 'host' }));
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'host', quick: QUICK }));
   ws.onclose = () => $('disconnected').classList.remove('hidden');
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
+    if (msg.t === 'goScreen') {
+      // вече има отворена стая с играчи – този компютър става неин екран
+      ws.onclose = null;
+      location.replace(`/screen?room=${msg.code}&quick=1`);
+      return;
+    }
+    if (msg.t === 'screenJoin') {
+      screens.add(msg.sid);
+      if (state.phase !== 'lobby') net.scr(raceInitMsg(), msg.sid);
+      sendTv(msg.sid);
+      feed('📺 Свърза се още един екран', '#4cc9f0');
+      return;
+    }
+    if (msg.t === 'screenLeave') { screens.delete(msg.sid); return; }
     if (msg.t === 'room') {
+      state.screenUrl = msg.screenUrl;
+      $('onlineLine').innerHTML = QUICK
+        ? '🌍 <b>Бърза игра</b> – търсим играчи от целия свят'
+        : `📺 Приятел от друго място? Да отвори <b>${escapeHtml(msg.screenUrl)}</b> и да сканира QR кода от своя екран.`;
       $('roomCode').textContent = msg.code;
       $('joinUrl').textContent = msg.joinUrl;
       $('qr').src = `/qr.svg?text=${encodeURIComponent(msg.joinUrl)}`;
@@ -517,6 +544,14 @@ function renderLobby() {
     : '🍿 Публиката влиза от същия QR код и хвърля изненади по пистата!';
   const humans = humanCount();
   const notReady = [...players.values()].filter((p) => !p.bot && !p.ready).length;
+  if (QUICK) {
+    $('lobbyHint').textContent = humans === 0
+      ? '🌍 Търсим играчи… Сканирай QR кода с телефона, за да влезеш!'
+      : `🌍 Старт след ${Math.ceil(state.quickLeft)} с – свободните места се пълнят с ботове.`;
+    $('startBtn').disabled = players.size === 0;
+    $('addBot').disabled = players.size >= MAX_PLAYERS;
+    return;
+  }
   $('startBtn').disabled = players.size === 0;
   $('addBot').disabled = players.size >= MAX_PLAYERS;
   $('lobbyHint').textContent = players.size === 0
@@ -667,6 +702,7 @@ function updateEngineSound() {
 
 function startRace() {
   if (players.size === 0) return;
+  net.send({ t: 'open', open: false });
   audio.music(null);
   state.phase = 'countdown';
   state.countdown = 3.5;
@@ -755,6 +791,8 @@ function sendSnapshot(dt) {
 
 function toLobby() {
   state.phase = 'lobby';
+  state.quickLeft = QUICK_WAIT;
+  net.send({ t: 'open', open: true });
   state.champ = null;
   combat.reset();
   props.clear();
@@ -1753,6 +1791,7 @@ function updateBursts(dt) {
 }
 
 function feed(text, color = '#fff') {
+  net.scr({ t: 'feed', text, color });
   const el = document.createElement('div');
   el.textContent = text;
   el.style.borderLeftColor = color;
@@ -2098,3 +2137,68 @@ window.__game = {
   state, players, spectators, addBot, startRace, toLobby, loadTrack, showResults, finishRace, nextRace, setMode,
   director, ranking, combat, recorder, onLeaderLap, onLineCrossed, eliminate, settings, changeSetting, weather,
 };
+
+// ================= Онлайн: екрани на другите компютри и бърза игра =================
+// Всеки друг компютър показва собствено „ТВ предаване“ от снимките (20/с),
+// а тук веднъж на половин секунда пращаме класирането и лобито.
+function tvMsg() {
+  const rank = state.phase === 'lobby' ? [...players.values()] : (state.phase === 'results' && state.finalRanking) || ranking();
+  return {
+    t: 'tv', phase: state.phase, track: TRACKS[state.trackKey]?.name || '', mode: state.mode,
+    laps: state.laps, quick: QUICK, quickLeft: Math.ceil(state.quickLeft ?? 0), countdown: state.countdown,
+    list: rank.map((p) => ({
+      id: p.id, name: p.name, avatar: p.avatar || '', color: p.vehicle.color, bot: !!p.bot,
+      lap: p.car ? Math.max(1, Math.min(state.laps, p.car.lapsDone + 1)) : 0,
+      fin: !!p.car?.finished, time: p.car?.finished ? formatTime(p.car.finishTime) : '', ghost: !!p.car?.ghost,
+    })),
+  };
+}
+function sendTv(sid) { net.scr(tvMsg(), sid); }
+setInterval(() => { if (screens.size) sendTv(); }, 500);
+
+// бърза игра: 30 секунди чакане, после ботове на свободните места и старт
+let quickLast = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  const dt = (now - quickLast) / 1000;
+  quickLast = now;
+  if (!QUICK || state.phase !== 'lobby') return;
+  if (state.quickLeft === undefined) state.quickLeft = QUICK_WAIT;
+  if (humanCount() === 0) { state.quickLeft = QUICK_WAIT; return; }
+  state.quickLeft -= dt;
+  if (state.quickLeft <= 0) {
+    while (players.size < Math.max(QUICK_FILL, Math.min(MAX_PLAYERS, humanCount() + 1))) {
+      const before = players.size;
+      addBot();
+      if (players.size === before) break;
+    }
+    startRace();
+  }
+  renderLobby();
+}, 250);
+
+// бутони: бърза игра и влизане в чужда стая с код
+$('quickBtn').onclick = () => { location.href = '/?quick=1'; };
+$('screenJoinBtn').onclick = () => {
+  const code = prompt('Код на стаята (4 букви), която искаш да гледаш на този екран:');
+  if (code && /^[a-z]{4}$/i.test(code.trim())) location.href = `/screen?room=${code.trim().toUpperCase()}`;
+};
+if (QUICK) $('quickBtn').classList.add('hidden');
+
+// бърза игра: след 20 секунди с резултатите – обратно в лобито с нова писта
+let quickResultsAt = 0;
+setInterval(() => {
+  if (!QUICK) return;
+  if (state.phase !== 'results') { quickResultsAt = 0; return; }
+  if (!quickResultsAt) quickResultsAt = performance.now();
+  if (performance.now() - quickResultsAt > 20000) {
+    toLobby();
+    // нова случайна писта от вградените за следващия кръг
+    const keys = Object.keys(TRACKS).filter((k) => !TRACKS[k].custom && k !== state.trackKey);
+    if (keys.length) { loadTrack(keys[Math.floor(Math.random() * keys.length)]); sendPhase(); }
+  }
+}, 1000);
+
+// език на главния екран
+$('langBtn').textContent = getLang() === 'en' ? '🌐 Български' : '🌐 English';
+$('langBtn').onclick = () => setLang(getLang() === 'en' ? 'bg' : 'en');

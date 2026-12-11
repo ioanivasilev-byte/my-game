@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turbo Party Race – екран</title>
+  <link rel="stylesheet" href="/css/host.css">
+  <link rel="stylesheet" href="/css/screen.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- ЛОБИ на екрана: QR за собствения телефон -->
+  <section id="lobby" class="overlay">
+    <div class="lobby-left panel">
+      <h1 class="logo">TURBO<span>PARTY</span>RACE</h1>
+      <p class="sub" id="scrSub">Сканирай с телефона си, за да караш!</p>
+      <div class="qr-box"><img id="qr" alt="QR код за влизане"></div>
+      <div class="room">Стая: <b id="roomCode">----</b></div>
+      <button id="soundBtn" class="btn ghost sound-btn">🔇 Кликни за звук</button>
+    </div>
+    <div class="lobby-right">
+      <div class="panel">
+        <h2 id="scrTitle">📺 Свързан екран</h2>
+        <p class="scr-status" id="scrStatus">Свързване…</p>
+        <h2>Играчи <span id="playerCount" class="count">0</span></h2>
+        <ul id="playerList" class="player-list"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- HUD -->
+  <section id="hud" class="hidden">
+    <div id="leaderboard" class="panel leaderboard"></div>
+    <div id="raceInfo" class="race-info"></div>
+    <div id="feed" class="feed"></div>
+    <div class="tv-badge"><span class="live">● НА ЖИВО</span><span id="tvCam">КАМЕРА 1</span></div>
+    <div class="scr-keys panel">Камера: <b>C</b> смени · <b>1–8</b> следи · <b>0</b> трасето · <b>A</b> авто</div>
+  </section>
+  <div id="countdown" class="countdown hidden"></div>
+
+  <!-- Резултати -->
+  <section id="results" class="overlay hidden">
+    <div class="panel results-panel">
+      <h1>🏁 Резултати</h1>
+      <ol id="resultsList" class="result-list"></ol>
+      <p class="hint">Следващото състезание започва скоро…</p>
+    </div>
+  </section>
+
+  <section id="msg" class="overlay hidden">
+    <div class="panel scr-msg">
+      <h2 id="msgTitle">Връзката прекъсна</h2>
+      <p id="msgText"></p>
+      <button id="msgQuick" class="btn big">🌍 Нова бърза игра</button>
+      <button id="msgHome" class="btn ghost">🏠 Начало</button>
+    </div>
+  </section>
+
+  <script type="module" src="/js/screen.js"></script>
+</body>
+</html>

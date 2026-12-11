@@ -1,0 +1,9 @@
+# Render.com: New + → Blueprint → избери това репо. Безплатният план заспива след 15 мин без посетители.
+services:
+  - type: web
+    name: turbo-party-race
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /health

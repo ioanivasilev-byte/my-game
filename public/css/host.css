@@ -255,3 +255,5 @@ h2 { font-size: 1.3rem; letter-spacing: .5px; }
 .ed-status { font-weight: 700; min-height: 1.3em; }
 .ed-status.ok { color: #52b788; }
 .ed-status.bad { color: #ff6b6b; }
+.online-line { font-size: 13px; opacity: .8; margin: 10px 0 6px; line-height: 1.35; word-break: break-all; }
+.online-buttons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }

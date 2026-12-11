@@ -4,6 +4,8 @@ import { BODIES, WHEELS, EXTRAS, COLORS, TRAILS, SPECIAL_COLORS, ALL_COLORS, bui
 import { loadProfile, saveProfile, owns, price, buy, canAddCar, applyResults, addBadge, AVATARS, BADGES } from './profile.js';
 import { TRACKS, SAMPLES, buildTrackData, makeCustomDef, registerTrack, THEME_INFO } from './tracks.js';
 import { TrackEditor } from './trackeditor.js';
+import { initI18n, getLang, setLang } from './i18n.js';
+initI18n();
 import { WEAPONS, DROPS } from './combat.js';
 import { PhoneView } from './phoneview.js';
 import { GameAudio, HORNS } from './audio.js';
@@ -75,7 +77,7 @@ function connect(asSpectator = spectator) {
   ws = new WebSocket(`${proto}://${location.host}`);
   ws.onopen = () => {
     const savedId = sessionStorage.getItem('tpr-id-' + roomCode);
-    send({ t: 'join', code: roomCode, name, id: savedId, spectator, avatar: profile.avatar });
+    send({ t: 'join', code: roomCode, name, id: savedId, spectator, avatar: profile.avatar, scr: params.get('scr') || undefined });
   };
   ws.onmessage = (e) => handle(JSON.parse(e.data));
   ws.onclose = () => {
@@ -1048,7 +1050,7 @@ function renderSettings() {
   seg($('quality'), [['low', 'Ниска'], ['med', 'Средна'], ['high', 'Висока']], prefs.quality, (k) => {
     prefs.quality = k; savePrefs(); view.setQuality(k);
   });
-  seg($('langPick'), [['bg', 'Български'], ['en', 'English']], prefs.lang, (k) => { prefs.lang = k; savePrefs(); applyLang(); });
+  seg($('langPick'), [['bg', 'Български'], ['en', 'English']], getLang(), (k) => { prefs.lang = k; savePrefs(); applyLang(); });
 }
 $('volSfx').oninput = () => audio.setVolumes({ sfx: $('volSfx').value / 100 });
 $('volEngine').oninput = () => audio.setVolumes({ engine: $('volEngine').value / 100 });
@@ -1099,7 +1101,7 @@ function applySteerMode() {
 }
 applySteerMode();
 view.setQuality(prefs.quality);
-function applyLang() { /* попълва се от i18n */ }
+function applyLang() { setLang(prefs.lang); }
 renderTopbar();
 show('s-join');
 
