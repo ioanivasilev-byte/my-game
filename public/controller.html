@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1b2a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Turbo Party Race – контролер</title>
+  <link rel="stylesheet" href="/css/controller.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <!-- Вход -->
+  <section id="s-join" class="screen">
+    <h1 class="logo">TURBO<span>PARTY</span>RACE</h1>
+    <label>Твоето име
+      <input id="name" maxlength="12" autocomplete="nickname" placeholder="напр. Иван">
+    </label>
+    <label id="codeWrap">Код на стаята
+      <input id="code" maxlength="4" autocapitalize="characters" placeholder="ABCD">
+    </label>
+    <button id="joinBtn" class="btn big">Влез 🚗</button>
+    <p id="joinErr" class="err"></p>
+  </section>
+
+  <!-- Гараж -->
+  <section id="s-garage" class="screen hidden">
+    <div class="garage-top">
+      <canvas id="preview"></canvas>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="garage-opts">
+      <h3>Каросерия</h3>
+      <div class="opts" id="o-body"></div>
+      <h3>Цвят</h3>
+      <div class="opts colors" id="o-color"></div>
+      <h3>Гуми</h3>
+      <div class="opts" id="o-wheels"></div>
+      <h3>Украса</h3>
+      <div class="opts" id="o-extra"></div>
+    </div>
+    <button id="readyBtn" class="btn big sticky">Готов! ✅</button>
+  </section>
+
+  <!-- Чакане / лоби -->
+  <section id="s-wait" class="screen hidden">
+    <div class="big-emoji">🏁</div>
+    <h2>Готов си!</h2>
+    <p id="waitText">Чакаме старта…</p>
+    <div id="vipBox" class="vip hidden">
+      <p class="vip-title">👑 Ти си водачът на стаята</p>
+      <div class="opts" id="trackPick"></div>
+      <button id="vipStart" class="btn big">СТАРТ 🏁</button>
+    </div>
+    <button id="backGarage" class="btn ghost">🔧 Обратно в гаража</button>
+    <div class="howto">
+      <p><b>Събирай по пистата:</b></p>
+      <p>⚡ Двигател – по-висока скорост</p>
+      <p>🛞 Гуми – по-бързо ускорение и завиване</p>
+      <p>💨 Турбо – натисни бутона за тласък</p>
+      <p class="muted">Внимавай: предметите са пазени от чукове, бутала, масло и кал!</p>
+    </div>
+  </section>
+
+  <!-- Състезание -->
+  <section id="s-race" class="screen race hidden">
+    <div class="race-top">
+      <div class="pos"><span id="rPos">-</span><small id="rTotal">/-</small></div>
+      <div class="lap">Обиколка <b id="rLap">1/3</b></div>
+      <div class="ups"><span id="rEng">⚡0</span> <span id="rTir">🛞0</span></div>
+      <button id="autoGas" class="chip on">Авто газ</button>
+    </div>
+    <div class="pad">
+      <div class="steer">
+        <button class="ctl" id="left">◀</button>
+        <button class="ctl" id="right">▶</button>
+      </div>
+      <div class="mid">
+        <button class="ctl turbo" id="turbo">💨<br><span id="rTurbo">0</span></button>
+      </div>
+      <div class="pedals">
+        <button class="ctl brake" id="brake">Спирачка</button>
+        <button class="ctl gas" id="gas">ГАЗ</button>
+      </div>
+    </div>
+    <div id="toast" class="toast"></div>
+    <div id="phoneCount" class="phone-count hidden"></div>
+  </section>
+
+  <!-- Резултати -->
+  <section id="s-results" class="screen hidden">
+    <div class="big-emoji" id="resEmoji">🏆</div>
+    <h2 id="resPlace">1-во място!</h2>
+    <p id="resTime"></p>
+    <div id="vipRes" class="vip hidden">
+      <button id="vipAgain" class="btn big">Още едно! 🔁</button>
+      <button id="vipLobby" class="btn ghost">Към лобито</button>
+    </div>
+    <p class="muted" id="resWait">Гледай големия екран 👀</p>
+  </section>
+
+  <!-- Съобщения -->
+  <section id="s-msg" class="screen hidden">
+    <div class="big-emoji" id="msgEmoji">⏳</div>
+    <h2 id="msgTitle"></h2>
+    <p id="msgText"></p>
+    <button id="msgBtn" class="btn hidden">Опитай пак</button>
+  </section>
+
+  <script type="module" src="/js/controller.js"></script>
+</body>
+</html>

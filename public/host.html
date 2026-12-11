@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turbo Party Race</title>
+  <link rel="stylesheet" href="/css/host.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- ЛОБИ -->
+  <section id="lobby" class="overlay">
+    <div class="lobby-left panel">
+      <h1 class="logo">TURBO<span>PARTY</span>RACE</h1>
+      <p class="sub">Сканирай с телефона, направи си кола и карай!</p>
+      <div class="qr-box">
+        <img id="qr" alt="QR код за влизане">
+      </div>
+      <div class="join-url" id="joinUrl">Свързване…</div>
+      <div class="room">Код на стаята: <b id="roomCode">----</b></div>
+    </div>
+
+    <div class="lobby-right">
+      <div class="panel">
+        <h2>Избери писта</h2>
+        <div id="trackCards" class="track-cards"></div>
+      </div>
+      <div class="panel players-panel">
+        <h2>Играчи <span id="playerCount" class="count">0/8</span></h2>
+        <ul id="playerList" class="player-list"></ul>
+        <p class="hint" id="lobbyHint">Чакаме играчи… Сканирай QR кода!</p>
+        <div class="lobby-buttons">
+          <button id="addBot" class="btn ghost">🤖 Добави бот</button>
+          <button id="startBtn" class="btn big" disabled>СТАРТ 🏁</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HUD по време на състезанието -->
+  <section id="hud" class="hidden">
+    <div id="leaderboard" class="panel leaderboard"></div>
+    <div id="raceInfo" class="race-info"></div>
+    <canvas id="minimap" width="260" height="260" class="minimap"></canvas>
+    <div id="feed" class="feed"></div>
+    <div class="legend panel">
+      <div><span class="ico">⚡</span> Двигател: по-висока скорост</div>
+      <div><span class="ico">🛞</span> Гуми: ускорение и завиване</div>
+      <div><span class="ico">💨</span> Турбо: натисни бутона на телефона</div>
+    </div>
+  </section>
+
+  <div id="countdown" class="countdown hidden"></div>
+
+  <!-- РЕЗУЛТАТИ -->
+  <section id="results" class="overlay hidden">
+    <div class="panel results-panel">
+      <h1>🏆 Резултати</h1>
+      <ol id="resultList" class="result-list"></ol>
+      <div class="lobby-buttons">
+        <button id="againBtn" class="btn big">Още едно! 🔁</button>
+        <button id="lobbyBtn" class="btn ghost">Към лобито</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="disconnected" class="overlay hidden">
+    <div class="panel"><h2>Връзката със сървъра прекъсна</h2><p>Презареди страницата.</p></div>
+  </div>
+
+  <script type="module" src="/js/host.js"></script>
+</body>
+</html>

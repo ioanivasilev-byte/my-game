@@ -1,0 +1,16 @@
+{
+  "name": "turbo-party-race",
+  "version": "0.1.0",
+  "description": "3D парти състезание: главен екран + телефоните като волани",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "three": "^0.187.0",
+    "ws": "^8.23.2"
+  }
+}
