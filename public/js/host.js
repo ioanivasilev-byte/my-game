@@ -42,6 +42,7 @@ const $ = (id) => document.getElementById(id);
 const SETTINGS_DEFAULT = {
   laps: 3, weather: 'sun', events: true, ghost: true, teams: false,
   bots: 'normal', weapons: true, audience: true,
+  fill: 6, // при старт празните места се пълнят с ботове до толкова коли (0 = без)
 };
 const BOT_SKILL = { easy: [0.78, 0.86], normal: [0.88, 1.0], hard: [0.98, 1.06] };
 const settings = (() => {
@@ -703,6 +704,14 @@ function updateEngineSound() {
 
 function startRace() {
   if (players.size === 0) return;
+  // празните места – ботове (в бързата игра се пълнят отделно)
+  if (!QUICK && state.phase === 'lobby') {
+    while (players.size < settings.fill) {
+      const before = players.size;
+      addBot();
+      if (players.size === before) break;
+    }
+  }
   net.send({ t: 'open', open: false });
   audio.music(null);
   state.phase = 'countdown';
@@ -1605,6 +1614,7 @@ function changeSetting(key, value) {
   if (!(key in SETTINGS_DEFAULT)) return;
   if (key === 'laps') settings.laps = Math.max(1, Math.min(9, Number(value) || 3));
   else if (key === 'bots') settings.bots = BOT_SKILL[value] ? value : 'normal';
+  else if (key === 'fill') settings.fill = [0, 4, 6, 8].includes(Number(value)) ? Number(value) : 6;
   else if (key === 'weather') settings.weather = ['sun', 'rain', 'fog', 'night', 'random'].includes(value) ? value : 'sun';
   else settings[key] = !!value;
   saveSettings();
@@ -1635,6 +1645,7 @@ function renderSettings() {
     <div class="set-row"><span>Промени по трасето</span>${toggle('events')}</div>
     <div class="set-row"><span>Отбори 🔴🔵</span>${toggle('teams')}</div>
     <div class="set-row"><span>Призрак на рекорда 👻</span>${toggle('ghost')}</div>
+    <div class="set-row"><span>Попълни с ботове до</span><span class="seg">${[[0, 'Без'], [4, '4'], [6, '6'], [8, '8']].map(([k, l]) => `<button data-set="fill" data-v="${k}" class="${settings.fill === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
     <div class="set-row"><span>Ботове</span><span class="seg">${[['easy', '😊 Лесни'], ['normal', '😐 Нормални'], ['hard', '😈 Трудни']].map(([k, l]) => `<button data-set="bots" data-v="${k}" class="${settings.bots === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
     <div class="set-row"><span>Оръжия 🎁</span>${toggle('weapons')}</div>
     <div class="set-row"><span>Публика 🍿</span>${toggle('audience')}</div>`;
@@ -1642,7 +1653,7 @@ function renderSettings() {
     b.onclick = () => {
       const k = b.dataset.set;
       const v = b.dataset.v !== undefined ? b.dataset.v : !settings[k];
-      changeSetting(k, k === 'laps' ? Number(v) : v);
+      changeSetting(k, k === 'laps' || k === 'fill' ? Number(v) : v);
     };
   });
 }

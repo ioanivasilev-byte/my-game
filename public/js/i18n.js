@@ -133,7 +133,7 @@ const EN = {
   'Класически': 'Classic', 'Патица': 'Duck', 'Клоун': 'Clown', 'Лазер': 'Laser', 'Фанфари': 'Fanfare', 'Моят глас': 'My voice',
   '📺 Приятел от друго място? Да отвори': '📺 Friend somewhere else? Have them open', 'и да сканира QR кода от своя екран.': 'and scan the QR code from their own screen.',
   'Обиколки': 'Laps', 'Време': 'Weather', 'Промени по трасето': 'Track changes', 'Отбори 🔴🔵': 'Teams 🔴🔵', 'Призрак на рекорда 👻': 'Record ghost 👻',
-  'Ботове': 'Bots', 'Оръжия 🎁': 'Weapons 🎁', 'Публика 🍿': 'Audience 🍿', 'Случайно': 'Random', '🎲 Случайно': '🎲 Random',
+  'Ботове': 'Bots', 'Попълни с ботове до': 'Fill with bots up to', 'Без': 'None', 'Оръжия 🎁': 'Weapons 🎁', 'Публика 🍿': 'Audience 🍿', 'Случайно': 'Random', '🎲 Случайно': '🎲 Random',
   '🌳 ЗЕЛЕНА ДОЛИНА': '🌳 GREEN VALLEY', '🌵 ПУСТИНЕН КАНЬОН': '🌵 DESERT CANYON', '❄️ ЛЕДЕНА ПИСТА': '❄️ ICE TRACK',
 };
 
