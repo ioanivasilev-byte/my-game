@@ -63,7 +63,8 @@ const net = {
   send(m) { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); },
 };
 const QUICK = new URLSearchParams(location.search).get('quick') === '1';
-const QUICK_WAIT = 30;          // секунди чакане за случайни играчи
+const QUICK_WAIT = 15;          // най-много толкова секунди чакане за случайни играчи
+const QUICK_READY = 3;          // щом всички са натиснали „Готов!“ – старт след толкова
 const QUICK_FILL = 6;           // до колко коли допълваме с ботове
 const screens = new Set();      // sid на свързаните екрани
 
@@ -2166,6 +2167,9 @@ setInterval(() => {
   if (state.quickLeft === undefined) state.quickLeft = QUICK_WAIT;
   if (humanCount() === 0) { state.quickLeft = QUICK_WAIT; return; }
   state.quickLeft -= dt;
+  // всички пилоти са готови (или стаята е пълна) – не чакаме излишно
+  const humans = [...players.values()].filter((p) => !p.bot);
+  if (humans.every((p) => p.ready) || humanCount() >= MAX_PLAYERS) state.quickLeft = Math.min(state.quickLeft, QUICK_READY);
   if (state.quickLeft <= 0) {
     while (players.size < Math.max(QUICK_FILL, Math.min(MAX_PLAYERS, humanCount() + 1))) {
       const before = players.size;
