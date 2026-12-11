@@ -9,6 +9,11 @@ export const BODIES = {
   jeep:   { name: 'Джип',     emoji: '🚙', speed: 3, accel: 4, handling: 3, mass: 1.4 },
   truck:  { name: 'Камион',   emoji: '🚚', speed: 4, accel: 2, handling: 2, mass: 2.0 },
   rocket: { name: 'Ракета',   emoji: '🚀', speed: 5, accel: 4, handling: 1, mass: 0.9 },
+  // от магазина – различни, но не по-силни
+  buggy:  { name: 'Бъги',     emoji: '🏜️', speed: 4, accel: 4, handling: 3, mass: 0.95 },
+  bus:    { name: 'Автобус',  emoji: '🚌', speed: 3, accel: 2, handling: 3, mass: 2.3 },
+  ufo:    { name: 'НЛО',      emoji: '🛸', speed: 4, accel: 3, handling: 4, mass: 0.85 },
+  hotdog: { name: 'Хотдог',   emoji: '🌭', speed: 3, accel: 4, handling: 4, mass: 1.1 },
 };
 
 export const WHEELS = {
@@ -24,21 +29,56 @@ export const EXTRAS = {
   horns:   { name: 'Рога' },
   flag:    { name: 'Флагче' },
   duck:    { name: 'Патенце' },
+  party:   { name: 'Парти шапка' },
+  tophat:  { name: 'Цилиндър' },
+  unicorn: { name: 'Еднорог' },
+  antenna: { name: 'Антена' },
+  propeller: { name: 'Перка' },
+};
+
+// следи зад колата
+export const TRAILS = {
+  none:    { name: 'Без следа', emoji: '➖' },
+  fire:    { name: 'Огън',      emoji: '🔥' },
+  rainbow: { name: 'Дъга',      emoji: '🌈' },
+  hearts:  { name: 'Сърца',     emoji: '💖' },
+  stars:   { name: 'Звезди',    emoji: '⭐' },
+  bubbles: { name: 'Балончета', emoji: '🫧' },
 };
 
 export const COLORS = [
   '#e63946', '#ff8c1a', '#ffd60a', '#2ec4b6', '#3a86ff',
   '#8338ec', '#ff4fa3', '#52b788', '#f1f1f1', '#222831',
 ];
+// специални бои от магазина
+export const SPECIAL_COLORS = {
+  '#d4af37': { name: 'Злато', metal: true },
+  '#c9d1d9': { name: 'Хром', metal: true },
+  '#39ff14': { name: 'Неон', neon: true },
+  '#ff2bd6': { name: 'Неон розово', neon: true },
+  '#00e5ff': { name: 'Неон синьо', neon: true },
+};
+export const ALL_COLORS = [...COLORS, ...Object.keys(SPECIAL_COLORS)];
+
+// Магазин: цени в монети 🪙. Всичко останало е безплатно.
+export const SHOP = {
+  body:  { buggy: 350, bus: 400, ufo: 500, hotdog: 450 },
+  color: { '#d4af37': 300, '#c9d1d9': 250, '#39ff14': 200, '#ff2bd6': 200, '#00e5ff': 200 },
+  extra: { party: 120, tophat: 150, unicorn: 200, antenna: 100, propeller: 180 },
+  trail: { fire: 300, rainbow: 400, hearts: 250, stars: 300, bubbles: 250 },
+  horn:  { truck: 80, duck: 100, clown: 100, cow: 120, laser: 120, fanfare: 150 },
+};
+export const isFree = (cat, key) => !(SHOP[cat] && key in SHOP[cat]);
 
 export function defaultVehicle() {
-  const keys = Object.keys(BODIES);
+  const keys = Object.keys(BODIES).filter((k) => !(k in SHOP.body));
   return {
     body: keys[Math.floor(Math.random() * keys.length)],
     color: COLORS[Math.floor(Math.random() * COLORS.length)],
     wheels: 'standard',
     extra: 'none',
     horn: 'classic',
+    trail: 'none',
   };
 }
 
@@ -46,10 +86,11 @@ export function sanitizeVehicle(v) {
   v = v || {};
   return {
     body: BODIES[v.body] ? v.body : 'sport',
-    color: COLORS.includes(v.color) ? v.color : COLORS[0],
+    color: ALL_COLORS.includes(v.color) ? v.color : COLORS[0],
     wheels: WHEELS[v.wheels] ? v.wheels : 'standard',
     extra: EXTRAS[v.extra] ? v.extra : 'none',
     horn: HORNS[v.horn] ? v.horn : 'classic',
+    trail: TRAILS[v.trail] ? v.trail : 'none',
   };
 }
 
@@ -114,7 +155,10 @@ export function buildVehicle(v) {
   const root = new THREE.Group();
   const car = new THREE.Group();
   root.add(car);
-  const paint = mat(v.color, { metalness: 0.3, roughness: 0.35 });
+  const sp = SPECIAL_COLORS[v.color];
+  const paint = mat(v.color, sp?.metal ? { metalness: 0.95, roughness: 0.18 }
+    : sp?.neon ? { metalness: 0.1, roughness: 0.3, emissive: v.color, emissiveIntensity: 0.55 }
+    : { metalness: 0.3, roughness: 0.35 });
   const dark = mat('#2b2d42');
   const glass = mat('#9ad1ff', { metalness: 0.5, roughness: 0.1, transparent: true, opacity: 0.85 });
   const light = mat('#fff6b0', { emissive: '#fff2a0', emissiveIntensity: 0.6 });
@@ -184,6 +228,82 @@ export function buildVehicle(v) {
       topY = 2.2;
       break;
     }
+    case 'buggy': {
+      car.add(box(1.6, 0.3, 3.0, paint, 0, 0.6, 0));
+      const cage = mat('#2b2d42');
+      for (const sx of [-0.6, 0.6]) {
+        car.add(box(0.1, 0.9, 0.1, cage, sx, 1.2, 0.5));
+        car.add(box(0.1, 0.9, 0.1, cage, sx, 1.2, -0.7));
+        car.add(box(0.1, 0.1, 1.3, cage, sx, 1.65, -0.1));
+      }
+      car.add(box(1.3, 0.1, 0.1, cage, 0, 1.65, 0.5));
+      car.add(box(1.3, 0.1, 0.1, cage, 0, 1.65, -0.7));
+      car.add(box(0.7, 0.5, 0.7, dark, 0, 0.95, -0.2));
+      car.add(box(1.0, 0.5, 0.8, mat('#555'), 0, 0.9, -1.25));
+      car.add(box(0.3, 0.15, 0.05, light, -0.5, 0.7, 1.52));
+      car.add(box(0.3, 0.15, 0.05, light, 0.5, 0.7, 1.52));
+      wr = big ? 0.62 : 0.55; ww = big ? 0.5 : 0.45;
+      wheelPos = [[-1.0, 1.05], [1.0, 1.05], [-1.0, -1.05], [1.0, -1.05]];
+      topY = 1.75;
+      break;
+    }
+    case 'bus': {
+      car.add(box(2.1, 1.9, 4.8, paint, 0, 1.45, 0));
+      car.add(box(2.12, 0.6, 4.2, glass, 0, 1.85, -0.2));
+      car.add(box(1.9, 0.6, 0.06, glass, 0, 1.85, 2.41));
+      car.add(box(2.14, 0.15, 4.82, mat('#ffffff'), 0, 1.0, 0));
+      car.add(box(0.35, 0.2, 0.05, light, -0.7, 0.85, 2.42));
+      car.add(box(0.35, 0.2, 0.05, light, 0.7, 0.85, 2.42));
+      wr = big ? 0.62 : 0.5; ww = big ? 0.5 : 0.4;
+      wheelPos = [[-1.05, 1.6], [1.05, 1.6], [-1.05, -1.6], [1.05, -1.6]];
+      topY = 2.4;
+      break;
+    }
+    case 'ufo': {
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.2, 0.45, 24), paint);
+      disc.position.y = 0.9;
+      disc.castShadow = true;
+      car.add(disc);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.08, 8, 32), mat('#c9d1d9', { metalness: 0.9, roughness: 0.2 }));
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.95;
+      car.add(rim);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.75, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), glass);
+      dome.position.y = 1.1;
+      car.add(dome);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const l = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), light);
+        l.position.set(Math.cos(a) * 1.45, 0.75, Math.sin(a) * 1.45);
+        car.add(l);
+      }
+      wr = big ? 0.45 : 0.35; ww = big ? 0.4 : 0.3;
+      wheelPos = [[-0.8, 0.8], [0.8, 0.8], [-0.8, -0.8], [0.8, -0.8]];
+      topY = 1.85;
+      break;
+    }
+    case 'hotdog': {
+      const bun = mat('#e9a55b', { roughness: 0.8 });
+      for (const sx of [-0.45, 0.45]) {
+        const half = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 2.6, 6, 14), bun);
+        half.rotation.x = Math.PI / 2;
+        half.position.set(sx, 0.85, 0);
+        half.castShadow = true;
+        car.add(half);
+      }
+      const sausage = new THREE.Mesh(new THREE.CapsuleGeometry(0.33, 3.1, 6, 14), paint);
+      sausage.rotation.x = Math.PI / 2;
+      sausage.position.set(0, 1.2, 0);
+      sausage.castShadow = true;
+      car.add(sausage);
+      const mustard = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 6, 12), mat('#ffd60a'));
+      mustard.rotation.y = Math.PI / 2;
+      mustard.position.set(0, 1.52, 0.6);
+      car.add(mustard);
+      wheelPos = [[-0.9, 1.15], [0.9, 1.15], [-0.9, -1.15], [0.9, -1.15]];
+      topY = 1.6;
+      break;
+    }
     case 'rocket': {
       const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 3.2, 16), paint);
       hull.rotation.x = Math.PI / 2;
@@ -225,6 +345,7 @@ export function buildVehicle(v) {
 
   addExtra(car, v.extra, topY + (big ? 0.2 : 0), paint);
 
+  root.userData.trail = v.trail;
   root.userData.wheels = wheels;
   root.userData.wheelRadius = wr;
   root.userData.car = car;
@@ -271,6 +392,53 @@ function addExtra(car, extra, topY, paint) {
       const flag = box(0.03, 0.4, 0.6, paint, 0.6, topY + 1.1, -1.5);
       flag.name = 'flag';
       car.add(flag);
+      break;
+    }
+    case 'party': {
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 14), mat('#ff4fa3'));
+      hat.position.set(0, topY + 0.45, -0.2);
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mat('#ffd60a'));
+      pom.position.set(0, topY + 0.95, -0.2);
+      [hat, pom].forEach((m) => { m.castShadow = true; car.add(m); });
+      break;
+    }
+    case 'tophat': {
+      const black = mat('#111111');
+      car.add(box(0.9, 0.06, 0.9, black, 0, topY + 0.03, -0.2));
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.7, 16), black);
+      top.position.set(0, topY + 0.4, -0.2);
+      top.castShadow = true;
+      car.add(top);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.12, 16), mat('#e63946'));
+      band.position.set(0, topY + 0.15, -0.2);
+      car.add(band);
+      break;
+    }
+    case 'unicorn': {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.13, 1.1, 12), mat('#ffd6ff', { emissive: '#ff9bf2', emissiveIntensity: 0.3 }));
+      horn.position.set(0, topY + 0.5, 0.5);
+      horn.rotation.x = 0.5;
+      horn.castShadow = true;
+      car.add(horn);
+      break;
+    }
+    case 'antenna': {
+      car.add(box(0.04, 1.6, 0.04, mat('#999'), -0.6, topY + 0.8, -1.2));
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), mat('#ff8c1a'));
+      ball.position.set(-0.6, topY + 1.65, -1.2);
+      car.add(ball);
+      break;
+    }
+    case 'propeller': {
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), paint);
+      cap.position.set(0, topY, -0.2);
+      car.add(cap);
+      const prop = new THREE.Group();
+      prop.name = 'propeller';
+      prop.position.set(0, topY + 0.38, -0.2);
+      prop.add(box(1.2, 0.03, 0.14, mat('#3a86ff'), 0, 0, 0));
+      prop.add(box(0.14, 0.03, 1.2, mat('#ffd60a'), 0, 0, 0));
+      car.add(prop);
       break;
     }
     case 'duck': {

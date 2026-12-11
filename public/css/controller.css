@@ -190,3 +190,68 @@ h3 { margin: 14px 0 6px; font-size: .95rem; opacity: .8; text-align: left; width
 .res-photo .btn { width: auto; }
 .ctl.horn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 214, 10, .85); font-size: 1.6rem; line-height: 1; padding: 0; }
 .race.view3d .ctl.horn { width: 54px; height: 54px; background: rgba(255, 214, 10, .7); }
+
+/* горна лента */
+.topbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; align-items: center; gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 6px) 12px 6px; background: rgba(13, 27, 42, .92);
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.topbar.hidden { display: none; }
+body.has-topbar .screen:not(.race) { padding-top: calc(env(safe-area-inset-top) + 58px); }
+.tb-profile { display: flex; align-items: center; gap: 8px; background: none; border: 0; color: #fff; font: inherit; font-weight: 700; padding: 0; flex: 1; min-width: 0; text-align: left; }
+.tb-profile #tbAvatar { font-size: 1.6rem; }
+.tb-profile #tbName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-coins { font-weight: 800; color: #ffd60a; white-space: nowrap; }
+.tb-btn { background: rgba(255,255,255,.1); border: 0; border-radius: 12px; font-size: 1.3rem; padding: 4px 10px; }
+
+/* моите коли */
+.my-cars { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; overflow-x: auto; }
+.mc-title { font-weight: 700; opacity: .8; white-space: nowrap; font-size: .9rem; }
+.car-slots { display: flex; gap: 6px; }
+.car-slot { position: relative; min-width: 54px; height: 46px; border-radius: 12px; border: 2px solid rgba(255,255,255,.2);
+  background: rgba(255,255,255,.06); color: #fff; font-size: 1.4rem; padding: 0 8px; }
+.car-slot.sel { border-color: #ffd60a; background: rgba(255,214,10,.15); }
+.car-slot i { position: absolute; left: 6px; bottom: 5px; width: 10px; height: 10px; border-radius: 50%; border: 1px solid #fff; }
+.car-slot.add { font-weight: 800; font-size: 1.2rem; }
+.car-slot .del { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #e63946; color: #fff; font-size: .7rem; line-height: 22px; padding: 0; }
+
+/* магазин */
+.shop-toggle { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; flex-wrap: wrap; }
+.shop-toggle .btn { width: auto; margin: 0; padding: 8px 14px; font-size: .95rem; }
+.shop-toggle .btn.on { background: #ffd60a; color: #111; }
+.opt.locked { position: relative; opacity: .8; border-style: dashed; }
+.opt .price { display: block; font-size: .72rem; color: #ffd60a; font-weight: 800; }
+.opt.locked.try { opacity: 1; border-color: #ffd60a; border-style: solid; }
+.buy-bar { position: sticky; bottom: 76px; display: flex; gap: 8px; align-items: center; background: #1d3557; border: 2px solid #ffd60a;
+  border-radius: 16px; padding: 8px 10px; margin: 8px 0; z-index: 3; }
+.buy-bar span { flex: 1; font-weight: 700; font-size: .95rem; }
+.buy-bar .btn { width: auto; margin: 0; padding: 8px 14px; }
+
+/* профил и настройки */
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; }
+.row .btn { width: auto; margin: 0; }
+.avatars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.avatars button { font-size: 1.6rem; padding: 6px 0; border-radius: 12px; border: 2px solid transparent; background: rgba(255,255,255,.06); }
+.avatars button.sel { border-color: #ffd60a; background: rgba(255,214,10,.15); }
+.stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.stat-grid div { background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 10px; font-size: .9rem; }
+.stat-grid b { display: block; font-size: 1.3rem; color: #ffd60a; }
+.badges { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.badge { display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,.06); border-radius: 12px; padding: 6px 10px; font-size: .85rem; }
+.badge span { font-size: 1.5rem; }
+.badge.off { opacity: .35; filter: grayscale(1); }
+.set-list { display: grid; gap: 10px; }
+.set { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; margin: 0; }
+.set input[type=range] { flex: 1; max-width: 55%; }
+.seg { display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.seg button { background: rgba(255,255,255,.08); color: #fff; border: 2px solid rgba(255,255,255,.2); border-radius: 10px; padding: 5px 9px; font: inherit; font-size: .85rem; }
+.seg button.on { border-color: #ffd60a; background: rgba(255,214,10,.2); }
+.back-btn { margin-top: 14px; }
+.res-coins { margin: 8px 0; font-weight: 800; color: #ffd60a; font-size: 1.15rem; }
+.res-coins small { display: block; font-weight: 600; color: #fff; opacity: .8; font-size: .85rem; }
+.race.tilt .steer { visibility: hidden; }
+.set { flex-direction: row; max-width: none; }
+.row input { flex: 1; min-width: 0; width: 100%; }
+.badge { text-align: left; }

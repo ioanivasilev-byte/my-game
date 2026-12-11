@@ -38,7 +38,9 @@ const $ = (id) => document.getElementById(id);
 // ================= Настройки на домакина =================
 const SETTINGS_DEFAULT = {
   laps: 3, weather: 'sun', events: true, ghost: true, teams: false,
+  bots: 'normal', weapons: true, audience: true,
 };
+const BOT_SKILL = { easy: [0.78, 0.86], normal: [0.88, 1.0], hard: [0.98, 1.06] };
 const settings = (() => {
   try { return { ...SETTINGS_DEFAULT, ...JSON.parse(localStorage.getItem('tpr-host-settings')) }; } catch { return { ...SETTINGS_DEFAULT }; }
 })();
@@ -66,7 +68,7 @@ function connect() {
       $('roomCode').textContent = msg.code;
       $('joinUrl').textContent = msg.joinUrl;
       $('qr').src = `/qr.svg?text=${encodeURIComponent(msg.joinUrl)}`;
-    } else if (msg.t === 'join') onJoin(msg.id, msg.name, msg.spectator);
+    } else if (msg.t === 'join') onJoin(msg.id, msg.name, msg.spectator, msg.avatar);
     else if (msg.t === 'leave') onLeave(msg.id);
     else if (msg.t === 'msg') onPlayerMsg(msg.id, msg.m);
   };
@@ -207,7 +209,8 @@ function rebuildMesh(p) {
 }
 
 function makeLabel(p) {
-  const name = settings.teams ? `${TEAMS[p.team].icon} ${p.name}` : p.name;
+  let name = p.avatar ? `${p.avatar} ${p.name}` : p.name;
+  if (settings.teams) name = `${TEAMS[p.team].icon} ${name}`;
   return makeSharedLabel(name, p.vehicle.color);
 }
 
@@ -225,15 +228,18 @@ function relabel() {
   });
 }
 
-function onJoin(id, name, spectator = false) {
+function onJoin(id, name, spectator = false, avatar = '') {
   if (spectator || spectators.has(id)) return onSpectatorJoin(id, name);
   let p = players.get(id);
   if (p) { // повторно свързване
     p.connected = true;
     p.name = name;
+    if (avatar) p.avatar = avatar;
   } else {
     if (humanCount() + botCount() >= MAX_PLAYERS) removeOneBot();
     p = newPlayer(id, name);
+    p.avatar = avatar;
+    relabel();
     feed(`${name} влезе в играта`, p.vehicle.color);
     audio.sfx('join');
   }
@@ -300,6 +306,17 @@ function onPlayerMsg(id, m) {
       p.ready = !!m.ready;
       renderLobby();
       break;
+    case 'rename': {
+      const n = String(m.name || '').trim().slice(0, 14);
+      if (!n) break;
+      p.name = n;
+      relabel();
+      renderLobby();
+      break;
+    }
+    case 'avatar':
+      if (typeof m.avatar === 'string' && m.avatar.length <= 8) { p.avatar = m.avatar; relabel(); renderLobby(); }
+      break;
     case 'input':
       p.input.steer = Math.max(-1, Math.min(1, Number(m.steer) || 0));
       p.input.gas = !!m.gas;
@@ -365,7 +382,7 @@ function thrower(p) {
 }
 
 function throwDrop(s, m) {
-  if (state.phase !== 'race' || !DROPS[m.kind] || s.charges <= 0) return;
+  if (state.phase !== 'race' || !settings.audience || !DROPS[m.kind] || s.charges <= 0) return;
   const idx = Number(m.idx);
   if (!Number.isFinite(idx)) return;
   if (!combat.drop({ id: s.id, name: s.name }, m.kind, idx, Math.random() * 2 - 1)) return;
@@ -456,7 +473,7 @@ function renderLobby() {
     const status = p.bot ? '🤖' : p.ready ? '✅ готов' : '🔧 гараж';
     const crown = p.id === state.vipId ? '👑 ' : '';
     li.innerHTML = `<span class="dot" style="background:${p.vehicle.color}"></span>
-      <span>${crown}${escapeHtml(p.name)} <span class="car">${BODIES[p.vehicle.body].emoji}</span></span>
+      <span>${crown}${p.avatar ? p.avatar + ' ' : ''}${escapeHtml(p.name)} <span class="car">${BODIES[p.vehicle.body].emoji}</span></span>
       ${settings.teams ? `<button class="team-chip" style="background:${TEAMS[p.team].color}" title="Смени отбора">${TEAMS[p.team].icon}</button>` : ''}
       <span class="status">${status}</span>`;
     const chip = li.querySelector('.team-chip');
@@ -559,7 +576,10 @@ function startRace() {
   $('hud').classList.remove('replaying');
   for (const p of players.values()) if (p.thrower) { p.thrower.hits = 0; p.thrower.drops = 0; }
   spectators.forEach((sp) => { sp.hits = 0; sp.drops = 0; sp.charges = 1; sp.regen = 0; });
-  state.items.forEach((it) => { it.active = true; it.timer = 0; it.mesh.visible = true; });
+  state.items.forEach((it) => {
+    const on = it.type !== 'box' || settings.weapons;
+    it.active = on; it.timer = on ? 0 : 1e9; it.mesh.visible = on;
+  });
   let k = 0;
   // разбъркан стартов ред
   const order = [...players.values()].sort(() => Math.random() - 0.5);
@@ -567,6 +587,7 @@ function startRace() {
     const slot = gridSlot(k++);
     p.racing = true;
     p.mesh.visible = true;
+    if (p.bot) { const [lo, hi] = BOT_SKILL[settings.bots] || BOT_SKILL.normal; p.botSkill = lo + Math.random() * (hi - lo); }
     p.input = { steer: 0, gas: false, brake: false };
     p.car = {
       x: slot.pos.x, z: slot.pos.z, heading: slot.angle, speed: 0, vx: 0, vz: 0,
@@ -1427,6 +1448,7 @@ function checkRecord(p) {
 function changeSetting(key, value) {
   if (!(key in SETTINGS_DEFAULT)) return;
   if (key === 'laps') settings.laps = Math.max(1, Math.min(9, Number(value) || 3));
+  else if (key === 'bots') settings.bots = BOT_SKILL[value] ? value : 'normal';
   else if (key === 'weather') settings.weather = ['sun', 'rain', 'fog', 'night', 'random'].includes(value) ? value : 'sun';
   else settings[key] = !!value;
   saveSettings();
@@ -1456,7 +1478,10 @@ function renderSettings() {
     <div class="set-row"><span>Време</span><span class="seg">${wOpts.map(([k, e]) => `<button data-set="weather" data-v="${k}" class="${w === k ? 'on' : ''}" title="${k === 'random' ? 'Сменя се по време на състезанието' : WEATHERS[k].name}">${e}</button>`).join('')}</span></div>
     <div class="set-row"><span>Промени по трасето</span>${toggle('events')}</div>
     <div class="set-row"><span>Отбори 🔴🔵</span>${toggle('teams')}</div>
-    <div class="set-row"><span>Призрак на рекорда 👻</span>${toggle('ghost')}</div>`;
+    <div class="set-row"><span>Призрак на рекорда 👻</span>${toggle('ghost')}</div>
+    <div class="set-row"><span>Ботове</span><span class="seg">${[['easy', '😊 Лесни'], ['normal', '😐 Нормални'], ['hard', '😈 Трудни']].map(([k, l]) => `<button data-set="bots" data-v="${k}" class="${settings.bots === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
+    <div class="set-row"><span>Оръжия 🎁</span>${toggle('weapons')}</div>
+    <div class="set-row"><span>Публика 🍿</span>${toggle('audience')}</div>`;
   box.querySelectorAll('[data-set]').forEach((b) => {
     b.onclick = () => {
       const k = b.dataset.set;

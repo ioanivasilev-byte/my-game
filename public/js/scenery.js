@@ -648,6 +648,9 @@ function updateCarFx(p, c, scene, dt) {
     m.add(root);
     p.fx = { root, stars, flame, bubble };
   }
+  updateTrail(p, c, dt);
+  const prop = m.userData.car?.getObjectByName('propeller');
+  if (prop) prop.rotation.y += dt * (6 + Math.abs(c.speed) * 0.6);
   p.fx.stars.visible = c.stun > 0 || c.spin > 0;
   p.fx.bubble.visible = c.shield > 0;
   if (c.shield > 0) p.fx.bubble.material.opacity = 0.2 + Math.abs(Math.sin(performance.now() / 200)) * 0.15;
@@ -657,6 +660,76 @@ function updateCarFx(p, c, scene, dt) {
   if (boosting) {
     p.fx.flame.material.color.set(c.turboTime > 0 ? '#ff9f1c' : '#4cc9f0');
     p.fx.flame.scale.set(1, 0.8 + Math.random() * 0.5, 1);
+  }
+}
+
+// ---------- Следа зад колата (от магазина) ----------
+const TRAIL_LOOK = {
+  fire:    { colors: ['#ff9f1c', '#ff4d00', '#ffd60a'], size: 0.55, rise: 1.2, life: 0.45, shape: 'cube' },
+  rainbow: { colors: ['#e63946', '#ff8c1a', '#ffd60a', '#52b788', '#3a86ff', '#8338ec'], size: 0.45, rise: 0, life: 0.9, shape: 'cube', ordered: true },
+  hearts:  { colors: ['#ff4fa3', '#ff85c0'], size: 0.5, rise: 1.6, life: 0.9, shape: 'heart' },
+  stars:   { colors: ['#ffd60a', '#ffffff'], size: 0.45, rise: 0.8, life: 0.8, shape: 'star' },
+  bubbles: { colors: ['#bde0fe', '#a2d2ff', '#ffffff'], size: 0.5, rise: 2, life: 1.1, shape: 'sphere' },
+};
+const trailGeo = {};
+function trailGeometry(shape) {
+  if (trailGeo[shape]) return trailGeo[shape];
+  let g;
+  if (shape === 'sphere') g = new THREE.SphereGeometry(0.5, 8, 6);
+  else if (shape === 'star') g = new THREE.OctahedronGeometry(0.6);
+  else if (shape === 'heart') {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, -0.5);
+    sh.bezierCurveTo(-0.9, 0.1, -0.4, 0.75, 0, 0.3);
+    sh.bezierCurveTo(0.4, 0.75, 0.9, 0.1, 0, -0.5);
+    g = new THREE.ShapeGeometry(sh);
+  } else g = new THREE.BoxGeometry(1, 1, 1);
+  trailGeo[shape] = g;
+  return g;
+}
+
+function updateTrail(p, c, dt) {
+  const m = p.mesh;
+  const kind = m.userData.trail;
+  const look = TRAIL_LOOK[kind];
+  const scene = m.parent;
+  if (!look || !scene) return;
+  if (!p.trail || p.trail.kind !== kind || p.trail.scene !== scene) {
+    p.trail?.parts.forEach((q) => q.mesh.parent?.remove(q.mesh));
+    const parts = [];
+    for (let i = 0; i < 26; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: look.colors[i % look.colors.length], transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(trailGeometry(look.shape), mat);
+      mesh.visible = false;
+      scene.add(mesh);
+      parts.push({ mesh, life: 0 });
+    }
+    p.trail = { kind, scene, parts, next: 0, acc: 0, k: 0 };
+  }
+  const tr = p.trail;
+  const moving = Math.abs(c.speed) > 6 && m.visible;
+  tr.acc -= dt;
+  if (moving && tr.acc <= 0) {
+    tr.acc = 0.035;
+    const q = tr.parts[tr.next];
+    tr.next = (tr.next + 1) % tr.parts.length;
+    const back = 2.3;
+    const side = (Math.random() - 0.5) * 0.8;
+    const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+    q.mesh.position.set(c.x - fx * back + fz * side, 0.5 + Math.random() * 0.3, c.z - fz * back - fx * side);
+    q.mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    if (look.shape === 'heart') q.mesh.rotation.set(0, c.heading + Math.PI, 0);
+    if (look.ordered) q.mesh.material.color.set(look.colors[tr.k++ % look.colors.length]);
+    q.life = look.life;
+    q.mesh.visible = true;
+  }
+  for (const q of tr.parts) {
+    if (q.life <= 0) { q.mesh.visible = false; continue; }
+    q.life -= dt;
+    const u = Math.max(0, q.life / look.life);
+    q.mesh.material.opacity = u * 0.9;
+    q.mesh.scale.setScalar(look.size * (0.4 + u * 0.8));
+    q.mesh.position.y += look.rise * dt;
   }
 }
 

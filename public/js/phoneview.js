@@ -21,12 +21,20 @@ export class PhoneView {
     this.timeOffset = null;  // hostTime - localTime
     this.items = '';
     this.cam = { heading: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false };
+    this.quality = 'med';
   }
+
+  // графика: ниска / средна / висока
+  setQuality(q) {
+    this.quality = ['low', 'med', 'high'].includes(q) ? q : 'med';
+    if (this.renderer) this.renderer.setPixelRatio(this.pixelRatio());
+  }
+  pixelRatio() { return Math.min(devicePixelRatio, { low: 0.8, med: 1.5, high: 2 }[this.quality]); }
 
   ensureRenderer() {
     if (this.renderer) return;
     const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    r.setPixelRatio(this.pixelRatio());
     r.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer = r;
     this.scene = new THREE.Scene();
@@ -36,7 +44,7 @@ export class PhoneView {
     const sun = new THREE.DirectionalLight('#fff4dd', 1.8);
     sun.position.set(60, 140, 40);
     this.scene.add(sun);
-    this.weather = new Weather(this.scene, { hemi: this.hemi, sun, drops: 700 });
+    this.weather = new Weather(this.scene, { hemi: this.hemi, sun, drops: { low: 250, med: 700, high: 1200 }[this.quality] });
     this.props = new PropSync(this.scene);
     this.dyn = [];
   }
@@ -46,10 +54,14 @@ export class PhoneView {
     this.ensureRenderer();
     this.myId = myId;
     disposeWorld(this.scene, this.w);
-    this.cars.forEach((k) => this.scene.remove(k.p.mesh));
+    this.cars.forEach((k) => {
+      this.scene.remove(k.p.mesh);
+      k.p.trail?.parts.forEach((q) => this.scene.remove(q.mesh));
+    });
     this.cars.clear();
     this.w = buildWorld(this.scene, msg.track, {
-      hemi: this.hemi, phases: msg.phases, decor: 0.35, fogNear: 120, fogFar: 520,
+      hemi: this.hemi, phases: msg.phases, decor: { low: 0.12, med: 0.35, high: 0.7 }[this.quality],
+      fogNear: 120, fogFar: { low: 380, med: 520, high: 700 }[this.quality],
     });
     this.weather.setBase(this.w.theme, 1.8);
     this.weather.set(msg.w || 'sun', true);

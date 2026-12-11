@@ -12,6 +12,13 @@
   </script>
 </head>
 <body>
+  <!-- Горна лента: профил, монети, настройки -->
+  <div id="topbar" class="topbar">
+    <button id="tbProfile" class="tb-profile"><span id="tbAvatar">😎</span><span id="tbName"></span></button>
+    <span class="tb-coins">🪙 <b id="tbCoins">0</b></span>
+    <button id="tbSettings" class="tb-btn" aria-label="Настройки">⚙️</button>
+  </div>
+
   <!-- Вход -->
   <section id="s-join" class="screen">
     <h1 class="logo">TURBO<span>PARTY</span>RACE</h1>
@@ -29,11 +36,19 @@
 
   <!-- Гараж -->
   <section id="s-garage" class="screen hidden">
+    <div class="my-cars">
+      <span class="mc-title" data-i18n="myCars">Моите коли</span>
+      <div id="carSlots" class="car-slots"></div>
+    </div>
     <div class="garage-top">
       <canvas id="preview"></canvas>
       <div class="stats" id="stats"></div>
     </div>
     <div class="garage-opts">
+      <div class="shop-toggle">
+        <button id="shopBtn" class="btn ghost">🛒 Магазин</button>
+        <span class="muted small" id="shopHint">🔒 Заключените неща се купуват с монети 🪙 от състезанията.</span>
+      </div>
       <h3>Каросерия</h3>
       <div class="opts" id="o-body"></div>
       <h3>Цвят</h3>
@@ -42,6 +57,8 @@
       <div class="opts" id="o-wheels"></div>
       <h3>Украса</h3>
       <div class="opts" id="o-extra"></div>
+      <h3>Следа</h3>
+      <div class="opts" id="o-trail"></div>
       <h3>Клаксон</h3>
       <div class="opts" id="o-horn"></div>
       <div class="rec-row">
@@ -49,7 +66,44 @@
         <span id="recInfo" class="muted small"></span>
       </div>
     </div>
+    <div id="buyBar" class="buy-bar hidden">
+      <span id="buyText"></span>
+      <button id="buyYes" class="btn">Купи</button>
+      <button id="buyNo" class="btn ghost">✕</button>
+    </div>
     <button id="readyBtn" class="btn big sticky">Готов! ✅</button>
+  </section>
+
+  <!-- Профил -->
+  <section id="s-profile" class="screen hidden">
+    <h2>👤 Профил</h2>
+    <label>Име
+      <span class="row"><input id="pName" maxlength="12"><button id="pNameSave" class="btn">Запази</button></span>
+    </label>
+    <h3>Аватар</h3>
+    <div class="avatars" id="avatarPick"></div>
+    <h3>Статистика</h3>
+    <div class="stat-grid" id="statGrid"></div>
+    <h3>Значки</h3>
+    <div class="badges" id="badgeGrid"></div>
+    <button class="btn big back-btn">⬅ Назад</button>
+  </section>
+
+  <!-- Настройки -->
+  <section id="s-settings" class="screen hidden">
+    <h2>⚙️ Настройки</h2>
+    <div class="set-list">
+      <label class="set">🔊 Ефекти <input type="range" id="volSfx" min="0" max="100"></label>
+      <label class="set">🏎️ Двигател <input type="range" id="volEngine" min="0" max="100"></label>
+      <div class="set">📳 Вибрация <button id="vibToggle" class="chip"></button></div>
+      <div class="set">🎮 Управление <span class="seg" id="steerMode"></span></div>
+      <label class="set" id="sensRow">↔️ Чувствителност <input type="range" id="sens" min="50" max="200"></label>
+      <div class="set" id="invertRow">🔄 Обърни посоката <button id="invertToggle" class="chip"></button></div>
+      <p class="muted small" id="tiltNote"></p>
+      <div class="set">🖼️ Графика <span class="seg" id="quality"></span></div>
+      <div class="set">🌐 Език <span class="seg" id="langPick"></span></div>
+    </div>
+    <button class="btn big back-btn">⬅ Назад</button>
   </section>
 
   <!-- Чакане / лоби -->
@@ -135,6 +189,7 @@
       <button id="shareBtn" class="btn">📸 Сподели снимката</button>
     </div>
     <p id="resAward" class="award hidden"></p>
+    <div id="resCoins" class="res-coins hidden"></div>
     <div id="vipRes" class="vip hidden">
       <button id="vipAgain" class="btn big">Още едно! 🔁</button>
       <button id="vipLobby" class="btn ghost">Към лобито</button>

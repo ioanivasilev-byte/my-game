@@ -161,7 +161,8 @@ wss.on('connection', (ws, req) => {
       ws.id = id;
       room.players.set(id, ws);
       send(ws, { t: 'joined', id, code });
-      send(room.host, { t: 'join', id, name: String(msg.name || 'Играч').slice(0, 14), spectator });
+      const avatar = typeof msg.avatar === 'string' && msg.avatar.length <= 8 ? msg.avatar : '';
+      send(room.host, { t: 'join', id, name: String(msg.name || 'Играч').slice(0, 14), spectator, avatar });
       return;
     }
     if (ws.role === 'player') {
