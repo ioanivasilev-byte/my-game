@@ -29,6 +29,10 @@
       <div class="panel">
         <h2>Избери писта</h2>
         <div id="trackCards" class="track-cards"></div>
+        <div class="track-tools">
+          <button id="drawTrackBtn" class="btn ghost small">✏️ Нарисувай писта</button>
+          <button id="importTrackBtn" class="btn ghost small">🔗 Въведи код на писта</button>
+        </div>
         <div class="modes">
           <button class="mode" data-mode="single">🏁 Едно състезание</button>
           <button class="mode" data-mode="champ">🏆 Шампионат · 3 писти</button>
@@ -91,6 +95,25 @@
       <div class="lobby-buttons">
         <button id="againBtn" class="btn big">Още едно! 🔁</button>
         <button id="lobbyBtn" class="btn ghost">Към лобито</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- РЕДАКТОР НА ПИСТИ -->
+  <section id="editor" class="overlay hidden">
+    <div class="panel editor-panel">
+      <h2>✏️ Нарисувай своя писта</h2>
+      <p class="muted">Задръж мишката и нарисувай затворен кръг. Посоката на рисуване е посоката на каране, а точката, от която започваш, е стартът.</p>
+      <canvas id="editorCanvas"></canvas>
+      <div class="editor-row">
+        <span class="seg" id="edTheme"></span>
+        <input id="edName" maxlength="20" placeholder="Име на пистата">
+      </div>
+      <p id="edStatus" class="ed-status"></p>
+      <div class="lobby-buttons">
+        <button id="edClear" class="btn ghost">🧹 Изчисти</button>
+        <button id="edCancel" class="btn ghost">Отказ</button>
+        <button id="edSave" class="btn big" disabled>Запази и карай 🏁</button>
       </div>
     </div>
   </section>

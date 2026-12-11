@@ -1,6 +1,7 @@
 // Главен екран: 3D сцена, симулация на състезанието, лоби и резултати.
 import * as THREE from 'three';
-import { TRACKS, SAMPLES, nearestIndex } from './tracks.js';
+import { TRACKS, SAMPLES, nearestIndex, makeCustomDef, validateTrack, encodeTrack, decodeTrack, customKey, registerTrack, THEME_INFO } from './tracks.js';
+import { TrackEditor } from './trackeditor.js';
 import { buildVehicle, physicsStats, sanitizeVehicle, defaultVehicle, BODIES } from './vehicles.js';
 import { buildWorld, disposeWorld, updateObstacles, animateItems, syncCarMesh as syncShared, makeLabel as makeSharedLabel } from './world.js';
 import { Director, SHOT_NAMES } from './director.js';
@@ -361,6 +362,12 @@ function onPlayerMsg(id, m) {
     case 'mode':
       if (id === state.vipId && state.phase === 'lobby') setMode(m.mode);
       break;
+    case 'customTrack':
+      if (id === state.vipId && state.phase === 'lobby' && Array.isArray(m.points)) {
+        const def = makeCustomDef({ points: m.points.slice(0, 40), theme: m.theme, name: String(m.name || p.name + ' – писта') });
+        if (validateTrack(def).ok) { addCustom(def, true); feed(`✏️ ${p.name} нарисува писта „${def.name}“!`, p.vehicle.color); }
+      }
+      break;
     case 'setting':
       if (id === state.vipId && state.phase === 'lobby') changeSetting(m.key, m.value);
       break;
@@ -445,6 +452,8 @@ function sendPhase() {
     t: 'phase', phase: state.phase, track: state.trackKey, laps: state.laps, mode: state.mode,
     round: state.champ ? state.champ.round + 1 : 0, rounds: CHAMP_RACES,
     teams: settings.teams, settings,
+    tracks: Object.entries(TRACKS).map(([k, t]) => ({ key: k, name: t.name, emoji: t.custom ? '✏️' : t.emoji })),
+    custom: customPayload(),
   };
   players.forEach((p) => {
     if (!p.bot) net.to(p.id, { ...base, vip: p.id === state.vipId, racing: p.racing, team: p.team });
@@ -459,8 +468,22 @@ function renderTrackCards() {
   for (const [key, t] of Object.entries(TRACKS)) {
     const el = document.createElement('div');
     el.className = 'track-card' + (key === state.trackKey ? ' selected' : '');
-    el.innerHTML = `<div class="emoji">${t.emoji}</div><div class="name">${t.name}</div><div class="desc">${t.desc}</div>`;
+    el.innerHTML = `<div class="emoji">${t.custom ? THEME_INFO[t.theme].emoji + '✏️' : t.emoji}</div><div class="name">${escapeHtml(t.name)}</div><div class="desc">${t.desc}</div>`;
     el.onclick = () => { if (state.phase === 'lobby') { loadTrack(key); sendPhase(); } };
+    if (t.custom) {
+      const tools = document.createElement('div');
+      tools.className = 'tc-tools';
+      const share = document.createElement('button');
+      share.textContent = '🔗';
+      share.title = 'Код за споделяне';
+      share.onclick = (e) => { e.stopPropagation(); showShareCode(t); };
+      const del = document.createElement('button');
+      del.textContent = '✕';
+      del.title = 'Изтрий';
+      del.onclick = (e) => { e.stopPropagation(); deleteCustom(key); };
+      tools.append(share, del);
+      el.appendChild(tools);
+    }
     wrap.appendChild(el);
   }
 }
@@ -513,6 +536,100 @@ $('addBot').onclick = addBot;
 $('startBtn').onclick = () => startRace();
 $('againBtn').onclick = () => nextRace();
 $('lobbyBtn').onclick = () => toLobby();
+
+
+// ================= Писти, нарисувани от играчите =================
+function customPayload() {
+  const t = TRACKS[state.trackKey];
+  return t?.custom ? { key: state.trackKey, n: t.name, t: t.theme, p: t.points } : null;
+}
+function loadCustoms() {
+  try { return JSON.parse(localStorage.getItem('tpr-custom-tracks')) || []; } catch { return []; }
+}
+function saveCustoms() {
+  const list = Object.entries(TRACKS).filter(([, t]) => t.custom).map(([k, t]) => ({ key: k, n: t.name, t: t.theme, p: t.points }));
+  localStorage.setItem('tpr-custom-tracks', JSON.stringify(list.slice(-12)));
+}
+function addCustom(def, select = false) {
+  const key = customKey(def);
+  registerTrack(key, def);
+  saveCustoms();
+  if (select && state.phase === 'lobby') loadTrack(key);
+  renderTrackCards();
+  sendPhase();
+  return key;
+}
+function deleteCustom(key) {
+  if (!TRACKS[key]?.custom) return;
+  delete TRACKS[key];
+  saveCustoms();
+  if (state.trackKey === key) loadTrack('valley');
+  renderTrackCards();
+  sendPhase();
+}
+function showShareCode(t) {
+  const code = encodeTrack(t);
+  const url = `${location.origin}/?track=${code}`;
+  navigator.clipboard?.writeText(code).catch(() => {});
+  prompt('Код на пистата (копиран е). Изпрати го на приятел – той го въвежда с „🔗 Въведи код на писта“:', code);
+  return url;
+}
+for (const c of loadCustoms()) {
+  const def = makeCustomDef({ points: c.p, theme: c.t, name: c.n });
+  registerTrack(c.key, def);
+}
+$('importTrackBtn').onclick = () => {
+  const code = prompt('Въведи кода на пистата:');
+  if (!code) return;
+  const def = decodeTrack(code);
+  if (!def) { alert('Кодът не е валиден.'); return; }
+  addCustom(def, true);
+};
+// редакторът
+let editor = null, editorResult = null;
+function openEditor() {
+  if (state.phase !== 'lobby') return;
+  $('editor').classList.remove('hidden');
+  if (!editor) {
+    editor = new TrackEditor($('editorCanvas'), (r) => {
+      editorResult = r;
+      const st = $('edStatus');
+      st.textContent = r.ok ? `✅ Готово! ${r.note || ''} Дължина: ${Math.round(r.data.length)} м.` : r.reason;
+      st.className = 'ed-status ' + (r.ok ? 'ok' : r.reason ? 'bad' : '');
+      $('edSave').disabled = !r.ok;
+    });
+  } else { editor.resize(); editor.clear(); }
+  renderEditorThemes();
+}
+function renderEditorThemes() {
+  const el = $('edTheme');
+  el.innerHTML = '';
+  for (const [k, t] of Object.entries(THEME_INFO)) {
+    const b = document.createElement('button');
+    b.textContent = `${t.emoji} ${t.name}`;
+    b.className = editor.theme === k ? 'on' : '';
+    b.onclick = () => { editor.setTheme(k); renderEditorThemes(); };
+    el.appendChild(b);
+  }
+}
+$('drawTrackBtn').onclick = openEditor;
+$('edCancel').onclick = () => $('editor').classList.add('hidden');
+$('edClear').onclick = () => editor?.clear();
+$('edName').oninput = () => editor?.setName($('edName').value.trim());
+$('edSave').onclick = () => {
+  if (!editorResult?.ok) return;
+  editorResult.def.name = $('edName').value.trim() || 'Моята писта';
+  addCustom(editorResult.def, true);
+  $('editor').classList.add('hidden');
+};
+// споделена писта от адреса: /?track=КОД
+{
+  const code = new URLSearchParams(location.search).get('track');
+  if (code) {
+    const def = decodeTrack(code);
+    if (def) setTimeout(() => addCustom(def, true), 0);
+  }
+}
 
 // ================= Старт / подреждане =================
 function gridSlot(k) {
@@ -617,7 +734,7 @@ function raceInitMsg() {
     t: 'race', track: state.trackKey, laps: state.laps, time: state.time,
     phases: state.obstacles.map((o) => o.phase),
     cars: racers().map((p) => ({ id: p.id, name: p.name, vehicle: p.vehicle, team: settings.teams ? p.team : null })),
-    w: state.weatherNow, ls: state.lapStage, mode: state.mode,
+    w: state.weatherNow, ls: state.lapStage, mode: state.mode, custom: customPayload(),
   };
 }
 

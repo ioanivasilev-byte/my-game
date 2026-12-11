@@ -74,6 +74,18 @@
     <button id="readyBtn" class="btn big sticky">Готов! ✅</button>
   </section>
 
+  <!-- Редактор на писти -->
+  <section id="s-editor" class="screen hidden">
+    <h2>✏️ Нарисувай писта</h2>
+    <p class="muted small">Нарисувай с пръст затворен кръг без пресичане. Откъдето започнеш, там е стартът.</p>
+    <canvas id="edCanvas" class="ed-canvas"></canvas>
+    <div class="opts" id="edThemes"></div>
+    <input id="edName" maxlength="20" placeholder="Име на пистата">
+    <p id="edStatus" class="ed-status"></p>
+    <button id="edSave" class="btn big" disabled>Запази на големия екран 📺</button>
+    <button id="edBack" class="btn ghost">⬅ Назад</button>
+  </section>
+
   <!-- Профил -->
   <section id="s-profile" class="screen hidden">
     <h2>👤 Профил</h2>
@@ -118,6 +130,7 @@
     <div id="vipBox" class="vip hidden">
       <p class="vip-title">👑 Ти си водачът на стаята</p>
       <div class="opts" id="trackPick"></div>
+      <button id="drawBtn" class="btn ghost">✏️ Нарисувай писта</button>
       <button id="vipStart" class="btn big">СТАРТ 🏁</button>
     </div>
     <button id="backGarage" class="btn ghost">🔧 Обратно в гаража</button>

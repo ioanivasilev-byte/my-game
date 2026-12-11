@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { BODIES, WHEELS, EXTRAS, COLORS, TRAILS, SPECIAL_COLORS, ALL_COLORS, buildVehicle, displayStats, sanitizeVehicle } from './vehicles.js';
 import { loadProfile, saveProfile, owns, price, buy, canAddCar, applyResults, addBadge, AVATARS, BADGES } from './profile.js';
-import { TRACKS, SAMPLES, buildTrackData } from './tracks.js';
+import { TRACKS, SAMPLES, buildTrackData, makeCustomDef, registerTrack, THEME_INFO } from './tracks.js';
+import { TrackEditor } from './trackeditor.js';
 import { WEAPONS, DROPS } from './combat.js';
 import { PhoneView } from './phoneview.js';
 import { GameAudio, HORNS } from './audio.js';
@@ -14,7 +15,7 @@ const audio = new GameAudio({ music: false });
 addEventListener('pointerdown', () => audio.unlock(), true);
 
 const $ = (id) => document.getElementById(id);
-const screens = ['s-join', 's-garage', 's-wait', 's-race', 's-spec', 's-results', 's-msg', 's-profile', 's-settings'];
+const screens = ['s-join', 's-garage', 's-wait', 's-race', 's-spec', 's-results', 's-msg', 's-profile', 's-settings', 's-editor'];
 function show(id) {
   if (overlayFrom && id !== 's-profile' && id !== 's-settings') {
     // идва ново състояние, докато е отворен профилът/настройките – запомняме го
@@ -86,6 +87,7 @@ function connect(asSpectator = spectator) {
 }
 
 function handle(m) {
+  if (m.custom) registerTrack(m.custom.key, makeCustomDef({ points: m.custom.p, theme: m.custom.t, name: m.custom.n }));
   switch (m.t) {
     case 'error':
       $('joinErr').textContent = m.text;
@@ -167,6 +169,7 @@ function onPhase(m) {
   isVip = m.vip;
   racing = m.racing;
   hostSettings = m.settings || hostSettings;
+  hostTracks = m.tracks || hostTracks;
   if (m.track) setupSpecMap(m.track);
   if (phase === 'lobby') audience = false;
   if (spectator) {
@@ -395,8 +398,9 @@ function renderVip(trackKey) {
   $('waitText').textContent = isVip ? 'Избери писта и натисни СТАРТ, когато всички са готови.' : 'Чакаме 👑 водача да стартира…';
   const tp = $('trackPick');
   tp.innerHTML = '';
-  for (const [k, t] of Object.entries(TRACKS)) {
-    optButton(tp, k === trackKey, `<span class="e">${t.emoji}</span>${t.name}`, () => send({ t: 'pickTrack', key: k }));
+  const list = hostTracks || Object.entries(TRACKS).map(([key, t]) => ({ key, name: t.name, emoji: t.emoji }));
+  for (const t of list) {
+    optButton(tp, t.key === trackKey, `<span class="e">${t.emoji}</span>${t.name}`, () => send({ t: 'pickTrack', key: t.key }));
   }
 }
 $('vipStart').onclick = () => send({ t: 'start' });
@@ -705,6 +709,7 @@ let dropKind = 'cow';
 let energy = { charges: 0, max: 2, regen: 0 };
 
 let hostSettings = {};
+let hostTracks = null;
 function showSpec() {
   show('s-spec');
   $('specText').textContent = hostSettings.audience === false
@@ -1097,3 +1102,32 @@ view.setQuality(prefs.quality);
 function applyLang() { /* попълва се от i18n */ }
 renderTopbar();
 show('s-join');
+
+// ================= Редактор на писти (за 👑 водача) =================
+let phoneEditor = null, phoneEdResult = null;
+$('drawBtn').onclick = () => {
+  show('s-editor');
+  if (!phoneEditor) {
+    phoneEditor = new TrackEditor($('edCanvas'), (r) => {
+      phoneEdResult = r;
+      $('edStatus').textContent = r.ok ? `✅ Готово! Дължина: ${Math.round(r.data.length)} м.` : r.reason;
+      $('edStatus').className = 'ed-status ' + (r.ok ? 'ok' : r.reason ? 'bad' : '');
+      $('edSave').disabled = !r.ok;
+    });
+  } else { phoneEditor.resize(); phoneEditor.clear(); }
+  renderEdThemes();
+};
+function renderEdThemes() {
+  const el = $('edThemes');
+  el.innerHTML = '';
+  for (const [k, t] of Object.entries(THEME_INFO)) {
+    optButton(el, phoneEditor.theme === k, `<span class="e">${t.emoji}</span>${t.name}`, () => { phoneEditor.setTheme(k); renderEdThemes(); });
+  }
+}
+$('edSave').onclick = () => {
+  if (!phoneEdResult?.ok) return;
+  send({ t: 'customTrack', points: phoneEdResult.def.points, theme: phoneEditor.theme, name: $('edName').value.trim() || `${profile.name} – писта` });
+  vibrate([30, 30, 80]);
+  show('s-wait');
+};
+$('edBack').onclick = () => show(phase === 'lobby' ? 's-wait' : current);

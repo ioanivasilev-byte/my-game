@@ -255,3 +255,8 @@ body.has-topbar .screen:not(.race) { padding-top: calc(env(safe-area-inset-top) 
 .set { flex-direction: row; max-width: none; }
 .row input { flex: 1; min-width: 0; width: 100%; }
 .badge { text-align: left; }
+.ed-canvas { width: 100%; max-width: 480px; aspect-ratio: 1 / 1; border-radius: 16px; display: block; }
+.ed-status { font-weight: 700; min-height: 1.2em; margin: 0; }
+.ed-status.ok { color: #52b788; }
+.ed-status.bad { color: #ff6b6b; }
+#edName { width: 100%; max-width: 360px; }

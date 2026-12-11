@@ -239,3 +239,19 @@ h2 { font-size: 1.3rem; letter-spacing: .5px; }
 .photo-box img { width: 240px; border-radius: 10px; border: 2px solid rgba(255, 255, 255, .2); }
 .photo-box .muted { opacity: .7; font-size: .9rem; }
 .btn.small { padding: 6px 12px; font-size: .9rem; margin-top: 6px; display: inline-block; text-decoration: none; }
+
+/* писти, нарисувани от играчите */
+.track-tools { display: flex; gap: 8px; margin-top: 10px; }
+.track-tools .btn { margin: 0; }
+.track-card { position: relative; }
+.track-card .tc-tools { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
+.track-card .tc-tools button { border: 0; border-radius: 8px; background: rgba(0,0,0,.45); color: #fff; font-size: .8rem; padding: 2px 6px; cursor: pointer; }
+.track-cards { max-height: 30vh; overflow-y: auto; padding-right: 4px; }
+.editor-panel { width: min(900px, 92vw); display: flex; flex-direction: column; gap: 10px; }
+.editor-panel p { margin: 0; }
+#editorCanvas { width: 100%; height: 52vh; border-radius: 14px; cursor: crosshair; display: block; }
+.editor-row { display: flex; gap: 12px; align-items: center; }
+.editor-row input { flex: 1; font: inherit; padding: 8px 12px; border-radius: 10px; border: 2px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; }
+.ed-status { font-weight: 700; min-height: 1.3em; }
+.ed-status.ok { color: #52b788; }
+.ed-status.bad { color: #ff6b6b; }

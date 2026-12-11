@@ -214,3 +214,133 @@ export function nearestIndex(data, x, z, hint = -1, window = 60) {
   }
   return best;
 }
+
+// ================= Писти, нарисувани от играчите =================
+export const THEME_INFO = {
+  valley: { emoji: '🌳', name: 'Долина', grip: 1 },
+  desert: { emoji: '🌵', name: 'Пустиня', grip: 0.9 },
+  snow:   { emoji: '❄️', name: 'Сняг', grip: 0.45 },
+};
+const THEME_KEY = { valley: 'valley', desert: 'desert', snow: 'snow' };
+
+// Препятствия и предмети се нареждат автоматично по шаблон.
+const PATTERN = [
+  (s) => ({ obstacles: [{ type: 'hammer', s, speed: 1.7 }], items: [{ type: 'engine', s, d: 0 }] }),
+  (s) => ({ obstacles: [{ type: 'oil', s, d: 4 }, { type: 'oil', s: s + 0.005, d: -4 }, { type: 'oil', s: s + 0.012, d: 0 }], items: [{ type: 'turbo', s: s + 0.007, d: 0 }] }),
+  (s) => ({ obstacles: [{ type: 'barrels', s, d: -5 }, { type: 'barrels', s, d: 5 }], items: [{ type: 'tires', s, d: 0 }] }),
+  (s) => ({ obstacles: [{ type: 'slider', s, speed: 1.6 }], items: [{ type: 'engine', s, d: -5 }] }),
+  (s) => ({ obstacles: [{ type: 'mud', s, d: 4, r: 6 }], items: [{ type: 'tires', s, d: 4 }] }),
+  (s) => ({ obstacles: [{ type: 'boost', s, d: 0 }], items: [] }),
+];
+
+export function makeCustomDef({ points, theme = 'valley', name = 'Моята писта' }) {
+  theme = THEME_KEY[theme] || 'valley';
+  const obstacles = [{ type: 'boost', s: 0.03, d: 0 }];
+  const items = [];
+  for (const s of [0.07, 0.43, 0.77]) for (const d of [-5, 0, 5]) items.push({ type: 'box', s, d });
+  const slots = [0.13, 0.2, 0.28, 0.35, 0.5, 0.57, 0.64, 0.71, 0.84, 0.91];
+  slots.forEach((s, i) => {
+    const part = PATTERN[i % PATTERN.length](s);
+    obstacles.push(...part.obstacles);
+    items.push(...part.items);
+  });
+  return {
+    name: String(name).slice(0, 20) || 'Моята писта',
+    desc: 'Нарисувана от играч',
+    emoji: '✏️',
+    theme,
+    width: 18,
+    grip: THEME_INFO[theme].grip,
+    points: points.map(([x, z]) => [Math.round(x), Math.round(z)]),
+    obstacles,
+    items,
+    custom: true,
+  };
+}
+
+// Превръща нарисувана линия (пиксели) в 14–18 контролни точки в метри.
+export function strokeToPoints(stroke, count = 16, size = 420) {
+  if (stroke.length < 8) return null;
+  const pts = [...stroke, stroke[0]];
+  const seg = [];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    seg.push(l);
+    total += l;
+  }
+  const out = [];
+  let i = 0, acc = 0;
+  for (let k = 0; k < count; k++) {
+    const target = (k / count) * total;
+    while (i < seg.length - 1 && acc + seg[i] < target) { acc += seg[i]; i++; }
+    const u = seg[i] ? (target - acc) / seg[i] : 0;
+    out.push([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u]);
+  }
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const [x, y] of out) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  const sc = size / Math.max(maxX - minX, maxY - minY, 1);
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  // посоката на рисуване определя посоката на каране; стартът е на първата точка
+  return out.map(([x, y]) => [(x - cx) * sc, (y - cy) * sc]);
+}
+
+// Проверка: да не се пресича и да няма твърде близки части.
+// Връща { ok, reason, bad: [индекси на проблемни точки], data }
+export function validateTrack(def) {
+  const data = buildTrackData(def);
+  const minGap = def.width * 1.9;
+  const step = 6;
+  const bad = new Set();
+  for (let i = 0; i < SAMPLES; i += step) {
+    for (let j = i + step; j < SAMPLES; j += step) {
+      const along = Math.min(j - i, SAMPLES - (j - i));
+      if (along * (data.length / SAMPLES) < minGap * 2.2) continue;
+      const a = data.pts[i], b = data.pts[j];
+      if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 < minGap * minGap) { bad.add(i); bad.add(j); }
+    }
+  }
+  if (data.length < 700) return { ok: false, reason: 'Пистата е твърде къса – нарисувай по-голям кръг.', bad: [], data };
+  if (bad.size) return { ok: false, reason: 'Някои части са твърде близо или се пресичат. Нарисувай без пресичане.', bad: [...bad], data };
+  return { ok: true, reason: '', bad: [], data };
+}
+
+// Код за споделяне: кратък текст с точките, темата и името.
+export function encodeTrack(def) {
+  const json = JSON.stringify({ n: def.name, t: def.theme, p: def.points.flat() });
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function decodeTrack(code) {
+  try {
+    const b64 = String(code).trim().replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64 + '==='.slice((b64.length + 3) % 4));
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    if (!Array.isArray(o.p) || o.p.length < 16 || o.p.length > 80) return null;
+    const points = [];
+    for (let i = 0; i < o.p.length; i += 2) {
+      const x = Number(o.p[i]), z = Number(o.p[i + 1]);
+      if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 2000 || Math.abs(z) > 2000) return null;
+      points.push([x, z]);
+    }
+    const def = makeCustomDef({ points, theme: o.t, name: o.n });
+    return validateTrack(def).ok ? def : null;
+  } catch { return null; }
+}
+
+// ключ от съдържанието – еднакъв на всички устройства
+export function customKey(def) {
+  let h = 0;
+  const str = JSON.stringify(def.points) + def.theme;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+  return 'c' + (h >>> 0).toString(36);
+}
+
+export function registerTrack(key, def) {
+  if (!/^c[a-z0-9]{1,12}$/.test(key) || !def) return false;
+  TRACKS[key] = def;
+  return true;
+}
