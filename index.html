@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Сцена 3D">
+  <meta name="theme-color" content="#14171c">
+  <title>Сцена 3D – планиране на сцена</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header id="top">
+      <button id="btnMenu" class="icon" title="Проекти">☰</button>
+      <button id="pname" class="pname">…</button>
+      <button id="btnUndo" class="icon" title="Назад" disabled>↶</button>
+      <button id="btnRedo" class="icon" title="Напред" disabled>↷</button>
+    </header>
+
+    <main id="view">
+      <div id="labels"></div>
+      <div id="views">
+        <button data-view="3d">3D</button>
+        <button data-view="top">Отгоре</button>
+        <button data-view="audience">Публика</button>
+      </div>
+      <div id="modeBar" hidden></div>
+      <div id="toast" hidden></div>
+    </main>
+
+    <section id="selPanel" hidden></section>
+
+    <nav id="toolbar">
+      <button id="btnAdd"><span>＋</span>Техника</button>
+      <button id="btnMeasure"><span>📏</span>Мярка</button>
+      <button id="btnVenue"><span>🏟</span>Място</button>
+      <button id="btnAR" class="ar"><span>AR</span>На живо</button>
+      <button id="btnMore"><span>⋯</span>Още</button>
+    </nav>
+
+    <div id="sheet" hidden>
+      <div class="sheet-card">
+        <div class="sheet-head">
+          <h2 id="sheetTitle"></h2>
+          <button id="sheetClose" class="icon" title="Затвори">✕</button>
+        </div>
+        <div id="sheetBody"></div>
+      </div>
+    </div>
+
+    <input type="file" id="fileVenue" hidden>
+    <input type="file" id="fileProject" accept="application/json,.json" hidden>
+  </div>
+  <noscript>Нужен е JavaScript.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
