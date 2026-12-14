@@ -61,6 +61,7 @@ function beam(angleDeg, length, color) {
   g.translate(0, length / 2, 0);
   const m = new THREE.Mesh(g, beamMat(color));
   m.userData.isBeam = true;
+  m.userData.beam = { angle: angleDeg, length, color };
   m.renderOrder = 10;
   return m;
 }
@@ -131,6 +132,8 @@ export const KINDS = {
       { k: 'd', l: 'Дълбочина на кутия', t: 'num', step: 0.01 },
       { k: 'splay', l: 'Ъгъл между кутии (°)', t: 'num', step: 1 },
       { k: 'color', l: 'Цвят', t: 'color' },
+      { k: 'disp', l: 'Разсейване хориз. (°)', t: 'num', step: 5, min: 0 },
+      { k: 'throw', l: 'Обхват (м)', t: 'num', step: 1, min: 0 },
     ],
   },
   speaker: {
@@ -138,6 +141,8 @@ export const KINDS = {
       { k: 'w', l: 'Ширина', t: 'num', step: 0.01 }, { k: 'h', l: 'Височина', t: 'num', step: 0.01 },
       { k: 'd', l: 'Дълбочина', t: 'num', step: 0.01 }, { k: 'stack', l: 'Брой един върху друг', t: 'num', step: 1, min: 1 },
       { k: 'color', l: 'Цвят', t: 'color' },
+      { k: 'disp', l: 'Разсейване хориз. (°)', t: 'num', step: 5, min: 0 },
+      { k: 'throw', l: 'Обхват (м, 0 = без)', t: 'num', step: 1, min: 0 },
     ],
   },
   wedge: {
@@ -169,6 +174,56 @@ export const KINDS = {
     ],
   },
   person: { label: 'Човек (за мащаб)', params: [{ k: 'height', l: 'Ръст', t: 'num', step: 0.05 }] },
+  room: {
+    label: 'Зала / терен', params: [
+      { k: 'w', l: 'Ширина (X)', t: 'num', step: 0.5, min: 1 }, { k: 'd', l: 'Дълбочина (Z)', t: 'num', step: 0.5, min: 1 },
+      { k: 'h', l: 'Височина на тавана (0 = открито)', t: 'num', step: 0.1, min: 0 },
+      { k: 'front', l: 'Стена откъм публиката', t: 'bool' },
+      { k: 'color', l: 'Цвят на пода', t: 'color' },
+    ],
+  },
+  outline: {
+    label: 'Очертание (от камерата)', params: [
+      { k: 'h', l: 'Височина на стените (0 = без)', t: 'num', step: 0.1, min: 0 },
+      { k: 'closed', l: 'Затворен контур', t: 'bool' },
+      { k: 'color', l: 'Цвят', t: 'color' },
+    ],
+  },
+  column: {
+    label: 'Колона / стълб', params: [
+      { k: 'shape', l: 'Форма', t: 'sel', opts: [['round', 'Кръгла'], ['square', 'Квадратна']] },
+      { k: 'size', l: 'Диаметър / страна', t: 'num', step: 0.05, min: 0.05 }, { k: 'h', l: 'Височина', t: 'num', step: 0.1 },
+    ],
+  },
+  door: {
+    label: 'Врата / вход', params: [
+      { k: 'w', l: 'Ширина', t: 'num', step: 0.1 }, { k: 'h', l: 'Височина', t: 'num', step: 0.1 },
+      { k: 'label', l: 'Надпис', t: 'text' },
+    ],
+  },
+  tree: { label: 'Дърво', params: [{ k: 'h', l: 'Височина', t: 'num', step: 0.5 }, { k: 'crown', l: 'Диаметър на короната', t: 'num', step: 0.5 }] },
+  zone: {
+    label: 'Зона за публика', params: [
+      { k: 'w', l: 'Ширина (X)', t: 'num', step: 0.5, min: 0.5 }, { k: 'd', l: 'Дълбочина (Z)', t: 'num', step: 0.5, min: 0.5 },
+      { k: 'density', l: 'Хора на м²', t: 'num', step: 0.5, min: 0.1 },
+      { k: 'label', l: 'Надпис', t: 'text' }, { k: 'color', l: 'Цвят', t: 'color' },
+    ],
+  },
+  note: {
+    label: 'Бележка / надпис', params: [
+      { k: 'text', l: 'Текст', t: 'text' },
+      { k: 'size', l: 'Височина на буквите (м)', t: 'num', step: 0.05, min: 0.05 },
+      { k: 'flat', l: 'Легнал на земята', t: 'bool' },
+      { k: 'pole', l: 'Височина на стойката', t: 'num', step: 0.1, min: 0 },
+      { k: 'color', l: 'Цвят', t: 'color' },
+    ],
+  },
+  cable: {
+    label: 'Кабел (трасе)', params: [
+      { k: 'extra', l: 'Резерв (%)', t: 'num', step: 5, min: 0 },
+      { k: 'color', l: 'Цвят', t: 'color' },
+    ],
+  },
 };
 
 // ---------- Строители ----------
@@ -479,11 +534,201 @@ function buildPerson(p) {
   return mesh(g.map((x) => x.toNonIndexed()), m);
 }
 
+
+// ---------- Място, зони, бележки, кабели ----------
+function ownMat(opts) {
+  const m = new THREE.MeshStandardMaterial(opts);
+  m.userData.own = true;
+  return m;
+}
+export function textCanvas(lines, { color = '#ffffff', bg = null, font = 64, pad = 24, bold = true } = {}) {
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const f = `${bold ? 'bold ' : ''}${font}px -apple-system, system-ui, sans-serif`;
+  ctx.font = f;
+  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2;
+  const lh = font * 1.2;
+  c.width = Math.min(2048, Math.ceil(w)); c.height = Math.ceil(lines.length * lh + pad * 2);
+  ctx.font = f;
+  if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, c.width, c.height); }
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  lines.forEach((l, i) => ctx.fillText(l, c.width / 2, pad + lh * (i + 0.5)));
+  return c;
+}
+function textTexture(canvas) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+function wallMat(color = '#9aa6b5') {
+  return mat(color, { transparent: true, opacity: 0.28, depthWrite: false, roughness: 1, side: THREE.DoubleSide });
+}
+
+function buildRoom(p) {
+  const { w, d, h } = p;
+  const grp = new THREE.Group();
+  const floor = mesh(box(w, 0.02, d, 0, 0.01, 0), mat(p.color || '#55606c', { roughness: 1 }));
+  floor.castShadow = false;
+  grp.add(floor);
+  const t = 0.15;
+  if (h > 0) {
+    const walls = [box(w + 2 * t, h, t, 0, h / 2, -d / 2 - t / 2), box(t, h, d, -w / 2 - t / 2, h / 2, 0), box(t, h, d, w / 2 + t / 2, h / 2, 0)];
+    if (p.front) walls.push(box(w + 2 * t, h, t, 0, h / 2, d / 2 + t / 2));
+    const wm = new THREE.Mesh(mergeGeometries(walls), wallMat());
+    wm.renderOrder = 5;
+    grp.add(wm);
+    // ръб на тавана
+    const e = 0.03, edges = [];
+    for (const z of [-d / 2, d / 2]) edges.push(rod(V(-w / 2, h, z), V(w / 2, h, z), e, 6));
+    for (const x of [-w / 2, w / 2]) edges.push(rod(V(x, h, -d / 2), V(x, h, d / 2), e, 6));
+    grp.add(mesh(edges, mat('#c7d0db')));
+  } else {
+    const e = 0.04, edges = [];
+    for (const z of [-d / 2, d / 2]) edges.push(rod(V(-w / 2, 0.03, z), V(w / 2, 0.03, z), e, 6));
+    for (const x of [-w / 2, w / 2]) edges.push(rod(V(x, 0.03, -d / 2), V(x, 0.03, d / 2), e, 6));
+    grp.add(mesh(edges, mat('#ffd400')));
+  }
+  return grp;
+}
+
+function buildOutline(p) {
+  const pts = (p.pts || []).map(([x, z]) => V(x, 0, z));
+  const grp = new THREE.Group();
+  if (pts.length < 2) { grp.add(mesh(box(0.2, 0.02, 0.2), mat('#ffd400'))); return grp; }
+  const closed = p.closed && pts.length > 2;
+  if (closed) {
+    const shape = new THREE.Shape(pts.map((v) => new THREE.Vector2(v.x, -v.z)));
+    const g = new THREE.ShapeGeometry(shape);
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, 0.01, 0);
+    const f = new THREE.Mesh(g, mat(p.color || '#55606c', { roughness: 1, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+    f.receiveShadow = true;
+    grp.add(f);
+  }
+  const segs = [];
+  for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) segs.push([pts[i], pts[(i + 1) % pts.length]]);
+  grp.add(mesh(segs.map(([a, b]) => rod(a.clone().setY(0.03), b.clone().setY(0.03), 0.04, 6)), mat('#ffd400')));
+  grp.add(mesh(pts.map((v) => { const g = new THREE.SphereGeometry(0.08, 10, 8); g.translate(v.x, 0.05, v.z); return g; }), mat('#ff8a00')));
+  // точката, от която е мерено (началото на обекта)
+  const st = new THREE.CylinderGeometry(0.25, 0.25, 0.02, 20); st.translate(0, 0.02, 0);
+  grp.add(mesh(st, mat('#3fa7ff', { emissive: '#3fa7ff', emissiveIntensity: 0.4 })));
+  if (p.h > 0) {
+    const walls = segs.map(([a, b]) => {
+      const len = a.distanceTo(b);
+      const g = new THREE.BoxGeometry(len, p.h, 0.1);
+      g.rotateY(-Math.atan2(b.z - a.z, b.x - a.x));
+      g.translate((a.x + b.x) / 2, p.h / 2, (a.z + b.z) / 2);
+      return g;
+    });
+    const wm = new THREE.Mesh(mergeGeometries(walls), wallMat());
+    wm.renderOrder = 5;
+    grp.add(wm);
+  }
+  return grp;
+}
+
+function buildColumn(p) {
+  const g = p.shape === 'square' ? box(p.size, p.h, p.size, 0, p.h / 2, 0)
+    : (() => { const c = new THREE.CylinderGeometry(p.size / 2, p.size / 2, p.h, 20); c.translate(0, p.h / 2, 0); return c; })();
+  return mesh(g, mat('#a7aeb7', { roughness: 0.9 }));
+}
+
+function buildDoor(p) {
+  const { w, h } = p;
+  const grp = new THREE.Group();
+  const f = 0.06;
+  grp.add(mesh([box(f, h, f, -w / 2, h / 2, 0), box(f, h, f, w / 2, h / 2, 0), box(w + f, f, f, 0, h, 0)], mat('#22c55e', { emissive: '#22c55e', emissiveIntensity: 0.4 })));
+  const fill = new THREE.Mesh(box(w, h, 0.01, 0, h / 2, 0), mat('#22c55e', { transparent: true, opacity: 0.18, depthWrite: false }));
+  grp.add(fill);
+  if (p.label) grp.add(signMesh(p.label, 0.25, '#22c55e', h + 0.3));
+  return grp;
+}
+
+function buildTree(p) {
+  const grp = new THREE.Group();
+  const trunkH = p.h * 0.4;
+  const tr = new THREE.CylinderGeometry(0.12, 0.18, trunkH, 10); tr.translate(0, trunkH / 2, 0);
+  grp.add(mesh(tr, mat('#6b4a2b', { roughness: 1 })));
+  const cr = new THREE.SphereGeometry(p.crown / 2, 16, 12);
+  cr.scale(1, (p.h - trunkH) / p.crown, 1);
+  cr.translate(0, trunkH + (p.h - trunkH) / 2, 0);
+  grp.add(mesh(cr, mat('#2f7a3b', { roughness: 1 })));
+  return grp;
+}
+
+function signMesh(text, size, color, y, flat = false) {
+  const lines = String(text || '').split('\n').filter(Boolean);
+  if (!lines.length) lines.push(' ');
+  const c = textCanvas(lines, { color, bg: 'rgba(15,17,20,0.85)', font: 72 });
+  const tex = textTexture(c);
+  const hh = size * lines.length * 1.2 + size * 0.66, ww = hh * c.width / c.height;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(ww, hh), ownMat({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.9, transparent: true, side: THREE.DoubleSide, roughness: 1 }));
+  if (flat) { m.rotation.x = -Math.PI / 2; m.position.y = 0.02; }
+  else m.position.y = y + hh / 2;
+  m.userData.isLabel = true;
+  return m;
+}
+
+function buildNote(p) {
+  const grp = new THREE.Group();
+  const color = p.color || '#ffd400';
+  if (p.flat) { grp.add(signMesh(p.text, p.size, color, 0, true)); return grp; }
+  const pole = p.pole || 0;
+  if (pole > 0) grp.add(mesh(rod(V(0, 0, 0), V(0, pole, 0), 0.02, 8), mat('#888c92')));
+  grp.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 16), mat('#888c92')));
+  grp.add(signMesh(p.text, p.size, color, pole));
+  return grp;
+}
+
+export function zonePeople(p) { return Math.round(p.w * p.d * (p.density || 0)); }
+function buildZone(p) {
+  const grp = new THREE.Group();
+  const color = p.color || '#3fa7ff';
+  const g = new THREE.PlaneGeometry(p.w, p.d); g.rotateX(-Math.PI / 2); g.translate(0, 0.015, 0);
+  const area = new THREE.Mesh(g, mat(color, { transparent: true, opacity: 0.25, depthWrite: false, roughness: 1 }));
+  area.receiveShadow = true;
+  grp.add(area);
+  const e = 0.03, edges = [], w = p.w / 2, d = p.d / 2;
+  edges.push(rod(V(-w, 0.02, -d), V(w, 0.02, -d), e, 6), rod(V(-w, 0.02, d), V(w, 0.02, d), e, 6), rod(V(-w, 0.02, -d), V(-w, 0.02, d), e, 6), rod(V(w, 0.02, -d), V(w, 0.02, d), e, 6));
+  grp.add(mesh(edges, mat(color)));
+  const lines = [p.label || 'Публика', `≈ ${zonePeople(p)} души · ${+(p.w * p.d).toFixed(1)} м²`];
+  const c = textCanvas(lines, { color: '#ffffff', font: 64 });
+  const tex = textTexture(c);
+  const tw = Math.min(p.w * 0.9, p.d * 0.9 * c.width / c.height);
+  const th = tw * c.height / c.width;
+  const lg = new THREE.PlaneGeometry(tw, th); lg.rotateX(-Math.PI / 2); lg.translate(0, 0.025, 0);
+  const lbl = new THREE.Mesh(lg, ownMat({ map: tex, transparent: true, depthWrite: false, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.6, roughness: 1 }));
+  lbl.userData.isLabel = true;
+  grp.add(lbl);
+  return grp;
+}
+
+export function cableLength(p) {
+  const pts = p.pts || [];
+  let L = 0;
+  for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
+  return L * (1 + (p.extra || 0) / 100);
+}
+function buildCable(p) {
+  const pts = (p.pts || []).map((a) => V(a[0], a[1] + 0.02, a[2]));
+  const grp = new THREE.Group();
+  if (pts.length < 2) return grp;
+  const color = p.color || '#ff3b6b';
+  const segs = [];
+  for (let i = 1; i < pts.length; i++) segs.push(rod(pts[i - 1], pts[i], 0.02, 6));
+  grp.add(mesh(segs, mat(color, { emissive: color, emissiveIntensity: 0.35 })));
+  grp.add(mesh(pts.map((v) => { const g = new THREE.SphereGeometry(0.05, 8, 6); g.translate(v.x, v.y, v.z); return g; }), mat(color)));
+  return grp;
+}
+
 const BUILDERS = {
   truss: buildTruss, cube: buildCube, base: buildBase, deck: buildDeck, stairs: buildStairs,
   movinghead: buildMovingHead, par: buildPar, ledbar: buildLedBar, blinder: buildBlinder,
   linearray: buildLineArray, speaker: buildSpeaker, wedge: buildWedge, desk: buildDesk,
   screen: buildScreen, box: buildBox, curtain: buildCurtain, person: buildPerson,
+  room: buildRoom, outline: buildOutline, column: buildColumn, door: buildDoor, tree: buildTree,
+  zone: buildZone, note: buildNote, cable: buildCable,
 };
 
 export function buildObject(kind, params) {
@@ -504,6 +749,8 @@ export function extentX(kind, p) {
     case 'screen': case 'box': case 'curtain': case 'linearray': case 'ledbar': return p.w;
     case 'blinder': return Math.round(p.cells || 2) * 0.22;
     case 'person': return 0.7;
+    case 'room': case 'zone': case 'door': return p.w;
+    case 'column': return p.size;
     default: return 0.5;
   }
 }
@@ -522,8 +769,18 @@ const beamDefaults = { beamLength: 6 };
 
 export const CATEGORIES = [
   ['truss', 'Ферми'], ['stage', 'Подиуми'], ['light', 'Осветление'],
-  ['sound', 'Звук'], ['video', 'Видео / декор'], ['other', 'Други'],
+  ['sound', 'Звук'], ['video', 'Видео / декор'], ['venue', 'Място / зони'], ['other', 'Други'],
 ];
+
+// категории, които са „мястото“, а не техника (не влизат в списъка с техника и в AR по подразбиране)
+export const VENUE_KINDS = new Set(['room', 'outline', 'column', 'door', 'tree', 'zone']);
+export const LIGHT_KINDS = new Set(['movinghead', 'par', 'ledbar', 'blinder']);
+export const HANGABLE_KINDS = new Set(['movinghead', 'par', 'ledbar', 'blinder', 'linearray', 'speaker', 'screen']);
+
+export function trussName(w, len, profile = 'square') {
+  const kind = profile === 'triangle' ? 'Триъгълна' : profile === 'ladder' ? 'Плоска' : 'Квадратна';
+  return `${kind} ферма ${Math.round(w * 100)} см – ${+len.toFixed(2)} м`;
+}
 
 export const DEFAULT_CATALOG = [
   ...[0.5, 1, 1.5, 2, 2.5, 3].map((l) => ({ id: `t29-${l}`, cat: 'truss', name: `Квадратна ферма 29 см – ${l} м`, ...truss(l, T29) })),
@@ -546,12 +803,12 @@ export const DEFAULT_CATALOG = [
   { id: 'blinder2', cat: 'light', name: 'Блиндер 2-клетъчен', kind: 'blinder', params: { cells: 2, tilt: 0 } },
   { id: 'blinder4', cat: 'light', name: 'Блиндер 4-клетъчен', kind: 'blinder', params: { cells: 4, tilt: 0 } },
 
-  { id: 'la-big', cat: 'sound', name: 'Line array (голям) ×8', kind: 'linearray', params: { count: 8, w: 1.05, h: 0.36, d: 0.6, splay: 2, color: '#1b1b1b' } },
-  { id: 'la-small', cat: 'sound', name: 'Line array (малък) ×6', kind: 'linearray', params: { count: 6, w: 0.7, h: 0.25, d: 0.45, splay: 3, color: '#1b1b1b' } },
-  { id: 'top12', cat: 'sound', name: 'Тонколона 12"', kind: 'speaker', params: { w: 0.38, h: 0.6, d: 0.38, stack: 1, color: '#1b1b1b' } },
-  { id: 'top15', cat: 'sound', name: 'Тонколона 15"', kind: 'speaker', params: { w: 0.45, h: 0.72, d: 0.45, stack: 1, color: '#1b1b1b' } },
-  { id: 'sub18', cat: 'sound', name: 'Субуфер 18"', kind: 'speaker', params: { w: 0.6, h: 0.55, d: 0.75, stack: 1, color: '#1b1b1b' } },
-  { id: 'sub218', cat: 'sound', name: 'Субуфер 2×18"', kind: 'speaker', params: { w: 1.1, h: 0.55, d: 0.8, stack: 1, color: '#1b1b1b' } },
+  { id: 'la-big', cat: 'sound', name: 'Line array (голям) ×8', kind: 'linearray', params: { count: 8, w: 1.05, h: 0.36, d: 0.6, splay: 2, color: '#1b1b1b', disp: 90, throw: 40 } },
+  { id: 'la-small', cat: 'sound', name: 'Line array (малък) ×6', kind: 'linearray', params: { count: 6, w: 0.7, h: 0.25, d: 0.45, splay: 3, color: '#1b1b1b', disp: 100, throw: 25 } },
+  { id: 'top12', cat: 'sound', name: 'Тонколона 12"', kind: 'speaker', params: { w: 0.38, h: 0.6, d: 0.38, stack: 1, color: '#1b1b1b', disp: 90, throw: 15 } },
+  { id: 'top15', cat: 'sound', name: 'Тонколона 15"', kind: 'speaker', params: { w: 0.45, h: 0.72, d: 0.45, stack: 1, color: '#1b1b1b', disp: 90, throw: 20 } },
+  { id: 'sub18', cat: 'sound', name: 'Субуфер 18"', kind: 'speaker', params: { w: 0.6, h: 0.55, d: 0.75, stack: 1, color: '#1b1b1b', disp: 0, throw: 0 } },
+  { id: 'sub218', cat: 'sound', name: 'Субуфер 2×18"', kind: 'speaker', params: { w: 1.1, h: 0.55, d: 0.8, stack: 1, color: '#1b1b1b', disp: 0, throw: 0 } },
   { id: 'wedge12', cat: 'sound', name: 'Монитор wedge 12"', kind: 'wedge', params: { w: 0.55, h: 0.35, d: 0.45 } },
   { id: 'foh', cat: 'sound', name: 'FOH маса с пулт', kind: 'desk', params: { w: 1.8, d: 0.9, console: true } },
 
@@ -559,6 +816,16 @@ export const DEFAULT_CATALOG = [
   { id: 'led5x3', cat: 'video', name: 'LED екран 5×3 м', kind: 'screen', params: { w: 5, h: 3, color: '#2b6cff' } },
   { id: 'curtain', cat: 'video', name: 'Черна завеса 6×4 м', kind: 'curtain', params: { w: 6, h: 4, color: '#111111' } },
 
+  { id: 'room-hall', cat: 'venue', name: 'Зала 20×12 м, таван 6 м', kind: 'room', params: { w: 20, d: 12, h: 6, front: false, color: '#55606c' } },
+  { id: 'room-open', cat: 'venue', name: 'Открит терен 30×20 м', kind: 'room', params: { w: 30, d: 20, h: 0, front: false, color: '#4d6b45' } },
+  { id: 'zone-stand', cat: 'venue', name: 'Публика права 10×10 м (2 души/м²)', kind: 'zone', params: { w: 10, d: 10, density: 2, label: 'Публика (права)', color: '#3fa7ff' } },
+  { id: 'zone-seat', cat: 'venue', name: 'Публика седнала 10×8 м (1 човек/м²)', kind: 'zone', params: { w: 10, d: 8, density: 1, label: 'Публика (седнала)', color: '#a855f7' } },
+  { id: 'column', cat: 'venue', name: 'Колона Ø40 см', kind: 'column', params: { shape: 'round', size: 0.4, h: 6 } },
+  { id: 'column-sq', cat: 'venue', name: 'Колона 50×50 см', kind: 'column', params: { shape: 'square', size: 0.5, h: 6 } },
+  { id: 'door', cat: 'venue', name: 'Вход / врата 2 м', kind: 'door', params: { w: 2, h: 2.5, label: 'ВХОД' } },
+  { id: 'tree', cat: 'venue', name: 'Дърво 8 м', kind: 'tree', params: { h: 8, crown: 5 } },
+  { id: 'note', cat: 'other', name: 'Бележка (надпис)', kind: 'note', params: { text: 'Ток 32A', size: 0.25, flat: false, pole: 1.2, color: '#ffd400' } },
+  { id: 'note-flat', cat: 'other', name: 'Надпис на земята', kind: 'note', params: { text: 'FOH', size: 0.6, flat: true, pole: 0, color: '#ffffff' } },
   { id: 'case', cat: 'other', name: 'Кейс 1.2×0.6×0.6', kind: 'box', params: { w: 1.2, h: 0.6, d: 0.6, color: '#4b5058' } },
   { id: 'table', cat: 'other', name: 'Маса 1.8×0.9', kind: 'desk', params: { w: 1.8, d: 0.9, console: false } },
   { id: 'person', cat: 'other', name: 'Човек 1.80 м (за мащаб)', kind: 'person', params: { height: 1.8 } },

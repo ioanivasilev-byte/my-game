@@ -6,7 +6,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { KINDS, CATEGORIES, DEFAULT_CATALOG, buildObject, extentX, defaultY } from './catalog.js';
+import { deflateSync, inflateSync, strToU8, strFromU8 } from 'three/addons/libs/fflate.module.js';
+import {
+  KINDS, CATEGORIES, DEFAULT_CATALOG, VENUE_KINDS, LIGHT_KINDS, HANGABLE_KINDS,
+  buildObject, extentX, defaultY, cableLength, zonePeople,
+} from './catalog.js';
+import { TEMPLATES, trussStructure, fitDims } from './templates.js';
+import { startCameraMeasure, startCameraLive } from './camera.js';
 
 const DEG = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
@@ -68,21 +74,30 @@ const idb = (() => {
 })();
 
 let catalog = LS.get('sp.catalog', null) || structuredClone(DEFAULT_CATALOG);
+{ // нови позиции от каталога по подразбиране се добавят и към вече запазен каталог
+  const deleted = new Set(LS.get('sp.catalog.deleted', []));
+  const have = new Set(catalog.map((c) => c.id));
+  for (const d of DEFAULT_CATALOG) if (!have.has(d.id) && !deleted.has(d.id)) catalog.push(structuredClone(d));
+}
 const saveCatalog = () => LS.set('sp.catalog', catalog);
 
 function newProject(name = 'Нов проект') {
   return {
     id: uid(), name, items: [], measures: [],
     venue: { name: '', scale: 1, rotX: 0, rotY: 0, x: 0, y: 0, z: 0, opacity: 1, visible: true },
-    settings: { beams: true, snap: true, grid: true },
+    settings: { ...DEFAULT_SETTINGS },
+    variants: null, activeVariant: null,
     updated: Date.now(),
   };
 }
+const DEFAULT_SETTINGS = { beams: true, snap: true, snapObjects: true, grid: true, night: false, coverage: false };
 let project;
 let saveTimer;
 function saveProject() {
   clearTimeout(saveTimer);
+  rebuildCoverage();
   saveTimer = setTimeout(() => {
+    syncActiveVariant();
     project.updated = Date.now();
     LS.set('sp.project.' + project.id, project);
     const idx = LS.get('sp.projects', []).filter((p) => p.id !== project.id);
@@ -142,7 +157,8 @@ orbit.enableDamping = true;
 orbit.maxPolarAngle = Math.PI * 0.495;
 orbit.update();
 
-scene.add(new THREE.HemisphereLight('#dfe8ff', '#30343a', 0.9));
+const hemi = new THREE.HemisphereLight('#dfe8ff', '#30343a', 0.9);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight('#ffffff', 1.6);
 sun.position.set(12, 25, 16);
 sun.castShadow = true;
@@ -176,7 +192,9 @@ scene.add(grid);
 const itemsGroup = new THREE.Group();
 const venueRoot = new THREE.Group();
 const measuresGroup = new THREE.Group();
-scene.add(itemsGroup, venueRoot, measuresGroup);
+const coverageGroup = new THREE.Group();
+const draftGroup = new THREE.Group();
+scene.add(itemsGroup, venueRoot, measuresGroup, coverageGroup, draftGroup);
 let venueObj = null;
 
 const selBox = new THREE.Box3Helper(new THREE.Box3(), '#ffb020');
@@ -215,7 +233,7 @@ function applyTransform(item, obj) {
   obj.rotation.set(item.r[0] * DEG, item.r[1] * DEG, item.r[2] * DEG);
 }
 function setBeamsVisible(obj) {
-  obj.traverse((o) => { if (o.userData.isBeam) o.visible = project.settings.beams; });
+  obj.traverse((o) => { if (o.userData.isBeam) { o.visible = project.settings.beams; o.material.opacity = beamOpacity(); } });
 }
 function syncItem(item) {
   const old = objs.get(item.uid);
@@ -224,6 +242,7 @@ function syncItem(item) {
   obj.userData.uid = item.uid;
   applyTransform(item, obj);
   setBeamsVisible(obj);
+  if (project.settings.night) addSpotLights(obj);
   itemsGroup.add(obj);
   objs.set(item.uid, obj);
   if (selectedId === item.uid) { tc.attach(obj); updateSelBox(); }
@@ -231,15 +250,21 @@ function syncItem(item) {
 }
 function disposeLocal(obj) {
   // материалите са споделени (кеш) – освобождаваме само геометриите
-  obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    for (const m of [].concat(o.material || [])) if (m.userData?.own) { m.map?.dispose(); m.dispose(); }
+    if (o.isSpotLight) spotCount--;
+  });
 }
 function rebuildAll() {
   for (const o of objs.values()) { itemsGroup.remove(o); disposeLocal(o); }
   objs.clear();
+  spotCount = 0;
   for (const it of project.items) syncItem(it);
   if (selectedId && !objs.has(selectedId)) deselect();
   else if (selectedId) select(selectedId);
   rebuildMeasures();
+  rebuildCoverage();
 }
 const itemById = (id) => project.items.find((i) => i.uid === id);
 
@@ -264,6 +289,22 @@ function addFromCatalog(entry) {
   select(item.uid);
   saveProject();
   toast('Добавено: ' + entry.name);
+}
+// Добавя група обекти (шаблон, конструкция) около центъра на изгледа – една стъпка за „Назад“
+function addItems(list, { center = true, msg } = {}) {
+  pushUndo();
+  const t = orbit.target;
+  const ox = center ? Math.round(t.x * 2) / 2 : 0, oz = center ? Math.round(t.z * 2) / 2 : 0;
+  for (const src of list) {
+    const it = { uid: uid(), ...structuredClone(src) };
+    it.p = [r3(it.p[0] + ox), r3(it.p[1]), r3(it.p[2] + oz)];
+    it.r = it.r || [0, 0, 0];
+    project.items.push(it);
+    syncItem(it);
+  }
+  deselect();
+  saveProject();
+  if (msg) toast(msg);
 }
 
 // ======================= Избор =======================
@@ -294,7 +335,9 @@ function commitSelectedTransform() {
   if (!item || !obj) return;
   item.p = obj.position.toArray().map(r3);
   item.r = [obj.rotation.x, obj.rotation.y, obj.rotation.z].map((v) => r3(v / DEG));
+  if (project.settings.snapObjects && tc.mode === 'translate' && trySnap(item, obj)) toast('Прилепено');
   saveProject();
+  updateSelBox();
   updateSelFields();
 }
 function setTcMode(mode) {
@@ -322,8 +365,9 @@ function showSelPanel() {
     el('button', { class: 'chip', onclick: mod((it) => { it.r[1] = norm(it.r[1] + 90); }), text: '↻ 90°' }),
     el('button', { class: 'chip', onclick: () => dropToFloor(item), text: '⤓ На пода' }),
     item.kind === 'truss' ? el('button', { class: 'chip', onclick: () => toggleVertical(item), text: '↕ Изправи' }) : null,
-    ['movinghead', 'par', 'ledbar', 'blinder'].includes(item.kind)
-      ? el('button', { class: 'chip', onclick: mod((it) => { it.r[0] = it.r[0] === 180 ? 0 : 180; }), text: '⇅ Окачи' }) : null,
+    HANGABLE_KINDS.has(item.kind) ? el('button', { class: 'chip', onclick: () => startHang(item), text: '🔗 На ферма' }) : null,
+    LIGHT_KINDS.has(item.kind)
+      ? el('button', { class: 'chip', onclick: mod((it) => { it.r[0] = it.r[0] === 180 ? 0 : 180; }), text: '⇅ Обърни' }) : null,
     el('button', { class: 'chip danger', onclick: () => removeItem(item), text: '🗑' }),
   ];
   const head = el('div', { class: 'sel-head' },
@@ -375,6 +419,9 @@ function updateSelInfo() {
   const obj = selectedId && objs.get(selectedId);
   const info = $('#selInfo');
   if (!obj || !info) return;
+  const item = itemById(selectedId);
+  if (item?.kind === 'cable') { info.textContent = `Дължина ${fmt(cableLength(item.params))} м (с резерв ${item.params.extra || 0}%)`; return; }
+  if (item?.kind === 'zone') { info.textContent = `${fmt(item.params.w * item.params.d)} м² · ≈ ${zonePeople(item.params)} души`; return; }
   const b = solidBox(obj), s = b.getSize(new THREE.Vector3());
   info.textContent = `${fmt(s.x)} × ${fmt(s.z)} м, h ${fmt(s.y)} м · от ${fmt(b.min.y)} до ${fmt(b.max.y)} м`;
 }
@@ -443,11 +490,15 @@ function paramForm(kind, params, onChange, live = false) {
     } else if (p.t === 'bool') {
       input = el('input', { type: 'checkbox', checked: !!v });
       input.addEventListener('change', () => { params[p.k] = input.checked; onChange(); });
+    } else if (p.t === 'text') {
+      input = el('textarea', { rows: 2 });
+      input.value = v || '';
+      input.addEventListener('change', () => { params[p.k] = input.value; onChange(); });
     } else if (p.t === 'sel') {
       input = el('select', {}, p.opts.map(([val, lab]) => el('option', { value: val, text: lab, selected: v === val })));
       input.addEventListener('change', () => { params[p.k] = input.value; onChange(); });
     }
-    wrap.append(el('label', { class: 'field' + (p.t === 'bool' ? ' boolf' : '') }, el('span', { text: p.l }), input));
+    wrap.append(el('label', { class: 'field' + (p.t === 'bool' ? ' boolf' : '') + (p.t === 'text' ? ' span2' : '') }, el('span', { text: p.l }), input));
   }
   return wrap;
 }
@@ -483,8 +534,24 @@ function rootOf(o) { while (o && !o.userData.uid) o = o.parent; return o; }
 function onTap(e) {
   if (mode === 'select') {
     const hits = pick(e, [itemsGroup]);
-    if (hits.length) { select(rootOf(hits[0].object).userData.uid); }
-    else deselect();
+    if (!hits.length) return deselect();
+    // техниката има предимство пред стените/зоните на мястото
+    const roots = hits.map((h) => rootOf(h.object)).filter(Boolean);
+    const eq = roots.find((r) => !VENUE_KINDS.has(itemById(r.userData.uid)?.kind));
+    select((eq || roots[0]).userData.uid);
+  } else if (mode === 'hang') {
+    const hits = pick(e, [itemsGroup]);
+    const root = hits.map((h) => rootOf(h.object)).find((r) => r && ['truss', 'cube'].includes(itemById(r.userData.uid)?.kind));
+    if (!root) return toast('Докосни ферма');
+    hangOn(hangItemId, root, hits.find((h) => rootOf(h.object) === root).point);
+    setMode('select');
+    select(hangItemId);
+  } else if (mode === 'cable') {
+    const hits = pick(e, [itemsGroup, venueRoot, ground]);
+    if (!hits.length) return;
+    cablePts.push(hits[0].point.clone());
+    drawCableDraft();
+    updateModeBar();
   } else if (mode === 'measure') {
     const hits = pick(e, [itemsGroup, venueRoot, ground]);
     if (!hits.length) return;
@@ -557,6 +624,8 @@ function updateLabels() {
 function setMode(m) {
   mode = m;
   measurePts = [];
+  cablePts = [];
+  drawCableDraft();
   pendingMarker.visible = false;
   if (m !== 'select') deselect();
   updateModeBar();
@@ -566,10 +635,19 @@ function updateModeBar() {
   if (mode === 'select') { bar.hidden = true; return; }
   bar.hidden = false;
   bar.replaceChildren();
-  const txt = mode === 'measure'
-    ? (measurePts.length ? 'Докосни втората точка' : 'Докосни първата точка (техника, място или под)')
-    : 'Докосни пода на сканираното място';
+  const txt = {
+    measure: measurePts.length ? 'Докосни втората точка' : 'Докосни първата точка (техника, място или под)',
+    floorpick: 'Докосни пода на сканираното място',
+    hang: 'Докосни фермата, на която да закача',
+    cable: cablePts.length < 2 ? `Докосвай точките на трасето (${cablePts.length})` : `Кабел: ${fmt(draftCableLength())} м · ${cablePts.length} точки`,
+  }[mode];
   bar.append(el('span', { text: txt }));
+  if (mode === 'cable') {
+    if (cablePts.length) bar.append(el('button', { class: 'chip', text: '↶ Точка', onclick: () => { cablePts.pop(); drawCableDraft(); updateModeBar(); } }));
+    bar.append(el('button', { class: 'chip', text: 'Откажи', onclick: () => setMode('select') }));
+    bar.append(el('button', { class: 'chip primary', text: 'Запази кабела', onclick: finishCable }));
+    return;
+  }
   if (mode === 'measure' && project.measures.length) {
     bar.append(el('button', { class: 'chip', text: 'Изчисти всички', onclick: () => { if (confirm('Изтрий всички мерки?')) { project.measures = []; rebuildMeasures(); saveProject(); } } }));
   }
@@ -585,7 +663,8 @@ function contentBox() {
   return b;
 }
 function setView(kind) {
-  const b = contentBox();
+  const eqb = equipmentBox();
+  const b = !eqb.isEmpty() && kind !== 'top' ? eqb : contentBox();
   const c = b.getCenter(new THREE.Vector3());
   const s = b.getSize(new THREE.Vector3());
   const R = Math.max(4, s.length() * 0.55);
@@ -700,11 +779,15 @@ function openCatalog() {
       el('button', { class: 'row-main', onclick: () => { closeSheet(); addFromCatalog(entry); } },
         el('b', { text: entry.name }), el('small', { text: KINDS[entry.kind]?.label || entry.kind })),
       el('button', { class: 'icon', text: '✎', title: 'Редактирай', onclick: () => editCatalogEntry(entry) }))));
-  openSheet('Добави техника', tabs, list,
+  const tools = el('div', { class: 'btnrow tools' },
+    el('button', { class: 'btn primary', text: '📋 Шаблони', onclick: openTemplates }),
+    el('button', { class: 'btn', text: '🏗 Ферми', onclick: openTrussBuilder }),
+    el('button', { class: 'btn', text: '〰 Кабел', onclick: startCable }));
+  openSheet('Добави техника', tools, tabs, list,
     el('div', { class: 'btnrow' },
       el('button', { class: 'btn primary', text: '+ Нова техника', onclick: () => editCatalogEntry(null) }),
       el('button', { class: 'btn', text: 'Върни каталога по подразбиране', onclick: () => {
-        if (confirm('Изтриваш всички промени в каталога?')) { catalog = structuredClone(DEFAULT_CATALOG); saveCatalog(); openCatalog(); }
+        if (confirm('Изтриваш всички промени в каталога?')) { catalog = structuredClone(DEFAULT_CATALOG); saveCatalog(); LS.del('sp.catalog.deleted'); openCatalog(); }
       } })));
 }
 function editCatalogEntry(entry) {
@@ -732,7 +815,8 @@ function editCatalogEntry(entry) {
           saveCatalog(); catTab = draft.cat; openCatalog();
         } }),
         !isNew ? el('button', { class: 'btn danger', text: 'Изтрий', onclick: () => {
-          if (confirm('Изтрий „' + draft.name + '“ от каталога?')) { catalog = catalog.filter((c) => c.id !== draft.id); saveCatalog(); openCatalog(); }
+          if (confirm('Изтрий „' + draft.name + '“ от каталога?')) { catalog = catalog.filter((c) => c.id !== draft.id); saveCatalog();
+            LS.set('sp.catalog.deleted', [...LS.get('sp.catalog.deleted', []), draft.id]); openCatalog(); }
         } }) : null,
         el('button', { class: 'btn', text: 'Назад', onclick: openCatalog })));
   };
@@ -752,11 +836,13 @@ function openVenueSheet() {
   const upd = (k) => (val) => { v[k] = val; applyVenueTransform(); saveProject(); };
   const hasVenue = !!venueObj;
   openSheet('Място',
-    el('p', { class: 'hint' },
-      'Браузърът няма достъп до LiDAR сензора, затова мястото се сканира с безплатно приложение за сканиране с LiDAR ',
-      '(например Scaniverse, Polycam или 3d Scanner App) и се изнася като ', el('b', { text: 'GLB' }), ', OBJ или PLY. После го зареди тук.'),
     el('div', { class: 'btnrow' },
-      el('button', { class: 'btn primary', text: hasVenue ? 'Смени сканирания модел' : 'Зареди сканиран модел', onclick: () => $('#fileVenue').click() }),
+      el('button', { class: 'btn primary', text: '📷 Измери мястото с камерата', onclick: () => { closeSheet(); startCameraMeasure(cameraCtx()); } }),
+      el('button', { class: 'btn', text: '📐 Зала / терен по размери', onclick: () => { catTab = 'venue'; openCatalog(); } })),
+    el('p', { class: 'hint', text: 'С камерата: заставаш на едно място, насочваш кръстчето към ъглите на мястото и приложението изчислява разстоянията. Или добави зала/терен, колони, врати, дървета и зони за публика с точни размери.' }),
+    el('h3', { text: 'Сканиран 3D модел (по желание)' }),
+    el('div', { class: 'btnrow' },
+      el('button', { class: 'btn', text: hasVenue ? 'Смени модела' : 'Зареди модел (GLB/OBJ/PLY)', onclick: () => $('#fileVenue').click() }),
       hasVenue ? el('button', { class: 'btn danger', text: 'Премахни', onclick: async () => {
         setVenueObject(null); await idb.del(project.id); v.name = ''; saveProject(); openVenueSheet();
       } }) : null),
@@ -773,7 +859,7 @@ function openVenueSheet() {
         numField('Отмести X', v.x, upd('x')), numField('Отмести Y', v.y, upd('y')), numField('Отмести Z', v.z, upd('z'))),
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: v.visible !== false, onchange: (e) => upd('visible')(e.target.checked) }), ' Покажи мястото'),
       el('p', { class: 'hint', text: 'Проверка на мащаба: измери нещо познато (врата, стена) с инструмента „Мярка“. Ако не съвпада, коригирай „Мащаб“.' }),
-    ) : el('p', { class: 'hint', text: 'Без сканиране можеш да работиш върху мрежата – всяко квадратче е 1 × 1 м, дебелите линии са през 10 м.' }),
+    ) : el('p', { class: 'hint', text: 'Ако някога имаш 3D скан на мястото, можеш да го заредиш тук. Не е задължително – мрежата е 1 × 1 м, дебелите линии през 10 м.' }),
   );
 }
 $('#fileVenue').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) { closeSheet(); importVenueFile(f); } });
@@ -785,10 +871,12 @@ async function exportUSDZ({ includeVenue }) {
   const wrapper = new THREE.Group();
   const content = new THREE.Group();
   wrapper.add(content);
-  for (const o of objs.values()) content.add(o.clone(true));
+  for (const it of project.items) {
+    const o = objs.get(it.uid);
+    if (o && (includeVenue || !VENUE_KINDS.has(it.kind))) content.add(o.clone(true));
+  }
   if (includeVenue && venueObj && venueRoot.visible) content.add(venueRoot.clone(true));
-  const b = new THREE.Box3();
-  for (const o of objs.values()) b.union(solidBox(o));
+  const b = equipmentBox();
   const c = b.isEmpty() ? new THREE.Vector3() : b.getCenter(new THREE.Vector3());
   content.position.set(-c.x, 0, -c.z);
   wrapper.updateMatrixWorld(true);
@@ -839,7 +927,7 @@ function openARSheet() {
       'Отваря сцената в реален размер през камерата на iPhone (Apple AR Quick Look – използва LiDAR сензора). ',
       'Насочи телефона към земята, изчакай да я разпознае, после местиш сцената с пръст и я завърташ с два пръста.'),
     el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: true, onchange: (e) => { opts.real = e.target.checked; prepare(); } }), ' Реален размер 1:1 (без мащабиране)'),
-    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: false, onchange: (e) => { opts.venue = e.target.checked; prepare(); } }), ' Включи и сканираното място (за макет на масата)'),
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: false, onchange: (e) => { opts.venue = e.target.checked; prepare(); } }), ' Включи и мястото – зала, зони, скан (за макет на масата)'),
     el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: project.settings.beams, onchange: (e) => { setBeams(e.target.checked); prepare(); } }), ' Покажи лъчите на осветлението'),
     status, holder,
     el('p', { class: 'hint', text: 'Промени нещо → затвори AR → натисни AR отново. Центърът на сцената е там, където докоснеш земята.' }));
@@ -852,29 +940,34 @@ function setBeams(on) {
 }
 
 // ---- Още ----
-function equipmentList() {
-  const counts = new Map();
-  for (const i of project.items) counts.set(i.name, (counts.get(i.name) || 0) + 1);
-  return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'bg'));
-}
 function openMore() {
   const s = project.settings;
-  const b = contentBox(), size = b.getSize(new THREE.Vector3());
-  const list = equipmentList();
-  const listText = list.map(([n, c]) => `${c} × ${n}`).join('\n');
+  const eq = equipmentBox(), size = eq.getSize(new THREE.Vector3());
+  const g = equipmentGroups();
+  const listText = equipmentText();
+  const chk = (label, on, fn) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: on, onchange: (e) => fn(e.target.checked) }), ' ' + label);
   openSheet('Още',
     el('div', { class: 'btnrow' },
-      el('button', { class: 'btn', text: '📷 Снимка на изгледа', onclick: screenshot }),
+      el('button', { class: 'btn primary', text: '📄 План / PDF', onclick: openReport }),
+      el('button', { class: 'btn', text: '📷 Снимка', onclick: screenshot }),
+      el('button', { class: 'btn', text: '📹 Камера на живо', onclick: () => { closeSheet(); startCameraLive(cameraCtx()); } })),
+    el('div', { class: 'btnrow' },
+      el('button', { class: 'btn', text: '🔗 Сподели линк', onclick: shareLink }),
+      el('button', { class: 'btn', text: '📤 Сподели файл', onclick: shareFile }),
       el('button', { class: 'btn', text: '🗂 Проекти', onclick: openProjects }),
+      el('button', { class: 'btn', text: '🅰 Варианти', onclick: openVariants }),
       el('button', { class: 'btn', text: '❓ Помощ', onclick: openHelp })),
-    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: s.beams, onchange: (e) => setBeams(e.target.checked) }), ' Лъчи на осветлението'),
-    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: s.snap, onchange: (e) => { s.snap = e.target.checked; tc.setTranslationSnap(s.snap ? 0.05 : null); saveProject(); } }), ' Местене през 5 см (прилепване)'),
-    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: s.grid, onchange: (e) => { s.grid = e.target.checked; grid.visible = s.grid; saveProject(); } }), ' Мрежа на земята (1 м)'),
-    el('h3', { text: 'Обобщение' }),
-    project.items.length
-      ? el('p', { class: 'hint', text: `Общ размер на всичко: ${fmt(size.x)} × ${fmt(size.z)} м, височина до ${fmt(b.max.y)} м` }) : null,
+    chk('Нощен режим (светлините светят)', s.night, setNight),
+    chk('Покритие на звука върху земята', s.coverage, setCoverage),
+    chk('Лъчи на осветлението', s.beams, setBeams),
+    chk('Прилепване на ферми и подиуми един към друг', s.snapObjects, (v) => { s.snapObjects = v; saveProject(); }),
+    chk('Местене през 5 см', s.snap, (v) => { s.snap = v; tc.setTranslationSnap(v ? 0.05 : null); saveProject(); }),
+    chk('Мрежа на земята (1 м)', s.grid, (v) => { s.grid = v; grid.visible = v; saveProject(); }),
+    el('h3', { text: 'Обобщение (вариант ' + (activeVariant()?.name || '') + ')' }),
+    !eq.isEmpty() ? el('p', { class: 'hint', text: `Общ размер на техниката: ${fmt(size.x)} × ${fmt(size.z)} м, височина до ${fmt(eq.max.y)} м` }) : null,
+    g.people ? el('p', { class: 'hint', text: `Публика: ≈ ${g.people} души` }) : null,
     el('pre', { class: 'eqlist', text: listText || 'Няма добавена техника.' }),
-    list.length ? el('button', { class: 'btn', text: 'Копирай списъка', onclick: async () => {
+    listText ? el('button', { class: 'btn', text: 'Копирай списъка', onclick: async () => {
       try { await navigator.clipboard.writeText(`${project.name}\n${listText}`); toast('Копирано'); } catch { toast('Неуспешно копиране'); }
     } }) : null);
 }
@@ -931,27 +1024,525 @@ $('#fileProject').addEventListener('change', async (e) => {
 function openHelp() {
   openSheet('Как се ползва',
     el('ol', { class: 'help' },
-      el('li', { text: 'Сканирай мястото с приложение за LiDAR сканиране (Scaniverse, Polycam, 3d Scanner App) и го изнеси като GLB. Зареди го от „Място“. Може и без сканиране – върху мрежата.' }),
-      el('li', { text: '„Техника“ → избери какво да добавиш. Появява се в центъра на изгледа.' }),
-      el('li', { text: 'Докосни обект, за да го избереш. Дърпай стрелките, за да го местиш (червено = X, зелено = височина, синьо = Z). „Върти“ за завъртане.' }),
-      el('li', { text: '„Продължи“ слага още едно парче точно до избраното – така се редят ферми и подиуми. „Изправи“ прави фермата вертикална.' }),
-      el('li', { text: '⚙ отваря точните числа: позиция в метри, ъгли и размери (дължина, височина на подиума, ъгъл на лъча…).' }),
-      el('li', { text: '„Мярка“ – докосни две точки за разстояние. Докосни етикета, за да го изтриеш.' }),
-      el('li', { text: '„AR“ – показва сцената в реален размер през камерата, на самото място. Чудесно за клиента.' }),
-      el('li', { text: 'Каталогът е твой: ✎ редактира, „+ Нова техника“ добавя с точните размери.' })),
-    el('p', { class: 'hint', text: 'Посоки: +Z (синята стрелка) е към публиката. Мрежата е 1 × 1 м. Всичко се записва автоматично.' }));
+      el('li', { text: '„Място“ → „Измери мястото с камерата“: заставаш на едно място с лице към сцената, насочваш кръстчето към ъглите и натискаш „Ъгъл“. Или добави зала/терен по размери.' }),
+      el('li', { text: '„Техника“ → „Шаблони“ за готова сцена, „Ферми“ за покрив/врата/кула, или избери отделна техника.' }),
+      el('li', { text: 'Докосни обект, за да го избереш. Стрелките местят (червено = X, зелено = височина, синьо = Z). Фермите и подиумите сами се прилепват един към друг.' }),
+      el('li', { text: '„Продължи“ слага още едно парче до избраното. „Изправи“ прави фермата вертикална. „На ферма“ закача осветление/звук под ферма – докосни фермата.' }),
+      el('li', { text: '⚙ отваря точните числа: позиция, ъгли, размери, ъгъл на лъча, обхват на звука.' }),
+      el('li', { text: '🌙 нощен режим – светлините светят. 🔊 – покритие на звука на земята.' }),
+      el('li', { text: 'Вариантите A/B/C горе вляво – различни версии на сцената за клиента.' }),
+      el('li', { text: '„AR“ – сцената в реален размер през камерата (вграденият AR на iPhone, ползва LiDAR). „Още“ → „Камера на живо“ – сцената върху камерата, без да излизаш от сайта.' }),
+      el('li', { text: '„Още“ → „План / PDF“ – план отгоре и отпред с размери и списък с техника. „Сподели линк“ – праща проекта на колега.' })),
+    el('p', { class: 'hint', text: '+Z (синята стрелка) е към публиката. Всичко се записва автоматично в телефона и работи и без интернет след първото отваряне.' }));
+}
+
+// ======================= Нощ / светлини =======================
+const MAX_SPOTS = 16;
+let spotCount = 0;
+function addSpotLights(obj) {
+  const beams = [];
+  obj.traverse((o) => { if (o.userData.isBeam && o.userData.beam) beams.push(o); });
+  for (const bm of beams) {
+    if (spotCount >= MAX_SPOTS) return;
+    const { angle, length, color } = bm.userData.beam;
+    const sl = new THREE.SpotLight(color, 900, length * 2.2, Math.min(1.2, (angle / 2) * DEG * 1.15), 0.4, 1.6);
+    sl.position.copy(bm.position);
+    const tgt = new THREE.Object3D();
+    tgt.position.copy(bm.position).add(new THREE.Vector3(0, length, 0));
+    bm.parent.add(sl, tgt);
+    sl.target = tgt;
+    spotCount++;
+  }
+}
+function applyAtmosphere() {
+  const n = project.settings.night;
+  const bg = n ? '#06070b' : '#1d2128';
+  scene.background.set(bg);
+  scene.fog.color.set(bg);
+  hemi.intensity = n ? 0.22 : 0.9;
+  sun.intensity = n ? 0.05 : 1.6;
+  scene.environmentIntensity = n ? 0.15 : 0.55;
+  ground.material.color.set(n ? '#202329' : '#3a3f47');
+  for (const g of [g1, g10]) { g.material.transparent = true; g.material.opacity = n ? 0.25 : 1; }
+  $('#btnNight')?.classList.toggle('on', n);
+  $('#btnCoverage')?.classList.toggle('on', project.settings.coverage);
+}
+function beamOpacity() { return project.settings.night ? 0.32 : 0.16; }
+function setNight(on) {
+  project.settings.night = on;
+  applyAtmosphere();
+  rebuildAll();
+  saveProject();
+}
+
+// ======================= Покритие на звука =======================
+function rebuildCoverage() {
+  for (const c of [...coverageGroup.children]) { c.geometry.dispose(); coverageGroup.remove(c); }
+  if (!project?.settings.coverage) return;
+  const mat = rebuildCoverage.mat || (rebuildCoverage.mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }));
+  let k = 0;
+  for (const it of project.items) {
+    if (!['speaker', 'linearray'].includes(it.kind)) continue;
+    const { disp = 0, throw: thr = 0 } = it.params;
+    if (!(disp > 0 && thr > 0)) continue;
+    const obj = objs.get(it.uid);
+    if (!obj) continue;
+    const pos = obj.getWorldPosition(new THREE.Vector3());
+    const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(obj.getWorldQuaternion(new THREE.Quaternion()));
+    dir.y = 0;
+    if (dir.lengthSq() < 1e-6) continue;
+    dir.normalize();
+    const th = (Math.min(disp, 359) * DEG);
+    const thc = Math.atan2(-dir.z, dir.x);
+    const g = new THREE.RingGeometry(0.2, thr, Math.max(8, Math.round(disp / 4)), 10, thc - th / 2, th);
+    const pos3 = g.attributes.position, cols = [];
+    const c = new THREE.Color();
+    for (let i = 0; i < pos3.count; i++) {
+      const t = Math.hypot(pos3.getX(i), pos3.getY(i)) / thr;
+      c.setHSL(0.33 * (1 - t), 0.9, 0.5);
+      cols.push(c.r, c.g, c.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, mat);
+    m.position.set(pos.x, 0.03 + (k++ % 10) * 0.002, pos.z);
+    m.renderOrder = 3;
+    coverageGroup.add(m);
+  }
+}
+function setCoverage(on) {
+  project.settings.coverage = on;
+  applyAtmosphere();
+  saveProject();
+  if (on && !coverageGroup.children.length) toast('Няма тонколони с обхват (⚙ → Обхват)');
+}
+
+// ======================= Прилепване =======================
+const SNAP_KINDS = new Set(['truss', 'cube', 'base', 'deck']);
+function snapPoints(item, obj) {
+  const p = item.params, pts = [];
+  if (item.kind === 'truss') pts.push([-p.length / 2, 0, 0], [p.length / 2, 0, 0]);
+  else if (item.kind === 'cube') { const a = p.width / 2; pts.push([a, 0, 0], [-a, 0, 0], [0, a, 0], [0, -a, 0], [0, 0, a], [0, 0, -a]); }
+  else if (item.kind === 'base') pts.push([0, 0.012, 0]);
+  else if (item.kind === 'deck') for (const x of [-p.w / 2, p.w / 2]) for (const z of [-p.d / 2, p.d / 2]) pts.push([x, p.h, z]);
+  obj.updateMatrixWorld(true);
+  return pts.map((a) => new THREE.Vector3(...a).applyMatrix4(obj.matrixWorld));
+}
+function trySnap(item, obj) {
+  if (!SNAP_KINDS.has(item.kind)) return false;
+  const isDeck = item.kind === 'deck';
+  const mine = snapPoints(item, obj);
+  let best = null, bestD = 0.3;
+  for (const other of project.items) {
+    if (other === item || !SNAP_KINDS.has(other.kind) || (other.kind === 'deck') !== isDeck) continue;
+    const oo = objs.get(other.uid);
+    if (!oo) continue;
+    for (const a of mine) for (const b of snapPoints(other, oo)) {
+      const d = a.distanceTo(b);
+      if (d < bestD && d > 1e-4) { bestD = d; best = b.clone().sub(a); }
+    }
+  }
+  if (!best) return false;
+  item.p = item.p.map((v, i) => r3(v + best.getComponent(i)));
+  applyTransform(item, obj);
+  return true;
+}
+
+// ======================= Окачване на ферма =======================
+let hangItemId = null;
+function startHang(item) {
+  hangItemId = item.uid;
+  setMode('hang');
+}
+function hangOn(id, root, hitPoint) {
+  const it = itemById(id), obj = objs.get(id);
+  const tgt = itemById(root.userData.uid);
+  if (!it || !obj || !tgt) return;
+  pushUndo();
+  let P;
+  if (tgt.kind === 'truss') {
+    root.updateMatrixWorld(true);
+    const A = new THREE.Vector3(-tgt.params.length / 2, 0, 0).applyMatrix4(root.matrixWorld);
+    const B = new THREE.Vector3(tgt.params.length / 2, 0, 0).applyMatrix4(root.matrixWorld);
+    P = new THREE.Line3(A, B).closestPointToPoint(hitPoint, true, new THREE.Vector3());
+  } else P = root.getWorldPosition(new THREE.Vector3());
+  const bottom = solidBox(root).min.y;
+  it.r = [LIGHT_KINDS.has(it.kind) ? 180 : 0, it.r[1], 0];
+  it.p = [r3(P.x), bottom, r3(P.z)];
+  applyTransform(it, obj);
+  const b = solidBox(obj);
+  it.p[1] = r3(it.p[1] + (bottom - b.max.y));
+  applyTransform(it, obj);
+  saveProject();
+  toast('Закачено под фермата');
+}
+
+// ======================= Кабели =======================
+let cablePts = [];
+function draftCableLength() {
+  let L = 0;
+  for (let i = 1; i < cablePts.length; i++) L += cablePts[i].distanceTo(cablePts[i - 1]);
+  return L;
+}
+function drawCableDraft() {
+  for (const c of [...draftGroup.children]) { c.geometry?.dispose(); draftGroup.remove(c); }
+  if (!cablePts.length) return;
+  const m = drawCableDraft.mat || (drawCableDraft.mat = new THREE.LineBasicMaterial({ color: '#ff3b6b', depthTest: false }));
+  const dm = drawCableDraft.dm || (drawCableDraft.dm = new THREE.MeshBasicMaterial({ color: '#ff3b6b', depthTest: false }));
+  if (cablePts.length > 1) {
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(cablePts.map((p) => p.clone().setY(p.y + 0.03))), m);
+    l.renderOrder = 20; draftGroup.add(l);
+  }
+  for (const p of cablePts) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), dm); s.position.copy(p); s.renderOrder = 20; draftGroup.add(s); }
+}
+function finishCable() {
+  if (cablePts.length < 2) return toast('Нужни са поне 2 точки');
+  const pts = cablePts.map((p) => p.clone());
+  setMode('select');
+  const o = pts[0];
+  pushUndo();
+  const n = project.items.filter((i) => i.kind === 'cable').length + 1;
+  const it = {
+    uid: uid(), name: `Кабел ${n}`, kind: 'cable', cat: 'other',
+    params: { pts: pts.map((p) => [r3(p.x - o.x), r3(p.y), r3(p.z - o.z)]), extra: 10, color: '#ff3b6b' },
+    p: [r3(o.x), 0, r3(o.z)], r: [0, 0, 0],
+  };
+  project.items.push(it); syncItem(it); select(it.uid); saveProject();
+  toast(`Кабел: ${fmt(cableLength(it.params))} м (с 10% резерв)`);
+}
+function startCable() { closeSheet(); setMode('cable'); }
+
+// ======================= Варианти =======================
+const activeVariant = () => project.variants.find((v) => v.id === project.activeVariant);
+function syncActiveVariant() { const v = activeVariant(); if (v) v.items = project.items; }
+function renderVariantBar() {
+  const bar = $('#variants');
+  bar.replaceChildren(
+    ...project.variants.map((v) => el('button', {
+      class: 'vchip' + (v.id === project.activeVariant ? ' on' : ''), text: v.name,
+      onclick: () => (v.id === project.activeVariant ? openVariants() : switchVariant(v.id)),
+    })),
+    el('button', { class: 'vchip add', text: '＋', title: 'Нов вариант', onclick: openVariants }),
+  );
+}
+function switchVariant(id) {
+  syncActiveVariant();
+  const v = project.variants.find((x) => x.id === id);
+  if (!v) return;
+  project.activeVariant = id;
+  project.items = v.items;
+  undoStack.length = 0; redoStack.length = 0; updateUndoButtons();
+  deselect(); rebuildAll(); renderVariantBar(); saveProject();
+  toast('Вариант ' + v.name);
+}
+function nextVariantName() {
+  const used = new Set(project.variants.map((v) => v.name));
+  for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') if (!used.has(c)) return c;
+  return 'V' + (project.variants.length + 1);
+}
+function openVariants() {
+  syncActiveVariant();
+  const cur = activeVariant();
+  const nameInp = el('input', { type: 'text', value: cur.name });
+  nameInp.addEventListener('change', () => { cur.name = nameInp.value.trim() || cur.name; renderVariantBar(); saveProject(); });
+  openSheet('Варианти на сцената',
+    el('p', { class: 'hint', text: 'Пази няколко версии на сцената и превключвай между тях пред клиента (горе вляво). Мерките и сканираното място са общи.' }),
+    el('label', { class: 'field wide' }, el('span', { text: 'Име на текущия вариант' }), nameInp),
+    el('div', { class: 'btnrow' },
+      el('button', { class: 'btn primary', text: '⧉ Копие на текущия', onclick: () => {
+        const v = { id: uid(), name: nextVariantName(), items: structuredClone(project.items).map((i) => ({ ...i, uid: uid() })) };
+        project.variants.push(v); closeSheet(); switchVariant(v.id);
+      } }),
+      el('button', { class: 'btn', text: '＋ Празен вариант', onclick: () => {
+        const v = { id: uid(), name: nextVariantName(), items: [] };
+        project.variants.push(v); closeSheet(); switchVariant(v.id);
+      } }),
+      project.variants.length > 1 ? el('button', { class: 'btn danger', text: 'Изтрий текущия', onclick: () => {
+        if (!confirm(`Изтрий вариант „${cur.name}“?`)) return;
+        project.variants = project.variants.filter((v) => v !== cur);
+        project.activeVariant = project.variants[0].id;
+        project.items = project.variants[0].items;
+        closeSheet(); switchVariant(project.activeVariant);
+      } }) : null),
+    el('div', { class: 'list' }, project.variants.map((v) => el('div', { class: 'row' + (v === cur ? ' current' : '') },
+      el('button', { class: 'row-main', onclick: () => { closeSheet(); switchVariant(v.id); } },
+        el('b', { text: 'Вариант ' + v.name }), el('small', { text: `${(v === cur ? project.items : v.items).filter((i) => !VENUE_KINDS.has(i.kind)).length} обекта` }))))));
+}
+
+// ======================= Шаблони и конструкции =======================
+function openTemplates() {
+  openSheet('Готови шаблони',
+    el('p', { class: 'hint', text: 'Добавя цяла сцена в центъра на изгледа. После я променяш както искаш. „Назад“ (↶) я маха изцяло.' }),
+    el('div', { class: 'list' }, TEMPLATES.map((t) => el('div', { class: 'row' },
+      el('button', { class: 'row-main', onclick: () => { closeSheet(); addItems(t.build(), { msg: 'Добавено: ' + t.name }); setView('3d'); } },
+        el('b', { text: t.name }), el('small', { text: t.desc }))))),
+    el('div', { class: 'btnrow' }, el('button', { class: 'btn', text: '🏗 Фермена конструкция…', onclick: openTrussBuilder })));
+}
+function openTrussBuilder() {
+  const o = openTrussBuilder.last || (openTrussBuilder.last = { type: 'roof', w: 10, d: 8, h: 6, tw: 0.29, profile: 'square', fit: true });
+  const summary = el('pre', { class: 'eqlist' });
+  const upd = () => {
+    const items = trussStructure(o);
+    const c = new Map();
+    for (const i of items) c.set(i.name, (c.get(i.name) || 0) + 1);
+    const f = o.fit ? fitDims(o) : o;
+    const dims = [o.type !== 'tower' ? `ширина ${fmt(f.w)} м` : null, ['roof', 'frame'].includes(o.type) ? `дълбочина ${fmt(f.d)} м` : null, `височина ${fmt(f.h)} м`].filter(Boolean).join(', ');
+    summary.textContent = `Реални размери (между центровете): ${dims}\n\n` + [...c.entries()].map(([n, k]) => `${k} × ${n}`).join('\n');
+  };
+  const sel = (label, key, opts, conv = (x) => x) => el('label', { class: 'field' }, el('span', { text: label }),
+    el('select', { onchange: (e) => { o[key] = conv(e.target.value); render(); } }, opts.map(([v, l]) => el('option', { value: v, text: l, selected: String(o[key]) === String(v) }))));
+  const num = (label, key) => numField(label, o[key], (v) => { o[key] = Math.max(0.5, v); upd(); }, 0.5);
+  const render = () => {
+    openSheet('Фермена конструкция',
+      el('div', { class: 'grid2' },
+        sel('Вид', 'type', [['roof', 'Покрив (4 кули + рамка)'], ['goalpost', 'Врата (2 кули + греда)'], ['tower', 'Една кула'], ['frame', 'Рамка (без кули)']]),
+        sel('Ферма', 'tw', [[0.29, '29 см'], [0.39, '39 см'], [0.22, '22 см']], parseFloat)),
+      el('div', { class: 'grid3' },
+        o.type !== 'tower' ? num('Ширина между кулите (м)', 'w') : null,
+        ['roof', 'frame'].includes(o.type) ? num('Дълбочина (м)', 'd') : null,
+        num('Височина до горе (м)', 'h')),
+      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.fit, onchange: (e) => { o.fit = e.target.checked; upd(); } }), ' Само стандартни парчета (размерите се нагласят)'),
+      el('p', { class: 'hint', text: 'Размерите са между центровете на кулите. Парчетата се избират автоматично (3, 2.5, 2, 1.5, 1, 0.5 м). Без отметката се пази точният размер и се добавя нестандартно парче.' }),
+      summary,
+      el('div', { class: 'btnrow' },
+        el('button', { class: 'btn primary', text: 'Добави', onclick: () => { closeSheet(); addItems(trussStructure(o), { msg: 'Конструкцията е добавена' }); setView('3d'); } }),
+        el('button', { class: 'btn', text: 'Назад', onclick: openTemplates })));
+    upd();
+  };
+  render();
+}
+
+// ======================= Отчет / PDF =======================
+function equipmentGroups() {
+  const counts = new Map();
+  let cables = 0, cableLen = 0, people = 0;
+  const notes = [];
+  for (const i of project.items) {
+    if (i.kind === 'cable') { cables++; cableLen += cableLength(i.params); continue; }
+    if (i.kind === 'zone') { people += zonePeople(i.params); continue; }
+    if (i.kind === 'note') { notes.push(i.params.text); continue; }
+    if (VENUE_KINDS.has(i.kind)) continue;
+    counts.set(i.name, (counts.get(i.name) || 0) + 1);
+  }
+  const list = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'bg'));
+  return { list, cables, cableLen, people, notes };
+}
+function equipmentText() {
+  const g = equipmentGroups();
+  const lines = g.list.map(([n, c]) => `${c} × ${n}`);
+  if (g.cables) lines.push(`${g.cables} × кабелно трасе, общо ≈ ${fmt(g.cableLen)} м`);
+  return lines.join('\n');
+}
+function equipmentBox() {
+  const b = new THREE.Box3();
+  // сцената: без мястото, кабели, бележки, FOH/маси и фигури за мащаб
+  for (const it of project.items) if (!VENUE_KINDS.has(it.kind) && !['cable', 'note', 'desk', 'person'].includes(it.kind) && objs.has(it.uid)) b.union(solidBox(objs.get(it.uid)));
+  return b;
+}
+function withCleanView(fn) {
+  const vis = [selBox.visible, tc.getHelper().visible, draftGroup.visible];
+  selBox.visible = false; tc.getHelper().visible = false; draftGroup.visible = false;
+  try { return fn(); } finally { [selBox.visible, tc.getHelper().visible, draftGroup.visible] = vis; }
+}
+function renderOrtho(kind, W = 1400) {
+  const all = contentBox();
+  const eq = equipmentBox();
+  const b = all.clone();
+  const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+  const m = 2.5;
+  let halfW, halfH, cam;
+  if (kind === 'top') {
+    halfW = s.x / 2 + m; halfH = s.z / 2 + m;
+  } else {
+    halfW = s.x / 2 + m; halfH = s.y / 2 + m;
+  }
+  const aspect = halfW / halfH;
+  const H = Math.round(Math.min(W / aspect, W * 1.3));
+  const Wr = Math.round(H * aspect);
+  cam = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 1000);
+  if (kind === 'top') { cam.up.set(0, 0, -1); cam.position.set(c.x, b.max.y + 100, c.z); cam.lookAt(c.x, 0, c.z); }
+  else { cam.position.set(c.x, c.y, b.max.z + 100); cam.lookAt(c.x, c.y, c.z); }
+  cam.updateProjectionMatrix();
+  const size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio();
+  const out = document.createElement('canvas');
+  out.width = Wr; out.height = H;
+  const ctx = out.getContext('2d');
+  withCleanView(() => {
+    const fogWas = scene.fog; scene.fog = null;
+    const hidden = [];
+    if (kind === 'top') itemsGroup.traverse((o) => { if (o.userData.isBeam && o.visible) { o.visible = false; hidden.push(o); } });
+    renderer.setPixelRatio(1); renderer.setSize(Wr, H, false);
+    renderer.render(scene, cam);
+    ctx.drawImage(renderer.domElement, 0, 0);
+    renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false);
+    scene.fog = fogWas;
+    for (const o of hidden) o.visible = true;
+  });
+  // мащабиране свят → пиксели
+  const toPx = (x, yOrZ) => kind === 'top'
+    ? [((x - (c.x - halfW)) / (2 * halfW)) * Wr, ((yOrZ - (c.z - halfH)) / (2 * halfH)) * H]
+    : [((x - (c.x - halfW)) / (2 * halfW)) * Wr, (((c.y + halfH) - yOrZ) / (2 * halfH)) * H];
+  const ppm = Wr / (2 * halfW);
+  ctx.lineWidth = 3; ctx.strokeStyle = '#ffd400'; ctx.fillStyle = '#ffd400';
+  const fs = Math.round(Math.max(26, Wr / 34));
+  ctx.font = `bold ${fs}px -apple-system, system-ui, sans-serif`;
+  ctx.lineWidth = Math.max(3, fs / 9); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const dim = (a, b, text, off) => {
+    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    for (const p of [a, b]) { ctx.beginPath(); ctx.arc(p[0], p[1], fs / 5, 0, 7); ctx.fill(); }
+    const mx = (a[0] + b[0]) / 2 + off[0], my = (a[1] + b[1]) / 2 + off[1];
+    ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.75)';
+    const w = ctx.measureText(text).width + fs * 0.6; ctx.fillRect(mx - w / 2, my - fs * 0.75, w, fs * 1.5);
+    ctx.restore(); ctx.fillText(text, mx, my);
+  };
+  if (!eq.isEmpty()) {
+    if (kind === 'top') {
+      const y = toPx(0, eq.max.z)[1] + fs * 1.3, x = toPx(eq.max.x, 0)[0] + fs * 1.3;
+      dim([toPx(eq.min.x, 0)[0], y], [toPx(eq.max.x, 0)[0], y], `${fmt(eq.max.x - eq.min.x)} м`, [0, 0]);
+      dim([x, toPx(0, eq.min.z)[1]], [x, toPx(0, eq.max.z)[1]], `${fmt(eq.max.z - eq.min.z)} м`, [0, 0]);
+    } else {
+      const y = toPx(0, 0)[1] + fs * 1.2, x = toPx(eq.max.x, 0)[0] + fs * 1.6;
+      dim([toPx(eq.min.x, 0)[0], y], [toPx(eq.max.x, 0)[0], y], `${fmt(eq.max.x - eq.min.x)} м`, [0, 0]);
+      dim([x, toPx(0, 0)[1]], [x, toPx(0, eq.max.y)[1]], `${fmt(eq.max.y)} м`, [0, 0]);
+    }
+  }
+  // мащабна линия 5 м
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff';
+  const sx = 30, sy = H - 30;
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 5 * ppm, sy); ctx.stroke();
+  ctx.textAlign = 'left'; ctx.fillText('5 м', sx + 5 * ppm + 10, sy);
+  if (kind === 'top') { ctx.textAlign = 'center'; ctx.fillText('▼ публика ▼', Wr / 2, H - 24); }
+  return out.toDataURL('image/jpeg', 0.9);
+}
+function openReport() {
+  closeSheet(); deselect();
+  const g = equipmentGroups();
+  const eq = equipmentBox(), es = eq.getSize(new THREE.Vector3());
+  const top = renderOrtho('top'), front = renderOrtho('front');
+  const persp = withCleanView(() => snapshotDataURL(1400));
+  const v = activeVariant();
+  const rep = $('#report');
+  rep.replaceChildren(
+    el('div', { class: 'rep-bar noprint' },
+      el('button', { class: 'btn primary', text: '🖨 Печат / PDF', onclick: () => window.print() }),
+      el('button', { class: 'btn', text: '📤 Сподели плана (снимка)', onclick: () => shareDataUrl(top, 'plan-otgore.jpg') }),
+      el('button', { class: 'btn', text: '✕ Затвори', onclick: () => { rep.hidden = true; } })),
+    el('div', { class: 'rep-page' },
+      el('h1', { text: project.name }),
+      el('p', { class: 'rep-sub', text: `Вариант ${v?.name || ''} · ${new Date().toLocaleDateString('bg-BG')}` }),
+      !eq.isEmpty() ? el('p', { text: `Общ размер на техниката: ${fmt(es.x)} × ${fmt(es.z)} м, височина ${fmt(eq.max.y)} м` }) : null,
+      g.people ? el('p', { text: `Капацитет на зоните за публика: ≈ ${g.people} души` }) : null,
+      el('h2', { text: 'Изглед отгоре' }), el('img', { src: top }),
+      el('h2', { text: 'Изглед отпред' }), el('img', { src: front }),
+      el('h2', { text: '3D изглед' }), el('img', { src: persp }),
+      el('h2', { text: 'Списък с техника' }),
+      el('table', {}, g.list.map(([n, c]) => el('tr', {}, el('td', { class: 'num', text: String(c) }), el('td', { text: n }))),
+        g.cables ? el('tr', {}, el('td', { class: 'num', text: String(g.cables) }), el('td', { text: `кабелни трасета, общо ≈ ${fmt(g.cableLen)} м (с резерв)` })) : null),
+      g.notes.length ? el('div', {}, el('h2', { text: 'Бележки' }), el('ul', {}, g.notes.map((n) => el('li', { text: n })))) : null,
+      project.measures.length ? el('div', {}, el('h2', { text: 'Мерки' }), el('ul', {}, project.measures.map((m) => el('li', {
+        text: `${fmt(new THREE.Vector3().fromArray(m.a).distanceTo(new THREE.Vector3().fromArray(m.b)))} м`,
+      })))) : null),
+  );
+  rep.hidden = false;
+  rep.scrollTop = 0;
+}
+async function shareDataUrl(dataUrl, name) {
+  const blob = await (await fetch(dataUrl)).blob();
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: project.name }); } catch {} }
+  else el('a', { href: dataUrl, download: name }).click();
+}
+
+// ======================= Споделяне =======================
+function b64urlEncode(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64urlDecode(str) {
+  const s = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+  const u8 = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+  return u8;
+}
+function shareableData() {
+  syncActiveVariant();
+  const { name, variants, activeVariant: av, measures, settings } = project;
+  return { v: 1, name, variants, activeVariant: av, measures, settings };
+}
+async function shareLink() {
+  const data = b64urlEncode(deflateSync(strToU8(JSON.stringify(shareableData())), { level: 9 }));
+  const url = location.origin + location.pathname + '#p=' + data;
+  if (url.length > 60000) toast('Проектът е голям – по-добре прати файл', 4000);
+  if (navigator.share) { try { await navigator.share({ title: project.name, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('Линкът е копиран'); } catch { prompt('Копирай линка:', url); }
+}
+async function shareFile() {
+  const file = new File([JSON.stringify(shareableData())], (project.name || 'proekt') + '.json', { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: project.name }); return; } catch {} }
+  exportProject();
+}
+function checkHashImport() {
+  if (!location.hash.startsWith('#p=')) return false;
+  try {
+    const data = JSON.parse(strFromU8(inflateSync(b64urlDecode(location.hash.slice(3)))));
+    history.replaceState(null, '', location.pathname);
+    if (!confirm(`Отвори споделения проект „${data.name}“? (запазва се като нов проект)`)) return false;
+    saveNow?.();
+    loadProject({ ...newProject(), ...data, id: uid(), items: undefined });
+    toast('Споделеният проект е отворен');
+    return true;
+  } catch (e) {
+    console.error(e);
+    toast('Линкът не може да се прочете');
+    return false;
+  }
+}
+
+// ======================= Камера =======================
+let mainPaused = false;
+function cameraCtx() {
+  return {
+    THREE, scene, renderer, el, toast, fmt,
+    get project() { return project; },
+    objs, itemsGroup,
+    contentBox, equipmentBox,
+    pauseMain(on) { mainPaused = on; },
+    hideForLive(on) {
+      if (on) { this._env = scene.environment; scene.environment = null; } else if (this._env) scene.environment = this._env;
+      ground.visible = !on; grid.visible = on ? false : project.settings.grid;
+      venueRoot.visible = on ? false : project.venue.visible !== false;
+      scene.background = on ? null : new THREE.Color(project.settings.night ? '#06070b' : '#1d2128');
+      scene.fog = on ? null : new THREE.Fog(scene.background, 60, 160);
+      selBox.visible = false; tc.getHelper().visible = !on && !!tc.object; measuresGroup.visible = !on; coverageGroup.visible = !on;
+      for (const it of project.items) { const o = objs.get(it.uid); if (o && VENUE_KINDS.has(it.kind)) o.visible = !on; }
+      if (!on) applyAtmosphere();
+    },
+    addItems(list) { addItems(list, { center: false }); },
+    addMeasure(a, b) { project.measures.push({ id: uid(), a, b }); rebuildMeasures(); saveProject(); },
+    done() { resize(); setView('3d'); },
+  };
 }
 
 // ======================= Проект: зареждане =======================
 async function loadProject(p) {
   project = p;
-  project.settings = { beams: true, snap: true, grid: true, ...(p.settings || {}) };
+  project.settings = { ...DEFAULT_SETTINGS, ...(p.settings || {}) };
+  if (!Array.isArray(project.variants) || !project.variants.length) {
+    project.variants = [{ id: uid(), name: 'A', items: project.items || [] }];
+    project.activeVariant = project.variants[0].id;
+  }
+  const av = project.variants.find((v) => v.id === project.activeVariant) || project.variants[0];
+  project.activeVariant = av.id;
+  project.items = av.items;
   project.venue = { ...newProject().venue, ...(p.venue || {}) };
   project.measures = p.measures || [];
   undoStack.length = 0; redoStack.length = 0; updateUndoButtons();
   deselect(); setMode('select');
   $('#pname').textContent = project.name;
   grid.visible = project.settings.grid;
+  applyAtmosphere();
+  renderVariantBar();
   rebuildAll();
   saveProject();
   await loadVenueForProject();
@@ -969,6 +1560,8 @@ $('#pname').addEventListener('click', openProjects);
 $('#btnUndo').addEventListener('click', undo);
 $('#btnRedo').addEventListener('click', redo);
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+$('#btnNight').addEventListener('click', () => setNight(!project.settings.night));
+$('#btnCoverage').addEventListener('click', () => setCoverage(!project.settings.coverage));
 window.addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea')) return;
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
@@ -978,6 +1571,7 @@ window.addEventListener('keydown', (e) => {
 
 // ======================= Старт =======================
 renderer.setAnimationLoop(() => {
+  if (mainPaused) return;
   orbit.update();
   renderer.render(scene, camera);
   updateLabels();
@@ -987,8 +1581,14 @@ renderer.setAnimationLoop(() => {
   const last = LS.get('sp.last', null);
   const data = last && LS.get('sp.project.' + last, null);
   loadProject(data || newProject('Първи проект'));
-  if (!data) setTimeout(openHelp, 400);
+  if (!checkHashImport() && !data) setTimeout(openHelp, 400);
+  window.addEventListener('hashchange', checkHashImport);
 }
 
 // за тестове
-window.__sp = { get project() { return project; }, addFromCatalog, catalog: () => catalog, select, setView, openARSheet, exportUSDZ, objs };
+window.__sp = { get project() { return project; }, addFromCatalog, addItems, catalog: () => catalog, select, setView, openARSheet, exportUSDZ, objs, setNight, setCoverage, openReport, shareableData, hangOn, startHang, switchVariant, openVariants, TEMPLATES, trussStructure, cameraCtx, trySnap };
+
+// офлайн работа
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW', e));
+}

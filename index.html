@@ -10,6 +10,9 @@
   <meta name="theme-color" content="#14171c">
   <title>Сцена 3D – планиране на сцена</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
   <script type="importmap">
     {
       "imports": {
@@ -30,10 +33,13 @@
 
     <main id="view">
       <div id="labels"></div>
+      <div id="variants"></div>
       <div id="views">
         <button data-view="3d">3D</button>
         <button data-view="top">Отгоре</button>
         <button data-view="audience">Публика</button>
+        <button id="btnNight" title="Нощен режим">🌙</button>
+        <button id="btnCoverage" title="Покритие на звука">🔊</button>
       </div>
       <div id="modeBar" hidden></div>
       <div id="toast" hidden></div>
@@ -58,6 +64,9 @@
         <div id="sheetBody"></div>
       </div>
     </div>
+
+    <div id="report" hidden></div>
+    <div id="cam" hidden></div>
 
     <input type="file" id="fileVenue" hidden>
     <input type="file" id="fileProject" accept="application/json,.json" hidden>

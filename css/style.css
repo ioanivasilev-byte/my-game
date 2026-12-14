@@ -115,3 +115,58 @@ button:disabled { opacity: 0.35; }
 @media (min-width: 900px) {
   #selPanel { max-height: 40vh; }
 }
+
+/* ---- варианти ---- */
+#variants { position: absolute; top: 10px; left: 10px; z-index: 3; display: flex; gap: 6px; flex-wrap: wrap; max-width: 60%; }
+.vchip { min-width: 40px; height: 36px; padding: 0 10px; border-radius: 10px; background: rgba(31, 36, 44, 0.88); border: 1px solid var(--line); font-weight: 700; }
+.vchip.on { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+.vchip.add { font-weight: 400; color: var(--muted); }
+#views button.on { background: var(--accent); color: #111; border-color: var(--accent); }
+
+.field textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 16px; color: var(--text); width: 100%; resize: vertical; font-family: inherit; }
+.field.span2 { grid-column: 1 / -1; }
+.btnrow.tools { margin-top: 0; }
+
+/* ---- отчет ---- */
+#report { position: fixed; inset: 0; z-index: 30; background: #e9ecef; color: #111; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.rep-bar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 8px; padding: calc(8px + var(--sat)) 10px 8px; background: var(--panel); z-index: 2; }
+.rep-bar .btn { color: var(--text); }
+.rep-bar .btn.primary { color: #111; }
+.rep-page { max-width: 900px; margin: 0 auto; padding: 18px 16px 40px; background: #fff; }
+.rep-page h1 { margin: 0 0 4px; font-size: 24px; }
+.rep-page h2 { font-size: 17px; margin: 22px 0 8px; border-bottom: 2px solid #ffb020; padding-bottom: 4px; }
+.rep-page .rep-sub { color: #555; margin-top: 0; }
+.rep-page img { width: 100%; border-radius: 6px; display: block; break-inside: avoid; }
+.rep-page table { border-collapse: collapse; width: 100%; }
+.rep-page td { border-bottom: 1px solid #ddd; padding: 6px 4px; }
+.rep-page td.num { width: 48px; text-align: right; font-weight: 700; padding-right: 12px; }
+@media print {
+  html, body { overflow: visible; height: auto; background: #fff; }
+  #app > *:not(#report) { display: none !important; }
+  #app { position: static; }
+  #report { position: static; overflow: visible; background: #fff; }
+  .noprint { display: none !important; }
+  .rep-page { max-width: none; padding: 0; }
+  .rep-page h2 { break-after: avoid; }
+}
+
+/* ---- камера ---- */
+#cam { position: fixed; inset: 0; z-index: 40; background: #000; overflow: hidden; touch-action: none; }
+#cam video, #cam canvas.cam3d { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#cam .cross { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; transform: translate(-50%, -50%); pointer-events: none; }
+#cam .cross::before, #cam .cross::after { content: ''; position: absolute; background: #ffd400; box-shadow: 0 0 3px #000; }
+#cam .cross::before { left: 31px; top: 0; width: 2px; height: 64px; }
+#cam .cross::after { top: 31px; left: 0; height: 2px; width: 64px; }
+#cam .ctop { position: absolute; left: 0; right: 0; top: 0; padding: calc(8px + var(--sat)) 10px 8px; display: flex; gap: 8px; align-items: center;
+  background: linear-gradient(rgba(0,0,0,0.75), rgba(0,0,0,0)); }
+#cam .ctop .read { flex: 1; font-size: 15px; text-shadow: 0 1px 3px #000; }
+#cam .ctop .read b { font-size: 22px; color: #ffd400; display: block; }
+#cam .cbot { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 10px calc(12px + var(--sab)); display: flex; flex-direction: column; gap: 8px;
+  background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.8) 30%); }
+#cam .crow { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#cam .cbtn { background: rgba(31, 36, 44, 0.92); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 15px; }
+#cam .cbtn.big { background: var(--accent); color: #111; font-weight: 700; border-color: var(--accent); padding: 14px 22px; font-size: 17px; }
+#cam .cbtn.on { background: var(--accent2); border-color: var(--accent2); }
+#cam .minimap { position: absolute; right: 10px; top: calc(70px + var(--sat)); width: 140px; height: 140px; background: rgba(0,0,0,0.55); border: 1px solid var(--line); border-radius: 10px; }
+#cam .cmsg { position: absolute; left: 16px; right: 16px; top: 40%; text-align: center; background: rgba(0,0,0,0.8); padding: 16px; border-radius: 12px; }
+#cam .cmsg .field { text-align: left; margin: 10px 0; }
