@@ -187,3 +187,20 @@ button:disabled { opacity: 0.35; }
 #objBar button:active { background: var(--line); }
 #objBar .del { background: #5a1f24; color: #ff8a8a; }
 #objBar .ok { background: #1f5a33; color: #8ff0ae; }
+
+/* ---- цветове ---- */
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.swatch { height: 56px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.25); position: relative; }
+.swatch span { position: absolute; left: 0; right: 0; bottom: 3px; font-size: 11px; color: #000; background: rgba(255,255,255,0.7); margin: 0 4px; border-radius: 6px; }
+.dots { display: flex; gap: 4px; margin-top: 4px; }
+.dots i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.4); }
+.btnrow input[type=color] { width: 56px; height: 44px; border: 0; background: none; padding: 0; }
+
+/* ---- звук ---- */
+#splLegend { position: absolute; left: 10px; bottom: 10px; z-index: 3; display: flex; align-items: center; gap: 6px; font-size: 12px;
+  background: rgba(20, 23, 28, 0.85); padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); }
+#splLegend i { width: 120px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, hsl(238,95%,50%), hsl(180,95%,50%), hsl(120,95%,50%), hsl(60,95%,50%), hsl(0,95%,50%)); }
+.dtable { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.dtable th, .dtable td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.dtable td.ms { font-weight: 800; color: var(--accent); font-size: 16px; }
+.dtable tr { cursor: pointer; }

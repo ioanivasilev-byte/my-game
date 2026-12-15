@@ -122,6 +122,7 @@ export const KINDS = {
   blinder: {
     label: 'Блиндер', params: [
       { k: 'cells', l: 'Брой клетки', t: 'num', step: 1, min: 1 }, { k: 'tilt', l: 'Наклон (°)', t: 'num', step: 15 },
+      { k: 'beamColor', l: 'Цвят', t: 'color' },
     ],
   },
   linearray: {
@@ -134,6 +135,8 @@ export const KINDS = {
       { k: 'color', l: 'Цвят', t: 'color' },
       { k: 'disp', l: 'Разсейване хориз. (°)', t: 'num', step: 5, min: 0 },
       { k: 'throw', l: 'Обхват (м)', t: 'num', step: 1, min: 0 },
+      { k: 'role', l: 'Роля', t: 'sel', opts: [['main', 'Главен PA'], ['fill', 'Front fill'], ['delay', 'Delay'], ['other', 'Друго (без delay)']] },
+      { k: 'spl', l: 'Макс. SPL на 1 м (dB)', t: 'num', step: 1, min: 80 },
     ],
   },
   speaker: {
@@ -143,6 +146,9 @@ export const KINDS = {
       { k: 'color', l: 'Цвят', t: 'color' },
       { k: 'disp', l: 'Разсейване хориз. (°)', t: 'num', step: 5, min: 0 },
       { k: 'throw', l: 'Обхват (м, 0 = без)', t: 'num', step: 1, min: 0 },
+      { k: 'role', l: 'Роля', t: 'sel', opts: [['main', 'Главен PA'], ['fill', 'Front fill'], ['delay', 'Delay'], ['other', 'Друго (без delay)']] },
+      { k: 'spl', l: 'Макс. SPL на 1 м (dB)', t: 'num', step: 1, min: 80 },
+      { k: 'standH', l: 'Стойка/кула – височина (м)', t: 'num', step: 0.1, min: 0 },
     ],
   },
   wedge: {
@@ -344,6 +350,7 @@ function buildMovingHead(p) {
     box(armT, armH, bd * 0.5, -span / 2 - armT / 2, armH / 2, 0),
   ], DARK()));
   const head = new THREE.Group();
+  head.userData.isHead = true;
   head.position.y = armH * 0.7;
   head.rotation.x = (p.tilt || 0) * DEG;
   const hr = span * 0.45, hl = s * 0.55;
@@ -373,6 +380,7 @@ function buildPar(p) {
     box(0.02, r + 0.05, 0.05, -s * 0.65, (r + 0.05) / 2, 0),
   ], DARK()));
   const head = new THREE.Group();
+  head.userData.isHead = true;
   head.position.y = r + 0.05;
   // по подразбиране сочи към публиката (+Z); наклон нагоре с +
   head.rotation.x = (90 - (p.tilt || 0)) * DEG;
@@ -392,6 +400,7 @@ function buildPar(p) {
 function buildLedBar(p) {
   const grp = new THREE.Group();
   const inner = new THREE.Group();
+  inner.userData.isHead = true;
   inner.position.y = 0.05;
   inner.rotation.x = -(p.tilt || 0) * DEG;
   inner.add(mesh(box(p.w, 0.08, 0.1), DARK()));
@@ -405,6 +414,7 @@ function buildBlinder(p) {
   const cw = 0.22, w = n * cw;
   const grp = new THREE.Group();
   const inner = new THREE.Group();
+  inner.userData.isHead = true;
   inner.position.y = 0.13;
   inner.rotation.x = -(p.tilt || 0) * DEG;
   inner.add(mesh(box(w, 0.24, 0.15), DARK()));
@@ -415,7 +425,7 @@ function buildBlinder(p) {
     c.translate(-w / 2 + cw / 2 + i * cw, 0, 0.076);
     g.push(c);
   }
-  inner.add(mesh(g, emissive('#ffcf7a', 2)));
+  inner.add(mesh(g, emissive(p.beamColor || '#ffcf7a', 2)));
   grp.add(inner);
   return grp;
 }
@@ -449,12 +459,18 @@ function buildLineArray(p) {
 function buildSpeaker(p) {
   const { w, h, d } = p;
   const n = Math.max(1, Math.round(p.stack || 1));
+  const y0 = p.standH > 0 ? p.standH : 0;
   const bodies = [], grilles = [];
   for (let i = 0; i < n; i++) {
-    bodies.push(box(w, h * 0.995, d, 0, h * i + h / 2, 0));
-    grilles.push(box(w * 0.9, h * 0.88, 0.01, 0, h * i + h / 2, d / 2 + 0.004));
+    bodies.push(box(w, h * 0.995, d, 0, y0 + h * i + h / 2, 0));
+    grilles.push(box(w * 0.9, h * 0.88, 0.01, 0, y0 + h * i + h / 2, d / 2 + 0.004));
   }
   const grp = new THREE.Group();
+  if (y0 > 0) {
+    const legs = [rod(V(0, 0, 0), V(0, y0, 0), 0.025, 8)];
+    for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2; legs.push(rod(V(0, Math.min(0.6, y0 * 0.4), 0), V(Math.sin(a) * 0.6, 0, Math.cos(a) * 0.6), 0.015, 6)); }
+    grp.add(mesh(legs, mat('#3a3d42', { metalness: 0.5, roughness: 0.5 })));
+  }
   grp.add(mesh(bodies, mat(p.color || '#1b1b1b', { roughness: 0.8 })));
   grp.add(mesh(grilles, GRILLE()));
   return grp;
@@ -803,12 +819,14 @@ export const DEFAULT_CATALOG = [
   { id: 'blinder2', cat: 'light', name: 'Блиндер 2-клетъчен', kind: 'blinder', params: { cells: 2, tilt: 0 } },
   { id: 'blinder4', cat: 'light', name: 'Блиндер 4-клетъчен', kind: 'blinder', params: { cells: 4, tilt: 0 } },
 
-  { id: 'la-big', cat: 'sound', name: 'Line array (голям) ×8', kind: 'linearray', params: { count: 8, w: 1.05, h: 0.36, d: 0.6, splay: 2, color: '#1b1b1b', disp: 90, throw: 40 } },
-  { id: 'la-small', cat: 'sound', name: 'Line array (малък) ×6', kind: 'linearray', params: { count: 6, w: 0.7, h: 0.25, d: 0.45, splay: 3, color: '#1b1b1b', disp: 100, throw: 25 } },
-  { id: 'top12', cat: 'sound', name: 'Тонколона 12"', kind: 'speaker', params: { w: 0.38, h: 0.6, d: 0.38, stack: 1, color: '#1b1b1b', disp: 90, throw: 15 } },
-  { id: 'top15', cat: 'sound', name: 'Тонколона 15"', kind: 'speaker', params: { w: 0.45, h: 0.72, d: 0.45, stack: 1, color: '#1b1b1b', disp: 90, throw: 20 } },
-  { id: 'sub18', cat: 'sound', name: 'Субуфер 18"', kind: 'speaker', params: { w: 0.6, h: 0.55, d: 0.75, stack: 1, color: '#1b1b1b', disp: 0, throw: 0 } },
-  { id: 'sub218', cat: 'sound', name: 'Субуфер 2×18"', kind: 'speaker', params: { w: 1.1, h: 0.55, d: 0.8, stack: 1, color: '#1b1b1b', disp: 0, throw: 0 } },
+  { id: 'la-big', cat: 'sound', name: 'Line array (голям) ×8', kind: 'linearray', params: { count: 8, w: 1.05, h: 0.36, d: 0.6, splay: 2, color: '#1b1b1b', disp: 90, throw: 40, role: 'main', spl: 142 } },
+  { id: 'la-small', cat: 'sound', name: 'Line array (малък) ×6', kind: 'linearray', params: { count: 6, w: 0.7, h: 0.25, d: 0.45, splay: 3, color: '#1b1b1b', disp: 100, throw: 25, role: 'main', spl: 135 } },
+  { id: 'top12', cat: 'sound', name: 'Тонколона 12"', kind: 'speaker', params: { w: 0.38, h: 0.6, d: 0.38, stack: 1, color: '#1b1b1b', disp: 90, throw: 15, role: 'main', spl: 128, standH: 0 } },
+  { id: 'top15', cat: 'sound', name: 'Тонколона 15"', kind: 'speaker', params: { w: 0.45, h: 0.72, d: 0.45, stack: 1, color: '#1b1b1b', disp: 90, throw: 20, role: 'main', spl: 131, standH: 0 } },
+  { id: 'sub18', cat: 'sound', name: 'Субуфер 18"', kind: 'speaker', params: { w: 0.6, h: 0.55, d: 0.75, stack: 1, color: '#1b1b1b', disp: 0, throw: 0, role: 'other', spl: 0, standH: 0 } },
+  { id: 'sub218', cat: 'sound', name: 'Субуфер 2×18"', kind: 'speaker', params: { w: 1.1, h: 0.55, d: 0.8, stack: 1, color: '#1b1b1b', disp: 0, throw: 0, role: 'other', spl: 0, standH: 0 } },
+  { id: 'delay-tower', cat: 'sound', name: 'Delay тонколона на стойка 4 м', kind: 'speaker', params: { w: 0.45, h: 0.72, d: 0.45, stack: 1, color: '#1b1b1b', disp: 90, throw: 25, role: 'delay', spl: 131, standH: 4 } },
+  { id: 'frontfill', cat: 'sound', name: 'Front fill (малка колона)', kind: 'speaker', params: { w: 0.3, h: 0.2, d: 0.25, stack: 1, color: '#1b1b1b', disp: 100, throw: 8, role: 'fill', spl: 118, standH: 0 } },
   { id: 'wedge12', cat: 'sound', name: 'Монитор wedge 12"', kind: 'wedge', params: { w: 0.55, h: 0.35, d: 0.45 } },
   { id: 'foh', cat: 'sound', name: 'FOH маса с пулт', kind: 'desk', params: { w: 1.8, d: 0.9, console: true } },
 

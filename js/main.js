@@ -90,7 +90,7 @@ function newProject(name = 'Нов проект') {
     updated: Date.now(),
   };
 }
-const DEFAULT_SETTINGS = { beams: true, snap: true, snapObjects: true, grid: true, night: false, coverage: false };
+const DEFAULT_SETTINGS = { beams: true, snap: true, snapObjects: true, grid: true, night: false, coverage: false, temp: 20 };
 let project;
 let saveTimer;
 function saveProject() {
@@ -216,11 +216,30 @@ tc.setSize(window.matchMedia('(pointer: coarse)').matches ? 1.25 : 0.9);
 tc.setRotationSnap(15 * DEG);
 scene.add(tc.getHelper());
 let tcDragged = false;
+const pivot = new THREE.Object3D();
+scene.add(pivot);
+let groupStart = null;
 tc.addEventListener('dragging-changed', (e) => {
   orbit.enabled = !e.value;
-  if (e.value) { tcDragged = true; pushUndo(); } else { commitSelectedTransform(); }
+  if (e.value) {
+    tcDragged = true; pushUndo();
+    if (groupSel.length) {
+      pivot.updateMatrixWorld(true);
+      groupStart = { inv: pivot.matrixWorld.clone().invert(), mats: new Map(groupMovable().map((it) => [it.uid, objs.get(it.uid).matrix.clone()])) };
+    }
+  } else if (groupSel.length) commitGroupTransform();
+  else commitSelectedTransform();
 });
 tc.addEventListener('objectChange', () => {
+  if (groupSel.length && groupStart) {
+    pivot.updateMatrixWorld(true);
+    const M = pivot.matrixWorld.clone().multiply(groupStart.inv);
+    for (const [id, m0] of groupStart.mats) {
+      const o = objs.get(id);
+      if (!o) continue;
+      new THREE.Matrix4().multiplyMatrices(M, m0).decompose(o.position, o.quaternion, o.scale);
+    }
+  }
   updateSelBox();
   updateSelInfo();
 });
@@ -237,6 +256,8 @@ resize();
 // ======================= Обекти =======================
 const objs = new Map(); // uid -> Object3D
 let selectedId = null;
+let groupSel = [];      // няколко избрани обекта
+let pickMore = false;   // режим „избери още“
 
 function applyTransform(item, obj) {
   obj.position.fromArray(item.p);
@@ -255,7 +276,7 @@ function syncItem(item) {
   if (project.settings.night) addSpotLights(obj);
   itemsGroup.add(obj);
   objs.set(item.uid, obj);
-  if (selectedId === item.uid) { tc.attach(obj); updateSelBox(); }
+  if (selectedId === item.uid && !item.locked) { tc.attach(obj); updateSelBox(); }
   return obj;
 }
 function disposeLocal(obj) {
@@ -271,8 +292,9 @@ function rebuildAll() {
   objs.clear();
   spotCount = 0;
   for (const it of project.items) syncItem(it);
-  if (selectedId && !objs.has(selectedId)) deselect();
-  else if (selectedId) select(selectedId);
+  if (groupSel.length) { const ids = groupSel.filter((id) => objs.has(id)); ids.length ? selectMany(ids, true) : deselect(); }
+  else if (selectedId && !objs.has(selectedId)) deselect();
+  else if (selectedId) select(selectedId, true);
   rebuildMeasures();
   rebuildCoverage();
 }
@@ -318,27 +340,69 @@ function addItems(list, { center = true, msg } = {}) {
 }
 
 // ======================= Избор =======================
-function select(id) {
+function select(id, keepPick = false) {
+  groupSel = [];
+  if (!keepPick) pickMore = false;
   selectedId = id;
   const obj = objs.get(id);
   if (!obj) return deselect();
-  tc.attach(obj);
+  if (itemById(id)?.locked) tc.detach(); else tc.attach(obj);
   tc.setTranslationSnap(project.settings.snap ? 0.05 : null);
   updateSelBox();
   showSelPanel();
 }
+function selectMany(ids, keepPick = true) {
+  ids = [...new Set(ids)].filter((id) => objs.has(id));
+  if (!ids.length) return deselect();
+  if (ids.length === 1) return select(ids[0], keepPick);
+  if (!keepPick) pickMore = false;
+  selectedId = null;
+  groupSel = ids;
+  const b = groupBox();
+  pivot.position.set((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2);
+  pivot.rotation.set(0, 0, 0);
+  pivot.updateMatrixWorld(true);
+  if (groupMovable().length) tc.attach(pivot); else tc.detach();
+  tc.setTranslationSnap(project.settings.snap ? 0.05 : null);
+  updateSelBox();
+  showGroupPanel();
+}
 function deselect() {
   selectedId = null;
+  groupSel = [];
+  pickMore = false;
   tc.detach();
   selBox.visible = false;
   $('#selPanel').hidden = true;
   $('#toolbar').hidden = false;
 }
+const selItems = () => (groupSel.length ? groupSel.map(itemById).filter(Boolean) : selectedId ? [itemById(selectedId)].filter(Boolean) : []);
+const groupMovable = () => groupSel.map(itemById).filter((it) => it && !it.locked);
+function groupBox(ids = groupSel) {
+  const b = new THREE.Box3();
+  for (const id of ids) { const o = objs.get(id); if (o) b.union(solidBox(o)); }
+  return b;
+}
 function updateSelBox() {
+  if (groupSel.length) { selBox.box.copy(groupBox()); selBox.visible = true; return; }
   const obj = selectedId && objs.get(selectedId);
   if (!obj) { selBox.visible = false; return; }
   selBox.box.copy(solidBox(obj));
   selBox.visible = true;
+}
+function commitGroupTransform() {
+  for (const it of groupMovable()) {
+    const o = objs.get(it.uid);
+    it.p = o.position.toArray().map(r3);
+    const e = new THREE.Euler().setFromQuaternion(o.quaternion, 'XYZ');
+    it.r = [e.x, e.y, e.z].map((v) => r3(v / DEG));
+    applyTransform(it, o);
+  }
+  groupStart = null;
+  rebuildCoverage();
+  saveProject();
+  updateSelBox();
+  updateSelInfo();
 }
 function commitSelectedTransform() {
   const item = itemById(selectedId), obj = objs.get(selectedId);
@@ -367,9 +431,10 @@ function showSelPanel() {
   panel.replaceChildren();
   const mod = (fn) => () => { pushUndo(); fn(item); applyTransform(item, objs.get(item.uid)); commitAfterEdit(item); };
 
+  const allLocked = locked === items.length;
   const actions = [
-    el('button', { class: 'chip', 'data-tcmode': 'translate', onclick: () => setTcMode('translate'), text: '✥ Мести' }),
-    el('button', { class: 'chip', 'data-tcmode': 'rotate', onclick: () => setTcMode('rotate'), text: '⟳ Върти' }),
+    allLocked ? null : el('button', { class: 'chip', 'data-tcmode': 'translate', onclick: () => setTcMode('translate'), text: '✥ Мести' }),
+    allLocked ? null : el('button', { class: 'chip', 'data-tcmode': 'rotate', onclick: () => setTcMode('rotate'), text: '⟳ Върти' }),
     el('button', { class: 'chip', onclick: () => appendNext(item), text: '➜ Продължи' }),
     el('button', { class: 'chip', onclick: () => duplicate(item), text: '⧉ Копие' }),
     el('button', { class: 'chip', onclick: mod((it) => { it.r[1] = norm(it.r[1] + 90); }), text: '↻ 90°' }),
@@ -378,12 +443,18 @@ function showSelPanel() {
     HANGABLE_KINDS.has(item.kind) ? el('button', { class: 'chip', onclick: () => startHang(item), text: '🔗 На ферма' }) : null,
     LIGHT_KINDS.has(item.kind)
       ? el('button', { class: 'chip', onclick: mod((it) => { it.r[0] = it.r[0] === 180 ? 0 : 180; }), text: '⇅ Обърни' }) : null,
-    el('button', { class: 'chip danger', onclick: () => removeItem(item), text: '🗑' }),
+    LIGHT_KINDS.has(item.kind) ? el('button', { class: 'chip', onclick: () => startAim([item]), text: '🎯 Насочи' }) : null,
+    LIGHT_KINDS.has(item.kind) ? el('button', { class: 'chip', onclick: () => openColors(), text: '🎨 Цвят' }) : null,
+    el('button', { class: 'chip' + (pickMore ? ' on' : ''), onclick: togglePickMore, text: '＋ Избери още' }),
+    item.group ? el('button', { class: 'chip', onclick: () => selectMany(project.items.filter((i) => i.group === item.group).map((i) => i.uid)), text: '🔗 Цялата група' }) : null,
+    el('button', { class: 'chip', onclick: () => toggleLock([item]), text: item.locked ? '🔓 Отключи' : '🔒 Заключи' }),
   ];
+  if (item.locked) actions.splice(0, actions.length, el('button', { class: 'chip on', onclick: () => toggleLock([item]), text: '🔓 Отключи' }),
+    el('button', { class: 'chip' + (pickMore ? ' on' : ''), onclick: togglePickMore, text: '＋ Избери още' }));
   const head = el('div', { class: 'sel-head' },
-    el('div', { class: 'sel-title' }, el('b', { text: item.name }), el('small', { id: 'selInfo' })),
-    el('button', { class: 'icon', onclick: () => { const d = $('#selDetails'); d.hidden = !d.hidden; }, text: '⚙', title: 'Детайли' }),
-    el('button', { class: 'icon danger', onclick: () => removeItem(item), text: '🗑', title: 'Изтрий' }),
+    el('div', { class: 'sel-title' }, el('b', { text: (item.locked ? '🔒 ' : '') + item.name }), el('small', { id: 'selInfo' })),
+    item.locked ? null : el('button', { class: 'icon', onclick: () => { const d = $('#selDetails'); d.hidden = !d.hidden; }, text: '⚙', title: 'Детайли' }),
+    item.locked ? null : el('button', { class: 'icon danger', onclick: () => removeItem(item), text: '🗑', title: 'Изтрий' }),
     el('button', { class: 'icon', onclick: deselect, text: '✕', title: 'Затвори' }),
   );
   const details = el('div', { id: 'selDetails', class: 'details', hidden: true });
@@ -427,14 +498,21 @@ function updateSelFields() {
   updateSelInfo();
 }
 function updateSelInfo() {
-  const obj = selectedId && objs.get(selectedId);
   const info = $('#selInfo');
+  if (groupSel.length && info) {
+    const b = groupBox(), s = b.getSize(new THREE.Vector3());
+    info.textContent = `${fmt(s.x)} × ${fmt(s.z)} м, h ${fmt(s.y)} м`;
+    return;
+  }
+  const obj = selectedId && objs.get(selectedId);
   if (!obj || !info) return;
   const item = itemById(selectedId);
   if (item?.kind === 'cable') { info.textContent = `Дължина ${fmt(cableLength(item.params))} м (с резерв ${item.params.extra || 0}%)`; return; }
   if (item?.kind === 'zone') { info.textContent = `${fmt(item.params.w * item.params.d)} м² · ≈ ${zonePeople(item.params)} души`; return; }
   const b = solidBox(obj), s = b.getSize(new THREE.Vector3());
   info.textContent = `${fmt(s.x)} × ${fmt(s.z)} м, h ${fmt(s.y)} м · от ${fmt(b.min.y)} до ${fmt(b.max.y)} м`;
+  const dl = item && delayInfo(item);
+  if (dl) info.textContent = `⏱ Delay ${dl.ms.toFixed(1)} ms · ${fmt(dl.d)} м до „${dl.ref.name}“`;
 }
 function commitAfterEdit(item) {
   updateSelBox(); updateSelFields(); saveProject();
@@ -545,11 +623,26 @@ function rootOf(o) { while (o && !o.userData.uid) o = o.parent; return o; }
 function onTap(e) {
   if (mode === 'select') {
     const hits = pick(e, [itemsGroup]);
-    if (!hits.length) return deselect();
+    if (!hits.length) {
+      if (project.settings.coverage === 'spl') {
+        const g = pick(e, [ground, venueRoot]);
+        if (g.length) { const v = splAt(g[0].point.clone().setY(1.6)); toast(v > 0 ? `≈ ${Math.round(v)} dB тук (на 1.6 м височина)` : 'Няма звук тук'); }
+      }
+      if (!pickMore) deselect();
+      return;
+    }
     // техниката има предимство пред стените/зоните на мястото
     const roots = hits.map((h) => rootOf(h.object)).filter(Boolean);
     const eq = roots.find((r) => !VENUE_KINDS.has(itemById(r.userData.uid)?.kind));
-    select((eq || roots[0]).userData.uid);
+    const id = (eq || roots[0]).userData.uid;
+    const it = itemById(id);
+    const ids = it?.group ? project.items.filter((i) => i.group === it.group).map((i) => i.uid) : [id];
+    if (pickMore) {
+      const cur = selItems().map((i) => i.uid);
+      const has = ids.every((x) => cur.includes(x));
+      selectMany(has ? cur.filter((x) => !ids.includes(x)) : [...cur, ...ids], true);
+    } else if (ids.length > 1) selectMany(ids, false);
+    else select(id);
   } else if (mode === 'hang') {
     const hits = pick(e, [itemsGroup]);
     const root = hits.map((h) => rootOf(h.object)).find((r) => r && ['truss', 'cube'].includes(itemById(r.userData.uid)?.kind));
@@ -557,6 +650,13 @@ function onTap(e) {
     hangOn(hangItemId, root, hits.find((h) => rootOf(h.object) === root).point);
     setMode('select');
     select(hangItemId);
+  } else if (mode === 'aim') {
+    const hits = pick(e, [itemsGroup, venueRoot, ground]);
+    if (!hits.length) return;
+    aimFixtures(aimIds.map(itemById).filter(Boolean), hits[0].point);
+    const back = aimBack;
+    setMode('select');
+    back.length > 1 ? selectMany(back, false) : back.length && select(back[0]);
   } else if (mode === 'cable') {
     const hits = pick(e, [itemsGroup, venueRoot, ground]);
     if (!hits.length) return;
@@ -627,18 +727,33 @@ const objBar = $('#objBar');
 objBar.addEventListener('pointerdown', (e) => e.stopPropagation());
 objBar.addEventListener('click', (e) => {
   const act = e.target.closest('button')?.dataset.act;
-  const item = itemById(selectedId);
-  if (!act || !item) return;
+  const items = selItems();
+  if (!act || !items.length) return;
+  if (act === 'ok') return deselect();
+  if (act === 'lock') return toggleLock(items);
+  if (items.some((i) => i.locked)) return toast('Заключено – първо отключи (🔒)');
+  if (groupSel.length) {
+    if (act === 'rot' || act === 'rotl') rotateGroup(items, act === 'rot' ? 90 : -90);
+    else if (act === 'copy') copyGroup(items);
+    else if (act === 'del') removeItems(items);
+    return;
+  }
+  const item = items[0];
   if (act === 'rot') { pushUndo(); item.r[1] = norm(item.r[1] + 90); applyTransform(item, objs.get(item.uid)); commitAfterEdit(item); }
   else if (act === 'rotl') { pushUndo(); item.r[1] = norm(item.r[1] - 90); applyTransform(item, objs.get(item.uid)); commitAfterEdit(item); }
   else if (act === 'copy') appendNext(item);
   else if (act === 'del') removeItem(item);
-  else if (act === 'ok') deselect();
 });
 const barV = new THREE.Vector3();
 function updateObjBar() {
-  const obj = selectedId && mode === 'select' && objs.get(selectedId);
-  if (!obj || !selBox.visible) { objBar.hidden = true; return; }
+  const has = mode === 'select' && (groupSel.length || (selectedId && objs.get(selectedId)));
+  if (!has || !selBox.visible) { objBar.hidden = true; return; }
+  const locked = selItems().some((i) => i.locked);
+  if (objBar.dataset.locked !== String(locked)) {
+    objBar.dataset.locked = String(locked);
+    objBar.querySelectorAll('[data-act=rot],[data-act=rotl],[data-act=copy],[data-act=del]').forEach((b) => { b.hidden = locked; });
+    objBar.querySelector('[data-act=lock]').textContent = locked ? '🔒' : '🔓';
+  }
   const b = selBox.box;
   barV.set((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2).project(camera);
   if (barV.z > 1) { objBar.hidden = true; return; }
@@ -678,6 +793,7 @@ function updateModeBar() {
     measure: measurePts.length ? 'Докосни втората точка' : 'Докосни първата точка (техника, място или под)',
     floorpick: 'Докосни пода на сканираното място',
     hang: 'Докосни фермата, на която да закача',
+    aim: `Докосни точката, към която да светят (${aimIds.length} светлини)`,
     cable: cablePts.length < 2 ? `Докосвай точките на трасето (${cablePts.length})` : `Кабел: ${fmt(draftCableLength())} м · ${cablePts.length} точки`,
   }[mode];
   bar.append(el('span', { text: txt }));
@@ -1002,7 +1118,12 @@ function openMore() {
         pushUndo(); project.items = []; deselect(); rebuildAll(); saveProject(); closeSheet(); toast('Изчистено – ↶ връща');
       } })),
     chk('Нощен режим (светлините светят)', s.night, setNight),
-    chk('Покритие на звука върху земята', s.coverage, setCoverage),
+    el('label', { class: 'field wide' }, el('span', { text: 'Покритие на звука' }),
+      el('select', { onchange: (e) => setCoverage(e.target.value === 'off' ? false : e.target.value) },
+        [['off', 'Скрито'], ['fan', 'Посоки и обхват'], ['spl', 'Карта на звука (dB)']].map(([v, l]) => el('option', { value: v, text: l, selected: (s.coverage || 'off') === v })))),
+    el('div', { class: 'btnrow' },
+      el('button', { class: 'btn', text: '⏱ Delay настройки', onclick: openDelays }),
+      el('button', { class: 'btn', text: '🎨 Цветове на светлините', onclick: () => openColors() })),
     chk('Лъчи на осветлението', s.beams, setBeams),
     chk('Прилепване на ферми и подиуми един към друг', s.snapObjects, (v) => { s.snapObjects = v; saveProject(); }),
     chk('Местене през 5 см', s.snap, (v) => { s.snap = v; tc.setTranslationSnap(v ? 0.05 : null); saveProject(); }),
@@ -1075,7 +1196,10 @@ function openHelp() {
       el('li', { text: '„Продължи“ слага още едно парче до избраното. „Изправи“ прави фермата вертикална. „На ферма“ закача осветление/звук под ферма – докосни фермата.' }),
       el('li', { text: 'Над избрания обект има бутони: ↺ ↻ въртят на 90°, ⧉ добавя още едно до него, ✕ го маха, ✓ приключва. ↶ горе връща грешка.' }),
       el('li', { text: '⚙ отваря точните числа: позиция, ъгли, размери, ъгъл на лъча, обхват на звука.' }),
-      el('li', { text: '🌙 нощен режим – светлините светят. 🔊 – покритие на звука на земята.' }),
+      el('li', { text: '„＋ Избери още“ – докосвай още обекти и ги местиш/въртиш заедно. „🔗 Групирай“ ги връзва – после докосване на един избира всички. 🔒 заключва, за да не се местят по грешка.' }),
+      el('li', { text: '🎯 Насочи – избери светлини и докосни точка на сцената: всички светят натам. 🎨 – цветове, редуване на 2 цвята и запазени цветни сцени.' }),
+      el('li', { text: '🌙 нощен режим – светлините светят. 🔊 – първо натискане: ветрила на покритието; второ: карта в dB (докосни земята за стойност); трето: изключено.' }),
+      el('li', { text: '„Още“ → „Delay настройки“ – закъснение в ms за delay и front fill колоните спрямо главния PA (ролята се задава от ⚙ на колоната).' }),
       el('li', { text: 'Вариантите A/B/C горе вляво – различни версии на сцената за клиента.' }),
       el('li', { text: '„AR“ – сцената в реален размер през камерата (вграденият AR на iPhone, ползва LiDAR). „Още“ → „Камера на живо“ – сцената върху камерата, без да излизаш от сайта.' }),
       el('li', { text: '„Още“ → „План / PDF“ – план отгоре и отпред с размери и списък с техника. „Сподели линк“ – праща проекта на колега.' })),
@@ -1111,7 +1235,8 @@ function applyAtmosphere() {
   ground.material.color.set(n ? '#202329' : '#3a3f47');
   for (const g of [g1, g10]) { g.material.transparent = true; g.material.opacity = n ? 0.25 : 1; }
   $('#btnNight')?.classList.toggle('on', n);
-  $('#btnCoverage')?.classList.toggle('on', project.settings.coverage);
+  $('#btnCoverage')?.classList.toggle('on', !!project.settings.coverage);
+  $('#splLegend').hidden = project.settings.coverage !== 'spl';
 }
 function beamOpacity() { return project.settings.night ? 0.32 : 0.16; }
 function setNight(on) {
@@ -1123,8 +1248,9 @@ function setNight(on) {
 
 // ======================= Покритие на звука =======================
 function rebuildCoverage() {
-  for (const c of [...coverageGroup.children]) { c.geometry.dispose(); coverageGroup.remove(c); }
+  for (const c of [...coverageGroup.children]) { c.geometry.dispose(); if (c.material.map) { c.material.map.dispose(); c.material.dispose(); } coverageGroup.remove(c); }
   if (!project?.settings.coverage) return;
+  if (project.settings.coverage === 'spl') return buildSplMap();
   const mat = rebuildCoverage.mat || (rebuildCoverage.mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }));
   let k = 0;
   for (const it of project.items) {
@@ -1160,7 +1286,7 @@ function setCoverage(on) {
   project.settings.coverage = on;
   applyAtmosphere();
   saveProject();
-  if (on && !coverageGroup.children.length) toast('Няма тонколони с обхват (⚙ → Обхват)');
+  if (on && !coverageGroup.children.length) toast('Няма тонколони с обхват/SPL (⚙ на колоната)');
 }
 
 // ======================= Прилепване =======================
@@ -1360,6 +1486,318 @@ function openTrussBuilder() {
   render();
 }
 
+
+// ======================= Групи и заключване =======================
+function togglePickMore() {
+  pickMore = !pickMore;
+  if (pickMore) toast('Докосвай още обекти, за да ги добавиш/махнеш от избора', 2600);
+  groupSel.length ? showGroupPanel() : showSelPanel();
+}
+function showGroupPanel() {
+  const items = selItems();
+  $('#toolbar').hidden = true;
+  const panel = $('#selPanel');
+  panel.hidden = false;
+  panel.replaceChildren();
+  const lights = items.filter((i) => LIGHT_KINDS.has(i.kind));
+  const locked = items.filter((i) => i.locked).length;
+  const grouped = items.length > 1 && items.every((i) => i.group && i.group === items[0].group);
+  const allLocked = locked === items.length;
+  const actions = [
+    allLocked ? null : el('button', { class: 'chip', 'data-tcmode': 'translate', onclick: () => setTcMode('translate'), text: '✥ Мести' }),
+    allLocked ? null : el('button', { class: 'chip', 'data-tcmode': 'rotate', onclick: () => setTcMode('rotate'), text: '⟳ Върти' }),
+    el('button', { class: 'chip' + (pickMore ? ' on' : ''), onclick: togglePickMore, text: '＋ Избери още' }),
+    el('button', { class: 'chip', onclick: () => selectMany(project.items.filter((i) => !VENUE_KINDS.has(i.kind)).map((i) => i.uid)), text: '▣ Всичко' }),
+    grouped ? el('button', { class: 'chip', onclick: () => setGroup(items, null), text: '⛓ Разгрупирай' })
+      : el('button', { class: 'chip', onclick: () => setGroup(items, uid()), text: '🔗 Групирай' }),
+    lights.length ? el('button', { class: 'chip', onclick: () => startAim(lights), text: `🎯 Насочи (${lights.length})` }) : null,
+    lights.length ? el('button', { class: 'chip', onclick: () => openColors(), text: '🎨 Цвят' }) : null,
+    el('button', { class: 'chip', onclick: () => copyGroup(items), text: '⧉ Копие' }),
+    el('button', { class: 'chip', onclick: () => toggleLock(items), text: locked === items.length ? '🔓 Отключи' : '🔒 Заключи' }),
+  ];
+  const kinds = new Map();
+  for (const i of items) kinds.set(KINDS[i.kind]?.label || i.kind, (kinds.get(KINDS[i.kind]?.label || i.kind) || 0) + 1);
+  panel.append(
+    el('div', { class: 'sel-head' },
+      el('div', { class: 'sel-title' }, el('b', { text: `${grouped ? '🔗 Група · ' : ''}${items.length} обекта${locked ? ` (${locked} 🔒)` : ''}` }), el('small', { id: 'selInfo' })),
+      el('button', { class: 'icon danger', onclick: () => (locked ? toast('Има заключени – първо отключи') : removeItems(items)), text: '🗑', title: 'Изтрий избраните' }),
+      el('button', { class: 'icon', onclick: deselect, text: '✕', title: 'Затвори' })),
+    el('div', { class: 'chips' }, actions),
+    el('p', { class: 'hint', text: [...kinds.entries()].map(([k, n]) => `${n} × ${k}`).join(' · ') }));
+  setTcMode(tc.mode || 'translate');
+  updateSelInfo();
+}
+function setGroup(items, gid) {
+  pushUndo();
+  for (const it of items) { if (gid) it.group = gid; else delete it.group; }
+  saveProject();
+  toast(gid ? 'Групирани – докосване на един избира всички' : 'Разгрупирани');
+  showGroupPanel();
+}
+function toggleLock(items) {
+  pushUndo();
+  const lock = !items.every((i) => i.locked);
+  for (const it of items) { if (lock) it.locked = true; else delete it.locked; }
+  saveProject();
+  toast(lock ? '🔒 Заключено – не може да се мести и трие' : '🔓 Отключено');
+  groupSel.length ? selectMany(groupSel) : select(selectedId);
+}
+function removeItems(items) {
+  pushUndo();
+  const ids = new Set(items.map((i) => i.uid));
+  project.items = project.items.filter((i) => !ids.has(i.uid));
+  for (const id of ids) { const o = objs.get(id); if (o) { itemsGroup.remove(o); disposeLocal(o); objs.delete(id); } }
+  deselect(); rebuildCoverage(); saveProject();
+  toast(`Изтрити: ${ids.size}`);
+}
+function rotateGroup(items, deg) {
+  pushUndo();
+  const b = groupBox(items.map((i) => i.uid));
+  const c = b.getCenter(new THREE.Vector3());
+  const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), deg * DEG);
+  for (const it of items) {
+    const o = objs.get(it.uid);
+    const p = new THREE.Vector3().fromArray(it.p).sub(c).applyQuaternion(q).add(c);
+    o.position.copy(p);
+    o.quaternion.premultiply(q);
+    const e = new THREE.Euler().setFromQuaternion(o.quaternion, 'XYZ');
+    it.p = [r3(p.x), r3(it.p[1]), r3(p.z)];
+    it.r = [e.x, e.y, e.z].map((v) => r3(v / DEG));
+    applyTransform(it, o);
+  }
+  rebuildCoverage(); saveProject();
+  selectMany(items.map((i) => i.uid));
+}
+function copyGroup(items) {
+  pushUndo();
+  const b = groupBox(items.map((i) => i.uid));
+  const dx = r3(b.max.x - b.min.x);
+  const gmap = new Map();
+  const ids = [];
+  for (const src of items) {
+    const c = structuredClone(src);
+    c.uid = uid();
+    delete c.locked;
+    if (c.group) { if (!gmap.has(c.group)) gmap.set(c.group, uid()); c.group = gmap.get(c.group); }
+    c.p = [r3(c.p[0] + dx), c.p[1], c.p[2]];
+    project.items.push(c); syncItem(c); ids.push(c.uid);
+  }
+  saveProject();
+  selectMany(ids, false);
+  toast('Копирано до оригинала');
+}
+
+// ======================= Насочване на светлините =======================
+let aimIds = [], aimBack = [];
+function startAim(lights) {
+  aimBack = selItems().map((i) => i.uid);
+  aimIds = lights.map((i) => i.uid);
+  setMode('aim');
+}
+function headOrigin(obj) {
+  obj.updateMatrixWorld(true);
+  let head = null;
+  obj.traverse((o) => { if (!head && o.userData.isHead) head = o; });
+  return (head || obj).getWorldPosition(new THREE.Vector3());
+}
+function aimFixtures(items, target) {
+  pushUndo();
+  for (const it of items) {
+    for (let iter = 0; iter < 3; iter++) {
+      const obj = objs.get(it.uid);
+      if (!obj) break;
+      const o = headOrigin(obj);
+      const D = target.clone().sub(o);
+      if (D.lengthSq() < 1e-4) break;
+      D.normalize();
+      if (it.kind === 'movinghead') {
+        const l = D.clone().applyQuaternion(obj.getWorldQuaternion(new THREE.Quaternion()).invert());
+        const t = Math.acos(Math.max(-1, Math.min(1, l.y)));
+        it.params.tilt = Math.round(t / DEG);
+        if (t > 0.01) it.params.pan = Math.round(Math.atan2(l.x, l.z) / DEG);
+      } else {
+        const flipped = Math.abs(Math.abs(it.r[0]) - 180) < 1;
+        const hz = Math.hypot(D.x, D.z);
+        const yaw = flipped ? Math.atan2(D.x, -D.z) : Math.atan2(D.x, D.z);
+        const tilt = flipped ? Math.atan2(-D.y, hz) : Math.atan2(D.y, hz);
+        it.r = [flipped ? 180 : 0, r3(yaw / DEG), 0];
+        it.params.tilt = Math.round(tilt / DEG);
+      }
+      syncItem(it);
+    }
+  }
+  saveProject();
+  toast(`Насочени: ${items.length}`);
+}
+
+// ======================= Цветове на светлините =======================
+const COLORS = [
+  ['#ffffff', 'Бяло'], ['#ffe2b0', 'Топло бяло'], ['#ff2a2a', 'Червено'], ['#ff8a00', 'Оранжево'], ['#ffd400', 'Жълто'],
+  ['#22e05a', 'Зелено'], ['#22d3ee', 'Циан'], ['#2b5cff', 'Синьо'], ['#a855f7', 'Лилаво'], ['#ff4fa3', 'Розово'], ['#6a00ff', 'UV'],
+];
+const allLights = () => project.items.filter((i) => LIGHT_KINDS.has(i.kind));
+function colorTargets() {
+  const sel = selItems().filter((i) => LIGHT_KINDS.has(i.kind));
+  return sel.length ? sel : allLights();
+}
+function applyColors(map) {
+  pushUndo();
+  for (const it of project.items) if (map.has(it.uid)) { it.params.beamColor = map.get(it.uid); syncItem(it); }
+  saveProject();
+}
+function openColors() {
+  const targets = colorTargets();
+  if (!targets.length) return toast('Няма осветление в проекта');
+  const sel = selItems().some((i) => LIGHT_KINDS.has(i.kind));
+  let altA = '#ff2a2a', altB = '#2b5cff';
+  const swatch = (c, n, fn) => el('button', { class: 'swatch', title: n, style: `background:${c}`, onclick: fn }, el('span', { text: n }));
+  const one = (c) => () => { applyColors(new Map(targets.map((t) => [t.uid, c]))); if (!project.settings.night) toast('Съвет: 🌙 нощен режим показва цветовете най-добре'); };
+  const alt = () => {
+    const sorted = [...targets].sort((a, b) => a.p[0] - b.p[0] || a.p[2] - b.p[2]);
+    applyColors(new Map(sorted.map((t, i) => [t.uid, i % 2 ? altB : altA])));
+  };
+  const scenes = project.colorScenes || (project.colorScenes = []);
+  openSheet('Цветове на светлините',
+    el('p', { class: 'hint', text: sel ? `Променят се избраните светлини (${targets.length}).` : `Променят се всички светлини (${targets.length}). За част от тях – избери ги първо (＋ Избери още).` }),
+    el('div', { class: 'swatches' }, COLORS.map(([c, n]) => swatch(c, n, one(c)))),
+    el('h3', { text: 'Редуване на 2 цвята' }),
+    el('div', { class: 'btnrow' },
+      el('input', { type: 'color', value: altA, oninput: (e) => (altA = e.target.value) }),
+      el('input', { type: 'color', value: altB, oninput: (e) => (altB = e.target.value) }),
+      el('button', { class: 'btn', text: 'Приложи редуване', onclick: alt })),
+    el('h3', { text: 'Запазени сцени' }),
+    el('div', { class: 'list' }, scenes.map((sc) => el('div', { class: 'row' },
+      el('button', { class: 'row-main', onclick: () => {
+        applyColors(new Map(Object.entries(sc.colors).filter(([id]) => itemById(id))));
+        toast('Сцена: ' + sc.name);
+      } }, el('b', { text: sc.name }), el('span', { class: 'dots' }, [...new Set(Object.values(sc.colors))].slice(0, 8).map((c) => el('i', { style: `background:${c}` })))),
+      el('button', { class: 'icon danger', text: '🗑', onclick: () => { project.colorScenes = scenes.filter((x) => x !== sc); saveProject(); openColors(); } })))),
+    el('div', { class: 'btnrow' },
+      el('button', { class: 'btn primary', text: '☆ Запази текущите цветове като сцена', onclick: () => {
+        const name = prompt('Име на сцената (напр. „Начало“, „Бавна песен“):', `Сцена ${scenes.length + 1}`);
+        if (!name) return;
+        scenes.push({ id: uid(), name, colors: Object.fromEntries(allLights().map((i) => [i.uid, i.params.beamColor || '#ffffff'])) });
+        saveProject(); openColors();
+      } }),
+      el('button', { class: 'btn', text: project.settings.night ? '☀ Ден' : '🌙 Нощ', onclick: () => { setNight(!project.settings.night); openColors(); } })));
+}
+
+// ======================= Звук: delay и карта на dB =======================
+const soundSpeed = () => 331.3 + 0.606 * (project.settings.temp ?? 20);
+const speakerRole = (it) => it.params.role || ((it.params.disp || 0) > 0 ? 'main' : 'other');
+function acousticCenter(it) {
+  const o = objs.get(it.uid);
+  return o ? solidBox(o).getCenter(new THREE.Vector3()) : new THREE.Vector3().fromArray(it.p);
+}
+function delayInfo(it) {
+  if (!['speaker', 'linearray'].includes(it.kind)) return null;
+  const role = speakerRole(it);
+  if (role !== 'delay' && role !== 'fill') return null;
+  const me = acousticCenter(it);
+  let best = null;
+  for (const m of project.items) {
+    if (m === it || !['speaker', 'linearray'].includes(m.kind) || speakerRole(m) !== 'main') continue;
+    const c = acousticCenter(m);
+    const hd = Math.hypot(c.x - me.x, c.z - me.z);
+    if (!best || hd < best.hd) best = { ref: m, hd, d: c.distanceTo(me) };
+  }
+  if (!best) return null;
+  return { ...best, ms: (best.d / soundSpeed()) * 1000 };
+}
+function delayRows() {
+  return project.items.map((it) => ({ it, dl: delayInfo(it) })).filter((x) => x.dl);
+}
+function openDelays() {
+  const rows = delayRows();
+  const tInp = numField('Температура на въздуха (°C)', project.settings.temp ?? 20, (v) => { project.settings.temp = v; saveProject(); openDelays(); }, 1);
+  openSheet('Delay настройки',
+    el('p', { class: 'hint', text: 'За всяка колона с роля „Delay“ или „Front fill“ се смята разстоянието до най-близкия главен PA и закъснението на звука. Ролята се сменя от ⚙ на колоната.' }),
+    tInp,
+    el('p', { class: 'hint', text: `Скорост на звука: ${soundSpeed().toFixed(1)} м/с` }),
+    rows.length ? el('table', { class: 'dtable' },
+      el('tr', {}, el('th', { text: 'Колона' }), el('th', { text: 'Спрямо' }), el('th', { text: 'м' }), el('th', { text: 'ms' })),
+      rows.map(({ it, dl }) => el('tr', { onclick: () => { closeSheet(); select(it.uid); } },
+        el('td', { text: it.name }), el('td', { text: dl.ref.name }), el('td', { text: fmt(dl.d) }), el('td', { class: 'ms', text: dl.ms.toFixed(1) }))))
+      : el('p', { text: 'Няма колони с роля Delay или Front fill. Добави „Delay тонколона на стойка“ от каталога (Звук) или смени ролята на колона от ⚙.' }),
+    el('p', { class: 'hint', text: 'Съвет: много техници добавят още 5–10 ms, за да се чува звукът като идващ от сцената (ефект на Хаас).' }));
+}
+
+// Източници на звук за картата на dB
+function soundSources() {
+  const out = [];
+  for (const it of project.items) {
+    if (!['speaker', 'linearray'].includes(it.kind)) continue;
+    const spl = (it.params.spl ?? (it.kind === 'linearray' ? 138 : 128)) - 6; // продължително ниво ≈ пик − 6 dB
+    const disp = it.params.disp || 0;
+    if (!(spl > 0 && disp > 0)) continue;
+    const obj = objs.get(it.uid);
+    if (!obj) continue;
+    const S = acousticCenter(it);
+    const F = new THREE.Vector3(0, 0, 1).applyQuaternion(obj.getWorldQuaternion(new THREE.Quaternion()));
+    F.y = 0;
+    if (F.lengthSq() < 1e-6) continue;
+    F.normalize();
+    const len = it.kind === 'linearray' ? Math.max(1, Math.round(it.params.count)) * it.params.h : 0;
+    out.push({ S, F, spl, half: disp / 2, line: it.kind === 'linearray', rc: Math.min(30, Math.max(2, len * len * 1.5)) });
+  }
+  return out;
+}
+function splAt(P, srcs = soundSources()) {
+  let sum = 0;
+  for (const s of srcs) {
+    const dx = P.x - s.S.x, dz = P.z - s.S.z;
+    const r = Math.max(1, Math.hypot(dx, P.y - s.S.y, dz));
+    let L = s.line
+      ? (r < s.rc ? s.spl - 10 * Math.log10(r) : s.spl - 10 * Math.log10(s.rc) - 20 * Math.log10(r / s.rc))
+      : s.spl - 20 * Math.log10(r);
+    const hz = Math.hypot(dx, dz);
+    const a = hz < 1e-3 ? 0 : Math.acos(Math.max(-1, Math.min(1, (dx * s.F.x + dz * s.F.z) / hz))) / DEG;
+    L -= a <= s.half ? 6 * (a / s.half) ** 2 : 6 + 14 * Math.min(1, (a - s.half) / 45) + (a > 90 ? 6 : 0);
+    sum += 10 ** (L / 10);
+  }
+  return sum > 0 ? 10 * Math.log10(sum) : 0;
+}
+const SPL_MIN = 90, SPL_MAX = 125;
+function splColor(db) {
+  const t = Math.max(0, Math.min(1, (db - SPL_MIN) / (SPL_MAX - SPL_MIN)));
+  return new THREE.Color().setHSL(0.66 * (1 - t), 0.95, 0.5);
+}
+function buildSplMap() {
+  const srcs = soundSources();
+  if (!srcs.length) return;
+  // зона: зоните за публика, иначе пред сцената до обхвата
+  const zb = new THREE.Box3();
+  for (const it of project.items) if (it.kind === 'zone' && objs.has(it.uid)) zb.union(solidBox(objs.get(it.uid)));
+  let x0, x1, z0, z1;
+  if (!zb.isEmpty()) { x0 = zb.min.x - 2; x1 = zb.max.x + 2; z0 = zb.min.z - 2; z1 = zb.max.z + 2; }
+  else {
+    const eb = equipmentBox();
+    const reach = Math.min(60, Math.max(15, ...project.items.map((i) => i.params?.throw || 0)));
+    x0 = eb.min.x - reach * 0.5; x1 = eb.max.x + reach * 0.5; z0 = eb.min.z - 2; z1 = eb.max.z + reach;
+  }
+  const step = Math.max(0.5, Math.max(x1 - x0, z1 - z0) / 140);
+  const nx = Math.ceil((x1 - x0) / step), nz = Math.ceil((z1 - z0) / step);
+  const c = document.createElement('canvas'); c.width = nx; c.height = nz;
+  const g = c.getContext('2d'), img = g.createImageData(nx, nz);
+  const P = new THREE.Vector3();
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    P.set(x0 + (i + 0.5) * step, 1.6, z0 + (j + 0.5) * step);
+    const db = splAt(P, srcs);
+    const k = (j * nx + i) * 4;
+    if (db < SPL_MIN - 10) { img.data[k + 3] = 0; continue; }
+    const col = splColor(db);
+    img.data[k] = col.r * 255; img.data[k + 1] = col.g * 255; img.data[k + 2] = col.b * 255; img.data[k + 3] = 150;
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const geo = new THREE.PlaneGeometry(nx * step, nz * step);
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.position.set(x0 + (nx * step) / 2, 0.05, z0 + (nz * step) / 2);
+  m.renderOrder = 3;
+  coverageGroup.add(m);
+}
 
 // ======================= Подиум по размер =======================
 // Открива фермена конструкция (кули) и колко място има между тях
@@ -1564,6 +2002,8 @@ function openReport() {
       el('h2', { text: 'Списък с техника' }),
       el('table', {}, g.list.map(([n, c]) => el('tr', {}, el('td', { class: 'num', text: String(c) }), el('td', { text: n }))),
         g.cables ? el('tr', {}, el('td', { class: 'num', text: String(g.cables) }), el('td', { text: `кабелни трасета, общо ≈ ${fmt(g.cableLen)} м (с резерв)` })) : null),
+      delayRows().length ? el('div', {}, el('h2', { text: `Delay настройки (${project.settings.temp ?? 20} °C)` }),
+        el('table', {}, delayRows().map(({ it, dl }) => el('tr', {}, el('td', { text: it.name }), el('td', { text: `${dl.ms.toFixed(1)} ms` }), el('td', { text: `${fmt(dl.d)} м до ${dl.ref.name}` }))))) : null,
       g.notes.length ? el('div', {}, el('h2', { text: 'Бележки' }), el('ul', {}, g.notes.map((n) => el('li', { text: n })))) : null,
       project.measures.length ? el('div', {}, el('h2', { text: 'Мерки' }), el('ul', {}, project.measures.map((m) => el('li', {
         text: `${fmt(new THREE.Vector3().fromArray(m.a).distanceTo(new THREE.Vector3().fromArray(m.b)))} м`,
@@ -1594,7 +2034,7 @@ function b64urlDecode(str) {
 function shareableData() {
   syncActiveVariant();
   const { name, variants, activeVariant: av, measures, settings } = project;
-  return { v: 1, name, variants, activeVariant: av, measures, settings };
+  return { v: 1, name, variants, activeVariant: av, measures, settings, colorScenes: project.colorScenes };
 }
 async function shareLink() {
   const data = b64urlEncode(deflateSync(strToU8(JSON.stringify(shareableData())), { level: 9 }));
@@ -1654,6 +2094,8 @@ function cameraCtx() {
 async function loadProject(p) {
   project = p;
   project.settings = { ...DEFAULT_SETTINGS, ...(p.settings || {}) };
+  if (project.settings.coverage === true) project.settings.coverage = 'fan';
+  project.colorScenes = p.colorScenes || [];
   if (!Array.isArray(project.variants) || !project.variants.length) {
     project.variants = [{ id: uid(), name: 'A', items: project.items || [] }];
     project.activeVariant = project.variants[0].id;
@@ -1689,7 +2131,13 @@ document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('clic
 $('#btnNight').addEventListener('click', () => setNight(!project.settings.night));
 $('#btnZoomIn').addEventListener('click', () => zoomBy(0.75));
 $('#btnZoomOut').addEventListener('click', () => zoomBy(1.33));
-$('#btnCoverage').addEventListener('click', () => setCoverage(!project.settings.coverage));
+$('#btnCoverage').addEventListener('click', () => {
+  const c = project.settings.coverage;
+  const next = !c ? 'fan' : c === 'fan' ? 'spl' : false;
+  setCoverage(next);
+  toast(next === 'fan' ? '🔊 Посоки и обхват на колоните' : next === 'spl' ? '🔊 Карта на звука (dB) – докосни земята за стойност' : 'Покритието е скрито');
+});
+$('#btnColors').addEventListener('click', () => openColors());
 window.addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea')) return;
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
@@ -1714,7 +2162,7 @@ renderer.setAnimationLoop(() => {
 }
 
 // за тестове
-window.__sp = { get project() { return project; }, cam: camera, orbit, addFromCatalog, addItems, catalog: () => catalog, select, setView, openARSheet, exportUSDZ, objs, setNight, setCoverage, openReport, shareableData, hangOn, startHang, switchVariant, openVariants, TEMPLATES, trussStructure, cameraCtx, trySnap, openDeckBuilder, trussFrame };
+window.__sp = { get project() { return project; }, cam: camera, orbit, addFromCatalog, addItems, catalog: () => catalog, select, setView, openARSheet, exportUSDZ, objs, setNight, setCoverage, openReport, shareableData, hangOn, startHang, switchVariant, openVariants, TEMPLATES, trussStructure, cameraCtx, trySnap, openDeckBuilder, trussFrame, selectMany, aimFixtures, splAt, delayRows, toggleLock, rotateGroup, copyGroup, openColors, openDelays, get groupSel() { return groupSel; } };
 
 // офлайн работа
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
