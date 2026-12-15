@@ -86,7 +86,7 @@ export function startCameraMeasure(ctx) {
   const close = () => { cancelAnimationFrame(raf); teardown(root, stream, ori); ctx.done(); };
 
   // --- начален екран ---
-  const hInp = el('input', { type: 'number', inputmode: 'decimal', step: 0.05, value: h });
+  const hInp = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', step: 0.05, value: h });
   root.append(el('div', { class: 'cmsg' },
     el('b', { text: 'Мерене на мястото с камерата' }),
     el('p', { class: 'hint', text: 'Застани на едно място, с лице към мястото на сцената. Не се мести, докато мериш – само въртиш телефона. Най-точно е на равен терен и до около 15 м.' }),
@@ -274,9 +274,9 @@ export function startCameraLive(ctx) {
     ? { name: 'първия ъгъл, който измери (оранжева точка 1)', pt: new THREE.Vector3(outline.p[0] + outline.params.pts[0][0], 0, outline.p[2] + outline.params.pts[0][1]) }
     : { name: 'мястото, където ще е центърът на сцената', pt: new THREE.Vector3(cc.x, 0, cc.z) };
 
-  const xi = el('input', { type: 'number', inputmode: 'decimal', step: 0.5, value: stand[0] });
-  const zi = el('input', { type: 'number', inputmode: 'decimal', step: 0.5, value: stand[1] });
-  const hi = el('input', { type: 'number', inputmode: 'decimal', step: 0.05, value: h });
+  const xi = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', step: 0.5, value: stand[0] });
+  const zi = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', step: 0.5, value: stand[1] });
+  const hi = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', step: 0.05, value: h });
   root.append(el('div', { class: 'cmsg' },
     el('b', { text: 'Сцената върху камерата' }),
     el('p', { class: 'hint', text: 'Застани на мястото, от което гледаш (по подразбиране – където си мерил). Само въртиш телефона, не ходиш. За свободно обикаляне ползвай бутона AR.' }),

@@ -806,7 +806,7 @@ export const DEFAULT_CATALOG = [
   { id: 'cube39', cat: 'truss', name: 'Куб/ъгъл 39 см', kind: 'cube', params: { width: T39, color: '' } },
   { id: 'base80', cat: 'truss', name: 'Основа 80×80 см', kind: 'base', params: { size: 0.8, width: T29 } },
 
-  ...[0.2, 0.4, 0.6, 0.8, 1.0, 1.2].map((h) => ({ id: `deck21-${h}`, cat: 'stage', name: `Подиум 2×1 м, h=${h} м`, kind: 'deck', params: { w: 2, d: 1, h, skirt: true, color: '#2a2a2a' } })),
+  ...[0.2, 0.25, 0.4, 0.5, 0.6, 0.8, 1.0, 1.2].map((h) => ({ id: `deck21-${h}`, cat: 'stage', name: `Подиум 2×1 м, h=${h} м`, kind: 'deck', params: { w: 2, d: 1, h, skirt: true, color: '#2a2a2a' } })),
   { id: 'deck11', cat: 'stage', name: 'Подиум 1×1 м, h=0.6 м', kind: 'deck', params: { w: 1, d: 1, h: 0.6, skirt: true, color: '#2a2a2a' } },
   { id: 'riser', cat: 'stage', name: 'Барабанен райзър 2×2 м, h=0.4', kind: 'deck', params: { w: 2, d: 2, h: 0.4, skirt: true, color: '#2a2a2a' } },
   { id: 'stairs', cat: 'stage', name: 'Стълби h=1.0 м', kind: 'stairs', params: { w: 1, h: 1.0 } },

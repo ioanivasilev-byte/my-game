@@ -431,10 +431,9 @@ function showSelPanel() {
   panel.replaceChildren();
   const mod = (fn) => () => { pushUndo(); fn(item); applyTransform(item, objs.get(item.uid)); commitAfterEdit(item); };
 
-  const allLocked = locked === items.length;
   const actions = [
-    allLocked ? null : el('button', { class: 'chip', 'data-tcmode': 'translate', onclick: () => setTcMode('translate'), text: '✥ Мести' }),
-    allLocked ? null : el('button', { class: 'chip', 'data-tcmode': 'rotate', onclick: () => setTcMode('rotate'), text: '⟳ Върти' }),
+    el('button', { class: 'chip', 'data-tcmode': 'translate', onclick: () => setTcMode('translate'), text: '✥ Мести' }),
+    el('button', { class: 'chip', 'data-tcmode': 'rotate', onclick: () => setTcMode('rotate'), text: '⟳ Върти' }),
     el('button', { class: 'chip', onclick: () => appendNext(item), text: '➜ Продължи' }),
     el('button', { class: 'chip', onclick: () => duplicate(item), text: '⧉ Копие' }),
     el('button', { class: 'chip', onclick: mod((it) => { it.r[1] = norm(it.r[1] + 90); }), text: '↻ 90°' }),
@@ -465,17 +464,27 @@ function showSelPanel() {
 }
 const norm = (a) => { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; };
 
-function numField(label, value, onchange, step = 0.05) {
-  const inp = el('input', { type: 'number', inputmode: 'decimal', step, value });
+// Поле за число: приема и запетая (0,25) – клавиатурата на iPhone на български пише запетая.
+function numField(label, value, onchange, step = 0.05, neg = false) {
+  const inp = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', step, value });
   inp.addEventListener('change', () => { const v = parseFloat(inp.value.replace(',', '.')); if (!isNaN(v)) onchange(v); });
-  return el('label', { class: 'field' }, el('span', { text: label }), inp);
+  if (!neg) return el('label', { class: 'field' }, el('span', { text: label }), inp);
+  // клавиатурата за числа на iPhone няма минус – бутон ± обръща знака
+  const pm = el('button', { type: 'button', class: 'pm', text: '±', onclick: (e) => {
+    e.preventDefault();
+    const v = parseFloat(inp.value.replace(',', '.')) || 0;
+    if (!v) return;
+    inp.value = String(-v);
+    onchange(-v);
+  } });
+  return el('label', { class: 'field' }, el('span', { text: label }), el('div', { class: 'pmrow' }, inp, pm));
 }
 
 function buildSelDetails(item, box) {
   box.replaceChildren();
   const tf = (idx, arr, label, step) => numField(label, arr === 'p' ? fmt(item.p[idx]) : Math.round(item.r[idx]), (v) => {
     pushUndo(); item[arr][idx] = v; applyTransform(item, objs.get(item.uid)); commitAfterEdit(item);
-  }, step);
+  }, step, !(arr === 'p' && idx === 1));
   box.append(
     el('div', { class: 'grid3' }, tf(0, 'p', 'X (м)', 0.05), tf(1, 'p', 'Височина Y (м)', 0.05), tf(2, 'p', 'Z (м)', 0.05)),
     el('div', { class: 'grid3' }, tf(0, 'r', 'Наклон X (°)', 15), tf(1, 'r', 'Завъртане Y (°)', 15), tf(2, 'r', 'Наклон Z (°)', 15)),
@@ -566,7 +575,7 @@ function paramForm(kind, params, onChange, live = false) {
     let input;
     const v = params[p.k];
     if (p.t === 'num') {
-      input = el('input', { type: 'number', inputmode: 'decimal', step: p.step ?? 0.01, value: v ?? 0 });
+      input = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', step: p.step ?? 0.01, value: v ?? 0 });
       input.addEventListener('change', () => {
         let n = parseFloat(String(input.value).replace(',', '.'));
         if (isNaN(n)) return;
@@ -1237,6 +1246,7 @@ function applyAtmosphere() {
   $('#btnNight')?.classList.toggle('on', n);
   $('#btnCoverage')?.classList.toggle('on', !!project.settings.coverage);
   $('#splLegend').hidden = project.settings.coverage !== 'spl';
+  $('#btnCoverage').textContent = project.settings.coverage === 'spl' ? '🔊 dB' : '🔊';
 }
 function beamOpacity() { return project.settings.night ? 0.32 : 0.16; }
 function setNight(on) {
@@ -1286,7 +1296,7 @@ function setCoverage(on) {
   project.settings.coverage = on;
   applyAtmosphere();
   saveProject();
-  if (on && !coverageGroup.children.length) toast('Няма тонколони с обхват/SPL (⚙ на колоната)');
+  if (on && !coverageGroup.children.length) toast('Няма тонколони за картата. Добави колони от „Техника“ → „Звук“ (субовете не се броят).', 3500);
 }
 
 // ======================= Прилепване =======================
@@ -1848,6 +1858,8 @@ function openDeckBuilder(init) {
       el('button', { text: pr.name || `${pr.w}×${pr.d} м · h ${pr.h}`, onclick: () => openDeckBuilder({ w: pr.w, d: pr.d, h: pr.h }) }),
       el('button', { class: 'x', text: '✕', title: 'Махни', onclick: () => { const l = deckPresets(); l.splice(i, 1); LS.set('sp.deckPresets', l); openDeckBuilder(); } })))),
     el('div', { class: 'grid3' }, num('Ширина (м)', 'w', 1), num('Дълбочина (м)', 'd', 1), num('Височина (м)', 'h', 0.1)),
+    el('div', { class: 'chips wrap' }, el('small', { class: 'hint', text: 'Височина:' }), [0.2, 0.25, 0.4, 0.5, 0.6, 0.8, 1, 1.2].map((h) =>
+      el('button', { class: 'chip' + (o.h === h ? ' on' : ''), text: String(h).replace('.', ',') + ' м', onclick: () => openDeckBuilder({ h }) }))),
     chk('Плочите по дълбочина (2 м назад)', 'rotated'), chk('Черна пола (завеса) отстрани', 'skirt'), chk('Стълби отдясно', 'stairs'),
     el('h3', { text: 'Къде да се постави' }),
     el('label', { class: 'check' }, el('input', { type: 'radio', name: 'dplace', checked: o.place === 'view', onchange: () => { o.place = 'view'; openDeckBuilder.placeChosen = true; upd(); } }), ' В центъра на изгледа'),
@@ -2133,9 +2145,10 @@ $('#btnZoomIn').addEventListener('click', () => zoomBy(0.75));
 $('#btnZoomOut').addEventListener('click', () => zoomBy(1.33));
 $('#btnCoverage').addEventListener('click', () => {
   const c = project.settings.coverage;
-  const next = !c ? 'fan' : c === 'fan' ? 'spl' : false;
+  const next = !c ? 'spl' : c === 'spl' ? 'fan' : false;
   setCoverage(next);
-  toast(next === 'fan' ? '🔊 Посоки и обхват на колоните' : next === 'spl' ? '🔊 Карта на звука (dB) – докосни земята за стойност' : 'Покритието е скрито');
+  if (next && !coverageGroup.children.length) return;
+  toast(next === 'fan' ? '🔊 Посоки на колоните (натисни пак за изключване)' : next === 'spl' ? '🔊 Цветна карта на звука – докосни земята за dB (натисни пак за посоките)' : 'Звукът е скрит', 3200);
 });
 $('#btnColors').addEventListener('click', () => openColors());
 window.addEventListener('keydown', (e) => {
