@@ -112,7 +112,7 @@ export const TEMPLATES = [
       const h = 0.6;
       return [
         ...deckGrid(4, 3, h),
-        fromCat('stairs', [2.6, 0, 0], [0, -90, 0], { h }),
+        fromCat('stairs', [2.85, 0, 0.6], [0, 90, 0], { h }),
         fromCat('sub18', [-2.8, 0, 1]), fromCat('top12', [-2.8, 0.55, 1]),
         fromCat('sub18', [2.8, 0, 1]), fromCat('top12', [2.8, 0.55, 1]),
         fromCat('wedge12', [-0.8, h, 1.1]), fromCat('wedge12', [0.8, h, 1.1]),
@@ -142,7 +142,7 @@ export const TEMPLATES = [
       const h = 0.4;
       return [
         ...deckGrid(6, 3, h),
-        fromCat('stairs', [3.6, 0, 0.5], [0, -90, 0], { h }),
+        fromCat('stairs', [3.5, 0, 1], [0, 90, 0], { h }),
         item('screen', 'video', 'LED екран 4×2.5 м', { w: 4, h: 2.5, color: '#2b6cff' }, [0, 1.2, -1.8]),
         item('box', 'other', 'Трибуна', { w: 0.6, h: 1.15, d: 0.5, color: '#3a2f25' }, [2.2, h, 0.6]),
         fromCat('table', [-0.8, h, 0]),
@@ -162,7 +162,7 @@ export const TEMPLATES = [
       const h = 1.2, tw = 0.39, H = 7.5, W = 11, D = 8;
       const out = [
         ...deckGrid(8, 6, h),
-        fromCat('stairs', [4.6, 0, -2], [0, -90, 0], { h }),
+        fromCat('stairs', [4.95, 0, -2], [0, 90, 0], { h }),
         item('deck', 'stage', 'Барабанен райзър 2×2 м, h=0.4', { w: 2, d: 2, h: 0.4, skirt: true, color: '#2a2a2a' }, [0, h, -1.6]),
         ...trussStructure({ type: 'roof', w: W, d: D, h: H, tw }),
         fromCat('led5x3', [0, h + 0.4, -2.85]),
@@ -180,3 +180,33 @@ export const TEMPLATES = [
     },
   },
 ];
+
+// ---------- Подиум по размер ----------
+// Сглобява подиум W×D от плочи 2×1 м (досипва с 1×1 и 0.5 м, ако трябва).
+// rotated: плочите са с дългата страна по дълбочина (Z).
+export const DEFAULT_DECK_PRESETS = [
+  { w: 4, d: 3, h: 0.6 }, { w: 6, d: 4, h: 0.8 }, { w: 8, d: 6, h: 1.0 },
+  { w: 10, d: 8, h: 1.2 }, { w: 12, d: 8, h: 1.2 }, { w: 2, d: 2, h: 0.4, name: 'Барабанен райзър 2×2' },
+];
+export function deckStage({ w = 8, d = 6, h = 1, rotated = false, skirt = true, stairs = true, color = '#2a2a2a' }) {
+  const xs = splitLength(w, rotated ? [1, 0.5] : [2, 1, 0.5]);
+  const zs = splitLength(d, rotated ? [2, 1, 0.5] : [1, 0.5]);
+  const W = xs.reduce((a, b) => a + b, 0), D = zs.reduce((a, b) => a + b, 0);
+  const out = [];
+  let x = -W / 2;
+  for (const pw of xs) {
+    let z = -D / 2;
+    for (const pd of zs) {
+      const a = Math.max(pw, pd), b = Math.min(pw, pd);
+      out.push(item('deck', 'stage', `Подиум ${+a.toFixed(2)}×${+b.toFixed(2)} м, h=${h} м`,
+        { w: pw, d: pd, h, skirt, color }, [x + pw / 2, 0, z + pd / 2]));
+      z += pd;
+    }
+    x += pw;
+  }
+  if (stairs && h > 0.25) {
+    const depth = Math.ceil(h / 0.2) * 0.28;
+    out.push(item('stairs', 'stage', `Стълби h=${h} м`, { w: 1, h }, [W / 2 + depth / 2, 0, D / 2 - 0.7], [0, 90, 0]));
+  }
+  return out;
+}

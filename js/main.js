@@ -11,7 +11,7 @@ import {
   KINDS, CATEGORIES, DEFAULT_CATALOG, VENUE_KINDS, LIGHT_KINDS, HANGABLE_KINDS,
   buildObject, extentX, defaultY, cableLength, zonePeople,
 } from './catalog.js';
-import { TEMPLATES, trussStructure, fitDims } from './templates.js';
+import { TEMPLATES, trussStructure, fitDims, deckStage, DEFAULT_DECK_PRESETS } from './templates.js';
 import { startCameraMeasure, startCameraLive } from './camera.js';
 
 const DEG = Math.PI / 180;
@@ -155,7 +155,16 @@ const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.target.set(0, 1, 0);
 orbit.enableDamping = true;
 orbit.maxPolarAngle = Math.PI * 0.495;
+orbit.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 orbit.update();
+// Safari на iPhone иначе „краде“ жестовете с два пръста за собственото си увеличаване на страницата
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+renderer.domElement.addEventListener('touchstart', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+renderer.domElement.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+function zoomBy(f) {
+  camera.position.sub(orbit.target).multiplyScalar(f).add(orbit.target);
+  orbit.update();
+}
 
 const hemi = new THREE.HemisphereLight('#dfe8ff', '#30343a', 0.9);
 scene.add(hemi);
@@ -781,6 +790,7 @@ function openCatalog() {
       el('button', { class: 'icon', text: '✎', title: 'Редактирай', onclick: () => editCatalogEntry(entry) }))));
   const tools = el('div', { class: 'btnrow tools' },
     el('button', { class: 'btn primary', text: '📋 Шаблони', onclick: openTemplates }),
+    el('button', { class: 'btn primary', text: '🟫 Подиум по размер', onclick: () => openDeckBuilder() }),
     el('button', { class: 'btn', text: '🏗 Ферми', onclick: openTrussBuilder }),
     el('button', { class: 'btn', text: '〰 Кабел', onclick: startCable }));
   openSheet('Добави техника', tools, tabs, list,
@@ -1025,7 +1035,8 @@ function openHelp() {
   openSheet('Как се ползва',
     el('ol', { class: 'help' },
       el('li', { text: '„Място“ → „Измери мястото с камерата“: заставаш на едно място с лице към сцената, насочваш кръстчето към ъглите и натискаш „Ъгъл“. Или добави зала/терен по размери.' }),
-      el('li', { text: '„Техника“ → „Шаблони“ за готова сцена, „Ферми“ за покрив/врата/кула, или избери отделна техника.' }),
+      el('li', { text: 'Управление: 1 пръст – въртиш изгледа, 2 пръста – разтваряш/свиваш за зум и местиш изгледа. Бутоните ＋ и − вдясно също приближават.' }),
+      el('li', { text: '„Техника“ → „Подиум по размер“: пишеш напр. 8×6 или 6×4 и подиумът се сглобява от плочи 2×1 м. Ако има ферма, застава точно между кулите. „Шаблони“ за готова сцена, „Ферми“ за покрив/врата/кула.' }),
       el('li', { text: 'Докосни обект, за да го избереш. Стрелките местят (червено = X, зелено = височина, синьо = Z). Фермите и подиумите сами се прилепват един към друг.' }),
       el('li', { text: '„Продължи“ слага още едно парче до избраното. „Изправи“ прави фермата вертикална. „На ферма“ закача осветление/звук под ферма – докосни фермата.' }),
       el('li', { text: '⚙ отваря точните числа: позиция, ъгли, размери, ъгъл на лъча, обхват на звука.' }),
@@ -1276,7 +1287,9 @@ function openTemplates() {
     el('div', { class: 'list' }, TEMPLATES.map((t) => el('div', { class: 'row' },
       el('button', { class: 'row-main', onclick: () => { closeSheet(); addItems(t.build(), { msg: 'Добавено: ' + t.name }); setView('3d'); } },
         el('b', { text: t.name }), el('small', { text: t.desc }))))),
-    el('div', { class: 'btnrow' }, el('button', { class: 'btn', text: '🏗 Фермена конструкция…', onclick: openTrussBuilder })));
+    el('div', { class: 'btnrow' },
+      el('button', { class: 'btn', text: '🟫 Подиум по размер…', onclick: () => openDeckBuilder() }),
+      el('button', { class: 'btn', text: '🏗 Фермена конструкция…', onclick: openTrussBuilder })));
 }
 function openTrussBuilder() {
   const o = openTrussBuilder.last || (openTrussBuilder.last = { type: 'roof', w: 10, d: 8, h: 6, tw: 0.29, profile: 'square', fit: true });
@@ -1310,6 +1323,84 @@ function openTrussBuilder() {
     upd();
   };
   render();
+}
+
+
+// ======================= Подиум по размер =======================
+// Открива фермена конструкция (кули) и колко място има между тях
+function trussFrame() {
+  const bases = project.items.filter((i) => i.kind === 'base');
+  const cubes = project.items.filter((i) => i.kind === 'cube');
+  const pts = bases.length >= 2 ? bases : cubes;
+  if (pts.length < 2) return null;
+  const xs = pts.map((i) => i.p[0]), zs = pts.map((i) => i.p[2]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+  const tw = (cubes[0] || bases[0]).params.width || 0.29;
+  const half = bases.length >= 2 ? Math.max(0.4, tw / 2) : tw / 2; // половин основа 80 см
+  const goalpost = maxZ - minZ < 0.1;
+  return {
+    cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, goalpost,
+    clearX: maxX - minX - 2 * half, clearZ: goalpost ? Infinity : maxZ - minZ - 2 * half,
+    frontZ: maxZ, spanX: maxX - minX, spanZ: maxZ - minZ,
+  };
+}
+const deckPresets = () => LS.get('sp.deckPresets', null) || structuredClone(DEFAULT_DECK_PRESETS);
+function openDeckBuilder(init) {
+  const frame = trussFrame();
+  const o = openDeckBuilder.last || (openDeckBuilder.last = { w: 8, d: 6, h: 1, rotated: false, skirt: true, stairs: true, place: 'view' });
+  if (init) Object.assign(o, init);
+  if (frame && !init && !openDeckBuilder.placeChosen) o.place = 'truss';
+  if (!frame && o.place === 'truss') o.place = 'view';
+  const info = el('div', { class: 'hint' });
+  const summary = el('pre', { class: 'eqlist' });
+  const upd = () => {
+    const items = deckStage(o);
+    const c = new Map();
+    for (const i of items) c.set(i.name, (c.get(i.name) || 0) + 1);
+    summary.textContent = [...c.entries()].map(([n, k]) => `${k} × ${n}`).join('\n');
+    if (o.place === 'truss' && frame) {
+      const fx = frame.clearX - o.w, fz = frame.clearZ - o.d;
+      info.textContent = fx < 0 || fz < 0
+        ? `⚠ Не се побира между кулите: свободно е ${fmt(frame.clearX)}${frame.goalpost ? '' : ` × ${fmt(frame.clearZ)}`} м.`
+        : `✓ Побира се. Остават по ${fmt(fx / 2)} м отляво и отдясно${frame.goalpost ? '' : `, по ${fmt(fz / 2)} м отпред и отзад`}.`;
+      info.style.color = fx < 0 || fz < 0 ? '#ff8a8a' : '#7ee29a';
+    } else { info.textContent = ''; }
+  };
+  const num = (label, key, step) => numField(label, o[key], (v) => { o[key] = Math.max(0.5, Math.round(v * 2) / 2); if (key === 'h') o.h = Math.max(0.1, Math.round(v * 100) / 100); upd(); }, step);
+  const chk = (label, key) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o[key], onchange: (e) => { o[key] = e.target.checked; upd(); } }), ' ' + label);
+  const presets = deckPresets();
+  openSheet('Подиум по размер',
+    el('p', { class: 'hint', text: 'Напиши размера на сцената – подиумът се сглобява от плочи 2×1 м (и 1×1, ако трябва).' }),
+    el('div', { class: 'chips wrap' }, presets.map((pr, i) => el('span', { class: 'chip preset' },
+      el('button', { text: pr.name || `${pr.w}×${pr.d} м · h ${pr.h}`, onclick: () => openDeckBuilder({ w: pr.w, d: pr.d, h: pr.h }) }),
+      el('button', { class: 'x', text: '✕', title: 'Махни', onclick: () => { const l = deckPresets(); l.splice(i, 1); LS.set('sp.deckPresets', l); openDeckBuilder(); } })))),
+    el('div', { class: 'grid3' }, num('Ширина (м)', 'w', 1), num('Дълбочина (м)', 'd', 1), num('Височина (м)', 'h', 0.1)),
+    chk('Плочите по дълбочина (2 м назад)', 'rotated'), chk('Черна пола (завеса) отстрани', 'skirt'), chk('Стълби отдясно', 'stairs'),
+    el('h3', { text: 'Къде да се постави' }),
+    el('label', { class: 'check' }, el('input', { type: 'radio', name: 'dplace', checked: o.place === 'view', onchange: () => { o.place = 'view'; openDeckBuilder.placeChosen = true; upd(); } }), ' В центъра на изгледа'),
+    el('label', { class: 'check' + (frame ? '' : ' disabled') }, el('input', { type: 'radio', name: 'dplace', disabled: !frame, checked: o.place === 'truss', onchange: () => { o.place = 'truss'; openDeckBuilder.placeChosen = true; upd(); } }),
+      frame ? ' Вътре във фермата (центрирано между кулите)' : ' Вътре във фермата (първо добави фермена конструкция)'),
+    frame ? el('button', { class: 'btn', text: '📐 Нагласи размера по фермата', onclick: () => {
+      const w = Math.max(1, Math.floor(frame.clearX - 0.2));
+      const d = frame.goalpost ? o.d : Math.max(1, Math.floor(frame.clearZ - 0.2));
+      openDeckBuilder({ w, d, place: 'truss' });
+    } }) : null,
+    info, summary,
+    el('div', { class: 'btnrow' },
+      el('button', { class: 'btn primary', text: 'Добави подиума', onclick: () => {
+        let items = deckStage(o);
+        if (o.place === 'truss' && frame) {
+          items = items.map((it) => ({ ...it, p: [r3(it.p[0] + frame.cx), it.p[1], r3(it.p[2] + frame.cz)] }));
+          closeSheet(); addItems(items, { center: false, msg: `Подиум ${o.w}×${o.d} м е поставен във фермата` });
+        } else { closeSheet(); addItems(items, { msg: `Подиум ${o.w}×${o.d} м е добавен` }); }
+        setView('3d');
+      } }),
+      el('button', { class: 'btn', text: '☆ Запази като готов', onclick: () => {
+        const l = deckPresets();
+        if (!l.some((x) => x.w === o.w && x.d === o.d && x.h === o.h)) { l.push({ w: o.w, d: o.d, h: o.h }); LS.set('sp.deckPresets', l); }
+        toast('Запазено в готовите'); openDeckBuilder();
+      } })));
+  upd();
 }
 
 // ======================= Отчет / PDF =======================
@@ -1561,6 +1652,8 @@ $('#btnUndo').addEventListener('click', undo);
 $('#btnRedo').addEventListener('click', redo);
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 $('#btnNight').addEventListener('click', () => setNight(!project.settings.night));
+$('#btnZoomIn').addEventListener('click', () => zoomBy(0.75));
+$('#btnZoomOut').addEventListener('click', () => zoomBy(1.33));
 $('#btnCoverage').addEventListener('click', () => setCoverage(!project.settings.coverage));
 window.addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea')) return;
@@ -1586,7 +1679,7 @@ renderer.setAnimationLoop(() => {
 }
 
 // за тестове
-window.__sp = { get project() { return project; }, addFromCatalog, addItems, catalog: () => catalog, select, setView, openARSheet, exportUSDZ, objs, setNight, setCoverage, openReport, shareableData, hangOn, startHang, switchVariant, openVariants, TEMPLATES, trussStructure, cameraCtx, trySnap };
+window.__sp = { get project() { return project; }, cam: camera, orbit, addFromCatalog, addItems, catalog: () => catalog, select, setView, openARSheet, exportUSDZ, objs, setNight, setCoverage, openReport, shareableData, hangOn, startHang, switchVariant, openVariants, TEMPLATES, trussStructure, cameraCtx, trySnap, openDeckBuilder, trussFrame };
 
 // офлайн работа
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

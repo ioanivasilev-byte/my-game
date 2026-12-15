@@ -170,3 +170,10 @@ button:disabled { opacity: 0.35; }
 #cam .minimap { position: absolute; right: 10px; top: calc(70px + var(--sat)); width: 140px; height: 140px; background: rgba(0,0,0,0.55); border: 1px solid var(--line); border-radius: 10px; }
 #cam .cmsg { position: absolute; left: 16px; right: 16px; top: 40%; text-align: center; background: rgba(0,0,0,0.8); padding: 16px; border-radius: 12px; }
 #cam .cmsg .field { text-align: left; margin: 10px 0; }
+
+.chips.wrap { flex-wrap: wrap; overflow: visible; }
+.chip.preset { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px 0 0; }
+.chip.preset button { padding: 8px 4px 8px 12px; }
+.chip.preset .x { padding: 8px 8px; color: var(--muted); font-size: 12px; }
+.check.disabled { opacity: 0.5; }
+#views #btnZoomIn, #views #btnZoomOut { font-size: 20px; padding: 4px 10px; font-weight: 700; }
