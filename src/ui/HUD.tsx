@@ -228,6 +228,9 @@ export function HUD() {
           <span className={'w-slot' + (ws.grenades ? '' : ' empty')} style={{ display: mode.id === 'gungame' ? 'none' : undefined }}>
             <kbd>3</kbd> FRAG ×{ws.grenades}
           </span>
+          <span className={'w-slot' + (ws.smokes ? '' : ' empty')} style={{ display: mode.id === 'gungame' ? 'none' : undefined }}>
+            <kbd>H</kbd> SMOKE ×{ws.smokes}
+          </span>
           <span className="w-slot">
             <kbd>V</kbd> KNIFE
           </span>

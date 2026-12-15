@@ -35,6 +35,8 @@ export class WeaponSystem {
   private lastShotTime = 0;
   private time = 0;
   private throwQueued = false;
+  private throwKind: 'frag' | 'smoke' = 'frag';
+  smokes = 1;
   private prevSlot = 0;
   /** Current effective spread (degrees) for the crosshair. */
   spread = 2;
@@ -60,6 +62,7 @@ export class WeaponSystem {
       return { def, mag: def.magSize, reserve: def.reserve };
     });
     this.grenades = GRENADE.count;
+    this.smokes = 1;
     this.active = 0;
     this.prevSlot = 1;
     this.vm.setWeapon(this.slots[0].def.id);
@@ -108,7 +111,14 @@ export class WeaponSystem {
       if (input.justPressed('Digit2')) this.switchTo(1);
       if (input.wheel !== 0 && this.state !== 'throw') this.switchTo(this.active === 0 ? 1 : 0);
       if (input.justPressed('KeyQ')) this.switchTo(this.prevSlot);
-      if ((input.justPressed('Digit3') || input.justPressed('KeyG')) && this.grenades > 0 && this.state !== 'throw') this.throwQueued = true;
+      if ((input.justPressed('Digit3') || input.justPressed('KeyG')) && this.grenades > 0 && this.state !== 'throw') {
+        this.throwQueued = true;
+        this.throwKind = 'frag';
+      }
+      if (input.justPressed('KeyH') && this.smokes > 0 && this.state !== 'throw') {
+        this.throwQueued = true;
+        this.throwKind = 'smoke';
+      }
       if (input.justPressed('KeyR')) this.tryReload();
       if (input.justPressed('KeyV') && this.state !== 'melee' && this.state !== 'throw') this.meleeQueued = true;
     }
@@ -156,12 +166,13 @@ export class WeaponSystem {
       case 'throw':
         if (this.stateT >= 0.42 && this.throwQueued) {
           this.throwQueued = false;
-          this.grenades--;
+          if (this.throwKind === 'smoke') this.smokes--;
+          else this.grenades--;
           const eye = this.player.eyePosition(new THREE.Vector3());
           const dir = this.player.forward(new THREE.Vector3());
           dir.y += 0.12;
           dir.normalize();
-          this.grenadeSys.throw(this.player, eye.addScaledVector(dir, 0.5), dir, 17);
+          this.grenadeSys.throw(this.player, eye.addScaledVector(dir, 0.5), dir, 17, this.throwKind === 'smoke' ? 1.6 : GRENADE.fuse, this.throwKind);
         }
         if (this.stateT >= this.stateDur) {
           this.setState('equip', 0.35);

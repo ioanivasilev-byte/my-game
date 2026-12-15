@@ -32,6 +32,7 @@ Ultra presets.
 | 1 / 2 | Primary / secondary (mouse wheel and Q also swap) |
 | 3 / G | Throw frag grenade |
 | V | Knife |
+| H | Smoke grenade (AI cannot see through smoke) |
 | T | Weapon light (on by default at night) |
 | 4 / 5 / 6 | Killstreaks: UAV (3 kills), airstrike (5), attack helicopter (7) |
 | E (hold) | Plant / defuse bomb, buy at Survival stations |

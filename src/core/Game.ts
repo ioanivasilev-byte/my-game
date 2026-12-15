@@ -43,6 +43,9 @@ const CALLOUTS: Record<CalloutKind, string[]> = {
   incoming: ['Grenade!', 'Grenade, move!'],
   manDown: ['Man down!', 'We lost one!'],
   flank: ['Flanking!', 'Going around!', 'Moving up the side!'],
+  smoke: ['Popping smoke!', 'Smoke out!'],
+  stack: ['Stack up on the door!', 'He is inside, stack up!', 'Building, stack up!'],
+  breach: ['Breach, breach!', 'Go, go, go!', 'Moving in!'],
 };
 
 export interface MedalPopup {
@@ -184,7 +187,7 @@ export class Game {
     };
     this.ballistics = new Ballistics(this.world, this.brk, this.fx, () => this.combatants, hooks);
     this.ballistics.listenerHead = () => (this.player.alive ? this.player.eyePosition(new THREE.Vector3()) : null);
-    this.grenades = new Grenades(this.world, this.ballistics);
+    this.grenades = new Grenades(this.world, this.ballistics, this.fx);
     this.player = new Player(this.world, this.camera);
     this.player.onDamage = (info) => this.onPlayerDamaged(info);
     const op = operatorById(settings.get().operator);
@@ -209,7 +212,7 @@ export class Game {
     this.weapons.onMelee = () => this.playerMelee();
     this.ballistics.onBoardsBroken = (b) => this.session?.boards(this.brk.boards.indexOf(b));
     this.weapons.onFire = (o, dirs, m, w) => this.session?.shot(o, dirs, w, m);
-    this.grenades.onThrow = (owner, from, vel, fuse) => this.session?.nade(owner, from, vel, fuse);
+    this.grenades.onThrow = (owner, from, vel, fuse, kind) => this.session?.nade(owner, from, vel, fuse, kind);
     this.scene.add(this.fx.group, this.grenades.group, this.brk.group, this.streaks.group);
   }
 

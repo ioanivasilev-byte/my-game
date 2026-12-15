@@ -102,7 +102,7 @@ export function MainMenu() {
           </nav>
           <div className="menu-footer">
             <span>v1.0 · BUILD 2026.12</span>
-            <span>WASD MOVE · SHIFT SPRINT · CTRL/C CROUCH · SPACE JUMP · RMB AIM · LMB FIRE · R RELOAD · 1/2/3 WEAPONS · V KNIFE · 4/5/6 KILLSTREAKS · F INTERACT · T LIGHT · TAB SCORES</span>
+            <span>WASD MOVE · SHIFT SPRINT · CTRL/C CROUCH · SPACE JUMP · RMB AIM · LMB FIRE · R RELOAD · 1/2/3 WEAPONS · V KNIFE · H SMOKE · 4/5/6 KILLSTREAKS · F INTERACT · T LIGHT · TAB SCORES</span>
           </div>
         </div>
       )}

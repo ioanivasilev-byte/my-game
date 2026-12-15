@@ -10,9 +10,18 @@ import { WEAPONS, type WeaponDef } from '../weapons/WeaponData';
 import { angleDiff, clamp, damp, rand, randomInCone, rayCapsule, raySphere, pick } from '../core/math';
 import { audio } from '../audio/AudioEngine';
 
-export type CalloutKind = 'contact' | 'reload' | 'grenade' | 'cover' | 'incoming' | 'manDown' | 'flank';
+export type CalloutKind = 'contact' | 'reload' | 'grenade' | 'cover' | 'incoming' | 'manDown' | 'flank' | 'smoke' | 'stack' | 'breach';
 
-export type BotState = 'patrol' | 'investigate' | 'engage' | 'cover' | 'flank' | 'evade' | 'dead';
+export type BotState = 'patrol' | 'investigate' | 'engage' | 'cover' | 'flank' | 'evade' | 'breach' | 'dead';
+
+/** A coordinated room entry: the squad stacks up, a frag goes in, then everyone pushes. */
+export interface Breach {
+  pos: THREE.Vector3;
+  go: number;
+  until: number;
+  members: Set<Bot>;
+  fragged: boolean;
+}
 
 export interface Intel {
   target: Combatant;
@@ -23,6 +32,11 @@ export interface Intel {
 /** Shared knowledge of a team (enemy sightings) used for coordination. */
 export class TeamBrain {
   reports: Intel[] = [];
+  breach: Breach | null = null;
+  activeBreach(now: number) {
+    if (this.breach && now > this.breach.until) this.breach = null;
+    return this.breach;
+  }
   report(target: Combatant, pos: THREE.Vector3, time: number) {
     const r = this.reports.find((x) => x.target === target);
     if (r) {
@@ -47,6 +61,7 @@ export class TeamBrain {
   }
   clear() {
     this.reports = [];
+    this.breach = null;
   }
 }
 
@@ -126,6 +141,8 @@ export class Bot implements Combatant {
   private stuckTimer = 0;
   private lastPos = new THREE.Vector3();
   private grenadeReady = true;
+  private smokeReady = true;
+  private breachStack = new THREE.Vector3();
   private grenadeCooldown = 0;
   private coverNode: NavNode | null = null;
   respawnTimer = 0;
@@ -187,6 +204,7 @@ export class Bot implements Combatant {
     this.crouch = this.crouchTarget = 0;
     this.reloadTimer = -1;
     this.grenadeReady = true;
+    this.smokeReady = true;
     this.move.vy = 0;
     if (weaponId) {
       this.weapon = WEAPONS[weaponId];
@@ -332,6 +350,7 @@ export class Bot implements Combatant {
 
   private enterCover() {
     this.w.callout?.(this, 'cover');
+    if (this.smokeReady && this.target && this.targetVisible && this.target.position.distanceTo(this.position) > 8 && Math.random() < 0.4) this.throwSmoke(this.target.position);
     const threat = this.target ? this.target.position : this.lastKnown;
     const eye = new THREE.Vector3();
     if (this.target) this.target.eyePosition(eye);
@@ -410,6 +429,7 @@ export class Bot implements Combatant {
           e.eyePosition(_t);
           visible = this.w.world.lineOfSight(eye, _t);
         }
+        if (visible && d > 3 && this.w.grenades.smokeBlocks(eye, _t)) visible = false;
       }
       let a = this.awareness.get(e) ?? 0;
       if (visible) {
@@ -605,6 +625,7 @@ export class Bot implements Combatant {
           this.setState('engage');
           break;
         }
+        if (this.joinBreach(now)) break;
         const intel = this.w.brains[this.team].freshest(this.position, now, 10, 75);
         if (intel && Math.random() < dt * 0.8) {
           this.setState('investigate');
@@ -621,6 +642,7 @@ export class Bot implements Combatant {
           this.setState('engage');
           break;
         }
+        if (this.joinBreach(now)) break;
         if (!this.path.length || this.pathIdx >= this.path.length) {
           // arrived: look around then resume patrol
           this.speedWanted = 0;
@@ -641,6 +663,7 @@ export class Bot implements Combatant {
         if (!this.targetVisible) {
           const lost = this.time - this.lastSeen;
           // grenade on a target hiding behind cover
+          if (lost > 1.2 && this.tryBreach(dist)) break;
           if (lost > 1.2 && this.grenadeReady && this.grenadeCooldown <= 0 && dist > 8 && dist < 30 && Math.random() < 0.35) this.throwGrenade(this.lastKnown);
           if (lost > 2.2) {
             if (Math.random() < 0.45 && this.enterFlank()) break;
@@ -704,6 +727,50 @@ export class Bot implements Combatant {
         }
         break;
       }
+      case 'breach': {
+        const br = this.w.brains[this.team].activeBreach(now);
+        if (!br || !br.members.has(this)) {
+          this.setState('investigate');
+          this.goTo(this.lastKnown.clone());
+          break;
+        }
+        if (this.targetVisible && this.target) {
+          this.setState('engage');
+          break;
+        }
+        if (now < br.go) {
+          // stack up outside, weapon trained on the entry point
+          const arrived = !this.path.length || this.pathIdx >= this.path.length;
+          this.speedWanted = arrived ? 0 : 4.2;
+          this.crouchTarget = arrived ? 1 : 0;
+          if (arrived) this.aimYaw = Math.atan2(-(br.pos.x - this.position.x), -(br.pos.z - this.position.z));
+          if (arrived && this.reloadTimer < 0 && this.mag < this.weapon.magSize * 0.6) this.startReload();
+          if (arrived && !br.fragged && this.grenadeReady && br.pos.distanceTo(this.position) < 26) {
+            br.fragged = true;
+            this.grenadeCooldown = 0;
+            this.throwGrenade(br.pos);
+            br.go = Math.max(br.go, now + 2.6);
+            br.until = Math.max(br.until, br.go + 9);
+          }
+        } else {
+          if (this.stateTimer > 0.2 && this.path.length && this.pathIdx < this.path.length && this.path[this.path.length - 1].distanceTo(br.pos) < 0.5) {
+            this.sprinting = true;
+            this.speedWanted = 5.6;
+            this.crouchTarget = 0;
+          } else {
+            // the moment of entry
+            this.w.callout?.(this, 'breach');
+            this.goTo(br.pos.clone());
+            this.stateTimer = 0.21;
+          }
+          if (br.pos.distanceTo(this.position) < 1.5 || now > br.until) {
+            br.members.delete(this);
+            this.setState('investigate');
+            this.goTo(br.pos.clone().add(new THREE.Vector3(rand(-3, 3), 0, rand(-3, 3))));
+          }
+        }
+        break;
+      }
       case 'evade': {
         this.sprinting = true;
         this.speedWanted = 6;
@@ -711,7 +778,7 @@ export class Bot implements Combatant {
         break;
       }
     }
-    if (this.state !== 'cover' && this.state !== 'flank' && this.state !== 'evade') this.sprinting = false;
+    if (this.state !== 'cover' && this.state !== 'flank' && this.state !== 'evade' && !(this.state === 'breach' && this.speedWanted > 5)) this.sprinting = false;
   }
 
   private startReload() {
@@ -721,6 +788,68 @@ export class Bot implements Combatant {
     this.model.reloadT = 0;
     const d2 = this.position.distanceToSquared(this.w.playerPos());
     if (d2 < 25 * 25) audio.mechanical('magOut', this.position.clone().setY(this.position.y + 1.3));
+  }
+
+  /** Is a point under a roof (inside a building)? */
+  private indoors(p: THREE.Vector3) {
+    const roof = this.w.world.floorHeight(p.x, p.z, 0.1, p.y + 8);
+    return roof > p.y + 2.2;
+  }
+
+  /** Start a squad breach on a target that went to ground inside a building. */
+  private tryBreach(dist: number) {
+    const now = this.w.time();
+    const brain = this.w.brains[this.team];
+    if (brain.activeBreach(now) || dist < 4 || dist > 70 || !this.indoors(this.lastKnown) || this.indoors(this.position)) return false;
+    const mates = this.w.combatants().filter((c) => c instanceof Bot && c !== this && c.alive && !c.benched && !c.remote && c.team === this.team && c.position.distanceTo(this.position) < 22) as Bot[];
+    if (!mates.length || Math.random() > 0.5) return false;
+    const travel = Math.max(0, dist - 8) / 4;
+    const br: Breach = { pos: this.lastKnown.clone(), go: now + 3.6 + travel, until: now + 14 + travel, members: new Set([this]), fragged: false };
+    brain.breach = br;
+    this.w.callout?.(this, 'stack');
+    this.enterBreach(br);
+    // the leader cooks the frag into the room
+    if (this.grenadeReady && dist < 26) {
+      this.grenadeCooldown = 0;
+      this.throwGrenade(br.pos);
+      br.fragged = true;
+    }
+    return true;
+  }
+
+  private joinBreach(now: number) {
+    const br = this.w.brains[this.team].activeBreach(now);
+    if (!br || br.members.has(this) || now > br.go - 0.5 || br.members.size >= 4) return false;
+    if (br.pos.distanceTo(this.position) > 45) return false;
+    br.members.add(this);
+    this.enterBreach(br);
+    return true;
+  }
+
+  private enterBreach(br: Breach) {
+    this.setState('breach');
+    // stack point: a few metres back from the entry, on our side
+    const back = this.position.clone().sub(br.pos).setY(0);
+    if (back.lengthSq() < 0.01) back.set(1, 0, 0);
+    back.normalize().multiplyScalar(rand(4.5, 7));
+    this.breachStack.copy(br.pos).add(back);
+    const node = this.w.nav.nearest(this.breachStack);
+    this.goTo(node ? new THREE.Vector3(node.x, node.y, node.z) : this.breachStack.clone());
+  }
+
+  private throwSmoke(at: THREE.Vector3) {
+    this.smokeReady = false;
+    this.w.callout?.(this, 'smoke');
+    const from = this.eyePosition(new THREE.Vector3());
+    // land the smoke between us and the threat, closer to us
+    const tgt = from.clone().lerp(at, 0.4).setY(at.y);
+    const flat = tgt.clone().sub(from).setY(0);
+    const d = Math.max(3, flat.length());
+    flat.normalize();
+    const angle = 0.55;
+    const v = Math.sqrt((d * 18) / Math.sin(2 * angle)) * 0.85;
+    const dir = new THREE.Vector3(flat.x * Math.cos(angle), Math.sin(angle), flat.z * Math.cos(angle)).normalize();
+    this.w.grenades.throw(this, from.addScaledVector(flat, 0.6), dir, Math.max(6, v - 1.5), 1.4, 'smoke');
   }
 
   private throwGrenade(at: THREE.Vector3) {

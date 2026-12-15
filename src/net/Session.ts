@@ -150,10 +150,10 @@ export class Session {
     this.botShots.push(row);
   }
 
-  nade(owner: Combatant, from: THREE.Vector3, vel: THREE.Vector3, fuse: number) {
+  nade(owner: Combatant, from: THREE.Vector3, vel: THREE.Vector3, fuse: number, kind: 'frag' | 'smoke' = 'frag') {
     // only replicate grenades this machine owns
     if (owner instanceof RemotePlayer || (owner instanceof Bot && this.role === 'client')) return;
-    net.send('others', { k: 'nade', o: this.ref(owner), p: v3(from), v: v3(vel), f: r2(fuse) });
+    net.send('others', { k: 'nade', o: this.ref(owner), p: v3(from), v: v3(vel), f: r2(fuse), s: kind === 'smoke' ? 1 : 0 });
   }
 
   streak(owner: Combatant, id: StreakId, target: THREE.Vector3 | null, ang: number) {
@@ -304,7 +304,7 @@ export class Session {
       }
       case 'nade': {
         const owner = this.byRef(d.o as number);
-        if (owner) g.grenades.spawn(owner, V(d.p as number[]), V(d.v as number[]), d.f as number);
+        if (owner) g.grenades.spawn(owner, V(d.p as number[]), V(d.v as number[]), d.f as number, d.s ? 'smoke' : 'frag');
         break;
       }
       case 'stk': {
