@@ -3,6 +3,7 @@ import type { EndStats } from '../core/Game';
 import { audio } from '../audio/AudioEngine';
 import { net } from '../net/Net';
 import { startOnline } from '../net/Lobby';
+import { levelInfo } from '../systems/Progression';
 
 export function EndScreen({ stats }: { stats: EndStats }) {
   const r = stats.result;
@@ -35,6 +36,7 @@ export function EndScreen({ stats }: { stats: EndStats }) {
           MVP · {stats.mvp}
           {stats.xp ? ` · +${stats.xp} XP` : ''}
         </div>
+        {stats.award && <Award a={stats.award} />}
         <div className="end-board">
           {(['blue', 'red'] as const).map((t) => (
             <div className={'eb-col ' + t} key={t}>
@@ -112,6 +114,37 @@ function Stat({ label, v }: { label: string; v: string | number }) {
     <div className="es">
       <span className="es-v">{v}</span>
       <span className="es-l">{label}</span>
+    </div>
+  );
+}
+
+function Award({ a }: { a: NonNullable<EndStats['award']> }) {
+  const li = levelInfo(a.xpAfter);
+  const before = levelInfo(a.xpBefore);
+  const startPct = a.levelAfter > a.levelBefore ? 0 : (before.into / before.need) * 100;
+  return (
+    <div className="end-award">
+      <div className="ea-row">
+        <span className="rank-badge">{li.level}</span>
+        <div className="ea-bar">
+          <div className="xp-bar">
+            <span className="xp-old" style={{ width: `${startPct}%` }} />
+            <span className="xp-new" style={{ left: `${startPct}%`, width: `${Math.max(0, (li.into / li.need) * 100 - startPct)}%` }} />
+          </div>
+          <div className="career-sub">
+            +{a.xpAfter - a.xpBefore} XP · {li.into} / {li.need}
+          </div>
+        </div>
+      </div>
+      {a.levelAfter > a.levelBefore && <div className="ea-up">LEVEL UP · {a.levelAfter}</div>}
+      {a.unlocks.map((u) => (
+        <div key={u} className="ea-unlock">NEW WEAPON · {u}</div>
+      ))}
+      {a.challenges.map((c) => (
+        <div key={c.id} className="ea-unlock">
+          CHALLENGE COMPLETE · {c.name} · +{c.xp} XP
+        </div>
+      ))}
     </div>
   );
 }

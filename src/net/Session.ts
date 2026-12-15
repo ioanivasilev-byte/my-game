@@ -1,3 +1,4 @@
+import { suppressedSound } from '../systems/Progression';
 import type { WeatherId } from '../world/Weather';
 import * as THREE from 'three';
 import type { Game } from '../core/Game';
@@ -140,7 +141,7 @@ export class Session {
   }
 
   shot(origin: THREE.Vector3, dirs: THREE.Vector3[], weaponId: string, muzzle: THREE.Vector3) {
-    net.send('others', { k: 'sh', r: this.myRef, o: v3(origin), m: v3(muzzle), d: dirs.map((d) => [Math.round(d.x * 1e4) / 1e4, Math.round(d.y * 1e4) / 1e4, Math.round(d.z * 1e4) / 1e4]), w: weaponId });
+    net.send('others', { k: 'sh', r: this.myRef, o: v3(origin), m: v3(muzzle), d: dirs.map((d) => [Math.round(d.x * 1e4) / 1e4, Math.round(d.y * 1e4) / 1e4, Math.round(d.z * 1e4) / 1e4]), w: weaponId, sp: this.g.weapons.weapon.suppressed ? 1 : 0 });
   }
 
   botShot(bot: Bot, muzzle: THREE.Vector3, hits: THREE.Vector3[]) {
@@ -256,10 +257,10 @@ export class Session {
         const m = V(d.m as number[]);
         const dirs = d.d as number[][];
         dirs.forEach((dd, i) => g.ballistics.fire(rp, o, V(dd), m, w, dirs.length === 1 || i < 3, true));
-        g.fx.muzzleFlash(m, V(dirs[0]), w.category === 'SHOTGUN' ? 1.4 : 1);
-        audio.gunshot(w.sound, m);
+        if (!d.sp) g.fx.muzzleFlash(m, V(dirs[0]), w.category === 'SHOTGUN' ? 1.4 : 1);
+        audio.gunshot(d.sp ? suppressedSound(w.sound) : w.sound, m);
         g.firingUntil.set(rp, g.time + 0.6);
-        if (this.role === 'host') g.noise(rp.position, w.category === 'SNIPER' ? 120 : 85, rp);
+        if (this.role === 'host') g.noise(rp.position, d.sp ? 25 : w.category === 'SNIPER' ? 120 : 85, rp);
         break;
       }
       case 'hit': {

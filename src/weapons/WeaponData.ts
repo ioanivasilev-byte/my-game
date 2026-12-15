@@ -36,6 +36,10 @@ export interface WeaponDef {
   sound: GunSound;
   /** Viewmodel kick strength. */
   kick: number;
+  /** Player customisation (attachments / camo). */
+  look?: { att: string[]; camo: string };
+  /** Fitted with a suppressor. */
+  suppressed?: boolean;
   /** Bot usage: preferred engagement distance. */
   botRange: number;
   stats: { damage: number; fireRate: number; accuracy: number; range: number; mobility: number; control: number };

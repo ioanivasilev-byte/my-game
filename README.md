@@ -68,6 +68,15 @@ Everybody has to open the *same server*:
   `https://….onrender.com` address with your friends. Locally the same server runs with
   `npm run build && npm start` (port 8080).
 
+## Progression
+
+* **XP and levels** (1–40) saved in the browser: kills, medals, wins and challenges give XP. Weapons unlock by level
+  (VX-9 at 2, M-12 at 4, RS-338 at 6).
+* **Attachments** unlock with kills per weapon and are visible on the gun: extended mag, suppressor (quiet shots,
+  no muzzle flash), vertical grip (less recoil), tactical laser (better hip fire). Up to three at once.
+* **Camos:** Woodland, Urban, Digital, Tiger and Gold — earned with kills and headshots per weapon.
+* **Challenges** (ARMORY → CAREER) with XP rewards; the end screen shows XP gained, level-ups and unlocks.
+
 ## Features
 
 **Graphics**

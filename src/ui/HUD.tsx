@@ -167,7 +167,7 @@ export function HUD() {
           return (
             <div key={m.id} className="medal" style={{ opacity: Math.min(1, (2.6 - a) * 2.5), transform: `scale(${a < 0.12 ? 1.4 - a * 3.3 : 1})` }}>
               <span className="medal-name">{m.name}</span>
-              <span className="medal-xp">+{m.xp}</span>
+              {m.xp > 0 && <span className="medal-xp">+{m.xp}</span>}
             </div>
           );
         })}

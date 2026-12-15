@@ -438,3 +438,119 @@ export function buildKnife() {
   g.add(bm, guard, grip, pommel);
   return g;
 }
+
+// ------------------------------------------------------------------ attachments & camos
+type Look = { att: string[]; camo: string };
+const camoMats = new Map<string, THREE.MeshStandardMaterial>();
+const camoTex = new Map<string, THREE.Texture>();
+
+function camoTexture(camo: string) {
+  let t = camoTex.get(camo);
+  if (t) return t;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  let seed = camo.length * 977;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const pal: Record<string, string[]> = {
+    woodland: ['#4b5232', '#2d3220', '#6b5a3a', '#1c1c16'],
+    urban: ['#8c8f92', '#5d6064', '#2f3134', '#b9bbbd'],
+    digital: ['#56604a', '#7b8066', '#353c2e', '#a29c7e'],
+    tiger: ['#b06a24', '#1a1612', '#c88a3e', '#1a1612'],
+  };
+  const cols = pal[camo] ?? pal.woodland;
+  g.fillStyle = cols[0];
+  g.fillRect(0, 0, 256, 256);
+  if (camo === 'digital') {
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = cols[1 + Math.floor(r() * 3)];
+      const s = 8;
+      g.fillRect(Math.floor(r() * 32) * s, Math.floor(r() * 32) * s, s * (1 + Math.floor(r() * 3)), s * (1 + Math.floor(r() * 2)));
+    }
+  } else if (camo === 'tiger') {
+    g.fillStyle = cols[1];
+    for (let i = 0; i < 26; i++) {
+      const y = r() * 256;
+      g.beginPath();
+      g.moveTo(-10, y);
+      for (let x = 0; x <= 270; x += 18) g.lineTo(x, y + Math.sin(x * 0.05 + i) * 10 + (r() - 0.5) * 14);
+      g.lineTo(270, y + 6 + r() * 6);
+      for (let x = 270; x >= -10; x -= 18) g.lineTo(x, y + 8 + Math.sin(x * 0.05 + i) * 6);
+      g.fill();
+    }
+  } else {
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle = cols[1 + (i % 3)];
+      g.beginPath();
+      const x = r() * 256, y = r() * 256, rad = 14 + r() * 30;
+      for (let a = 0; a < Math.PI * 2; a += 0.6) g.lineTo(x + Math.cos(a) * rad * (0.6 + r() * 0.6), y + Math.sin(a) * rad * (0.5 + r() * 0.5));
+      g.fill();
+    }
+  }
+  t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1.5, 1.5);
+  camoTex.set(camo, t);
+  return t;
+}
+
+function camoMaterial(camo: string, base: THREE.MeshStandardMaterial) {
+  const key = camo + ':' + base.uuid;
+  let m = camoMats.get(key);
+  if (m) return m;
+  if (camo === 'gold') {
+    m = new THREE.MeshStandardMaterial({ color: 0xd8aa3c, roughness: 0.24, metalness: 1, normalMap: base.normalMap, normalScale: base.normalScale });
+  } else {
+    m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: camoTexture(camo), roughness: Math.max(0.55, base.roughness), metalness: Math.min(0.25, base.metalness), normalMap: base.normalMap, normalScale: base.normalScale });
+  }
+  camoMats.set(key, m);
+  return m;
+}
+
+/** Add visible attachments and apply a camo to a built weapon. */
+export function dressWeapon(m: WeaponModel, id: string, look: Look, world = false) {
+  const M = materials();
+  if (look.camo !== 'none') {
+    const painted = new Set<THREE.Material>([M.metal, M.metalWorn, M.polymer, M.polymerTan, M.wood]);
+    m.root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh && painted.has(mesh.material as THREE.Material)) mesh.material = camoMaterial(look.camo, mesh.material as THREE.MeshStandardMaterial);
+    });
+  }
+  const pistol = id === 'pistol';
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = world;
+    m.root.add(mesh);
+    return mesh;
+  };
+  const mz = m.muzzle.position;
+  if (look.att.includes('suppressor')) {
+    const len = pistol ? 0.12 : 0.18, rad = pistol ? 0.016 : 0.022;
+    const can = add(new THREE.CylinderGeometry(rad, rad, len, 18), M.metal, mz.x, mz.y, mz.z - len / 2 + 0.005);
+    can.rotation.x = Math.PI / 2;
+    for (const dz of [0.012, len - 0.012]) {
+      const ring = add(new THREE.CylinderGeometry(rad + 0.002, rad + 0.002, 0.008, 18), M.metalWorn, mz.x, mz.y, mz.z - dz);
+      ring.rotation.x = Math.PI / 2;
+    }
+    m.muzzle.position.z -= len;
+  }
+  if (look.att.includes('grip') && !pistol) {
+    const lh = m.leftHand.position;
+    add(new THREE.CylinderGeometry(0.014, 0.016, 0.085, 12), M.polymer, lh.x, lh.y - 0.06, lh.z + 0.02);
+    add(new THREE.BoxGeometry(0.024, 0.01, 0.05), M.metal, lh.x, lh.y - 0.018, lh.z + 0.02);
+  }
+  if (look.att.includes('laser')) {
+    const z = pistol ? mz.z + 0.07 : mz.z + 0.28;
+    const y = pistol ? mz.y - 0.04 : mz.y - 0.012;
+    const x = pistol ? 0 : 0.028;
+    add(new THREE.BoxGeometry(0.02, 0.022, 0.06), M.polymer, x, y, z);
+    const lens = add(new THREE.CircleGeometry(0.005, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.4, 0.3) }), x, y, z - 0.031);
+    lens.rotation.y = Math.PI;
+  }
+  if (look.att.includes('extmag') && m.mag) {
+    m.mag.scale.y *= 1.4;
+  }
+}

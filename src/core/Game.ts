@@ -14,6 +14,7 @@ import { buildCity, type CityInfo } from '../world/CityMap';
 import { NavGraph } from '../world/NavGraph';
 import { Atmosphere } from '../world/Atmosphere';
 import { HeliCrash } from '../world/HeliCrash';
+import { customized, recordKill, recordStreak, finishMatch as bankMatch, newUnlockFor, weaponUnlocked, type MatchAward } from '../systems/Progression';
 import type { BoardedGap } from '../world/Breakables';
 import { Weather, pickWeather, weatherName } from '../world/Weather';
 import { Effects } from '../combat/Effects';
@@ -96,6 +97,7 @@ export interface EndStats {
   damage: number;
   mvp: string;
   xp?: number;
+  award?: MatchAward;
 }
 
 const BLUE_NAMES = ['HAWK', 'ORION', 'DRAKE', 'MAVERICK', 'SABER', 'NOMAD', 'RAVEN', 'TITAN'];
@@ -193,11 +195,12 @@ export class Game {
     const op = operatorById(settings.get().operator);
     this.vm = new ViewModel(op.look.camo);
     this.weapons = new WeaponSystem(this.player, this.vm, this.ballistics, this.grenades, this.fx);
+    this.weapons.customize = customized;
     this.weapons.onShot = (results) => {
       this.stats.shots++;
       if (results.some((r) => r.hit)) this.stats.hits++;
       this.firingUntil.set(this.player, this.time + 0.6);
-      this.noise(this.player.position, this.weapons.weapon.category === 'SNIPER' ? 120 : 85, this.player);
+      this.noise(this.player.position, this.weapons.weapon.suppressed ? 25 : this.weapons.weapon.category === 'SNIPER' ? 120 : 85, this.player);
     };
     this.crash = new HeliCrash(this.scene, this.fx, this.ballistics, (x, z) => Math.max(0, this.world.floorHeight(x, z, 0.5, 3)));
     this.crash.onImpact = () => {
@@ -382,7 +385,7 @@ export class Game {
     const lo = this.mode.loadout(this.player);
     const s = settings.get();
     const keep = this.mode.keepLoadout && this.weapons.slots.length > 0;
-    if (!keep) this.weapons.loadout(lo?.primary ?? (WEAPONS[s.primary] ? s.primary : 'ak'), lo ? lo.secondary : 'pistol');
+    if (!keep) this.weapons.loadout(lo?.primary ?? (WEAPONS[s.primary] && weaponUnlocked(s.primary) ? s.primary : 'ak'), lo ? lo.secondary : 'pistol');
     this.weapons.refillAmmo();
     for (const sl of this.weapons.slots) sl.mag = sl.def.magSize;
     this.weapons.grenades = this.mode.id === 'gungame' ? 0 : 2;
@@ -624,7 +627,7 @@ export class Game {
     const s = settings.get();
     const lo = this.mode.loadout(this.player);
     const keep = this.mode.keepLoadout && !fresh && this.weapons.slots.length > 0;
-    if (!keep) this.weapons.loadout(lo?.primary ?? (WEAPONS[s.primary] ? s.primary : 'ak'), lo ? lo.secondary : 'pistol');
+    if (!keep) this.weapons.loadout(lo?.primary ?? (WEAPONS[s.primary] && weaponUnlocked(s.primary) ? s.primary : 'ak'), lo ? lo.secondary : 'pistol');
     this.weapons.refillAmmo();
     for (const sl of this.weapons.slots) sl.mag = sl.def.magSize;
     this.weapons.grenades = this.mode.id === 'gungame' ? 0 : 2;
@@ -723,7 +726,16 @@ export class Game {
     // medals (local player)
     const victimStreak = this.killStreak.get(victim) ?? 0;
     for (const m of this.medals.onKill(attacker, victim, info, victimStreak)) this.awardMedal(m.name, m.xp);
-    if (attacker?.isPlayer && scored) this.xp += info.headshot ? 150 : 100;
+    if (attacker?.isPlayer && scored) {
+      this.xp += info.headshot ? 150 : 100;
+      const wid = info.melee || info.explosive || info.streak ? null : this.weapons.weapon.id;
+      recordKill(wid, { headshot: info.headshot, knife: !!info.melee, explosive: !!info.explosive, distance: attacker.position.distanceTo(victim.position) });
+      const un = wid ? newUnlockFor(wid, info.headshot) : null;
+      if (un) {
+        this.medal(un, 0);
+        audio.sting('objective');
+      }
+    }
     // killstreaks
     this.killStreak.set(victim, 0);
     if (victim.isPlayer) this.readyStreaks = this.readyStreaks.filter((id) => id === 'heli');
@@ -787,6 +799,7 @@ export class Game {
     const i = this.readyStreaks.indexOf(id);
     if (i < 0 || !this.player.alive) return;
     this.readyStreaks.splice(i, 1);
+    recordStreak();
     if (id === 'airstrike') {
       const eye = this.player.eyePosition(new THREE.Vector3());
       const dir = this.camera.getWorldDirection(new THREE.Vector3());
@@ -896,6 +909,7 @@ export class Game {
     audio.setMuffled(false);
     this.xp += this.endStats.playerWon ? 500 : 150;
     this.endStats.xp = this.xp;
+    this.endStats.award = bankMatch(this.xp, this.endStats.playerWon, this.mode.info.id);
     if (this.finalKill) {
       // slow-motion final kill cam, then the end screen
       this.timeScale = 0.22;

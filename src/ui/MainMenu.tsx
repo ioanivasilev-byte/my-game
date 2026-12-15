@@ -9,6 +9,7 @@ import { ArmoryPage } from './ArmoryPage';
 import { PlayPage } from './PlayPage';
 import { LobbyPage } from './LobbyPage';
 import { net } from '../net/Net';
+import { profile, levelInfo } from '../systems/Progression';
 import { MODES } from '../systems/modes/GameMode';
 import { operatorById } from '../systems/Operators';
 import { WEAPONS } from '../weapons/WeaponData';
@@ -25,6 +26,8 @@ export function MainMenu() {
   const st = useStore(app);
   const s = useStore(settings);
   const ns = useStore(net.state);
+  const pr = useStore(profile);
+  const li = levelInfo(pr.xp);
   const page = st.page;
   useEffect(() => {
     director.menu.focus = page === 'operators' || page === 'armory' ? 1 : 0;
@@ -76,6 +79,15 @@ export function MainMenu() {
           )}
         </div>
         <div className="menu-profile">
+          <button className="op-chip rank-chip" onClick={() => { audio.ui('click'); app.set({ page: 'armory' }); }}>
+            <span className="rank-badge">{li.level}</span>
+            <span className="rank-text">
+              <span className="op-chip-name">LEVEL {li.level}</span>
+              <span className="xp-bar tiny">
+                <span style={{ width: `${(li.into / li.need) * 100}%` }} />
+              </span>
+            </span>
+          </button>
           <div className="op-chip">
             <span className="op-chip-name">{op.name}</span>
             <span className="op-chip-role">{op.role.toUpperCase()}</span>

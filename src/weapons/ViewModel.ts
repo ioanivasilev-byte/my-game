@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildWeapon, buildArm, buildGrenade, buildKnife, shellCasingGeometry, brassMaterial, type WeaponModel } from './WeaponModels';
+import { dressWeapon, buildWeapon, buildArm, buildGrenade, buildKnife, shellCasingGeometry, brassMaterial, type WeaponModel } from './WeaponModels';
 import { camoTexture, fabricNormal, muzzleFlashTexture } from '../assets/ProceduralTextures';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { audio } from '../audio/AudioEngine';
@@ -55,6 +55,7 @@ export class ViewModel {
   private models = new Map<string, WeaponModel>();
   current: WeaponModel | null = null;
   private currentId = '';
+  private currentKey = '';
   private armR: THREE.Group;
   private armL: THREE.Group;
   private grenade: THREE.Group;
@@ -132,13 +133,16 @@ export class ViewModel {
     this.camera.updateProjectionMatrix();
   }
 
-  setWeapon(id: string) {
-    if (id === this.currentId) return;
+  setWeapon(id: string, look?: { att: string[]; camo: string }) {
+    const key = look ? `${id}|${look.att.slice().sort().join(',')}|${look.camo}` : id;
+    if (key === this.currentKey) return;
+    this.currentKey = key;
     if (this.current) this.sway.remove(this.current.root);
-    let m = this.models.get(id);
+    let m = this.models.get(key);
     if (!m) {
       m = buildWeapon(id, false);
-      this.models.set(id, m);
+      if (look) dressWeapon(m, id, look);
+      this.models.set(key, m);
     }
     this.current = m;
     this.currentId = id;
@@ -151,7 +155,7 @@ export class ViewModel {
   fire(w: WeaponDef) {
     this.kickV += 0.05 * w.kick;
     this.kickRot += 0.06 * w.kick;
-    this.flashT = 0.045;
+    this.flashT = w.suppressed ? 0 : 0.045;
     if (w.id === 'pistol') this.slideKick = 1;
     if (w.cycle === 0 || w.id === 'shotgun') this.ejectCasing();
   }

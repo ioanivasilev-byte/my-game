@@ -35,6 +35,8 @@ export class WeaponSystem {
   private lastShotTime = 0;
   private time = 0;
   private throwQueued = false;
+  /** Maps a weapon id to the definition actually used (player attachments). */
+  customize: (id: string) => WeaponDef = (id) => WEAPONS[id] ?? WEAPONS.ak;
   private throwKind: 'frag' | 'smoke' = 'frag';
   smokes = 1;
   private prevSlot = 0;
@@ -58,14 +60,14 @@ export class WeaponSystem {
 
   loadout(primary: string, secondary: string) {
     this.slots = [primary, secondary].filter((id) => !!id).map((id) => {
-      const def = WEAPONS[id] ?? WEAPONS.ak;
+      const def = this.customize(id);
       return { def, mag: def.magSize, reserve: def.reserve };
     });
     this.grenades = GRENADE.count;
     this.smokes = 1;
     this.active = 0;
     this.prevSlot = 1;
-    this.vm.setWeapon(this.slots[0].def.id);
+    this.vm.setWeapon(this.slots[0].def.id, this.slots[0].def.look);
     this.setState('equip', 0.5);
     this.ads = 0;
     this.bloom = 0;
@@ -283,7 +285,7 @@ export class WeaponSystem {
     this.player.addShake(0.04 * w.kick);
     this.vm.fire(w);
     audio.gunshot(w.sound, null);
-    this.fx.flashLight(muzzle, 0xffa860, 8 * (w.pellets > 1 ? 1.4 : 1), 10, 0.05);
+    if (!w.suppressed) this.fx.flashLight(muzzle, 0xffa860, 8 * (w.pellets > 1 ? 1.4 : 1), 10, 0.05);
     this.fx.smoke.spawn({ x: muzzle.x, y: muzzle.y, z: muzzle.z, vx: fwd.x * 0.8, vy: 0.5, vz: fwd.z * 0.8, life: 0.8, size0: 0.08, size1: 0.45, r: 0.75, g: 0.75, b: 0.75, alpha: 0.18, drag: 2 });
     if (w.cycle > 0 && slot.mag > 0) this.setState('cycle', w.cycle);
     else if (w.cycle > 0) this.setState('cycle', w.cycle * 0.6);
@@ -316,7 +318,7 @@ export class WeaponSystem {
   private doSwitch(i: number) {
     this.prevSlot = this.active;
     this.active = i;
-    this.vm.setWeapon(this.slots[i].def.id);
+    this.vm.setWeapon(this.slots[i].def.id, this.slots[i].def.look);
     this.setState('equip', this.slots[i].def.category === 'PISTOL' ? 0.32 : 0.5);
     audio.mechanical('equip');
     this.ads = 0;
@@ -324,8 +326,8 @@ export class WeaponSystem {
 
   /** Pick up / buy a weapon: replaces the primary, or becomes it when only a sidearm is carried. */
   give(id: string) {
-    const def = WEAPONS[id];
-    if (!def) return;
+    if (!WEAPONS[id]) return;
+    const def = this.customize(id);
     const slot = { def, mag: def.magSize, reserve: def.reserve };
     const existing = this.slots.findIndex((s) => s.def.id === id);
     if (existing >= 0) {
