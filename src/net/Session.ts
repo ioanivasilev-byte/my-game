@@ -118,6 +118,16 @@ export class Session {
     net.send(to, { k: 'hit', ...this.packDamage(victim, info) });
   }
 
+  /** A barricade broke here (melee breaks are not otherwise replicated). */
+  boards(i: number) {
+    net.send('others', { k: 'brd', i });
+  }
+
+  /** Host: scripted map event. */
+  mapEvent(e: string, i: number, a: number) {
+    net.send('others', { k: 'evt', e, i, a: r2(a) });
+  }
+
   /** Client: our soldier died. Everyone mirrors the death; the host scores it. */
   reportDeath(info: DamageInfo) {
     net.send('others', { k: 'died', ...this.packDamage(this.g.player, info) });
@@ -302,6 +312,14 @@ export class Session {
         if (owner) g.streaks.call(d.id as StreakId, owner, d.t ? V(d.t as number[]) : undefined, d.an as number, true);
         break;
       }
+      case 'brd': {
+        const b = g.brk.boards[d.i as number];
+        if (b && !b.broken) g.brk.damageBoards(b, 9999);
+        break;
+      }
+      case 'evt':
+        if (d.e === 'crash') g.startCrash(d.i as number, d.a as number);
+        break;
       case 'spawn':
         g.spawnPlayerAt(V(d.p as number[]), d.y as number);
         break;

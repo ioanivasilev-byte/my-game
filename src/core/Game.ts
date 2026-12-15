@@ -13,6 +13,8 @@ import { Breakables } from '../world/Breakables';
 import { buildCity, type CityInfo } from '../world/CityMap';
 import { NavGraph } from '../world/NavGraph';
 import { Atmosphere } from '../world/Atmosphere';
+import { HeliCrash } from '../world/HeliCrash';
+import type { BoardedGap } from '../world/Breakables';
 import { Weather, pickWeather, weatherName } from '../world/Weather';
 import { Effects } from '../combat/Effects';
 import { Ballistics, type CombatHooks } from '../combat/Ballistics';
@@ -138,6 +140,8 @@ export class Game {
   stats = { shots: 0, hits: 0, headshots: 0, damage: 0 };
   fps = 60;
   readonly streaks: Killstreaks;
+  crash!: HeliCrash;
+  private crashAt = -1;
   /** Online session (null when playing offline). */
   session: Session | null = null;
   /** False while the pause menu is open in an online match (the world keeps running). */
@@ -192,12 +196,18 @@ export class Game {
       this.firingUntil.set(this.player, this.time + 0.6);
       this.noise(this.player.position, this.weapons.weapon.category === 'SNIPER' ? 120 : 85, this.player);
     };
+    this.crash = new HeliCrash(this.scene, this.fx, this.ballistics, (x, z) => Math.max(0, this.world.floorHeight(x, z, 0.5, 3)));
+    this.crash.onImpact = () => {
+      this.centerMessage = { text: 'HELICOPTER DOWN', sub: 'A TRANSPORT HAS CRASHED IN THE CITY', time: this.time };
+      audio.sting('warning');
+    };
     this.streaks = new Killstreaks(this.world, this.ballistics, this.fx, () => this._combatants, new THREE.Vector3(0, 0, -3));
     this.streaks.onCalled = (team, id, owner, target, ang, replicated) => {
       this.onStreakCalled(team, id, owner);
       if (!replicated) this.session?.streak(owner, id, target, ang);
     };
     this.weapons.onMelee = () => this.playerMelee();
+    this.ballistics.onBoardsBroken = (b) => this.session?.boards(this.brk.boards.indexOf(b));
     this.weapons.onFire = (o, dirs, m, w) => this.session?.shot(o, dirs, w, m);
     this.grenades.onThrow = (owner, from, vel, fuse) => this.session?.nade(owner, from, vel, fuse);
     this.scene.add(this.fx.group, this.grenades.group, this.brk.group, this.streaks.group);
@@ -504,6 +514,14 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ match flow
+  /** Begin the helicopter crash event at objective point i. */
+  startCrash(i: number, angle: number) {
+    const site = this.info.objectives.dom[i] ?? this.info.objectives.dom[0];
+    this.crash.start(site.clone().add(new THREE.Vector3(4, 0, 2)), angle);
+    this.killFeed.push({ id: this.feedId++, killer: 'MAYDAY', killerTeam: 'blue', killerIsPlayer: false, victim: '', victimTeam: 'blue', victimIsPlayer: false, weapon: '!HELICOPTER GOING DOWN', headshot: false, explosive: false, time: this.time, notice: true });
+    if (this.killFeed.length > 6) this.killFeed.shift();
+  }
+
   startMatch(online: MatchConfig | null = null) {
     const s = settings.get();
     this.mode.dispose();
@@ -560,6 +578,8 @@ export class Game {
     this.firingUntil.clear();
     this.player.kills = this.player.deaths = 0;
     this.streaks.clear();
+    this.crash.clear();
+    this.crashAt = ['tdm', 'dom', 'gungame'].includes(this.mode.info.id) && this.session?.role !== 'client' ? rand(75, 210) : -1;
     this.medals.reset();
     this.medalPopups = [];
     this.xp = 0;
@@ -799,12 +819,19 @@ export class Game {
       best = c;
       bestD = d;
     }
-    if (!best) return false;
+    if (!best) {
+      // knife through boarded doorways
+      const wh = this.world.raycast(eye, fwd, 2.3);
+      const tag = wh?.box.tag as { kind?: string } | undefined;
+      if (wh && tag?.kind === 'boards') {
+        this.ballistics.hitBoards(tag as BoardedGap, 70, wh.point, wh.normal);
+        return true;
+      }
+      return false;
+    }
     const info: DamageInfo = { amount: 200, zone: 'chest', attacker: this.player, weaponName: 'KNIFE', direction: fwd.clone(), headshot: false, melee: true };
-    const was = best.alive;
-    best.applyDamage(info);
+    this.ballistics.damage(best, info);
     this.fx.blood(ce, fwd);
-    this.ballistics.reportDamage(best, info, was && !best.alive);
     this.noise(this.player.position, 8, this.player);
     return true;
   }
@@ -977,6 +1004,14 @@ export class Game {
     this.ballistics.updateBarrels(dt);
     this.grenades.update(dt);
     this.streaks.update(dt);
+    if (this.crashAt > 0 && this.time >= this.crashAt && active) {
+      this.crashAt = -1;
+      const i = Math.floor(Math.random() * this.info.objectives.dom.length);
+      const a = Math.random() * Math.PI * 2;
+      this.startCrash(i, a);
+      this.session?.mapEvent('crash', i, a);
+    }
+    this.crash.update(dt);
     this.medals.update(dt);
     this.atmosphere.update(dt, this.time, this.camera.position, this.fx);
     if (this.weather) {

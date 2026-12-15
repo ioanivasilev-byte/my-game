@@ -22,6 +22,8 @@ export interface Opening {
   top: number;
   kind?: 'window' | 'door' | 'hole';
   glass?: boolean;
+  /** Door nailed shut with planks (destructible). */
+  boarded?: boolean;
 }
 
 export interface WallOpts {
@@ -94,6 +96,7 @@ function openingFrame(ctx: Ctx, o: WallOpts, op: Opening) {
     else wb.visual(m, cc0, y0, a0, cc1, y1, a1, false);
   };
   if (op.kind === 'hole') return;
+  if (op.kind === 'door' && op.boarded) ctx.brk.addBoards(o.axis, op.from + ft, op.to - ft, o.c + (o.outSide ?? 1) * (o.t / 2 + 0.04), op.bottom, op.top - ft);
   // sides + top
   vbox(op.from, op.bottom, op.from + ft, op.top);
   vbox(op.to - ft, op.bottom, op.to, op.top);

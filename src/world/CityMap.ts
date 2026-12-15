@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rng } from '../core/math';
 import type { Ctx } from './Structures';
 import { slab, stairs, railing, wall, panelBlock, facadeWindow, FACADE_WIN } from './Structures';
-import { exteriorWalls, partition, win, door, hole } from './Layout';
+import { exteriorWalls, partition, win, door, hole, boardedDoor } from './Layout';
 import { placeCar, createBus } from './Vehicles';
 import { prop, tree, container, dumpster, kiosk, pole, cable, fence, rubble, playground, bench, sandbags } from './Props';
 import { signTexture, graffitiTexture, grimeTexture } from '../assets/ProceduralTextures';
@@ -270,7 +270,7 @@ function apartmentC(ctx: Ctx, info: CityInfo) {
   slab(ctx, 'floorDamaged', B.x0, B.z0, B.x1, B.z1, 0.15, 0.15);
   exteriorWalls(ctx, B, 0, 3.2, t, 'brick', 'plasterGreen', {
     s: [win(17.4, 1.5, 0.15, 0.9, 1.5, true), win(20.8, 1.5, 0.15), door(26, 2, 0.15), win(30.6, 1.5, 0.15, 0.9, 1.5, true), win(33.6, 1.5, 0.15), hole(35.8, 37.2, 1.0, 2.5)],
-    n: [win(18, 1.5, 0.15), win(21.5, 1.5, 0.15, 0.9, 1.5, true), door(30.2, 1.4, 0.15), win(34, 1.5, 0.15)],
+    n: [win(18, 1.5, 0.15), win(21.5, 1.5, 0.15, 0.9, 1.5, true), boardedDoor(30.2, 1.4, 0.15), win(34, 1.5, 0.15)],
     w: [win(-37.6, 1.4, 0.15), hole(-33.2, -30.6, 0.15, 2.3), win(-28.4, 1.4, 0.15, 0.9, 1.5, true), win(-25.2, 1.4, 0.15)],
     e: [win(-37.4, 1.4, 0.15), win(-33.2, 1.4, 0.15, 0.9, 1.5, true), win(-27.4, 1.4, 0.15), win(-24.6, 1.4, 0.15)],
   });
@@ -358,7 +358,7 @@ function shopRow(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   ]);
   exteriorWalls(ctx, B, 0, 4, t, 'plasterYellow', 'plaster', {
     n: north,
-    s: shops.flatMap((s) => [door(s + 2, 1.2, 0.15), win(s + 7, 1.2, 0.15, 1.8, 0.9)]),
+    s: shops.flatMap((s, i) => [(i === 1 ? boardedDoor : door)(s + 2, 1.2, 0.15), win(s + 7, 1.2, 0.15, 1.8, 0.9)]),
     w: [win(20, 1.4, 0.15), win(24.5, 1.4, 0.15)],
     e: [door(20, 1.5, 0.15), win(25, 1.4, 0.15, 0.9, 1.5, true)],
   });
@@ -525,7 +525,7 @@ function factory(ctx: Ctx, info: CityInfo) {
   exteriorWalls(ctx, B, 0, H, t, 'brick', 'brickDark', {
     n: [tall(50.5), tall(53.5, true), hole(58, 64, 0.15, 5), tall(67), tall(70, true), tall(73), tall(76), tall(79)],
     s: [tall(51), tall(55), tall(59, true), tall(63), door(70, 2, 0.15, 2.6), tall(75), tall(78.5)],
-    w: [tall(19), door(28, 2.5, 0.15, 2.6), tall(33, true), tall(38), tall(42.5)],
+    w: [tall(19), boardedDoor(28, 2.5, 0.15, 2.6), tall(33, true), tall(38), tall(42.5)],
     e: [door(22, 2, 0.15, 2.6), tall(27), tall(31), tall(35, true), tall(39)],
   });
   wb.solid('concreteDark', B.x0 - 0.3, H, B.z0 - 0.3, B.x1 + 0.3, H + 0.3, B.z1 + 0.3);
@@ -634,7 +634,7 @@ function ruin(ctx: Ctx, info: CityInfo) {
   slab(ctx, 'floorDamaged', B.x0, B.z0, B.x1, B.z1, 0.15, 0.15);
   // ground floor (east side mostly blown out)
   wall(ctx, { axis: 'x', a0: B.x0, a1: B.x1, c: B.z0 + t / 2, y0: 0, y1: 3.2, t, outMat: 'brick', inMat: 'plaster', outSide: -1, openings: [win(-82, 1.5, 0.15), hole(-77, -73.5, 0.15, 3.2)] });
-  wall(ctx, { axis: 'x', a0: B.x0, a1: B.x1, c: B.z1 - t / 2, y0: 0, y1: 3.2, t, outMat: 'brick', inMat: 'plaster', outSide: 1, openings: [door(-80, 1.4, 0.15), win(-76, 1.5, 0.15, 0.9, 1.5, true)] });
+  wall(ctx, { axis: 'x', a0: B.x0, a1: B.x1, c: B.z1 - t / 2, y0: 0, y1: 3.2, t, outMat: 'brick', inMat: 'plaster', outSide: 1, openings: [boardedDoor(-80, 1.4, 0.15), win(-76, 1.5, 0.15, 0.9, 1.5, true)] });
   wall(ctx, { axis: 'z', a0: B.z0 + t, a1: B.z1 - t, c: B.x0 + t / 2, y0: 0, y1: 3.2, t, outMat: 'brick', inMat: 'plaster', outSide: -1, openings: [win(42, 1.4, 0.15), win(47, 1.4, 0.15)] });
   wall(ctx, { axis: 'z', a0: B.z0 + t, a1: 43.5, c: B.x1 - t / 2, y0: 0, y1: 2.2, t, outMat: 'brick', outSide: 1 });
   wall(ctx, { axis: 'z', a0: 49.5, a1: B.z1 - t, c: B.x1 - t / 2, y0: 0, y1: 1.4, t, outMat: 'brick', outSide: 1 });

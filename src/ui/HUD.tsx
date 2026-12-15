@@ -77,7 +77,7 @@ export function HUD() {
           <div key={k.id} className={'kf' + (k.killerIsPlayer || k.victimIsPlayer ? ' me' : '')} style={{ opacity: Math.min(1, (7 - (t - k.time)) * 1.5) }}>
             {k.killer && <span className={'kf-name ' + (k.killerTeam ?? '')}>{k.killer}</span>}
             {k.notice ? (
-              <span className="kf-notice">CALLED IN {k.weapon}</span>
+              <span className="kf-notice">{k.weapon.startsWith('!') ? k.weapon.slice(1) : 'CALLED IN ' + k.weapon}</span>
             ) : (
             <>
             <span className="kf-weapon">

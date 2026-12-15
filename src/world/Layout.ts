@@ -10,6 +10,8 @@ export const win = (from: number, width: number, floorY: number, sill = 0.9, h =
 export const door = (from: number, width: number, floorY: number, h = 2.15): Opening => ({
   from, to: from + width, bottom: floorY, top: floorY + h, kind: 'door',
 });
+/** Door nailed shut with breakable planks. */
+export const boardedDoor = (from: number, width: number, floorY: number, h = 2.15): Opening => ({ ...door(from, width, floorY, h), boarded: true });
 export const hole = (from: number, to: number, bottom: number, top: number): Opening => ({ from, to, bottom, top, kind: 'hole' });
 
 /** Four exterior walls of a rectangular building storey. */

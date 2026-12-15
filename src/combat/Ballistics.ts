@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Combatant, DamageInfo, HitZone, Surface } from '../core/types';
 import type { CollisionWorld, CBox } from '../world/CollisionWorld';
-import type { Breakables, ExplosiveBarrel, GlassPane } from '../world/Breakables';
+import type { Breakables, BoardedGap, ExplosiveBarrel, GlassPane } from '../world/Breakables';
 import type { Effects } from './Effects';
 import type { WeaponDef } from '../weapons/WeaponData';
 import { audio } from '../audio/AudioEngine';
@@ -121,7 +121,11 @@ export class Ballistics {
 
   private surfaceHit(box: CBox, p: THREE.Vector3, n: THREE.Vector3, dir: THREE.Vector3, w: WeaponDef, shooter: Combatant) {
     const surf: Surface = box.surface;
-    const tag = box.tag as ExplosiveBarrel | undefined;
+    const tag = box.tag as ExplosiveBarrel | BoardedGap | undefined;
+    if (tag && tag.kind === 'boards') {
+      this.hitBoards(tag, w.damage * (w.pellets > 1 ? 1.6 : 1), p, n);
+      return;
+    }
     if (tag && tag.kind === 'barrel') {
       tag.health -= w.damage;
       tag.lastAttacker = shooter;
@@ -178,6 +182,12 @@ export class Ballistics {
         b.lastAttacker = attacker;
       }
     }
+    // blow open nearby barricades
+    for (const b of this.brk.boards) {
+      if (b.broken) continue;
+      const d = b.center.distanceTo(pos);
+      if (d < radius) this.brk.damageBoards(b, 260 * (1 - d / radius) + 40);
+    }
     // shatter nearby glass
     for (const g of this.brk.panes) {
       if (g.broken) continue;
@@ -188,6 +198,18 @@ export class Ballistics {
       }
     }
   }
+
+  /** Splinter / break a boarded doorway. */
+  hitBoards(b: BoardedGap, amount: number, p: THREE.Vector3, n: THREE.Vector3) {
+    this.fx.impact(p, n, 'wood');
+    audio.impact('wood', p);
+    if (this.brk.damageBoards(b, amount)) {
+      for (let i = 0; i < 5; i++) this.fx.impact(b.center.clone().add(new THREE.Vector3(rand(-0.5, 0.5), rand(-0.8, 0.8), rand(-0.5, 0.5))), n, 'wood');
+      audio.mechanical('boltBack', b.center);
+      this.onBoardsBroken?.(b);
+    }
+  }
+  onBoardsBroken: ((b: BoardedGap) => void) | null = null;
 
   /** Forward damage applied outside the ballistics system (melee, killstreaks). */
   reportDamage(victim: Combatant, info: DamageInfo, killed: boolean) {
