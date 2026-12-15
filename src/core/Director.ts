@@ -1,0 +1,179 @@
+import { Engine } from './Engine';
+import { Input } from './Input';
+import { Store } from './Store';
+import { settings, QUALITY } from './Settings';
+import { Game, type EndStats } from './Game';
+import { assets } from '../assets/AssetManager';
+import { audio } from '../audio/AudioEngine';
+import { MenuScene } from '../ui/MenuScene';
+import * as THREE from 'three';
+
+export type Phase = 'loading' | 'ready' | 'menu' | 'deploying' | 'playing' | 'paused' | 'ended';
+export type MenuPage = 'home' | 'operators' | 'armory' | 'settings' | 'exit' | 'closed';
+
+export interface AppState {
+  phase: Phase;
+  page: MenuPage;
+  loadProgress: number;
+  loadLabel: string;
+  error: string | null;
+  end: EndStats | null;
+  /** True while waiting for the browser to grant pointer lock after a resume click. */
+  locking: boolean;
+}
+
+export const app = new Store<AppState>({ phase: 'loading', page: 'home', loadProgress: 0, loadLabel: 'Initialising', error: null, end: null, locking: false });
+
+/** Owns the engine, the main loop and the transitions between menu and gameplay. */
+class DirectorImpl {
+  engine!: Engine;
+  input!: Input;
+  game!: Game;
+  menu!: MenuScene;
+  private last = 0;
+  private started = false;
+  private emptyScene = new THREE.Scene();
+
+  async boot(container: HTMLElement) {
+    if (this.started) return;
+    this.started = true;
+    try {
+      this.engine = new Engine(container);
+      this.input = new Input(this.engine.canvas);
+      this.input.onLockChange = (locked) => this.onLockChange(locked);
+      const set = (p: number, label: string) => app.set({ loadProgress: p, loadLabel: label });
+      await assets.loadAll(this.engine.renderer, (p, label) => set(p * 0.6, label));
+      this.game = new Game(this.engine, this.input);
+      await this.game.build((p, label) => set(0.6 + p * 0.38, label));
+      this.game.onMatchEnd = (s) => this.onMatchEnd(s);
+      this.menu = new MenuScene();
+      const s = settings.get();
+      this.menu.setOperator(s.operator, s.primary);
+      this.engine.onResize.push((w, h) => this.menu.setAspect(w / h));
+      this.menu.setAspect(this.engine.width / this.engine.height);
+      this.engine.renderer.compile(this.menu.scene, this.menu.camera);
+      set(1, 'Ready');
+      app.set({ phase: 'ready' });
+      this.useMenuPipeline();
+      let prevQuality = s.quality;
+      settings.subscribe(() => {
+        const ns = settings.get();
+        if (ns.quality !== prevQuality) {
+          prevQuality = ns.quality;
+          this.engine.applyQuality(QUALITY[ns.quality]);
+          this.game.applyQuality();
+        }
+        this.menu.setOperator(ns.operator, ns.primary);
+      });
+      if (import.meta.env.DEV) (window as unknown as { __blackout: unknown }).__blackout = this;
+      this.last = performance.now();
+      requestAnimationFrame(this.frame);
+    } catch (e) {
+      console.error(e);
+      app.set({ error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  /** First user gesture after loading: unlock audio and enter the menu. */
+  enterMenu() {
+    audio.init();
+    audio.playMenuMusic();
+    app.set({ phase: 'menu', page: 'home' });
+  }
+
+  private useMenuPipeline() {
+    this.engine.setupPipeline(this.menu.scene, this.menu.camera, this.emptyScene, this.menu.camera);
+  }
+
+  private useGamePipeline() {
+    this.engine.setupPipeline(this.game.scene, this.game.camera, this.game.vm.scene, this.game.vm.camera);
+  }
+
+  /** PLAY / RESTART: start a fresh Team Deathmatch. */
+  deploy() {
+    audio.init();
+    audio.stopMenuMusic();
+    app.set({ phase: 'deploying', end: null });
+    this.useGamePipeline();
+    this.game.startMatch();
+    // render one frame immediately so the deploy screen fades into the world
+    this.game.update(0.016);
+    this.input.enabled = true;
+    this.input.requestLock();
+    window.setTimeout(() => {
+      if (app.get().phase === 'deploying') app.set({ phase: this.input.locked ? 'playing' : 'paused' });
+    }, 1800);
+  }
+
+  resume() {
+    if (app.get().phase !== 'paused') return;
+    app.set({ locking: true });
+    this.input.enabled = true;
+    this.input.requestLock();
+    window.setTimeout(() => app.set({ locking: false }), 1500);
+  }
+
+  pause() {
+    if (app.get().phase !== 'playing') return;
+    app.set({ phase: 'paused' });
+    this.input.exitLock();
+    audio.setMuffled(true);
+  }
+
+  quitToMenu() {
+    this.input.enabled = false;
+    this.input.exitLock();
+    audio.stopAmbience();
+    audio.setMuffled(false);
+    audio.playMenuMusic();
+    this.useMenuPipeline();
+    app.set({ phase: 'menu', page: 'home', end: null });
+  }
+
+  private onLockChange(locked: boolean) {
+    const ph = app.get().phase;
+    if (locked) {
+      if (ph === 'paused' || ph === 'deploying') {
+        app.set({ phase: 'playing', locking: false });
+        audio.setMuffled(false);
+      }
+    } else if (ph === 'playing') {
+      app.set({ phase: 'paused' });
+      audio.setMuffled(true);
+    }
+  }
+
+  private onMatchEnd(s: EndStats) {
+    this.input.enabled = false;
+    // let the final kill play out for a moment before the end screen
+    window.setTimeout(() => {
+      this.input.exitLock();
+      app.set({ phase: 'ended', end: s });
+    }, 1600);
+  }
+
+  toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen().catch(() => {});
+  }
+
+  private frame = (now: number) => {
+    requestAnimationFrame(this.frame);
+    const dt = Math.min((now - this.last) / 1000, 0.1);
+    this.last = now;
+    const ph = app.get().phase;
+    if (ph === 'playing' || ph === 'deploying' || (ph === 'ended' && this.game.ended)) {
+      if (ph !== 'ended') this.game.update(dt);
+      this.game.render();
+    } else if (ph === 'paused') {
+      // frozen frame behind the pause menu
+      this.game.render();
+    } else {
+      this.menu.update(dt);
+      this.engine.renderGame(now / 1000);
+    }
+    this.input.endFrame();
+  };
+}
+
+export const director = new DirectorImpl();

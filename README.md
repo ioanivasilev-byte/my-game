@@ -1,2 +1,105 @@
-# my-game
-My 3D video game project
+# BLACKOUT — Tactical Operations
+
+A realistic, browser-based tactical first-person shooter built with **Three.js, TypeScript, Vite and React**.
+
+Fight through **ABANDONED CITY** — an Eastern-European district of prefab panel blocks, a brick apartment house,
+shops, a pedestrian underpass, a warehouse, a factory, garages and ruins — in a 5 v 5 **Team Deathmatch**
+against AI squads.
+
+## Quick start
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+Production build: `npm run build` then `npm run preview`.
+
+A WebGL2-capable browser is required (Chrome, Edge, Firefox). A discrete GPU is recommended for the High and
+Ultra presets.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| W A S D | Move |
+| Shift | Sprint |
+| Ctrl / C | Crouch (C is handy because Ctrl+W closes browser tabs) |
+| Space | Jump |
+| Right mouse | Aim down sights / scope |
+| Left mouse | Fire |
+| R | Reload |
+| 1 / 2 | Primary / secondary (mouse wheel and Q also swap) |
+| 3 / G | Throw frag grenade |
+| Tab | Scoreboard |
+| Esc | Pause menu |
+
+## Game mode — Team Deathmatch
+
+* Blue team (you + 4 AI operators) vs. red team (5 AI hostiles).
+* First team to **30 eliminations** wins; otherwise the leader after **10:00** wins (or a draw).
+* You redeploy 5 s after death, at the safest blue spawn point (away from and out of sight of enemies).
+* Victory / defeat screen with personal stats (K/D, headshots, accuracy, damage, MVP), restart or menu.
+
+## Features
+
+**Graphics**
+* PBR materials with CC0 photo-scanned textures (albedo, normal, AO/roughness/metalness) from Poly Haven.
+* HDR sky with image-based lighting, a dusk sun casting shadows that follow the player, exponential fog.
+* Pooled dynamic point lights for street lamps, fires and interiors (count limited per quality preset).
+* Post-processing: GTAO ambient occlusion, bloom, ACES tone mapping, SMAA, and a colour grade with vignette,
+  film grain, chromatic aberration, damage and low-health effects.
+* Particles: muzzle smoke, impact sparks/dust per surface, blood, tracers, explosions, fire, drifting dust.
+* Bullet holes and scorch decals, shattering windows, explosive barrels with chain reactions.
+
+**World** — every building is modelled with real wall thickness, door and window openings, stairs and slabs.
+Enterable interiors include the brick apartment house (two floors, collapsed floor, breached walls),
+three shops (grocery, pharmacy, café), the warehouse with mezzanine office, the factory hall with control room,
+open garages, a ruined building and the underpass. Procedural sedans and a burned bus, containers, fences,
+playground, dead trees and GLTF props provide cover.
+
+**Player** — acceleration-based movement, sprint, crouch (with low-ceiling check), jump, fall damage,
+footsteps that depend on the surface, head bob, weapon sway, landing dip, recoil with recovery, health + armor
+with regeneration.
+
+**Weapons** — KV-12 assault rifle, VX-9 SMG, RS-338 bolt-action sniper (scope overlay), M-12 pump shotgun
+(shell-by-shell reload), P-17 pistol, and frag grenades. Each has its own fire rate, damage falloff, spread,
+recoil pattern, magazine, reload animation, procedurally modelled first-person model and synthesized sound.
+
+**AI** — a finite state machine (patrol, investigate, engage, take cover, flank, evade grenade) with
+perception (field of view, line of sight, awareness build-up), hearing (gunfire, explosions, footsteps),
+team intel sharing, squad leaders, cover selection from the navigation graph, burst fire with reaction time and
+aim error, reloading and grenade throws. Navigation uses an automatically generated multi-floor nav graph and A*.
+
+**Optimization** — static geometry merged per material and per 32 m chunk (few draw calls, frustum-culled),
+instanced rendering for windows, balconies, trees, rubble, sandbags and props, LOD for vehicles and soldiers,
+uniform-grid collision queries, and Low / Medium / High / Ultra presets (resolution scale, shadow map size and
+distance, AO, bloom, SMAA, light count, particle density, anisotropy, draw distance).
+
+**Audio** — fully procedural Web Audio: per-weapon gunshots with distance filtering and urban reverb, 3D HRTF
+positioning, reload/bolt/pump mechanics, surface-dependent footsteps and impacts, bullet whizz, explosions,
+glass, hit markers, ambient city wind and distant sounds, tinnitus muffling, and generative menu music.
+
+## Project structure
+
+```
+src/
+  core/      Engine (renderer + post FX), Game (match orchestration), Director (main loop & phases),
+             Input, Settings, Store, math, types
+  player/    First-person controller
+  weapons/   Weapon data, procedural weapon models, viewmodel animation, player weapon system
+  enemies/   Soldier model (procedural, IK-animated) and Bot AI
+  world/     City map, structures, collision world, navigation graph, materials, props, vehicles, atmosphere
+  combat/    Hitscan ballistics, grenades, visual effects
+  systems/   Team Deathmatch rules, operators, particle system
+  ui/        React screens: loading, main menu, operators, armory, settings, HUD, pause, end screen
+  audio/     Procedural audio engine
+  assets/    Asset manifest, loader, procedural textures
+public/assets/  CC0 textures, models and HDRI
+```
+
+## Credits
+
+All textures, the HDRI (*Industrial Sunset 02 Puresky*) and the props (barrel, road barrier, crates, boxes,
+tyre, trash bag, street lamp, utility box, covered car) are from [Poly Haven](https://polyhaven.com) and are
+licensed **CC0**. Weapons, characters, vehicles, buildings, sounds and music are generated procedurally in code.

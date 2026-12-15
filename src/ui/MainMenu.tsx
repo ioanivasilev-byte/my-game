@@ -1,0 +1,157 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { app, director, type MenuPage } from '../core/Director';
+import { settings } from '../core/Settings';
+import { audio } from '../audio/AudioEngine';
+import { useStore } from './hooks';
+import { SettingsPanel } from './SettingsPanel';
+import { OperatorsPage } from './OperatorsPage';
+import { ArmoryPage } from './ArmoryPage';
+import { operatorById } from '../systems/Operators';
+import { WEAPONS } from '../weapons/WeaponData';
+
+const ITEMS: { id: MenuPage | 'play'; label: string; hint: string }[] = [
+  { id: 'play', label: 'PLAY', hint: 'Team Deathmatch · Abandoned City' },
+  { id: 'operators', label: 'OPERATORS', hint: 'Choose your operator' },
+  { id: 'armory', label: 'ARMORY', hint: 'Configure your loadout' },
+  { id: 'settings', label: 'SETTINGS', hint: 'Graphics, controls & audio' },
+  { id: 'exit', label: 'EXIT', hint: 'Leave the game' },
+];
+
+export function MainMenu() {
+  const st = useStore(app);
+  const s = useStore(settings);
+  const page = st.page;
+  useEffect(() => {
+    director.menu.focus = page === 'operators' || page === 'armory' ? 1 : 0;
+  }, [page]);
+  const go = (id: MenuPage | 'play') => {
+    audio.ui('click');
+    if (id === 'play') director.deploy();
+    else app.set({ page: id });
+  };
+  const back = () => {
+    audio.ui('back');
+    app.set({ page: 'home' });
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Escape' && app.get().page !== 'home' && app.get().page !== 'closed') back();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  if (page === 'closed') {
+    return (
+      <div className="menu closed-screen">
+        <div className="logo small">
+          <span className="logo-main">BLACKOUT</span>
+        </div>
+        <p>Session terminated. You can now close this browser tab.</p>
+        <button className="btn" onClick={back}>
+          RETURN TO MENU
+        </button>
+      </div>
+    );
+  }
+
+  const op = operatorById(s.operator);
+  return (
+    <div className="menu">
+      <div className="menu-vignette" />
+      <header className="menu-top">
+        <div className="menu-status">
+          <span className="dot" /> ONLINE · REGION EU-EAST
+        </div>
+        <div className="menu-profile">
+          <div className="op-chip">
+            <span className="op-chip-name">{op.name}</span>
+            <span className="op-chip-role">{op.role.toUpperCase()}</span>
+          </div>
+          <div className="op-chip">
+            <span className="op-chip-name">{WEAPONS[s.primary]?.name ?? 'KV-12'}</span>
+            <span className="op-chip-role">PRIMARY</span>
+          </div>
+        </div>
+      </header>
+      {page === 'home' && (
+        <div className="menu-home">
+          <div className="logo">
+            <span className="logo-main">BLACKOUT</span>
+            <span className="logo-sub">TACTICAL OPERATIONS</span>
+          </div>
+          <nav className="menu-nav">
+            {ITEMS.map((it, i) => (
+              <button key={it.id} className={'menu-item' + (it.id === 'play' ? ' primary' : '')} style={{ animationDelay: `${0.15 + i * 0.07}s` }} onMouseEnter={() => audio.ui('hover')} onClick={() => go(it.id)}>
+                <span className="mi-label">{it.label}</span>
+                <span className="mi-hint">{it.hint}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="menu-footer">
+            <span>v1.0 · BUILD 2026.12</span>
+            <span>WASD MOVE · SHIFT SPRINT · CTRL/C CROUCH · SPACE JUMP · RMB AIM · LMB FIRE · R RELOAD · 1/2/3 WEAPONS · TAB SCORES</span>
+          </div>
+        </div>
+      )}
+      {page === 'operators' && (
+        <Page title="OPERATORS" onBack={back}>
+          <OperatorsPage />
+        </Page>
+      )}
+      {page === 'armory' && (
+        <Page title="ARMORY" onBack={back}>
+          <ArmoryPage />
+        </Page>
+      )}
+      {page === 'settings' && (
+        <Page title="SETTINGS" onBack={back} wide>
+          <SettingsPanel />
+        </Page>
+      )}
+      {page === 'exit' && <ExitDialog onCancel={back} />}
+    </div>
+  );
+}
+
+function Page({ title, children, onBack, wide }: { title: string; children: ReactNode; onBack: () => void; wide?: boolean }) {
+  return (
+    <div className={'menu-page' + (wide ? ' wide' : '')}>
+      <div className="page-head">
+        <button className="back" onClick={onBack} onMouseEnter={() => audio.ui('hover')}>
+          ‹ BACK <kbd>ESC</kbd>
+        </button>
+        <h1>{title}</h1>
+      </div>
+      <div className="page-body">{children}</div>
+    </div>
+  );
+}
+
+function ExitDialog({ onCancel }: { onCancel: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const exit = () => {
+    audio.ui('click');
+    setBusy(true);
+    audio.stopMenuMusic();
+    window.close();
+    // browsers only allow scripts to close windows they opened; fall back to a terminal screen
+    window.setTimeout(() => app.set({ page: 'closed' }), 250);
+  };
+  return (
+    <div className="modal-backdrop">
+      <div className="modal">
+        <h2>EXIT BLACKOUT?</h2>
+        <p>Any match in progress will be lost.</p>
+        <div className="modal-actions">
+          <button className="btn" onClick={onCancel} onMouseEnter={() => audio.ui('hover')}>
+            CANCEL
+          </button>
+          <button className="btn danger" disabled={busy} onClick={exit} onMouseEnter={() => audio.ui('hover')}>
+            EXIT GAME
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

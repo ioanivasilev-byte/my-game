@@ -1,0 +1,288 @@
+import * as THREE from 'three';
+import { WEAPONS, GRENADE, type WeaponDef } from './WeaponData';
+import type { ViewModel, VMState } from './ViewModel';
+import type { Player, MoveIntent } from '../player/Player';
+import type { Input } from '../core/Input';
+import type { Ballistics, ShotResult } from '../combat/Ballistics';
+import type { Grenades } from '../combat/Grenades';
+import type { Effects } from '../combat/Effects';
+import { audio } from '../audio/AudioEngine';
+import { clamp, damp, randomInCone, rand } from '../core/math';
+
+interface Slot {
+  def: WeaponDef;
+  mag: number;
+  reserve: number;
+}
+
+type State = 'idle' | 'reload' | 'shellStart' | 'shell' | 'shellEnd' | 'cycle' | 'equip' | 'throw';
+
+/** Player inventory and firing logic: 1 = primary, 2 = secondary, 3 = frag grenade. */
+export class WeaponSystem {
+  slots: Slot[] = [];
+  active = 0;
+  grenades = GRENADE.count;
+  private state: State = 'equip';
+  private stateT = 0;
+  private stateDur = 0.45;
+  private fireCooldown = 0;
+  private triggerHeld = false;
+  private reloadEmpty = false;
+  private pendingSlot = -1;
+  ads = 0;
+  bloom = 0;
+  private shotsInBurst = 0;
+  private lastShotTime = 0;
+  private time = 0;
+  private throwQueued = false;
+  private prevSlot = 0;
+  /** Current effective spread (degrees) for the crosshair. */
+  spread = 2;
+  onShot: ((r: ShotResult[]) => void) | null = null;
+
+  constructor(
+    private readonly player: Player,
+    private readonly vm: ViewModel,
+    private readonly ballistics: Ballistics,
+    private readonly grenadeSys: Grenades,
+    private readonly fx: Effects,
+  ) {}
+
+  loadout(primary: string, secondary: string) {
+    this.slots = [primary, secondary].map((id) => {
+      const def = WEAPONS[id] ?? WEAPONS.ak;
+      return { def, mag: def.magSize, reserve: def.reserve };
+    });
+    this.grenades = GRENADE.count;
+    this.active = 0;
+    this.prevSlot = 1;
+    this.vm.setWeapon(this.slots[0].def.id);
+    this.setState('equip', 0.5);
+    this.ads = 0;
+    this.bloom = 0;
+  }
+
+  get weapon() {
+    return this.slots[this.active].def;
+  }
+  get current() {
+    return this.slots[this.active];
+  }
+  get reloading() {
+    return this.state === 'reload' || this.state === 'shell' || this.state === 'shellStart' || this.state === 'shellEnd';
+  }
+  get reloadProgress() {
+    if (this.state === 'reload') return this.stateT / this.stateDur;
+    return -1;
+  }
+  get scoped() {
+    return this.weapon.scope && this.ads > 0.85 && this.state !== 'cycle';
+  }
+
+  private setState(s: State, dur: number) {
+    this.state = s;
+    this.stateT = 0;
+    this.stateDur = dur;
+  }
+
+  update(dt: number, input: Input | null, move: MoveIntent) {
+    this.time += dt;
+    this.fireCooldown -= dt;
+    this.stateT += dt;
+    const w = this.weapon;
+    const slot = this.current;
+    const alive = this.player.alive;
+    // ---------------------------------------------------------------- input
+    let wantAds = false, trigger = false;
+    if (input && alive) {
+      wantAds = input.buttons[2];
+      trigger = input.buttons[0];
+      if (input.justPressed('Digit1')) this.switchTo(0);
+      if (input.justPressed('Digit2')) this.switchTo(1);
+      if (input.wheel !== 0 && this.state !== 'throw') this.switchTo(this.active === 0 ? 1 : 0);
+      if (input.justPressed('KeyQ')) this.switchTo(this.prevSlot);
+      if ((input.justPressed('Digit3') || input.justPressed('KeyG')) && this.grenades > 0 && this.state !== 'throw') this.throwQueued = true;
+      if (input.justPressed('KeyR')) this.tryReload();
+    }
+    // ---------------------------------------------------------------- state machine
+    switch (this.state) {
+      case 'equip':
+        if (this.stateT >= this.stateDur) this.state = 'idle';
+        break;
+      case 'reload':
+        if (this.stateT >= this.stateDur) {
+          const need = w.magSize - slot.mag;
+          const take = Math.min(need, slot.reserve);
+          slot.mag += take;
+          slot.reserve -= take;
+          this.state = 'idle';
+        }
+        break;
+      case 'shellStart':
+        if (this.stateT >= this.stateDur) this.setState('shell', w.reloadTime);
+        break;
+      case 'shell':
+        if (this.stateT >= this.stateDur) {
+          if (slot.reserve > 0 && slot.mag < w.magSize) {
+            slot.mag++;
+            slot.reserve--;
+          }
+          if (slot.mag >= w.magSize || slot.reserve <= 0 || (trigger && slot.mag > 0)) this.setState('shellEnd', 0.5);
+          else this.setState('shell', w.reloadTime);
+        }
+        break;
+      case 'shellEnd':
+        if (this.stateT >= this.stateDur) this.state = 'idle';
+        break;
+      case 'cycle':
+        if (this.stateT >= this.stateDur) this.state = 'idle';
+        break;
+      case 'throw':
+        if (this.stateT >= 0.42 && this.throwQueued) {
+          this.throwQueued = false;
+          this.grenades--;
+          const eye = this.player.eyePosition(new THREE.Vector3());
+          const dir = this.player.forward(new THREE.Vector3());
+          dir.y += 0.12;
+          dir.normalize();
+          this.grenadeSys.throw(this.player, eye.addScaledVector(dir, 0.5), dir, 17);
+        }
+        if (this.stateT >= this.stateDur) {
+          this.setState('equip', 0.35);
+        }
+        break;
+      case 'idle':
+        if (this.pendingSlot >= 0) {
+          this.doSwitch(this.pendingSlot);
+          this.pendingSlot = -1;
+        } else if (this.throwQueued) {
+          this.setState('throw', 0.85);
+          audio.mechanical('pin');
+        } else if (slot.mag === 0 && slot.reserve > 0 && !this.triggerHeld) this.tryReload();
+        break;
+    }
+    // ---------------------------------------------------------------- ADS
+    const canAds = (this.state === 'idle' || this.state === 'cycle' || this.state === 'equip' || this.state === 'reload') && !move.sprinting && alive;
+    const adsTarget = wantAds && canAds && this.state !== 'reload' ? 1 : 0;
+    this.ads = clamp(this.ads + (adsTarget ? dt : -dt) / w.adsTime, 0, 1);
+    this.player.adsAmount = this.ads;
+    this.player.weaponSpeedMult = w.moveSpeed;
+    this.player.reloading = this.reloading;
+    // ---------------------------------------------------------------- firing
+    if (trigger && alive) {
+      if (this.state === 'shell' || this.state === 'shellStart') {
+        // interrupt shotgun reload
+        if (slot.mag > 0) this.setState('shellEnd', 0.4);
+      } else if (this.state === 'idle' && this.fireCooldown <= 0 && !move.sprinting && (w.auto || !this.triggerHeld)) {
+        if (slot.mag > 0) this.shoot(move);
+        else if (!this.triggerHeld) {
+          audio.mechanical('empty');
+          this.fireCooldown = 0.25;
+        }
+      }
+    }
+    if (!trigger) this.shotsInBurst = 0;
+    this.triggerHeld = trigger;
+    // spread
+    this.bloom = damp(this.bloom, 0, this.time - this.lastShotTime > 0.15 ? 6 : 1.5, dt);
+    const moveK = clamp(move.speed / 4.6, 0, 1.5);
+    const air = this.player.move.onGround ? 0 : 3;
+    const crouchK = this.player.crouch > 0.5 ? 0.75 : 1;
+    const hip = (w.hipSpread + w.moveSpread * moveK + air + this.bloom) * crouchK;
+    const ads = (w.adsSpread + w.moveSpread * moveK * 0.25 + air * 0.5 + this.bloom * 0.35) * crouchK;
+    this.spread = hip + (ads - hip) * this.ads;
+    // ---------------------------------------------------------------- viewmodel
+    const vs: VMState = {
+      ads: this.ads,
+      sprint: move.sprinting ? 1 : 0,
+      speed: move.speed,
+      onGround: this.player.move.onGround,
+      crouch: this.player.crouch,
+      mouseDX: input?.mouseDX ?? 0,
+      mouseDY: input?.mouseDY ?? 0,
+      reload: this.state === 'reload' ? clamp(this.stateT / this.stateDur, 0, 1) : -1,
+      reloadEmpty: this.reloadEmpty,
+      shellStage: this.state === 'shellStart' ? 'start' : this.state === 'shell' ? 'shell' : this.state === 'shellEnd' ? 'end' : 'none',
+      shellT: clamp(this.stateT / this.stateDur, 0, 1),
+      cycle: this.state === 'cycle' ? clamp(this.stateT / this.stateDur, 0, 1) : -1,
+      equip: this.state === 'equip' ? clamp(this.stateT / this.stateDur, 0, 1) : 1,
+      throwT: this.state === 'throw' ? clamp(this.stateT / this.stateDur, 0, 1) : -1,
+      empty: slot.mag === 0,
+    };
+    this.vm.hidden = this.scoped || !alive;
+    this.vm.update(dt, vs);
+  }
+
+  private shoot(move: MoveIntent) {
+    const w = this.weapon;
+    const slot = this.current;
+    slot.mag--;
+    this.fireCooldown = 60 / w.rpm;
+    this.lastShotTime = this.time;
+    this.shotsInBurst++;
+    const eye = this.player.eyePosition(new THREE.Vector3());
+    const fwd = this.player.camera.getWorldDirection(new THREE.Vector3());
+    // tracer origin: viewmodel muzzle mapped into world space
+    const muzzleCam = this.vm.muzzleCameraSpace(new THREE.Vector3());
+    const muzzle = muzzleCam.clone().applyMatrix4(this.player.camera.matrixWorld);
+    const results: ShotResult[] = [];
+    const spreadRad = (this.spread * Math.PI) / 180;
+    const dir = new THREE.Vector3();
+    for (let i = 0; i < w.pellets; i++) {
+      const cone = w.pellets > 1 ? spreadRad : spreadRad * 0.5;
+      randomInCone(fwd, cone, dir);
+      results.push(this.ballistics.fire(this.player, eye, dir, muzzle, w, w.pellets === 1 ? Math.random() < 0.55 : i < 3));
+    }
+    this.bloom = Math.min(this.bloom + w.bloom, 6);
+    // recoil: vertical climbs, horizontal drifts with some randomness
+    const adsK = 1 - this.ads * 0.35;
+    const crouchK = this.player.crouch > 0.5 ? 0.8 : 1;
+    const climb = this.shotsInBurst < 4 ? 1 : 0.8;
+    const v = ((w.recoilV * Math.PI) / 180) * adsK * crouchK * climb * rand(0.85, 1.15);
+    const h = ((w.recoilH * Math.PI) / 180) * adsK * crouchK * rand(-1, 1) + (this.shotsInBurst > 6 ? (Math.sin(this.shotsInBurst * 0.7) * w.recoilH * Math.PI) / 360 : 0);
+    this.player.addRecoil(v, h);
+    this.player.addShake(0.04 * w.kick);
+    this.vm.fire(w);
+    audio.gunshot(w.sound, null);
+    this.fx.flashLight(muzzle, 0xffa860, 8 * (w.pellets > 1 ? 1.4 : 1), 10, 0.05);
+    this.fx.smoke.spawn({ x: muzzle.x, y: muzzle.y, z: muzzle.z, vx: fwd.x * 0.8, vy: 0.5, vz: fwd.z * 0.8, life: 0.8, size0: 0.08, size1: 0.45, r: 0.75, g: 0.75, b: 0.75, alpha: 0.18, drag: 2 });
+    if (w.cycle > 0 && slot.mag > 0) this.setState('cycle', w.cycle);
+    else if (w.cycle > 0) this.setState('cycle', w.cycle * 0.6);
+    this.onShot?.(results);
+    void move;
+  }
+
+  tryReload() {
+    const w = this.weapon;
+    const slot = this.current;
+    if (this.state !== 'idle' && this.state !== 'cycle') return;
+    if (slot.mag >= w.magSize || slot.reserve <= 0) return;
+    this.reloadEmpty = slot.mag === 0;
+    if (w.reloadType === 'shell') {
+      this.setState('shellStart', 0.35);
+      return;
+    }
+    this.setState('reload', this.reloadEmpty ? w.reloadEmpty : w.reloadTime);
+  }
+
+  private switchTo(i: number) {
+    if (i === this.active || i >= this.slots.length) return;
+    if (this.state === 'throw') return;
+    this.pendingSlot = i;
+    // weapon swaps cancel reloads
+    if (this.state !== 'idle' && this.state !== 'equip') this.state = 'idle';
+  }
+
+  private doSwitch(i: number) {
+    this.prevSlot = this.active;
+    this.active = i;
+    this.vm.setWeapon(this.slots[i].def.id);
+    this.setState('equip', this.slots[i].def.category === 'PISTOL' ? 0.32 : 0.5);
+    audio.mechanical('equip');
+    this.ads = 0;
+  }
+
+  refillAmmo() {
+    for (const s of this.slots) s.reserve = s.def.reserve;
+  }
+}

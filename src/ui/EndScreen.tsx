@@ -1,0 +1,80 @@
+import { director } from '../core/Director';
+import type { EndStats } from '../core/Game';
+import { audio } from '../audio/AudioEngine';
+
+export function EndScreen({ stats }: { stats: EndStats }) {
+  const r = stats.result;
+  const title = r.winner === 'draw' ? 'DRAW' : stats.playerWon ? 'VICTORY' : 'DEFEAT';
+  const cls = r.winner === 'draw' ? 'draw' : stats.playerWon ? 'win' : 'lose';
+  const board = director.game.scoreboard();
+  const kd = stats.deaths ? (stats.kills / stats.deaths).toFixed(2) : stats.kills.toFixed(2);
+  return (
+    <div className={'end ' + cls}>
+      <div className="end-inner">
+        <div className="end-kicker">{r.reason === 'score' ? 'SCORE LIMIT REACHED' : 'TIME EXPIRED'}</div>
+        <h1 className="end-title">{title}</h1>
+        <div className="end-score">
+          <span className="blue">{r.blue}</span>
+          <span className="sep">—</span>
+          <span className="red">{r.red}</span>
+        </div>
+        <div className="end-stats">
+          <Stat label="ELIMINATIONS" v={stats.kills} />
+          <Stat label="DEATHS" v={stats.deaths} />
+          <Stat label="K/D" v={kd} />
+          <Stat label="HEADSHOTS" v={stats.headshots} />
+          <Stat label="ACCURACY" v={`${stats.accuracy}%`} />
+          <Stat label="DAMAGE" v={stats.damage} />
+        </div>
+        <div className="end-mvp">MVP · {stats.mvp}</div>
+        <div className="end-board">
+          {(['blue', 'red'] as const).map((t) => (
+            <div className={'eb-col ' + t} key={t}>
+              <div className="eb-head">{t === 'blue' ? 'BLUE TEAM' : 'RED TEAM'}</div>
+              {board
+                .filter((b) => b.team === t)
+                .map((b) => (
+                  <div className={'eb-row' + (b.isPlayer ? ' me' : '')} key={b.name}>
+                    <span>{b.name}</span>
+                    <span>{b.kills}</span>
+                    <span>{b.deaths}</span>
+                  </div>
+                ))}
+            </div>
+          ))}
+        </div>
+        <div className="modal-actions">
+          <button
+            className="btn"
+            onMouseEnter={() => audio.ui('hover')}
+            onClick={() => {
+              audio.ui('click');
+              director.quitToMenu();
+            }}
+          >
+            MAIN MENU
+          </button>
+          <button
+            className="btn primary"
+            onMouseEnter={() => audio.ui('hover')}
+            onClick={() => {
+              audio.ui('click');
+              director.deploy();
+            }}
+          >
+            PLAY AGAIN
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, v }: { label: string; v: string | number }) {
+  return (
+    <div className="es">
+      <span className="es-v">{v}</span>
+      <span className="es-l">{label}</span>
+    </div>
+  );
+}

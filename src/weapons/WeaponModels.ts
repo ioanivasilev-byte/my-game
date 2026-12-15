@@ -1,0 +1,412 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { assets } from '../assets/AssetManager';
+import { reticleTexture } from '../assets/ProceduralTextures';
+
+/**
+ * Procedurally modelled firearms. Forward is -Z, up is +Y, origin at the pistol grip.
+ * Each model exposes animated sub-parts (mag, bolt, slide, pump) and anchor points.
+ */
+
+type MatKey = 'metal' | 'metalWorn' | 'polymer' | 'polymerTan' | 'wood' | 'glass' | 'brass' | 'rubber' | 'reticle';
+let mats: Record<MatKey, THREE.Material> | null = null;
+
+function materials() {
+  if (mats) return mats;
+  const wood = assets.textures.get('old_wood_floor');
+  const metalTex = assets.textures.get('metal_plate');
+  mats = {
+    metal: new THREE.MeshStandardMaterial({ color: 0x26282b, roughness: 0.48, metalness: 0.6, normalMap: metalTex?.normal ?? null, normalScale: new THREE.Vector2(0.15, 0.15) }),
+    metalWorn: new THREE.MeshStandardMaterial({ color: 0x3e4044, roughness: 0.4, metalness: 0.7 }),
+    polymer: new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.72, metalness: 0.05 }),
+    polymerTan: new THREE.MeshStandardMaterial({ color: 0x8a7a5c, roughness: 0.75, metalness: 0.02 }),
+    wood: new THREE.MeshStandardMaterial({ color: 0x8a4a24, map: wood?.map ?? null, normalMap: wood?.normal ?? null, roughness: 0.55, metalness: 0 }),
+    glass: new THREE.MeshPhysicalMaterial({ color: 0x223844, roughness: 0.02, metalness: 0.1, transparent: true, opacity: 0.35, envMapIntensity: 2 }),
+    brass: new THREE.MeshStandardMaterial({ color: 0xb08a3c, roughness: 0.3, metalness: 1 }),
+    rubber: new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.95, metalness: 0 }),
+    reticle: new THREE.MeshBasicMaterial({ map: reticleTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(4, 1, 1) }),
+  };
+  return mats;
+}
+
+/** Accumulates primitive geometry per material and emits merged meshes. */
+class Part {
+  private geos = new Map<MatKey, THREE.BufferGeometry[]>();
+  constructor(readonly group = new THREE.Group()) {}
+
+  private push(m: MatKey, g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
+    g.rotateX(rx);
+    g.rotateY(ry);
+    g.rotateZ(rz);
+    g.translate(x, y, z);
+    const ng = g.index ? g.toNonIndexed() : g;
+    for (const a of Object.keys(ng.attributes)) if (!['position', 'normal', 'uv'].includes(a)) ng.deleteAttribute(a);
+    let arr = this.geos.get(m);
+    if (!arr) this.geos.set(m, (arr = []));
+    arr.push(ng);
+  }
+  box(m: MatKey, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, r = 0) {
+    const g = r > 0 ? new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2)) : new THREE.BoxGeometry(w, h, d);
+    this.push(m, g, x, y, z, rx, ry, rz);
+    return this;
+  }
+  /** Cylinder along Z. */
+  cylZ(m: MatKey, r: number, len: number, x: number, y: number, z: number, seg = 16, r2?: number) {
+    const g = new THREE.CylinderGeometry(r2 ?? r, r, len, seg);
+    g.rotateX(Math.PI / 2);
+    this.push(m, g, x, y, z);
+    return this;
+  }
+  cylY(m: MatKey, r: number, len: number, x: number, y: number, z: number, seg = 12) {
+    this.push(m, new THREE.CylinderGeometry(r, r, len, seg), x, y, z);
+    return this;
+  }
+  cylX(m: MatKey, r: number, len: number, x: number, y: number, z: number, seg = 12) {
+    const g = new THREE.CylinderGeometry(r, r, len, seg);
+    g.rotateZ(Math.PI / 2);
+    this.push(m, g, x, y, z);
+    return this;
+  }
+  sphere(m: MatKey, r: number, x: number, y: number, z: number) {
+    this.push(m, new THREE.SphereGeometry(r, 12, 8), x, y, z);
+    return this;
+  }
+  build(castShadow = false) {
+    const mm = materials();
+    for (const [k, arr] of this.geos) {
+      const g = mergeGeometries(arr);
+      if (!g) continue;
+      const mesh = new THREE.Mesh(g, mm[k]);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = false;
+      this.group.add(mesh);
+    }
+    this.geos.clear();
+    return this.group;
+  }
+}
+
+export interface WeaponModel {
+  root: THREE.Group;
+  mag: THREE.Group | null;
+  bolt: THREE.Group | null;
+  slide: THREE.Group | null;
+  pump: THREE.Group | null;
+  muzzle: THREE.Object3D;
+  ejector: THREE.Object3D;
+  /** Point the eye looks through when aiming. */
+  sight: THREE.Object3D;
+  /** Where the left hand holds the gun. */
+  leftHand: THREE.Object3D;
+  rightHand: THREE.Object3D;
+  /** Magazine well (left-hand target during reload). */
+  magWell: THREE.Object3D;
+  boltHandle: THREE.Object3D;
+}
+
+function anchor(parent: THREE.Object3D, x: number, y: number, z: number) {
+  const o = new THREE.Object3D();
+  o.position.set(x, y, z);
+  parent.add(o);
+  return o;
+}
+
+function redDot(p: Part, root: THREE.Group, y: number, z: number) {
+  // mount + housing + lens
+  p.box('metal', 0.03, 0.012, 0.05, 0, y - 0.028, z);
+  // open housing: base, side walls and roof so the shooter can look through it
+  p.box('polymer', 0.036, 0.008, 0.062, 0, y - 0.02, z);
+  p.box('polymer', 0.006, 0.036, 0.062, 0.016, y - 0.002, z);
+  p.box('polymer', 0.006, 0.036, 0.062, -0.016, y - 0.002, z);
+  p.box('polymer', 0.036, 0.006, 0.062, 0, y + 0.017, z);
+  for (const dz of [-0.032, 0.032]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0185, 0.0035, 8, 24), materials().metal);
+    ring.position.set(0, y - 0.0015, z + dz);
+    root.add(ring);
+  }
+  p.box('polymer', 0.012, 0.012, 0.02, 0.022, y, z);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.017, 20), materials().glass);
+  lens.position.set(0, y + 0.002, z - 0.03);
+  root.add(lens);
+  const dot = new THREE.Mesh(new THREE.PlaneGeometry(0.009, 0.009), materials().reticle);
+  dot.position.set(0, y + 0.002, z - 0.03);
+  dot.renderOrder = 10;
+  root.add(dot);
+}
+
+/** Picatinny rail segment along Z. */
+function rail(p: Part, y: number, z0: number, z1: number, w = 0.022) {
+  p.box('metal', w, 0.006, z1 - z0, 0, y, (z0 + z1) / 2);
+  for (let z = z0 + 0.006; z < z1; z += 0.01) p.box('metal', w + 0.002, 0.004, 0.005, 0, y + 0.005, z);
+}
+
+/** Viewmodel gloved hands + sleeves are built separately; this builds the weapon only. */
+export function buildWeapon(id: string, world = false): WeaponModel {
+  const root = new THREE.Group();
+  root.name = 'weapon:' + id;
+  const p = new Part(new THREE.Group());
+  root.add(p.group);
+  let mag: THREE.Group | null = null, bolt: THREE.Group | null = null, slide: THREE.Group | null = null, pump: THREE.Group | null = null;
+  const muzzle = anchor(root, 0, 0, 0);
+  const ejector = anchor(root, 0.03, 0.05, -0.08);
+  const sight = anchor(root, 0, 0.08, 0);
+  const leftHand = anchor(root, 0, 0, -0.3);
+  const rightHand = anchor(root, 0, -0.04, 0.02);
+  const magWell = anchor(root, 0, -0.05, -0.15);
+  const boltHandle = anchor(root, 0.04, 0.04, -0.15);
+
+  if (id === 'ak') {
+    // receiver
+    p.box('metal', 0.048, 0.07, 0.4, 0, 0.035, -0.14, 0, 0, 0, 0.006);
+    p.box('metalWorn', 0.046, 0.022, 0.32, 0, 0.078, -0.11, 0, 0, 0, 0.01); // dust cover
+    p.box('metal', 0.05, 0.012, 0.06, 0, 0.0, -0.02); // trigger area
+    p.box('metal', 0.006, 0.03, 0.06, 0, -0.022, -0.035); // trigger guard
+    p.box('metal', 0.006, 0.022, 0.006, 0, -0.01, -0.02, 0.3); // trigger
+    // pistol grip
+    p.box('polymer', 0.034, 0.11, 0.04, 0, -0.06, 0.03, 0.32, 0, 0, 0.008);
+    // stock (wood)
+    p.box('wood', 0.04, 0.07, 0.12, 0, 0.03, 0.12, 0, 0, 0, 0.008);
+    p.box('wood', 0.042, 0.11, 0.16, 0, 0.0, 0.25, -0.12, 0, 0, 0.01);
+    p.box('rubber', 0.044, 0.13, 0.016, 0, -0.012, 0.335, -0.12);
+    // handguard (wood lower + upper)
+    p.box('wood', 0.054, 0.058, 0.2, 0, 0.02, -0.44, 0, 0, 0, 0.012);
+    p.box('wood', 0.044, 0.03, 0.16, 0, 0.087, -0.43, 0, 0, 0, 0.01);
+    p.box('metal', 0.058, 0.012, 0.012, 0, 0.03, -0.345);
+    // barrel, gas tube, front sight
+    p.cylZ('metal', 0.012, 0.42, 0, 0.04, -0.69);
+    p.cylZ('metalWorn', 0.011, 0.2, 0, 0.088, -0.62);
+    p.box('metal', 0.03, 0.05, 0.03, 0, 0.065, -0.78);
+    p.box('metal', 0.006, 0.03, 0.006, 0, 0.098, -0.78);
+    p.cylZ('metal', 0.018, 0.07, 0, 0.04, -0.93, 12); // muzzle brake
+    p.box('metal', 0.004, 0.012, 0.03, 0.019, 0.048, -0.93);
+    p.box('metal', 0.004, 0.012, 0.03, -0.019, 0.048, -0.93);
+    // rear sight + side rail and optic
+    p.box('metal', 0.03, 0.016, 0.05, 0, 0.095, -0.24);
+    rail(p, 0.096, -0.2, -0.02);
+    redDot(p, root, 0.131, -0.1);
+    sight.position.set(0, 0.133, -0.1);
+    // magazine (curved)
+    mag = new THREE.Group();
+    const mp = new Part(mag);
+    for (let i = 0; i < 5; i++) {
+      const a = 0.11 + i * 0.075;
+      mp.box('metal', 0.03, 0.05, 0.07, 0, -0.025 - i * 0.042, -0.175 - i * 0.012 - i * i * 0.0025, a, 0, 0, 0.004);
+    }
+    mp.box('metal', 0.034, 0.012, 0.07, 0, -0.235, -0.24, 0.46);
+    mp.build(world);
+    mag.position.set(0, 0, 0);
+    root.add(mag);
+    magWell.position.set(0, -0.02, -0.18);
+    // charging handle
+    bolt = new THREE.Group();
+    const bp = new Part(bolt);
+    bp.box('metalWorn', 0.025, 0.014, 0.03, 0.035, 0.055, -0.13);
+    bp.cylX('metalWorn', 0.008, 0.02, 0.05, 0.055, -0.13);
+    bp.build(world);
+    root.add(bolt);
+    boltHandle.position.set(0.055, 0.055, -0.13);
+    muzzle.position.set(0, 0.04, -0.98);
+    ejector.position.set(0.03, 0.06, -0.12);
+    leftHand.position.set(-0.005, 0.005, -0.43);
+  } else if (id === 'smg') {
+    p.box('polymer', 0.05, 0.085, 0.36, 0, 0.03, -0.12, 0, 0, 0, 0.012);
+    p.box('metal', 0.04, 0.02, 0.3, 0, 0.083, -0.12, 0, 0, 0, 0.004);
+    rail(p, 0.095, -0.24, 0.0);
+    p.box('polymer', 0.034, 0.1, 0.04, 0, -0.055, 0.03, 0.25, 0, 0, 0.008);
+    p.box('polymer', 0.008, 0.035, 0.07, 0, -0.025, -0.035); // trigger guard
+    p.box('polymer', 0.046, 0.05, 0.12, 0, 0.0, -0.38, 0, 0, 0, 0.01); // front grip area
+    p.box('polymer', 0.03, 0.07, 0.035, 0, -0.055, -0.36, -0.1, 0, 0, 0.008); // vertical grip
+    p.cylZ('metal', 0.016, 0.12, 0, 0.035, -0.5, 14); // shroud
+    p.cylZ('metal', 0.02, 0.09, 0, 0.035, -0.6, 14); // suppressor-style compensator
+    // folding wire stock
+    p.box('metal', 0.008, 0.008, 0.22, 0.02, 0.05, 0.16);
+    p.box('metal', 0.008, 0.008, 0.22, -0.02, 0.05, 0.16);
+    p.box('metal', 0.008, 0.008, 0.2, 0.02, -0.02, 0.17, 0.3);
+    p.box('metal', 0.008, 0.008, 0.2, -0.02, -0.02, 0.17, 0.3);
+    p.box('rubber', 0.05, 0.11, 0.016, 0, 0.02, 0.27);
+    // holographic sight
+    p.box('polymer', 0.044, 0.016, 0.08, 0, 0.11, -0.1, 0, 0, 0, 0.004);
+    p.box('polymer', 0.006, 0.05, 0.08, 0.021, 0.14, -0.1);
+    p.box('polymer', 0.006, 0.05, 0.08, -0.021, 0.14, -0.1);
+    p.box('polymer', 0.048, 0.008, 0.08, 0, 0.168, -0.1);
+    const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.042), materials().glass);
+    lens.position.set(0, 0.14, -0.13);
+    root.add(lens);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.006, 0.0075, 24), materials().reticle);
+    ring.position.set(0, 0.14, -0.13);
+    root.add(ring);
+    const dot = new THREE.Mesh(new THREE.PlaneGeometry(0.004, 0.004), materials().reticle);
+    dot.position.set(0, 0.14, -0.13);
+    root.add(dot);
+    sight.position.set(0, 0.14, -0.1);
+    mag = new THREE.Group();
+    const mp = new Part(mag);
+    mp.box('metal', 0.026, 0.2, 0.032, 0, -0.1, -0.16, 0.08, 0, 0, 0.004);
+    mp.box('polymer', 0.03, 0.014, 0.038, 0, -0.205, -0.17, 0.08);
+    mp.build(world);
+    root.add(mag);
+    magWell.position.set(0, -0.02, -0.16);
+    bolt = new THREE.Group();
+    const bp = new Part(bolt);
+    bp.box('metal', 0.012, 0.014, 0.04, -0.03, 0.06, -0.3);
+    bp.build(world);
+    root.add(bolt);
+    boltHandle.position.set(-0.035, 0.06, -0.3);
+    muzzle.position.set(0, 0.035, -0.65);
+    ejector.position.set(0.03, 0.05, -0.1);
+    leftHand.position.set(0, -0.06, -0.36);
+  } else if (id === 'sniper') {
+    // chassis/stock (tan)
+    p.box('polymerTan', 0.05, 0.07, 0.42, 0, 0.0, -0.08, 0, 0, 0, 0.012);
+    p.box('polymerTan', 0.045, 0.12, 0.2, 0, -0.01, 0.22, -0.08, 0, 0, 0.014);
+    p.box('polymerTan', 0.04, 0.03, 0.12, 0, 0.065, 0.2, 0, 0, 0, 0.01); // cheek rest
+    p.box('rubber', 0.048, 0.14, 0.02, 0, -0.01, 0.33, -0.08);
+    p.box('polymerTan', 0.034, 0.1, 0.04, 0, -0.065, 0.06, 0.35, 0, 0, 0.008);
+    p.box('polymerTan', 0.052, 0.05, 0.3, 0, 0.0, -0.42, 0, 0, 0, 0.012); // forend
+    // receiver + barrel
+    p.cylZ('metal', 0.022, 0.24, 0, 0.055, -0.08, 18);
+    p.cylZ('metal', 0.014, 0.62, 0, 0.055, -0.5, 14, 0.011);
+    p.box('metal', 0.03, 0.03, 0.08, 0, 0.055, -0.85, 0, 0, 0, 0.004); // brake
+    for (const z of [-0.83, -0.86]) p.box('metal', 0.034, 0.012, 0.008, 0, 0.055, z);
+    // bipod folded
+    p.box('metal', 0.008, 0.008, 0.2, 0.012, -0.03, -0.62);
+    p.box('metal', 0.008, 0.008, 0.2, -0.012, -0.03, -0.62);
+    // scope
+    rail(p, 0.082, -0.22, 0.04);
+    p.cylZ('metal', 0.02, 0.32, 0, 0.13, -0.08, 20);
+    p.cylZ('metal', 0.03, 0.09, 0, 0.13, -0.27, 20, 0.02);
+    p.cylZ('metal', 0.026, 0.07, 0, 0.13, 0.1, 20);
+    p.cylY('metal', 0.014, 0.03, 0, 0.158, -0.08);
+    p.cylX('metal', 0.013, 0.03, 0.025, 0.13, -0.08);
+    p.box('metal', 0.03, 0.04, 0.02, 0, 0.1, -0.18);
+    p.box('metal', 0.03, 0.04, 0.02, 0, 0.1, 0.0);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.027, 20), materials().glass);
+    lens.position.set(0, 0.13, -0.316);
+    root.add(lens);
+    sight.position.set(0, 0.13, 0.14);
+    mag = new THREE.Group();
+    const mp = new Part(mag);
+    mp.box('metal', 0.03, 0.07, 0.08, 0, -0.06, -0.12, 0, 0, 0, 0.004);
+    mp.build(world);
+    root.add(mag);
+    magWell.position.set(0, -0.03, -0.12);
+    bolt = new THREE.Group();
+    const bp = new Part(bolt);
+    bp.cylX('metalWorn', 0.006, 0.06, 0.05, 0.055, 0.0);
+    bp.sphere('metal', 0.012, 0.08, 0.055, 0.0);
+    bp.build(world);
+    root.add(bolt);
+    boltHandle.position.set(0.08, 0.055, 0.0);
+    muzzle.position.set(0, 0.055, -0.9);
+    ejector.position.set(0.03, 0.07, -0.05);
+    leftHand.position.set(0, -0.015, -0.42);
+  } else if (id === 'shotgun') {
+    p.box('metal', 0.048, 0.07, 0.24, 0, 0.03, -0.08, 0, 0, 0, 0.008);
+    p.box('polymer', 0.034, 0.1, 0.04, 0, -0.055, 0.04, 0.3, 0, 0, 0.008);
+    p.box('polymer', 0.04, 0.07, 0.14, 0, 0.02, 0.12, 0, 0, 0, 0.008);
+    p.box('polymer', 0.044, 0.12, 0.16, 0, -0.01, 0.25, -0.12, 0, 0, 0.012);
+    p.box('rubber', 0.046, 0.14, 0.02, 0, -0.02, 0.335, -0.12);
+    p.cylZ('metal', 0.016, 0.56, 0, 0.05, -0.47, 16); // barrel
+    p.cylZ('metalWorn', 0.014, 0.44, 0, 0.01, -0.42, 14); // tube mag
+    p.box('metal', 0.036, 0.02, 0.02, 0, 0.03, -0.7);
+    p.sphere('brass', 0.005, 0, 0.07, -0.73); // bead
+    p.box('metal', 0.004, 0.012, 0.04, 0, 0.073, -0.04); // rear notch
+    sight.position.set(0, 0.075, 0);
+    pump = new THREE.Group();
+    const pp = new Part(pump);
+    pp.box('polymer', 0.05, 0.05, 0.18, 0, 0.012, -0.36, 0, 0, 0, 0.012);
+    for (let z = -0.43; z < -0.29; z += 0.025) pp.box('polymer', 0.053, 0.008, 0.008, 0, 0.012, z);
+    pp.build(world);
+    root.add(pump);
+    magWell.position.set(0, -0.01, -0.06);
+    boltHandle.position.set(0, 0.012, -0.36);
+    muzzle.position.set(0, 0.05, -0.76);
+    ejector.position.set(0.03, 0.05, -0.08);
+    leftHand.position.set(0, -0.012, -0.36);
+  } else {
+    // pistol
+    p.box('polymer', 0.03, 0.03, 0.16, 0, 0.005, -0.055, 0, 0, 0, 0.004); // frame
+    p.box('polymer', 0.03, 0.105, 0.045, 0, -0.055, 0.018, 0.22, 0, 0, 0.008); // grip
+    p.box('polymer', 0.006, 0.025, 0.05, 0, -0.018, -0.045); // trigger guard
+    slide = new THREE.Group();
+    const sp = new Part(slide);
+    sp.box('metal', 0.028, 0.032, 0.19, 0, 0.036, -0.06, 0, 0, 0, 0.004);
+    for (let z = 0.0; z < 0.03; z += 0.006) sp.box('metal', 0.03, 0.026, 0.002, 0, 0.036, z);
+    sp.box('metal', 0.006, 0.008, 0.008, 0, 0.056, -0.145);
+    sp.box('metal', 0.016, 0.008, 0.008, 0, 0.056, 0.02);
+    sp.cylZ('metal', 0.006, 0.01, 0, 0.036, -0.157, 10);
+    sp.build(world);
+    root.add(slide);
+    sight.position.set(0, 0.06, 0.02);
+    mag = new THREE.Group();
+    const mp = new Part(mag);
+    mp.box('metal', 0.024, 0.1, 0.035, 0, -0.05, 0.016, 0.22);
+    mp.box('polymer', 0.028, 0.012, 0.04, 0, -0.105, 0.03, 0.22);
+    mp.build(world);
+    root.add(mag);
+    magWell.position.set(0, -0.06, 0.02);
+    boltHandle.position.set(0, 0.036, 0.01);
+    muzzle.position.set(0, 0.036, -0.17);
+    ejector.position.set(0.02, 0.045, -0.05);
+    leftHand.position.set(-0.01, -0.05, 0.02);
+    rightHand.position.set(0, -0.05, 0.02);
+  }
+  p.build(world);
+  if (world) root.traverse((o) => ((o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).castShadow = true) : null));
+  return { root, mag, bolt, slide, pump, muzzle, ejector, sight, leftHand, rightHand, magWell, boltHandle };
+}
+
+/** Gloved hand + sleeve used by the first-person arms. */
+export function buildArm(sleeveMat: THREE.Material, gloveMat: THREE.Material) {
+  const arm = new THREE.Group();
+  const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.42, 6, 12), sleeveMat);
+  sleeve.rotation.x = Math.PI / 2;
+  sleeve.position.z = 0.27;
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.05, 0.05, 12), gloveMat);
+  cuff.rotation.x = Math.PI / 2;
+  cuff.position.z = 0.06;
+  const hand = new THREE.Group();
+  const palm = new THREE.Mesh(new RoundedBoxGeometry(0.075, 0.035, 0.09, 2, 0.014), gloveMat);
+  hand.add(palm);
+  for (let i = 0; i < 4; i++) {
+    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.045, 3, 6), gloveMat);
+    f.rotation.x = Math.PI / 2 + 0.9;
+    f.position.set(-0.027 + i * 0.018, -0.028, -0.05);
+    hand.add(f);
+  }
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.04, 3, 6), gloveMat);
+  thumb.rotation.set(Math.PI / 2, 0, 0.9);
+  thumb.position.set(0.04, 0.0, -0.03);
+  hand.add(thumb);
+  arm.add(sleeve, cuff, hand);
+  arm.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = false;
+  });
+  return arm;
+}
+
+/** Grenade model. */
+export function buildGrenade() {
+  const g = new THREE.Group();
+  const m = materials();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.035, 14, 10), new THREE.MeshStandardMaterial({ color: 0x3d4a32, roughness: 0.6, metalness: 0.3 }));
+  body.scale.y = 1.2;
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.025, 10), m.metal);
+  top.position.y = 0.045;
+  const lever = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.06, 0.008), m.metalWorn);
+  lever.position.set(0.02, 0.03, 0);
+  lever.rotation.z = -0.2;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.002, 6, 12), m.metalWorn);
+  ring.position.set(-0.018, 0.055, 0);
+  g.add(body, top, lever, ring);
+  g.traverse((o) => ((o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).castShadow = true) : null));
+  return g;
+}
+
+export function shellCasingGeometry() {
+  return new THREE.CylinderGeometry(0.0045, 0.0045, 0.03, 8);
+}
+export function brassMaterial() {
+  return materials().brass;
+}

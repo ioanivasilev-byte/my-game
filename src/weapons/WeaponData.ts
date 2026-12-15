@@ -1,0 +1,94 @@
+import type { GunSound } from '../audio/AudioEngine';
+
+export type WeaponCategory = 'AR' | 'SMG' | 'SNIPER' | 'SHOTGUN' | 'PISTOL';
+export type ReloadType = 'mag' | 'shell';
+
+export interface WeaponDef {
+  id: string;
+  name: string;
+  category: WeaponCategory;
+  slot: 'primary' | 'secondary';
+  description: string;
+  damage: number;
+  pellets: number;
+  rpm: number;
+  auto: boolean;
+  magSize: number;
+  reserve: number;
+  reloadType: ReloadType;
+  reloadTime: number;
+  reloadEmpty: number;
+  /** Bolt / pump cycle time after each shot (0 = none). */
+  cycle: number;
+  hipSpread: number; // degrees
+  adsSpread: number;
+  moveSpread: number;
+  bloom: number; // degrees added per shot
+  recoilV: number; // degrees per shot
+  recoilH: number;
+  adsTime: number;
+  /** Camera zoom factor when aiming (1 = none). */
+  adsZoom: number;
+  scope: boolean;
+  moveSpeed: number; // multiplier
+  range: [number, number, number]; // falloff start, end, min multiplier
+  headMult: number;
+  sound: GunSound;
+  /** Viewmodel kick strength. */
+  kick: number;
+  /** Bot usage: preferred engagement distance. */
+  botRange: number;
+  stats: { damage: number; fireRate: number; accuracy: number; range: number; mobility: number; control: number };
+}
+
+export const WEAPONS: Record<string, WeaponDef> = {
+  ak: {
+    id: 'ak', name: 'KV-12', category: 'AR', slot: 'primary',
+    description: '7.62mm assault rifle. Hard-hitting and reliable, with a punchy recoil that rewards burst control.',
+    damage: 31, pellets: 1, rpm: 640, auto: true, magSize: 30, reserve: 150, reloadType: 'mag', reloadTime: 2.3, reloadEmpty: 2.75, cycle: 0,
+    hipSpread: 2.4, adsSpread: 0.12, moveSpread: 2.6, bloom: 0.32, recoilV: 0.62, recoilH: 0.3, adsTime: 0.24, adsZoom: 1.3, scope: false,
+    moveSpeed: 0.93, range: [28, 75, 0.7], headMult: 2.6,
+    sound: { thump: 85, crack: 1300, decay: 0.1, tail: 1.1, gain: 0.9 }, kick: 1, botRange: 35,
+    stats: { damage: 76, fireRate: 64, accuracy: 62, range: 72, mobility: 55, control: 48 },
+  },
+  smg: {
+    id: 'smg', name: 'VX-9', category: 'SMG', slot: 'primary',
+    description: '9mm submachine gun. Blistering fire rate and agile handling for close-quarters breaching.',
+    damage: 21, pellets: 1, rpm: 900, auto: true, magSize: 32, reserve: 192, reloadType: 'mag', reloadTime: 1.9, reloadEmpty: 2.3, cycle: 0,
+    hipSpread: 2.0, adsSpread: 0.35, moveSpread: 1.4, bloom: 0.2, recoilV: 0.34, recoilH: 0.26, adsTime: 0.17, adsZoom: 1.2, scope: false,
+    moveSpeed: 1.04, range: [14, 40, 0.55], headMult: 2.0,
+    sound: { thump: 120, crack: 2100, decay: 0.07, tail: 0.7, gain: 0.7 }, kick: 0.6, botRange: 18,
+    stats: { damage: 52, fireRate: 90, accuracy: 58, range: 40, mobility: 88, control: 74 },
+  },
+  sniper: {
+    id: 'sniper', name: 'RS-338', category: 'SNIPER', slot: 'primary',
+    description: '.338 bolt-action precision rifle with variable optic. One shot to the head or chest is lethal.',
+    damage: 105, pellets: 1, rpm: 48, auto: false, magSize: 5, reserve: 30, reloadType: 'mag', reloadTime: 2.9, reloadEmpty: 3.3, cycle: 1.0,
+    hipSpread: 7, adsSpread: 0.0, moveSpread: 5, bloom: 2, recoilV: 3.4, recoilH: 0.8, adsTime: 0.36, adsZoom: 5.5, scope: true,
+    moveSpeed: 0.86, range: [80, 160, 0.85], headMult: 2.5,
+    sound: { thump: 60, crack: 900, decay: 0.16, tail: 2.2, gain: 1.25, mech: 0 }, kick: 3, botRange: 60,
+    stats: { damage: 98, fireRate: 12, accuracy: 96, range: 98, mobility: 34, control: 30 },
+  },
+  shotgun: {
+    id: 'shotgun', name: 'M-12 BREACHER', category: 'SHOTGUN', slot: 'primary',
+    description: '12 gauge pump-action. Devastating up close, every room becomes yours.',
+    damage: 17, pellets: 10, rpm: 72, auto: false, magSize: 7, reserve: 42, reloadType: 'shell', reloadTime: 0.52, reloadEmpty: 0.52, cycle: 0.62,
+    hipSpread: 4.6, adsSpread: 3.4, moveSpread: 1, bloom: 0, recoilV: 3.0, recoilH: 1.1, adsTime: 0.22, adsZoom: 1.15, scope: false,
+    moveSpeed: 0.96, range: [8, 26, 0.25], headMult: 1.6,
+    sound: { thump: 70, crack: 700, decay: 0.18, tail: 1.6, gain: 1.15 }, kick: 2.4, botRange: 9,
+    stats: { damage: 95, fireRate: 22, accuracy: 30, range: 22, mobility: 70, control: 40 },
+  },
+  pistol: {
+    id: 'pistol', name: 'P-17', category: 'PISTOL', slot: 'secondary',
+    description: '9mm service pistol. Fast to draw, accurate in short bursts of semi-automatic fire.',
+    damage: 27, pellets: 1, rpm: 420, auto: false, magSize: 15, reserve: 60, reloadType: 'mag', reloadTime: 1.5, reloadEmpty: 1.8, cycle: 0,
+    hipSpread: 1.6, adsSpread: 0.3, moveSpread: 1.0, bloom: 0.5, recoilV: 1.0, recoilH: 0.35, adsTime: 0.14, adsZoom: 1.15, scope: false,
+    moveSpeed: 1.06, range: [12, 35, 0.6], headMult: 2.2,
+    sound: { thump: 140, crack: 2400, decay: 0.06, tail: 0.6, gain: 0.65 }, kick: 1.1, botRange: 14,
+    stats: { damage: 45, fireRate: 50, accuracy: 70, range: 35, mobility: 95, control: 70 },
+  },
+};
+
+export const PRIMARIES = ['ak', 'smg', 'sniper', 'shotgun'];
+
+export const GRENADE = { damage: 160, radius: 8, fuse: 3.0, count: 2 };
