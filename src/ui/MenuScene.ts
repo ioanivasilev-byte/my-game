@@ -78,8 +78,8 @@ export class MenuScene {
     addModel('street_lamp_01', -4.6, -4.5, Math.PI / 2, 1.3);
     addModel('concrete_road_barrier', -1.5, -15, 0.2);
     // puddles (mirror-like patches)
-    const puddleMat = new THREE.MeshStandardMaterial({ color: 0x0a0c0e, roughness: 0.02, metalness: 0.2, envMapIntensity: 3, transparent: true, opacity: 0.85 });
-    for (const [x, z, r] of [[0.8, 0.8, 1.4], [-1.6, -5, 1.1], [2.2, -8, 1.6]]) {
+    const puddleMat = new THREE.MeshStandardMaterial({ color: 0x0a0c0e, roughness: 0.02, metalness: 0.2, envMapIntensity: 3, transparent: true, opacity: 0.6 });
+    for (const [x, z, r] of [[1.6, 1.8, 0.7], [-1.6, -5, 0.9], [2.2, -8, 1.2]]) {
       const p = new THREE.Mesh(new THREE.CircleGeometry(r, 24), puddleMat);
       p.rotation.x = -Math.PI / 2;
       p.position.set(x, 0.005, z);
@@ -194,11 +194,11 @@ export class MenuScene {
     this.focusS += (this.focus - this.focusS) * (1 - Math.exp(-3 * dt));
     const f = this.focusS;
     // camera: slow drift + mouse parallax; framing shifts right so the UI sits on the left
-    const cx = 2.9 - f * 1.6 + Math.sin(t * 0.11) * 0.25 + this.smoothMouse.x * 0.25;
+    const cx = 2.9 - f * 0.6 + Math.sin(t * 0.11) * 0.25 + this.smoothMouse.x * 0.25;
     const cy = 1.6 - f * 0.15 + Math.sin(t * 0.17) * 0.06 - this.smoothMouse.y * 0.12;
     const cz = 5.4 - f * 2.0 + Math.cos(t * 0.09) * 0.2;
     this.camera.position.set(cx, cy, cz);
-    this.camera.lookAt(-0.9 + f * 0.9, 1.25 + f * 0.05, -1.5 + f * 1.4);
+    this.camera.lookAt(-0.9 - f * 1.5, 1.25 + f * 0.1, -1.5 + f * 1.0);
     // flickering sodium lamp
     const flick = Math.sin(t * 13) > 0.97 || (Math.sin(t * 0.7) > 0.985 && Math.random() < 0.5) ? 0.25 : 1;
     const base = 1 + Math.sin(t * 50) * 0.02;

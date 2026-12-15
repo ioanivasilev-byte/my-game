@@ -181,11 +181,9 @@ export function railing(ctx: Ctx, x0: number, z0: number, x1: number, z1: number
 // Instanced window units for facades of non-enterable floors
 // ---------------------------------------------------------------------------
 const WIN_W = 1.4, WIN_H = 1.5;
-let windowsRegistered = false;
 
 function registerWindowUnits(inst: Instancer) {
-  if (windowsRegistered) return;
-  windowsRegistered = true;
+  if (inst.has('winFrame')) return;
   const ft = 0.07;
   const frames: THREE.BufferGeometry[] = [];
   const fb = (w: number, h: number, d: number, x: number, y: number, z: number) => {

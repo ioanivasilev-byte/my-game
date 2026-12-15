@@ -177,3 +177,6 @@ class DirectorImpl {
 }
 
 export const director = new DirectorImpl();
+
+// The game owns WebGL state and long-lived loops: always do a full reload on hot updates.
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

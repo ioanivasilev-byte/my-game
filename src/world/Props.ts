@@ -60,7 +60,6 @@ export function modelSize(id: ModelId) {
 // ---------------------------------------------------------------------------
 // Procedural dead trees (instanced)
 // ---------------------------------------------------------------------------
-let treesRegistered = 0;
 function buildTree(seed: number) {
   const rng = new Rng(seed);
   const parts: THREE.BufferGeometry[] = [];
@@ -90,8 +89,7 @@ function buildTree(seed: number) {
 }
 
 export function tree(ctx: Ctx, x: number, z: number, variant: number, scale = 1) {
-  if (!treesRegistered) {
-    treesRegistered = 1;
+  if (!ctx.inst.has('tree0')) {
     const wood = assets.tex('old_wood_floor');
     const bark = new THREE.MeshStandardMaterial({ color: 0x4a3f36, map: wood.map, normalMap: wood.normal, roughness: 0.95, metalness: 0 });
     for (let i = 0; i < 3; i++) ctx.inst.register('tree' + i, buildTree(100 + i * 17), bark, true);
@@ -243,10 +241,8 @@ function chainMaterial() {
 }
 
 /** Scattered rubble chunks (instanced) around a point. */
-let rubbleRegistered = false;
 export function rubble(ctx: Ctx, x: number, z: number, radius: number, count: number, y = 0) {
-  if (!rubbleRegistered) {
-    rubbleRegistered = true;
+  if (!ctx.inst.has('rubble')) {
     const g = new THREE.DodecahedronGeometry(0.18, 0);
     const pos = g.getAttribute('position');
     const r = new Rng(9);
@@ -308,10 +304,8 @@ export function bench(ctx: Ctx, x: number, z: number, alongX: boolean) {
 }
 
 /** Pile of sandbags forming a defensive wall. */
-let sandbagReg = false;
 export function sandbags(ctx: Ctx, x: number, z: number, length: number, alongX: boolean, rows = 3) {
-  if (!sandbagReg) {
-    sandbagReg = true;
+  if (!ctx.inst.has('sandbag')) {
     const g = new THREE.CapsuleGeometry(0.16, 0.42, 4, 8);
     g.rotateZ(Math.PI / 2);
     g.scale(1, 0.55, 1.15);

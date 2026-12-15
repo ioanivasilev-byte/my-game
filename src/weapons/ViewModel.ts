@@ -42,7 +42,7 @@ const HIP: Record<string, [number, number, number]> = {
   shotgun: [0.16, -0.18, -0.45],
   pistol: [0.14, -0.16, -0.42],
 };
-const EYE: Record<string, number> = { ak: 0.2, smg: 0.2, sniper: 0.12, shotgun: 0.32, pistol: 0.34 };
+const EYE: Record<string, number> = { ak: 0.27, smg: 0.24, sniper: 0.12, shotgun: 0.32, pistol: 0.34 };
 
 /** First-person arms and weapon rendered in their own scene (no clipping into walls). */
 export class ViewModel {
@@ -81,9 +81,9 @@ export class ViewModel {
     // lighting for the viewmodel scene (mirrors the world's dusk mood)
     const key = new THREE.DirectionalLight(0xffc9a0, 1.5);
     key.position.set(1, 1.5, 0.5);
-    const rim = new THREE.DirectionalLight(0x8fb0ff, 1.2);
+    const rim = new THREE.DirectionalLight(0xa8b8d8, 0.9);
     rim.position.set(-1, 0.5, -1);
-    this.scene.add(key, rim, new THREE.HemisphereLight(0x9aaccc, 0x3a3028, 0.55));
+    this.scene.add(key, rim, new THREE.HemisphereLight(0xb4b4b0, 0x3a3028, 0.55));
     const sleeve = (this.sleeveMat = new THREE.MeshStandardMaterial({ map: camoTexture(sleeveColors, 3), normalMap: fabricNormal(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.95 }));
     const glove = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.75, metalness: 0.05 });
     this.armR = buildArm(sleeve, glove);
