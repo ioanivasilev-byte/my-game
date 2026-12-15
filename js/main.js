@@ -9,7 +9,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { deflateSync, inflateSync, strToU8, strFromU8 } from 'three/addons/libs/fflate.module.js';
 import {
   KINDS, CATEGORIES, DEFAULT_CATALOG, VENUE_KINDS, LIGHT_KINDS, HANGABLE_KINDS,
-  buildObject, extentX, defaultY, cableLength, zonePeople,
+  buildObject, extentX, defaultY, cableLength, zonePeople, defaultWatt, POWER_KINDS,
 } from './catalog.js';
 import { TEMPLATES, trussStructure, fitDims, deckStage, DEFAULT_DECK_PRESETS } from './templates.js';
 import { startCameraMeasure, startCameraLive } from './camera.js';
@@ -276,6 +276,7 @@ function syncItem(item) {
   if (project.settings.night) addSpotLights(obj);
   itemsGroup.add(obj);
   objs.set(item.uid, obj);
+  applyScreenMedia(item, obj);
   if (selectedId === item.uid && !item.locked) { tc.attach(obj); updateSelBox(); }
   return obj;
 }
@@ -443,6 +444,8 @@ function showSelPanel() {
     LIGHT_KINDS.has(item.kind)
       ? el('button', { class: 'chip', onclick: mod((it) => { it.r[0] = it.r[0] === 180 ? 0 : 180; }), text: '⇅ Обърни' }) : null,
     LIGHT_KINDS.has(item.kind) ? el('button', { class: 'chip', onclick: () => startAim([item]), text: '🎯 Насочи' }) : null,
+    item.kind === 'screen' ? el('button', { class: 'chip', onclick: () => pickScreenMedia(item), text: item.params.media ? '🖼 Смени картината' : '🖼 Картина / видео' }) : null,
+    item.kind === 'screen' && item.params.media ? el('button', { class: 'chip', onclick: () => { pushUndo(); delete item.params.media; delete item.params.mediaName; syncItem(item); saveProject(); showSelPanel(); }, text: '✕ Махни картината' }) : null,
     LIGHT_KINDS.has(item.kind) ? el('button', { class: 'chip', onclick: () => openColors(), text: '🎨 Цвят' }) : null,
     el('button', { class: 'chip' + (pickMore ? ' on' : ''), onclick: togglePickMore, text: '＋ Избери още' }),
     item.group ? el('button', { class: 'chip', onclick: () => selectMany(project.items.filter((i) => i.group === item.group).map((i) => i.uid)), text: '🔗 Цялата група' }) : null,
@@ -571,6 +574,15 @@ function removeItem(item) {
 // ======================= Форма за параметри =======================
 function paramForm(kind, params, onChange, live = false) {
   const wrap = el('div', { class: 'params' });
+  if (POWER_KINDS.has(kind)) {
+    const inp = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: params.watt ?? '', placeholder: `${defaultWatt(kind, params)} (по подразб.)` });
+    inp.addEventListener('change', () => {
+      const n = parseFloat(String(inp.value).replace(',', '.'));
+      if (isNaN(n)) delete params.watt; else params.watt = Math.max(0, n);
+      onChange();
+    });
+    setTimeout(() => wrap.append(el('label', { class: 'field' }, el('span', { text: 'Консумация (W)' }), inp)));
+  }
   for (const p of (KINDS[kind]?.params || [])) {
     let input;
     const v = params[p.k];
@@ -701,6 +713,15 @@ function onTap(e) {
     hangOn(hangItemId, root, hits.find((h) => rootOf(h.object) === root).point);
     setMode('select');
     select(hangItemId);
+  } else if (mode === 'seat') {
+    const hits = pick(e, [itemsGroup, venueRoot, ground]).filter((h) => {
+      const r = rootOf(h.object); const it = r && itemById(r.userData.uid);
+      return !it || ['zone', 'room', 'outline', 'deck', 'stairs'].includes(it.kind) || h.object.userData.isCrowd;
+    });
+    if (!hits.length) return toast('Докосни земята или зона за публика');
+    const pt = hits[0].point.clone();
+    if (hits[0].object.userData.isCrowd) pt.y = 0;
+    seatView(pt);
   } else if (mode === 'aim') {
     const hits = pick(e, [itemsGroup, venueRoot, ground]);
     if (!hits.length) return;
@@ -845,6 +866,7 @@ function updateModeBar() {
     floorpick: 'Докосни пода на сканираното място',
     hang: 'Докосни фермата, на която да закача',
     aim: `Докосни точката, към която да светят (${aimIds.length} светлини)`,
+    seat: '👁 Докосни място в публиката – виждаш сцената оттам',
     cable: cablePts.length < 2 ? `Докосвай точките на трасето (${cablePts.length})` : `Кабел: ${fmt(draftCableLength())} м · ${cablePts.length} точки`,
   }[mode];
   bar.append(el('span', { text: txt }));
@@ -1083,6 +1105,13 @@ async function exportUSDZ({ includeVenue }) {
     if (o && (includeVenue || !VENUE_KINDS.has(it.kind))) content.add(o.clone(true));
   }
   if (includeVenue && venueObj && venueRoot.visible) content.add(venueRoot.clone(true));
+  // фигурите на публиката и видеото не се изнасят в AR (тежки / неподдържани)
+  const drop = [];
+  content.traverse((o) => {
+    if (o.userData.isCrowd || o.isSprite) drop.push(o);
+    else if (o.material?.map?.isVideoTexture) o.material = new THREE.MeshStandardMaterial({ color: '#2b6cff', emissive: '#2b6cff', emissiveIntensity: 0.8 });
+  });
+  for (const o of drop) o.parent?.remove(o);
   const b = equipmentBox();
   const c = b.isEmpty() ? new THREE.Vector3() : b.getCenter(new THREE.Vector3());
   content.position.set(-c.x, 0, -c.z);
@@ -1155,9 +1184,16 @@ function openMore() {
   const chk = (label, on, fn) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: on, onchange: (e) => fn(e.target.checked) }), ' ' + label);
   openSheet('Още',
     el('div', { class: 'btnrow' },
-      el('button', { class: 'btn primary', text: '📄 План / PDF', onclick: openReport }),
+      el('button', { class: 'btn primary', text: '📄 План / PDF', onclick: () => openReport() }),
       el('button', { class: 'btn', text: '📷 Снимка', onclick: screenshot }),
       el('button', { class: 'btn', text: '📹 Камера на живо', onclick: () => { closeSheet(); startCameraLive(cameraCtx()); } })),
+    el('div', { class: 'btnrow' },
+      el('button', { class: 'btn', text: '✨ Светлинно шоу', onclick: startShow }),
+      el('button', { class: 'btn', text: '🎤 Канали / stage plot', onclick: openChannels }),
+      el('button', { class: 'btn', text: '⚡ Ток', onclick: openPower }),
+      el('button', { class: 'btn', text: '📦 Товарене', onclick: openLoading }),
+      el('button', { class: 'btn', text: '☀ Слънце и сенки', onclick: openSun }),
+      el('button', { class: 'btn', text: '⚖ Сравни варианти', onclick: () => openCompare() })),
     el('div', { class: 'btnrow' },
       el('button', { class: 'btn', text: '🔗 Сподели линк', onclick: shareLink }),
       el('button', { class: 'btn', text: '📤 Сподели файл', onclick: shareFile }),
@@ -1250,6 +1286,11 @@ function openHelp() {
       el('li', { text: '„＋ Избери още“ – докосвай още обекти и ги местиш/въртиш заедно. „🔗 Групирай“ ги връзва – после докосване на един избира всички. 🔒 заключва, за да не се местят по грешка.' }),
       el('li', { text: '🎯 Насочване: избери светлина (или „💡 Всички“) и просто докосни мястото – светлините веднага светят натам. Докосване на друга светлина я избира. 🎨 – цветове, редуване на 2 цвята и запазени цветни сцени.' }),
       el('li', { text: '🌙 нощен режим – светлините светят. 🔊 – първо натискане: ветрила на покритието; второ: карта в dB (докосни земята за стойност); трето: изключено.' }),
+      el('li', { text: 'LED екран → „🖼 Картина / видео“: слагаш логото или видео на клиента от телефона. „✨ Светлинно шоу“ (в „Още“ и 🎨) движи главите и сменя цветовете.' }),
+      el('li', { text: '„Публика“ горе вдясно → докосни място в публиката и виждаш сцената оттам; казва и ако нещо закрива гледката. Зоните за публика могат да се пълнят с хора (⚙ → „Покажи хора“).' }),
+      el('li', { text: '„Още“ → „☀ Слънце и сенки“: дата, час и посока на сцената – виждаш сенките и дали слънцето ще грее в очите на публиката или в екрана.' }),
+      el('li', { text: '„Още“ → „🎤 Канали / stage plot“: група с номера на канали и монитори, input list и stage plot за печат. „⚡ Ток“ – консумация, фази и агрегат. „📦 Товарене“ – отметки при тръгване и връщане.' }),
+      el('li', { text: '„Техника“ → „Открито събитие“: барикади, огради, шатри, агрегати, тоалетни, бар. „Варианти“ → „⚖ Сравни“ показва разликите между A и B.' }),
       el('li', { text: '„Още“ → „Delay настройки“ – закъснение в ms за delay и front fill колоните спрямо главния PA (ролята се задава от ⚙ на колоната).' }),
       el('li', { text: 'Вариантите A/B/C горе вляво – различни версии на сцената за клиента.' }),
       el('li', { text: '„AR“ – сцената в реален размер през камерата (вграденият AR на iPhone, ползва LiDAR). „Още“ → „Камера на живо“ – сцената върху камерата, без да излизаш от сайта.' }),
@@ -1289,6 +1330,7 @@ function applyAtmosphere() {
   $('#btnCoverage')?.classList.toggle('on', !!project.settings.coverage);
   $('#splLegend').hidden = project.settings.coverage !== 'spl';
   $('#btnCoverage').textContent = project.settings.coverage === 'spl' ? '🔊 dB' : '🔊';
+  applySun();
 }
 function beamOpacity() { return project.settings.night ? 0.32 : 0.16; }
 function setNight(on) {
@@ -1487,7 +1529,8 @@ function openVariants() {
         project.activeVariant = project.variants[0].id;
         project.items = project.variants[0].items;
         closeSheet(); switchVariant(project.activeVariant);
-      } }) : null),
+      } }) : null,
+      project.variants.length > 1 ? el('button', { class: 'btn', text: '⚖ Сравни', onclick: () => openCompare() }) : null),
     el('div', { class: 'list' }, project.variants.map((v) => el('div', { class: 'row' + (v === cur ? ' current' : '') },
       el('button', { class: 'row-main', onclick: () => { closeSheet(); switchVariant(v.id); } },
         el('b', { text: 'Вариант ' + v.name }), el('small', { text: `${(v === cur ? project.items : v.items).filter((i) => !VENUE_KINDS.has(i.kind)).length} обекта` }))))));
@@ -1731,7 +1774,8 @@ function openColors() {
         scenes.push({ id: uid(), name, colors: Object.fromEntries(allLights().map((i) => [i.uid, i.params.beamColor || '#ffffff'])) });
         saveProject(); openColors();
       } }),
-      el('button', { class: 'btn', text: project.settings.night ? '☀ Ден' : '🌙 Нощ', onclick: () => { setNight(!project.settings.night); openColors(); } })));
+      el('button', { class: 'btn', text: project.settings.night ? '☀ Ден' : '🌙 Нощ', onclick: () => { setNight(!project.settings.night); openColors(); } }),
+      el('button', { class: 'btn', text: '✨ Пусни шоу', onclick: startShow })));
 }
 
 // ======================= Звук: delay и карта на dB =======================
@@ -1851,6 +1895,514 @@ function buildSplMap() {
   coverageGroup.add(m);
 }
 
+// ======================= LED екран: картина / видео =======================
+const mediaCache = new Map(); // id -> Promise<{ tex, aspect, video }>
+function loadMedia(id) {
+  if (mediaCache.has(id)) return mediaCache.get(id);
+  const pr = (async () => {
+    const rec = await idb.get('media:' + id);
+    if (!rec) return null;
+    const url = URL.createObjectURL(rec.blob);
+    if (rec.type.startsWith('video')) {
+      const v = document.createElement('video');
+      Object.assign(v, { src: url, muted: true, loop: true, playsInline: true, autoplay: true });
+      v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+      await new Promise((res) => { v.onloadeddata = res; v.onerror = res; });
+      v.play().catch(() => {});
+      const tex = new THREE.VideoTexture(v);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return { tex, aspect: (v.videoWidth || 16) / (v.videoHeight || 9), video: v };
+    }
+    const img = new Image();
+    img.src = url;
+    await img.decode().catch(() => {});
+    const tex = new THREE.Texture(img);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return { tex, aspect: (img.naturalWidth || 16) / (img.naturalHeight || 9) };
+  })();
+  mediaCache.set(id, pr);
+  return pr;
+}
+// iOS пуска видеото чак след докосване
+window.addEventListener('pointerdown', () => {
+  for (const pr of mediaCache.values()) pr.then((m) => m?.video?.paused && m.video.play().catch(() => {}));
+}, { passive: true });
+function applyScreenMedia(item, obj) {
+  if (item.kind !== 'screen' || !item.params.media) return;
+  loadMedia(item.params.media).then((m) => {
+    if (!m || objs.get(item.uid) !== obj) return;
+    let face = null;
+    obj.traverse((o) => { if (o.userData.isScreen) face = o; });
+    if (!face) return;
+    const t = m.tex.clone();
+    t.needsUpdate = true;
+    const sa = item.params.w / item.params.h;
+    if (m.aspect > sa) { t.repeat.set(sa / m.aspect, 1); t.offset.set((1 - sa / m.aspect) / 2, 0); }
+    else { t.repeat.set(1, m.aspect / sa); t.offset.set(0, (1 - m.aspect / sa) / 2); }
+    const mt = new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
+    mt.userData.own = true;
+    face.material = mt;
+  });
+}
+function pickScreenMedia(item) {
+  const inp = el('input', { type: 'file', accept: 'image/*,video/*' });
+  inp.addEventListener('change', async () => {
+    const f = inp.files[0];
+    if (!f) return;
+    const id = uid();
+    try { await idb.put('media:' + id, { blob: f, type: f.type || 'image/jpeg', name: f.name }); }
+    catch (e) { return toast('Не можа да се запише: ' + e.message); }
+    pushUndo();
+    item.params.media = id; item.params.mediaName = f.name;
+    syncItem(item); saveProject(); showSelPanel();
+    toast(f.type.startsWith('video') ? '🎬 Видеото е на екрана (без звук)' : '🖼 Картината е на екрана');
+  });
+  inp.click();
+}
+
+// ======================= Светлинно шоу =======================
+const SHOW_COLORS = ['#ff2a2a', '#2b5cff', '#ffffff', '#a855f7', '#22d3ee', '#ff8a00', '#22e05a', '#ff4fa3'];
+let show = null;
+function collectFixture(it, i) {
+  const obj = objs.get(it.uid);
+  const f = { it, i, obj, yoke: null, head: null, mats: [], spots: [] };
+  obj.traverse((o) => {
+    if (o.userData.isYoke) f.yoke = o;
+    if (o.userData.isHead && !f.head) f.head = o;
+    if ((o.userData.isLens || o.userData.isBeam) && o.material) {
+      const m = o.material.clone(); m.userData.own = true; o.material = m; f.mats.push({ m, beam: !!o.userData.isBeam });
+    }
+    if (o.isSpotLight) f.spots.push(o);
+  });
+  f.base = { yaw: f.yoke?.rotation.y || 0, tilt: f.head?.rotation.x || 0 };
+  return f;
+}
+function startShow() {
+  const lights = project.items.filter((i) => LIGHT_KINDS.has(i.kind));
+  if (!lights.length) return toast('Няма осветление в проекта');
+  closeSheet(); deselect(); setMode('select');
+  if (!project.settings.night) setNight(true);
+  show = { t0: performance.now(), lastCue: -1, fx: lights.map(collectFixture) };
+  let bar = $('#showBar');
+  if (!bar) {
+    bar = el('div', { id: 'showBar' },
+      el('span', { text: '✨ Светлинно шоу' }),
+      el('button', { class: 'chip', text: '⏩ Темпо', onclick: () => { show && (show.fast = !show.fast); } }),
+      el('button', { class: 'chip primary', text: '■ Спри', onclick: stopShow }));
+    $('#view').append(bar);
+  }
+  bar.hidden = false;
+}
+function stopShow() {
+  if (!show) return;
+  show = null;
+  $('#showBar') && ($('#showBar').hidden = true);
+  rebuildAll();
+}
+function stepShow(now) {
+  if (!show) return;
+  const t = (now - show.t0) / 1000 * (show.fast ? 2 : 1);
+  const cueLen = 3;
+  const cue = Math.floor(t / cueLen), inCue = t - cue * cueLen;
+  const scenes = (project.colorScenes || []).filter((s) => Object.keys(s.colors).length);
+  const n = show.fx.length;
+  for (const f of show.fx) {
+    if (objs.get(f.it.uid) !== f.obj) Object.assign(f, collectFixture(f.it, f.i));
+    let col;
+    if (scenes.length >= 2) col = scenes[cue % scenes.length].colors[f.it.uid] || '#ffffff';
+    else col = SHOW_COLORS[(cue + (cue % 2 ? f.i % 2 : 0)) % SHOW_COLORS.length];
+    const k = f.it.kind;
+    let inten = 1;
+    if (k === 'blinder') inten = inCue < 0.18 && cue % 2 === 0 ? 4 : 0.15;
+    else if (k === 'par' || k === 'ledbar') inten = 0.55 + 0.45 * Math.sin(t * 3 + f.i * 0.7);
+    else if (k === 'movinghead') {
+      const ph = (f.i / Math.max(1, n)) * Math.PI * 2;
+      const mode = cue % 3;
+      const pan = mode === 0 ? Math.sin(t * 0.9 + ph) * 0.7 : mode === 1 ? Math.sin(t * 1.3) * 0.9 : Math.sin(t * 0.6 + ph) * 0.4;
+      const tilt = mode === 0 ? Math.sin(t * 1.4 + ph) * 0.35 : mode === 1 ? Math.cos(t * 1.3) * 0.25 : Math.sin(t * 2 + ph) * 0.5;
+      if (f.yoke) f.yoke.rotation.y = f.base.yaw + pan;
+      if (f.head) f.head.rotation.x = f.base.tilt + tilt;
+    }
+    for (const { m, beam } of f.mats) {
+      m.color.set(col);
+      if (m.emissive) { m.emissive.set(col); m.emissiveIntensity = (beam ? 1 : 2) * inten; }
+      if (beam) m.opacity = 0.3 * Math.min(1.5, inten);
+    }
+    for (const sl of f.spots) { sl.color.set(col); sl.intensity = 900 * inten; }
+  }
+}
+
+// ======================= Изглед от място в публиката =======================
+function stageTargets() {
+  const out = [];
+  for (const it of project.items) {
+    if (it.kind === 'screen' && objs.has(it.uid)) out.push({ it, p: solidBox(objs.get(it.uid)).getCenter(new THREE.Vector3()), label: it.name });
+  }
+  const decks = new THREE.Box3();
+  for (const it of project.items) if (it.kind === 'deck' && objs.has(it.uid)) decks.union(solidBox(objs.get(it.uid)));
+  if (!decks.isEmpty()) {
+    const c = decks.getCenter(new THREE.Vector3());
+    out.push({ p: new THREE.Vector3(c.x, decks.max.y + 1.5, c.z), label: 'центъра на сцената (артистите)' });
+  }
+  return out;
+}
+function seatView(point) {
+  const eye = point.clone(); eye.y += 1.65;
+  const eqb = equipmentBox();
+  const c = eqb.isEmpty() ? new THREE.Vector3(0, 1.5, 0) : eqb.getCenter(new THREE.Vector3());
+  const tgts = stageTargets();
+  const look = tgts.length ? tgts[tgts.length - 1].p : new THREE.Vector3(c.x, Math.max(1.5, c.y * 0.6), c.z);
+  camera.position.copy(eye);
+  orbit.target.copy(look);
+  orbit.update();
+  // какво закрива гледката
+  const ray = new THREE.Raycaster();
+  const blocked = [];
+  for (const t of tgts) {
+    const dir = t.p.clone().sub(eye); const dist = dir.length(); dir.normalize();
+    ray.set(eye, dir); ray.far = dist - 0.3;
+    const hit = ray.intersectObjects([itemsGroup], true).find((h) => {
+      if (h.object.userData.isBeam || h.object.userData.isLabel || h.object.userData.isCrowd || !h.object.visible) return false;
+      const r = rootOf(h.object); const it = r && itemById(r.userData.uid);
+      return it && it !== t.it && !['zone', 'cable', 'note', 'outline', 'room'].includes(it.kind);
+    });
+    if (hit) blocked.push(`${t.label} – закрива го: ${itemById(rootOf(hit.object).userData.uid).name}`);
+  }
+  showAimDot(point);
+  toast(blocked.length ? '⚠ Гледката към ' + blocked.join('; ') : `✓ Видимостта е добра · ${fmt(eye.distanceTo(look))} м до сцената`, blocked.length ? 5000 : 2600);
+}
+
+// ======================= Слънце и сенки =======================
+const SUN_DEF = { on: false, date: new Date().toISOString().slice(0, 10), hour: 18, lat: 42.70, lon: 23.32, face: 180 };
+const sunSet = () => (project.settings.sun = { ...SUN_DEF, ...(project.settings.sun || {}) });
+function sunPosition(ms, latDeg, lonDeg) {
+  const R = DEG, d = ms / 86400000 - 10957.5;
+  const g = (357.529 + 0.98560028 * d) * R, q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R, e = (23.439 - 0.00000036 * d) * R;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+  const gmst = ((18.697374558 + 24.06570982441908 * d) % 24 + 24) % 24;
+  const H = (gmst * 15 + lonDeg) * R - ra, lat = latDeg * R;
+  const el = Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H));
+  const az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(lat) - Math.sin(lat) * Math.cos(H));
+  return { el: el / R, az: ((az / R) % 360 + 360) % 360 };
+}
+const sunTime = (s, hour = s.hour) => { const [y, m, d] = s.date.split('-').map(Number); return new Date(y, m - 1, d, Math.floor(hour), Math.round((hour % 1) * 60)).getTime(); };
+const hourText = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+function headingDir(a, face) { const r = (a - face) * DEG; return new THREE.Vector3(-Math.sin(r), 0, Math.cos(r)); }
+const angDiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+function sunInfo(s = sunSet()) {
+  const p = sunPosition(sunTime(s), s.lat, s.lon);
+  const notes = [];
+  if (p.el <= 0) notes.push('🌙 Слънцето е под хоризонта.');
+  else if (p.el < 40) {
+    if (angDiff(p.az, (s.face + 180) % 360) < 55) notes.push('⚠ Слънцето е зад сцената – грее в очите на публиката.');
+    if (angDiff(p.az, s.face) < 55) notes.push('⚠ Слънцето грее право в сцената – LED екранът ще се вижда по-слабо, а артистите гледат срещу слънцето.');
+  }
+  if (!notes.length) notes.push('✓ Слънцето не пречи нито на публиката, нито на сцената.');
+  // изгрев / залез
+  let rise = null, set = null, prev = sunPosition(sunTime(s, 0), s.lat, s.lon).el;
+  for (let h = 0.25; h <= 24; h += 0.25) {
+    const e = sunPosition(sunTime(s, h), s.lat, s.lon).el;
+    if (prev <= 0 && e > 0 && rise == null) rise = h;
+    if (prev > 0 && e <= 0) set = h;
+    prev = e;
+  }
+  return { ...p, notes, rise, set };
+}
+function applySun() {
+  const s = project.settings.sun;
+  const c = contentBox();
+  const center = c.isEmpty() ? new THREE.Vector3() : c.getCenter(new THREE.Vector3());
+  const span = c.isEmpty() ? 30 : Math.min(80, Math.max(20, c.getSize(new THREE.Vector3()).length() * 0.7));
+  Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: span * 4 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.copy(center);
+  if (!s?.on || project.settings.night) { sun.position.copy(center).add(new THREE.Vector3(12, 25, 16)); sun.color.set('#ffffff'); return; }
+  const p = sunPosition(sunTime(s), s.lat, s.lon);
+  const dir = headingDir(p.az, s.face).multiplyScalar(Math.cos(p.el * DEG)).setY(Math.sin(Math.max(p.el, 0.5) * DEG));
+  sun.position.copy(center).add(dir.normalize().multiplyScalar(span * 1.8));
+  const low = Math.max(0, Math.min(1, p.el / 25));
+  sun.color.setRGB(1, 0.62 + 0.38 * low, 0.4 + 0.6 * low);
+  sun.intensity = p.el > 0 ? 0.4 + 1.6 * Math.min(1, p.el / 30) : 0;
+  hemi.intensity = p.el > 0 ? 0.45 + 0.45 * Math.min(1, p.el / 30) : 0.3;
+  if (p.el <= 0) { scene.background.set('#11141b'); scene.fog.color.set('#11141b'); }
+}
+function openSun() {
+  const s = sunSet();
+  const info = el('div', {});
+  const hourLbl = el('b', {});
+  const upd = () => {
+    const i = sunInfo(s);
+    hourLbl.textContent = hourText(s.hour);
+    info.replaceChildren(
+      el('p', { class: 'hint', text: `Слънце: височина ${Math.round(i.el)}°, посока ${Math.round(i.az)}° (${compassName(i.az)}) · изгрев ${i.rise != null ? hourText(i.rise) : '–'} · залез ${i.set != null ? hourText(i.set) : '–'}` }),
+      ...i.notes.map((n) => el('p', { text: n, style: n.startsWith('⚠') ? 'color:#ffb020' : '' })));
+    saveProject(); applyAtmosphere();
+  };
+  const face = el('select', { onchange: (e) => { s.face = +e.target.value; upd(); } },
+    COMPASS.map(([n, a]) => el('option', { value: a, text: `${n} (${a}°)`, selected: Math.round(s.face / 45) * 45 % 360 === a })));
+  openSheet('☀ Слънце и сенки',
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: s.on, onchange: (e) => { s.on = e.target.checked; if (s.on && project.settings.night) setNight(false); upd(); } }), ' Покажи слънцето и сенките за дата и час'),
+    el('div', { class: 'grid3' },
+      el('label', { class: 'field' }, el('span', { text: 'Дата' }), el('input', { type: 'date', value: s.date, onchange: (e) => { s.date = e.target.value || s.date; upd(); } })),
+      el('label', { class: 'field wide' }, el('span', {}, 'Час: ', hourLbl),
+        el('input', { type: 'range', min: 4, max: 23, step: 0.25, value: s.hour, oninput: (e) => { s.hour = +e.target.value; upd(); } }))),
+    el('label', { class: 'field wide' }, el('span', { text: 'Сцената гледа към (посоката от сцената към публиката)' }), face),
+    el('div', { class: 'btnrow' },
+      el('button', { class: 'btn', text: '🧭 Измери с компаса', onclick: () => compassFace(s, () => openSun()) }),
+      el('button', { class: 'btn', text: '📍 Моето място', onclick: () => {
+        if (!navigator.geolocation) return toast('Няма достъп до местоположението');
+        navigator.geolocation.getCurrentPosition((pos) => { s.lat = +pos.coords.latitude.toFixed(4); s.lon = +pos.coords.longitude.toFixed(4); toast('Местоположението е взето'); openSun(); },
+          () => toast('Разреши достъп до местоположението'), { timeout: 10000 });
+      } })),
+    el('p', { class: 'hint', text: `Място: ${s.lat}, ${s.lon} (по подразбиране София)` }),
+    info);
+  upd();
+}
+const COMPASS = [['Север', 0], ['Североизток', 45], ['Изток', 90], ['Югоизток', 135], ['Юг', 180], ['Югозапад', 225], ['Запад', 270], ['Северозапад', 315]];
+const compassName = (a) => COMPASS[Math.round(a / 45) % 8][0];
+async function compassFace(s, done) {
+  try { if (DeviceOrientationEvent?.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch {}
+  toast('Застани в публиката, насочи телефона към сцената и задръж…', 4000);
+  let got = false;
+  const h = (e) => {
+    const hd = e.webkitCompassHeading ?? (e.absolute && e.alpha != null ? (360 - e.alpha) % 360 : null);
+    if (hd == null || got) return;
+    got = true;
+    window.removeEventListener('deviceorientation', h); window.removeEventListener('deviceorientationabsolute', h);
+    s.face = Math.round((hd + 180) % 360);
+    saveProject(); applyAtmosphere();
+    toast(`🧭 Сцената гледа към ${compassName(s.face)} (${s.face}°)`);
+    done();
+  };
+  setTimeout(() => {
+    window.addEventListener('deviceorientation', h); window.addEventListener('deviceorientationabsolute', h);
+    setTimeout(() => { if (!got) { window.removeEventListener('deviceorientation', h); window.removeEventListener('deviceorientationabsolute', h); toast('Компасът не отговаря – избери посоката от списъка'); } }, 6000);
+  }, 2500);
+}
+
+// ======================= Ток =======================
+const powerOf = (it) => (it.params.watt != null && it.params.watt !== '' ? +it.params.watt : defaultWatt(it.kind, it.params));
+const SOUND_KINDS = new Set(['linearray', 'speaker', 'wedge', 'desk', 'backline']);
+function powerGroup(it) { return LIGHT_KINDS.has(it.kind) ? 'Осветление' : SOUND_KINDS.has(it.kind) ? 'Звук' : it.kind === 'screen' ? 'Видео' : 'Друго'; }
+const GEN_SIZES = [10, 15, 20, 30, 45, 60, 80, 100, 150, 200, 250, 300, 400, 500, 650, 800, 1000];
+function powerSummary(items = project.items) {
+  const list = items.filter((i) => POWER_KINDS.has(i.kind) && powerOf(i) > 0);
+  const total = list.reduce((a, i) => a + powerOf(i), 0);
+  const groups = new Map();
+  for (const i of list) { const g = powerGroup(i); const x = groups.get(g) || { w: 0, n: 0 }; x.w += powerOf(i); x.n++; groups.set(g, x); }
+  // разпределяне по 3 фази: звукът отделно от светлината, ако може
+  const phases = [{ w: 0, items: new Map() }, { w: 0, items: new Map() }, { w: 0, items: new Map() }];
+  const order = [...list].sort((a, b) => powerOf(b) - powerOf(a));
+  const soundW = list.filter((i) => powerGroup(i) === 'Звук').reduce((a, i) => a + powerOf(i), 0);
+  const separate = soundW > 0 && soundW <= total / 3 * 1.3;
+  for (const i of order) {
+    let ph;
+    if (separate) ph = powerGroup(i) === 'Звук' ? phases[0] : (phases[1].w <= phases[2].w ? phases[1] : phases[2]);
+    else ph = phases.reduce((a, b) => (b.w < a.w ? b : a));
+    ph.w += powerOf(i); ph.items.set(i.name, (ph.items.get(i.name) || 0) + 1);
+  }
+  const kva = total / 1000 / 0.8 * 1.25;
+  const gen = GEN_SIZES.find((g) => g >= kva) || Math.ceil(kva / 100) * 100;
+  const have = items.filter((i) => i.kind === 'generator').reduce((a, i) => a + (i.params.kva || 0), 0);
+  return { total, groups, phases, separate, kva, gen, have, list };
+}
+const amps = (w, v = 230) => w / v / 0.95;
+function openPower() {
+  const p = powerSummary();
+  if (!p.total) return openSheet('⚡ Ток', el('p', { text: 'Няма техника с консумация. Консумацията се задава от ⚙ на всеки уред (има стойности по подразбиране).' }));
+  openSheet('⚡ Ток',
+    el('p', {}, el('b', { text: `Общо: ${(p.total / 1000).toFixed(1)} kW` }), ` · ≈ ${Math.ceil(amps(p.total / 3))} A на фаза (3 фази) · ≈ ${Math.ceil(amps(p.total))} A на 1 фаза`),
+    el('table', { class: 'dtable' }, el('tr', {}, el('th', { text: 'Група' }), el('th', { text: 'Бр.' }), el('th', { text: 'kW' }), el('th', { text: 'A (1ф)' })),
+      [...p.groups.entries()].map(([g, x]) => el('tr', {}, el('td', { text: g }), el('td', { text: String(x.n) }), el('td', { text: (x.w / 1000).toFixed(1) }), el('td', { text: String(Math.ceil(amps(x.w))) })))),
+    el('h3', { text: 'Разпределение по фази (400V)' }),
+    el('table', { class: 'dtable' }, p.phases.map((ph, k) => el('tr', {},
+      el('td', { text: `L${k + 1}` }), el('td', { class: 'ms', text: `${Math.ceil(amps(ph.w))} A` }),
+      el('td', { text: [...ph.items.entries()].map(([n, c]) => `${c}× ${n}`).join(', ') || '–' })))),
+    el('p', { class: 'hint', text: p.separate ? 'Звукът е на отделна фаза (L1) – по-малко бръмчене и смущения от осветлението.' : 'Звукът е голям товар и е разпределен на няколко фази – използвай отделни разпределители за звук и светлина.' }),
+    el('h3', { text: 'Агрегат' }),
+    el('p', {}, `Нужен: ≈ ${Math.ceil(p.kva)} kVA (с 25% резерв) → препоръка `, el('b', { text: `${p.gen} kVA` })),
+    p.have ? el('p', { text: p.have >= p.kva ? `✓ Агрегатите в проекта (${p.have} kVA) стигат.` : `⚠ Агрегатите в проекта (${p.have} kVA) не стигат!`, style: p.have >= p.kva ? 'color:#7ee29a' : 'color:#ff8a8a' }) : null,
+    el('p', { class: 'hint', text: 'Стойностите са приблизителни (максимална консумация). Точната консумация на уред се въвежда от ⚙ → „Консумация (W)“.' }));
+}
+
+// ======================= Канали: input list и stage plot =======================
+function inputRows(items = project.items) {
+  const rows = [];
+  for (const it of items) {
+    if (it.kind === 'mic') rows.push({ it, ch: it.params.ch || 0, src: it.params.src || '', dev: it.params.mic || '', stand: { tall: 'висока с рамо', short: 'ниска с рамо', straight: 'права', none: 'клипс' }[it.params.stand] || '', p48: it.params.p48, note: it.params.note || '' });
+    if (it.kind === 'di') {
+      rows.push({ it, ch: it.params.ch || 0, src: (it.params.src || 'DI') + (it.params.stereo ? ' L' : ''), dev: 'DI', stand: '', p48: it.params.p48, note: it.params.note || '' });
+      if (it.params.stereo) rows.push({ it, ch: it.params.ch ? it.params.ch + 1 : 0, src: (it.params.src || 'DI') + ' R', dev: 'DI', stand: '', p48: it.params.p48, note: '' });
+    }
+  }
+  return rows.sort((a, b) => (a.ch || 999) - (b.ch || 999));
+}
+function monitorRows(items = project.items) {
+  return items.filter((i) => i.kind === 'wedge').sort((a, b) => (a.params.mix || 99) - (b.params.mix || 99));
+}
+function renumberInputs() {
+  pushUndo();
+  const ins = project.items.filter((i) => i.kind === 'mic' || i.kind === 'di')
+    .sort((a, b) => (a.params.ch || 999) - (b.params.ch || 999) || a.p[0] - b.p[0]);
+  let ch = 1;
+  for (const it of ins) { it.params.ch = ch; ch += it.kind === 'di' && it.params.stereo ? 2 : 1; syncItem(it); }
+  let mix = 1;
+  for (const w of monitorRows()) { w.params.mix = mix++; syncItem(w); }
+  saveProject();
+}
+function openChannels() {
+  const rows = inputRows();
+  const dup = new Set(), seen = new Set();
+  for (const r of rows) if (r.ch) { if (seen.has(r.ch)) dup.add(r.ch); seen.add(r.ch); }
+  const mons = monitorRows();
+  openSheet('🎤 Канали / stage plot',
+    el('div', { class: 'btnrow' },
+      el('button', { class: 'btn primary', text: '🥁 Добави група (шаблон)', onclick: openBandBuilder }),
+      el('button', { class: 'btn', text: '📄 Stage plot (PDF)', onclick: () => openReport('plot') }),
+      rows.length ? el('button', { class: 'btn', text: '🔢 Номерирай наново', onclick: () => { renumberInputs(); openChannels(); } }) : null),
+    el('p', { class: 'hint', text: 'Микрофони, DI и монитори се добавят от „Техника“ → „Група / канали“. Номерът на канала се сменя от ⚙. Докосни ред, за да намериш обекта.' }),
+    dup.size ? el('p', { text: `⚠ Повтарящи се канали: ${[...dup].join(', ')}`, style: 'color:#ff8a8a' }) : null,
+    el('h3', { text: `Input list (${rows.length})` }),
+    rows.length ? el('table', { class: 'dtable' },
+      el('tr', {}, el('th', { text: 'Ch' }), el('th', { text: 'Източник' }), el('th', { text: 'Mic/DI' }), el('th', { text: 'Стойка' }), el('th', { text: '48V' })),
+      rows.map((r) => el('tr', { onclick: () => { closeSheet(); select(r.it.uid); } },
+        el('td', { class: 'ms', text: r.ch ? String(r.ch) : '–' }), el('td', { text: r.src }), el('td', { text: r.dev }), el('td', { text: r.stand }), el('td', { text: r.p48 ? '✓' : '' }))))
+      : el('p', { text: 'Още няма канали.' }),
+    el('h3', { text: `Монитори (${mons.length})` }),
+    mons.length ? el('table', { class: 'dtable' }, mons.map((w) => el('tr', { onclick: () => { closeSheet(); select(w.uid); } },
+      el('td', { class: 'ms', text: w.params.mix ? `MIX ${w.params.mix}` : '–' }), el('td', { text: w.params.who || '' }), el('td', { text: w.name })))) : el('p', { class: 'hint', text: 'Няма монитори.' }));
+}
+// Шаблон за група върху сцената
+function stageFrame() {
+  const b = new THREE.Box3();
+  for (const it of project.items) if (it.kind === 'deck' && objs.has(it.uid)) b.union(solidBox(objs.get(it.uid)));
+  if (b.isEmpty()) { const t = orbit.target; return { cx: Math.round(t.x), cz: Math.round(t.z), W: 8, D: 6, y: 0 }; }
+  const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+  return { cx: c.x, cz: c.z, W: s.x, D: s.z, y: b.max.y };
+}
+function openBandBuilder() {
+  const o = openBandBuilder.last || (openBandBuilder.last = { drums: true, riser: true, bass: true, gtr: 2, keys: true, vox: 3, wedges: true });
+  const chk = (label, key) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o[key], onchange: (e) => { o[key] = e.target.checked; } }), ' ' + label);
+  const num = (label, key, max) => el('label', { class: 'field' }, el('span', { text: label }),
+    el('select', { onchange: (e) => { o[key] = +e.target.value; } }, Array.from({ length: max + 1 }, (_, i) => el('option', { value: i, text: String(i), selected: o[key] === i }))));
+  const f = stageFrame();
+  openSheet('🥁 Група на сцената',
+    el('p', { class: 'hint', text: f.y ? `Поставя се върху подиума (${fmt(f.W)} × ${fmt(f.D)} м, h ${fmt(f.y)} м), с номера на каналите и мониторите.` : 'Няма подиум – групата се поставя на земята в центъра на изгледа (8 × 6 м).' }),
+    chk('Барабани (8 канала)', 'drums'), chk('Барабанен райзър 2×2 м', 'riser'), chk('Бас (DI + усилвател)', 'bass'), chk('Клавир (стерео DI)', 'keys'),
+    el('div', { class: 'grid3' }, num('Китари', 'gtr', 3), num('Вокали', 'vox', 5)),
+    chk('Монитори (wedge) за всеки', 'wedges'),
+    el('div', { class: 'btnrow' }, el('button', { class: 'btn primary', text: 'Добави групата', onclick: () => {
+      const items = bandItems(o, f);
+      closeSheet(); addItems(items, { center: false, msg: `Добавена група: ${inputRows(items).length} канала` }); setView('3d');
+    } })));
+}
+function bandItems(o, f) {
+  const out = [];
+  let ch = 1, mix = 1;
+  const W = Math.max(4, f.W), D = Math.max(3, f.D);
+  const P = (x, z, y = 0) => [r3(f.cx + x), r3(f.y + y), r3(f.cz + z)];
+  const yawTo = (x, z, tx, tz) => Math.round(Math.atan2(tx - x, tz - z) / DEG);
+  const add = (kind, name, params, x, z, y = 0, yaw = 0) => { out.push({ kind, name, params, p: P(x, z, y), r: [0, yaw, 0] }); return out.at(-1); };
+  const mic = (src, m, stand, x, z, tx, tz, y = 0, p48 = false) => add('mic', `Микрофон ${src}`, { ch: ch++, src, mic: m, stand, p48, note: '' }, x, z, y, tx == null ? 180 : yawTo(x, z, tx, tz));
+  const wedge = (who, x, z) => { if (o.wedges) add('wedge', 'Монитор wedge 12"', { w: 0.55, h: 0.35, d: 0.45, mix: mix++, who }, x, z, 0, 0); };
+  const back = -D / 2 + 1.3;
+  if (o.drums) {
+    let dy = 0;
+    if (o.riser) { add('deck', 'Барабанен райзър 2×2 м, h=0.4', { w: 2, d: 2, h: 0.4, skirt: true, color: '#2a2a2a' }, 0, back); dy = 0.4; }
+    const dz = back + 0.1;
+    add('backline', 'Барабани', { type: 'drums', label: '' }, 0, dz, dy);
+    mic('Kick', 'Beta 52', 'short', 0, dz + 0.95, 0, dz + 0.35, dy);
+    mic('Snare', 'SM57', 'short', -0.75, dz + 0.55, -0.35, dz + 0.15, dy);
+    mic('Hi-Hat', 'SM81', 'tall', -1.05, dz - 0.05, -0.55, dz - 0.35, dy, true);
+    mic('Tom 1', 'e604', 'none', -0.15, dz + 0.2, null, null, dy + 0.9);
+    mic('Tom 2', 'e604', 'none', 0.2, dz + 0.2, null, null, dy + 0.9);
+    mic('Floor', 'e604', 'none', 0.62, dz + 0.32, null, null, dy + 0.62);
+    mic('OH L', 'C414', 'tall', -0.95, dz - 0.75, -0.3, dz, dy, true);
+    mic('OH R', 'C414', 'tall', 0.95, dz - 0.75, 0.3, dz, dy, true);
+    wedge('Барабани', 0.9, dz + 0.6);
+  }
+  if (o.bass) {
+    const x = -W * 0.3;
+    add('backline', 'Бас усилвател', { type: 'bassamp', label: '' }, x, back);
+    add('di', 'DI кутия Бас', { ch: ch++, src: 'Бас', stereo: false, p48: true, note: '' }, x + 0.5, back + 0.4);
+    wedge('Бас', x, back + 1.3);
+  }
+  for (let g = 0; g < (o.gtr || 0); g++) {
+    const x = [W * 0.3, W * 0.16, -W * 0.16][g];
+    add('backline', 'Китарен усилвател', { type: 'gtramp', label: '' }, x, back);
+    mic(`Китара ${g + 1}`, 'SM57', 'short', x, back + 0.6, x, back);
+    wedge(`Китара ${g + 1}`, x, back + 1.6);
+  }
+  if (o.keys) {
+    const x = -W * 0.36, z = Math.min(back + 2.2, D / 2 - 2);
+    add('backline', 'Клавир на стойка', { type: 'keys', label: '' }, x, z, 0, 30);
+    add('di', 'DI стерео Клавир', { ch, src: 'Клавир', stereo: true, p48: true, note: '' }, x - 0.3, z - 0.7); ch += 2;
+    wedge('Клавир', x + 0.25, z + 0.9);
+  }
+  const vx = [0, W * 0.28, -W * 0.28, W * 0.14, -W * 0.14];
+  for (let v = 0; v < (o.vox || 0); v++) {
+    const x = vx[v], z = D / 2 - 1.1;
+    mic(v === 0 ? 'Вокал' : `Беквокал ${v}`, 'SM58', 'straight', x, z, null, null);
+    wedge(v === 0 ? 'Вокал' : `Беквокал ${v}`, x, D / 2 - 0.35);
+  }
+  return out;
+}
+
+// ======================= Сравнение на варианти =======================
+function openCompare(aId, bId) {
+  syncActiveVariant();
+  const vs = project.variants;
+  if (vs.length < 2) return openSheet('Сравни варианти', el('p', { text: 'Има само един вариант. Създай втори от „+“ до A горе вляво.' }));
+  const A = vs.find((v) => v.id === aId) || vs[0], B = vs.find((v) => v.id === bId) || vs.find((v) => v !== A);
+  const cnt = (items) => { const m = new Map(); for (const i of items) if (!VENUE_KINDS.has(i.kind) && !['cable', 'note'].includes(i.kind)) m.set(i.name, (m.get(i.name) || 0) + 1); return m; };
+  const ca = cnt(A.items), cb = cnt(B.items);
+  const same = (n) => (ca.get(n) || 0) === (cb.get(n) || 0);
+  const names = [...new Set([...ca.keys(), ...cb.keys()])].sort((x, y) => same(x) - same(y) || x.localeCompare(y, 'bg'));
+  const pa = powerSummary(A.items), pb = powerSummary(B.items);
+  const people = (items) => items.filter((i) => i.kind === 'zone').reduce((a, i) => a + zonePeople(i.params), 0);
+  const sel = (cur, fn) => el('select', { onchange: (e) => fn(e.target.value) }, vs.map((v) => el('option', { value: v.id, text: v.name, selected: v === cur })));
+  const diffCell = (x, y) => { const d = y - x; return el('td', { text: d ? (d > 0 ? '+' + d : String(d)) : '', style: d > 0 ? 'color:#7ee29a' : d < 0 ? 'color:#ff8a8a' : '' }); };
+  openSheet('Сравни варианти',
+    el('div', { class: 'grid3' }, el('label', { class: 'field' }, el('span', { text: 'Вариант 1' }), sel(A, (id) => openCompare(id, B.id))),
+      el('label', { class: 'field' }, el('span', { text: 'Вариант 2' }), sel(B, (id) => openCompare(A.id, id)))),
+    el('table', { class: 'dtable' },
+      el('tr', {}, el('th', { text: 'Техника' }), el('th', { text: A.name }), el('th', { text: B.name }), el('th', { text: 'Разлика' })),
+      names.map((n) => el('tr', { style: (ca.get(n) || 0) !== (cb.get(n) || 0) ? 'background:rgba(255,176,32,0.08)' : '' },
+        el('td', { text: n }), el('td', { text: String(ca.get(n) || 0) }), el('td', { text: String(cb.get(n) || 0) }), diffCell(ca.get(n) || 0, cb.get(n) || 0))),
+      el('tr', {}, el('td', {}, el('b', { text: 'Ток (kW)' })), el('td', { text: (pa.total / 1000).toFixed(1) }), el('td', { text: (pb.total / 1000).toFixed(1) }), el('td', { text: ((pb.total - pa.total) / 1000).toFixed(1) })),
+      el('tr', {}, el('td', {}, el('b', { text: 'Брой обекти' })), el('td', { text: String(A.items.length) }), el('td', { text: String(B.items.length) }), diffCell(A.items.length, B.items.length)),
+      people(A.items) || people(B.items) ? el('tr', {}, el('td', {}, el('b', { text: 'Публика' })), el('td', { text: String(people(A.items)) }), el('td', { text: String(people(B.items)) }), diffCell(people(A.items), people(B.items))) : null),
+    el('div', { class: 'btnrow' },
+      el('button', { class: 'btn', text: `Покажи ${A.name}`, onclick: () => { closeSheet(); switchVariant(A.id); } }),
+      el('button', { class: 'btn', text: `Покажи ${B.name}`, onclick: () => { closeSheet(); switchVariant(B.id); } })));
+}
+
+// ======================= Списък за товарене =======================
+function loadingLines() {
+  const g = equipmentGroups();
+  const lines = g.list.map(([n, c]) => ({ key: n, text: n, c }));
+  if (g.cables) lines.push({ key: '__cables', text: `Кабели (трасета, общо ≈ ${fmt(g.cableLen)} м)`, c: g.cables });
+  return lines;
+}
+function openLoading() {
+  const lc = project.loadCheck || (project.loadCheck = {});
+  const lines = loadingLines();
+  const done = (k) => lines.filter((l) => lc[l.key]?.[k]).length;
+  const box = (l, k) => el('input', { type: 'checkbox', checked: !!lc[l.key]?.[k], onchange: (e) => { (lc[l.key] ||= {})[k] = e.target.checked; saveProject(); openLoading(); } });
+  openSheet('📦 Списък за товарене',
+    el('p', { class: 'hint', text: `Натоварено: ${done('out')}/${lines.length} · Върнато: ${done('back')}/${lines.length}` }),
+    lines.length ? el('table', { class: 'dtable load' },
+      el('tr', {}, el('th', { text: 'Бр.' }), el('th', { text: 'Техника' }), el('th', { text: 'Тръгва' }), el('th', { text: 'Върнато' })),
+      lines.map((l) => el('tr', { class: lc[l.key]?.out && lc[l.key]?.back ? 'ok' : '' },
+        el('td', { class: 'ms', text: String(l.c) }), el('td', { text: l.text }), el('td', {}, box(l, 'out')), el('td', {}, box(l, 'back')))))
+      : el('p', { text: 'Няма техника.' }),
+    el('div', { class: 'btnrow' },
+      el('button', { class: 'btn', text: '🖨 Печат', onclick: () => openReport('loading') }),
+      el('button', { class: 'btn danger', text: 'Изчисти отметките', onclick: () => { project.loadCheck = {}; saveProject(); openLoading(); } })));
+}
+
 // ======================= Подиум по размер =======================
 // Открива фермена конструкция (кули) и колко място има между тях
 function trussFrame() {
@@ -1931,6 +2483,7 @@ function openDeckBuilder(init) {
 }
 
 // ======================= Отчет / PDF =======================
+const SITE_KINDS = new Set(['cable', 'note', 'desk', 'person', 'fence', 'tent', 'generator', 'toilet', 'bar']);
 function equipmentGroups() {
   const counts = new Map();
   let cables = 0, cableLen = 0, people = 0;
@@ -1954,7 +2507,7 @@ function equipmentText() {
 function equipmentBox() {
   const b = new THREE.Box3();
   // сцената: без мястото, кабели, бележки, FOH/маси и фигури за мащаб
-  for (const it of project.items) if (!VENUE_KINDS.has(it.kind) && !['cable', 'note', 'desk', 'person'].includes(it.kind) && objs.has(it.uid)) b.union(solidBox(objs.get(it.uid)));
+  for (const it of project.items) if (!VENUE_KINDS.has(it.kind) && !SITE_KINDS.has(it.kind) && objs.has(it.uid)) b.union(solidBox(objs.get(it.uid)));
   return b;
 }
 function withCleanView(fn) {
@@ -1962,12 +2515,12 @@ function withCleanView(fn) {
   selBox.visible = false; tc.getHelper().visible = false; draftGroup.visible = false;
   try { return fn(); } finally { [selBox.visible, tc.getHelper().visible, draftGroup.visible] = vis; }
 }
-function renderOrtho(kind, W = 1400) {
-  const all = contentBox();
-  const eq = equipmentBox();
+function renderOrtho(kind, W = 1400, region = null) {
+  const all = region || contentBox();
+  const eq = region ? new THREE.Box3() : equipmentBox();
   const b = all.clone();
   const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
-  const m = 2.5;
+  const m = region ? 0.8 : 2.5;
   let halfW, halfH, cam;
   if (kind === 'top') {
     halfW = s.x / 2 + m; halfH = s.z / 2 + m;
@@ -2026,14 +2579,56 @@ function renderOrtho(kind, W = 1400) {
   }
   // мащабна линия 5 м
   ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff';
-  const sx = 30, sy = H - 30;
+  const sx = 30, sy = region ? 40 : H - 30;
   ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 5 * ppm, sy); ctx.stroke();
   ctx.textAlign = 'left'; ctx.fillText('5 м', sx + 5 * ppm + 10, sy);
   if (kind === 'top') { ctx.textAlign = 'center'; ctx.fillText('▼ публика ▼', Wr / 2, H - 24); }
   return out.toDataURL('image/jpeg', 0.9);
 }
-function openReport() {
+function reportShell(title, sub, ...body) {
+  const rep = $('#report');
+  rep.replaceChildren(
+    el('div', { class: 'rep-bar noprint' },
+      el('button', { class: 'btn primary', text: '🖨 Печат / PDF', onclick: () => window.print() }),
+      el('button', { class: 'btn', text: '✕ Затвори', onclick: () => { rep.hidden = true; } })),
+    el('div', { class: 'rep-page' }, el('h1', { text: title }), el('p', { class: 'rep-sub', text: sub }), ...body));
+  rep.hidden = false;
+  rep.scrollTop = 0;
+}
+function inputTable(rows) {
+  return el('table', {}, el('tr', {}, el('th', { text: 'Ch' }), el('th', { text: 'Източник' }), el('th', { text: 'Mic / DI' }), el('th', { text: 'Стойка' }), el('th', { text: '48V' }), el('th', { text: 'Бележка' })),
+    rows.map((r) => el('tr', {}, el('td', { class: 'num', text: r.ch ? String(r.ch) : '–' }), el('td', { text: r.src }), el('td', { text: r.dev }), el('td', { text: r.stand }), el('td', { text: r.p48 ? '✓' : '' }), el('td', { text: r.note }))));
+}
+function monitorTable(mons) {
+  return el('table', {}, mons.map((w) => el('tr', {}, el('td', { class: 'num', text: w.params.mix ? `MIX ${w.params.mix}` : '–' }), el('td', { text: w.params.who || '' }), el('td', { text: w.name }))));
+}
+function powerBlock() {
+  const p = powerSummary();
+  if (!p.total) return null;
+  return el('div', {}, el('h2', { text: 'Ток' }),
+    el('p', { text: `Общо ≈ ${(p.total / 1000).toFixed(1)} kW · ≈ ${Math.ceil(amps(p.total / 3))} A на фаза · агрегат ${p.gen} kVA` }),
+    el('table', {}, p.phases.map((ph, k) => el('tr', {}, el('td', { class: 'num', text: `L${k + 1}` }), el('td', { text: `${Math.ceil(amps(ph.w))} A` }),
+      el('td', { text: [...ph.items.entries()].map(([n, c]) => `${c}× ${n}`).join(', ') })))));
+}
+function openReport(mode) {
   closeSheet(); deselect();
+  const date = new Date().toLocaleDateString('bg-BG');
+  if (mode === 'plot') {
+    const b = new THREE.Box3();
+    for (const it of project.items) if (['deck', 'mic', 'di', 'backline', 'wedge', 'stairs'].includes(it.kind) && objs.has(it.uid)) b.union(solidBox(objs.get(it.uid)));
+    if (b.isEmpty()) return toast('Няма сцена и канали за stage plot');
+    b.max.y = Math.max(b.max.y, 3);
+    const plot = renderOrtho('top', 1400, b);
+    return reportShell(`${project.name} – Stage plot`, date,
+      el('img', { src: plot }), el('h2', { text: 'Input list' }), inputTable(inputRows()),
+      monitorRows().length ? el('div', {}, el('h2', { text: 'Монитори' }), monitorTable(monitorRows())) : null);
+  }
+  if (mode === 'loading') {
+    const lc = project.loadCheck || {};
+    return reportShell(`${project.name} – Товарене`, date,
+      el('table', {}, el('tr', {}, el('th', { text: 'Бр.' }), el('th', { text: 'Техника' }), el('th', { text: 'Тръгва' }), el('th', { text: 'Върнато' })),
+        loadingLines().map((l) => el('tr', {}, el('td', { class: 'num', text: String(l.c) }), el('td', { text: l.text }), el('td', { text: lc[l.key]?.out ? '☑' : '☐' }), el('td', { text: lc[l.key]?.back ? '☑' : '☐' })))));
+  }
   const g = equipmentGroups();
   const eq = equipmentBox(), es = eq.getSize(new THREE.Vector3());
   const top = renderOrtho('top'), front = renderOrtho('front');
@@ -2058,6 +2653,9 @@ function openReport() {
         g.cables ? el('tr', {}, el('td', { class: 'num', text: String(g.cables) }), el('td', { text: `кабелни трасета, общо ≈ ${fmt(g.cableLen)} м (с резерв)` })) : null),
       delayRows().length ? el('div', {}, el('h2', { text: `Delay настройки (${project.settings.temp ?? 20} °C)` }),
         el('table', {}, delayRows().map(({ it, dl }) => el('tr', {}, el('td', { text: it.name }), el('td', { text: `${dl.ms.toFixed(1)} ms` }), el('td', { text: `${fmt(dl.d)} м до ${dl.ref.name}` }))))) : null,
+      inputRows().length ? el('div', {}, el('h2', { text: 'Input list' }), inputTable(inputRows())) : null,
+      monitorRows().some((w) => w.params.mix > 0) ? el('div', {}, el('h2', { text: 'Монитори' }), monitorTable(monitorRows())) : null,
+      powerBlock(),
       g.notes.length ? el('div', {}, el('h2', { text: 'Бележки' }), el('ul', {}, g.notes.map((n) => el('li', { text: n })))) : null,
       project.measures.length ? el('div', {}, el('h2', { text: 'Мерки' }), el('ul', {}, project.measures.map((m) => el('li', {
         text: `${fmt(new THREE.Vector3().fromArray(m.a).distanceTo(new THREE.Vector3().fromArray(m.b)))} м`,
@@ -2088,7 +2686,7 @@ function b64urlDecode(str) {
 function shareableData() {
   syncActiveVariant();
   const { name, variants, activeVariant: av, measures, settings } = project;
-  return { v: 1, name, variants, activeVariant: av, measures, settings, colorScenes: project.colorScenes };
+  return { v: 1, name, variants, activeVariant: av, measures, settings, colorScenes: project.colorScenes, loadCheck: project.loadCheck };
 }
 async function shareLink() {
   const data = b64urlEncode(deflateSync(strToU8(JSON.stringify(shareableData())), { level: 9 }));
@@ -2150,6 +2748,8 @@ async function loadProject(p) {
   project.settings = { ...DEFAULT_SETTINGS, ...(p.settings || {}) };
   if (project.settings.coverage === true) project.settings.coverage = 'fan';
   project.colorScenes = p.colorScenes || [];
+  project.loadCheck = p.loadCheck || {};
+  if (show) { show = null; if ($('#showBar')) $('#showBar').hidden = true; }
   if (!Array.isArray(project.variants) || !project.variants.length) {
     project.variants = [{ id: uid(), name: 'A', items: project.items || [] }];
     project.activeVariant = project.variants[0].id;
@@ -2181,7 +2781,11 @@ $('#btnMenu').addEventListener('click', openProjects);
 $('#pname').addEventListener('click', openProjects);
 $('#btnUndo').addEventListener('click', undo);
 $('#btnRedo').addEventListener('click', redo);
-document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
+  setView(b.dataset.view);
+  if (b.dataset.view === 'audience') { setMode('seat'); toast('Докосни място в публиката, за да видиш сцената оттам', 3000); }
+  else if (mode === 'seat') setMode('select');
+}));
 $('#btnNight').addEventListener('click', () => setNight(!project.settings.night));
 $('#btnZoomIn').addEventListener('click', () => zoomBy(0.75));
 $('#btnZoomOut').addEventListener('click', () => zoomBy(1.33));
@@ -2204,6 +2808,7 @@ window.addEventListener('keydown', (e) => {
 renderer.setAnimationLoop(() => {
   if (mainPaused) return;
   orbit.update();
+  stepShow(performance.now());
   renderer.render(scene, camera);
   updateLabels();
 });
@@ -2217,7 +2822,7 @@ renderer.setAnimationLoop(() => {
 }
 
 // за тестове
-window.__sp = { get project() { return project; }, cam: camera, orbit, addFromCatalog, addItems, catalog: () => catalog, select, setView, openARSheet, exportUSDZ, objs, setNight, setCoverage, openReport, shareableData, hangOn, startHang, switchVariant, openVariants, TEMPLATES, trussStructure, cameraCtx, trySnap, openDeckBuilder, trussFrame, selectMany, aimFixtures, splAt, delayRows, toggleLock, rotateGroup, copyGroup, openColors, openDelays, get groupSel() { return groupSel; } };
+window.__sp = { get project() { return project; }, cam: camera, orbit, addFromCatalog, addItems, catalog: () => catalog, select, setView, openARSheet, exportUSDZ, objs, setNight, setCoverage, openReport, shareableData, hangOn, startHang, switchVariant, openVariants, TEMPLATES, trussStructure, cameraCtx, trySnap, openDeckBuilder, trussFrame, startShow, stopShow, seatView, openSun, sunInfo, powerSummary, openPower, openChannels, bandItems, stageFrame, inputRows, openCompare, openLoading, pickScreenMedia, applyScreenMedia, idb, get show() { return show; }, selectMany, aimFixtures, splAt, delayRows, toggleLock, rotateGroup, copyGroup, openColors, openDelays, get groupSel() { return groupSel; } };
 
 // офлайн работа
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
