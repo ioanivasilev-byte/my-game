@@ -53,7 +53,7 @@ export class WeaponSystem {
   ) {}
 
   loadout(primary: string, secondary: string) {
-    this.slots = [primary, secondary].map((id) => {
+    this.slots = [primary, secondary].filter((id) => !!id).map((id) => {
       const def = WEAPONS[id] ?? WEAPONS.ak;
       return { def, mag: def.magSize, reserve: def.reserve };
     });
@@ -304,6 +304,23 @@ export class WeaponSystem {
     this.setState('equip', this.slots[i].def.category === 'PISTOL' ? 0.32 : 0.5);
     audio.mechanical('equip');
     this.ads = 0;
+  }
+
+  /** Pick up / buy a weapon: replaces the primary, or becomes it when only a sidearm is carried. */
+  give(id: string) {
+    const def = WEAPONS[id];
+    if (!def) return;
+    const slot = { def, mag: def.magSize, reserve: def.reserve };
+    const existing = this.slots.findIndex((s) => s.def.id === id);
+    if (existing >= 0) {
+      this.slots[existing] = slot;
+      this.doSwitch(existing);
+      return;
+    }
+    if (this.slots.length < 2) this.slots.unshift(slot);
+    else this.slots[0] = slot;
+    this.active = -1;
+    this.doSwitch(0);
   }
 
   refillAmmo() {

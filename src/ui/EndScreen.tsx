@@ -11,7 +11,9 @@ export function EndScreen({ stats }: { stats: EndStats }) {
   return (
     <div className={'end ' + cls}>
       <div className="end-inner">
-        <div className="end-kicker">{r.reason === 'score' ? 'SCORE LIMIT REACHED' : 'TIME EXPIRED'}</div>
+        <div className="end-kicker">
+          {director.game.mode.info.name} · {r.reason}
+        </div>
         <h1 className="end-title">{title}</h1>
         <div className="end-score">
           <span className="blue">{r.blue}</span>
@@ -26,7 +28,11 @@ export function EndScreen({ stats }: { stats: EndStats }) {
           <Stat label="ACCURACY" v={`${stats.accuracy}%`} />
           <Stat label="DAMAGE" v={stats.damage} />
         </div>
-        <div className="end-mvp">MVP · {stats.mvp}</div>
+        {r.summary && <div className="end-mvp">{r.summary}</div>}
+        <div className="end-mvp">
+          MVP · {stats.mvp}
+          {stats.xp ? ` · +${stats.xp} XP` : ''}
+        </div>
         <div className="end-board">
           {(['blue', 'red'] as const).map((t) => (
             <div className={'eb-col ' + t} key={t}>

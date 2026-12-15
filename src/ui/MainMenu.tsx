@@ -6,11 +6,13 @@ import { useStore } from './hooks';
 import { SettingsPanel } from './SettingsPanel';
 import { OperatorsPage } from './OperatorsPage';
 import { ArmoryPage } from './ArmoryPage';
+import { PlayPage } from './PlayPage';
+import { MODES } from '../systems/modes/GameMode';
 import { operatorById } from '../systems/Operators';
 import { WEAPONS } from '../weapons/WeaponData';
 
-const ITEMS: { id: MenuPage | 'play'; label: string; hint: string }[] = [
-  { id: 'play', label: 'PLAY', hint: 'Team Deathmatch · Abandoned City' },
+const ITEMS: { id: MenuPage; label: string; hint: string }[] = [
+  { id: 'play', label: 'PLAY', hint: 'Modes, difficulty & online' },
   { id: 'operators', label: 'OPERATORS', hint: 'Choose your operator' },
   { id: 'armory', label: 'ARMORY', hint: 'Configure your loadout' },
   { id: 'settings', label: 'SETTINGS', hint: 'Graphics, controls & audio' },
@@ -24,10 +26,9 @@ export function MainMenu() {
   useEffect(() => {
     director.menu.focus = page === 'operators' || page === 'armory' ? 1 : 0;
   }, [page]);
-  const go = (id: MenuPage | 'play') => {
+  const go = (id: MenuPage) => {
     audio.ui('click');
-    if (id === 'play') director.deploy();
-    else app.set({ page: id });
+    app.set({ page: id });
   };
   const back = () => {
     audio.ui('back');
@@ -61,7 +62,7 @@ export function MainMenu() {
       <div className="menu-vignette" />
       <header className="menu-top">
         <div className="menu-status">
-          <span className="dot" /> ONLINE · REGION EU-EAST
+          <span className="dot off" /> OFFLINE · {MODES.find((m) => m.id === s.mode)?.name ?? ''} VS AI
         </div>
         <div className="menu-profile">
           <div className="op-chip">
@@ -90,9 +91,14 @@ export function MainMenu() {
           </nav>
           <div className="menu-footer">
             <span>v1.0 · BUILD 2026.12</span>
-            <span>WASD MOVE · SHIFT SPRINT · CTRL/C CROUCH · SPACE JUMP · RMB AIM · LMB FIRE · R RELOAD · 1/2/3 WEAPONS · TAB SCORES</span>
+            <span>WASD MOVE · SHIFT SPRINT · CTRL/C CROUCH · SPACE JUMP · RMB AIM · LMB FIRE · R RELOAD · 1/2/3 WEAPONS · V KNIFE · 4/5/6 KILLSTREAKS · F INTERACT · TAB SCORES</span>
           </div>
         </div>
+      )}
+      {page === 'play' && (
+        <Page title="PLAY" onBack={back} wide>
+          <PlayPage />
+        </Page>
       )}
       {page === 'operators' && (
         <Page title="OPERATORS" onBack={back}>

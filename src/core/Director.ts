@@ -9,7 +9,7 @@ import { MenuScene } from '../ui/MenuScene';
 import * as THREE from 'three';
 
 export type Phase = 'loading' | 'ready' | 'menu' | 'deploying' | 'playing' | 'paused' | 'ended';
-export type MenuPage = 'home' | 'operators' | 'armory' | 'settings' | 'exit' | 'closed';
+export type MenuPage = 'home' | 'play' | 'operators' | 'armory' | 'settings' | 'exit' | 'closed';
 
 export interface AppState {
   phase: Phase;

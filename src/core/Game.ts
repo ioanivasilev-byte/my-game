@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Engine } from './Engine';
 import type { Input } from './Input';
-import { settings, QUALITY } from './Settings';
+import { settings, QUALITY, DIFFICULTY } from './Settings';
 import type { Combatant, DamageInfo, Team } from './types';
 import { Rng, clamp, damp, pick, rand } from './math';
 import { assets } from '../assets/AssetManager';
@@ -21,7 +21,8 @@ import { ViewModel } from '../weapons/ViewModel';
 import { WeaponSystem } from '../weapons/WeaponSystem';
 import { WEAPONS } from '../weapons/WeaponData';
 import { Bot, TeamBrain, type BotWorld } from '../enemies/Bot';
-import { TeamDeathmatch, type MatchResult } from '../systems/TeamDeathmatch';
+import { createMode, type GameMode, type MatchResult } from '../systems/modes';
+import { TeamDeathmatch } from '../systems/modes/TeamDeathmatch';
 import { operatorById } from '../systems/Operators';
 import { audio } from '../audio/AudioEngine';
 import { Killstreaks, STREAKS, type StreakId } from '../combat/Killstreaks';
@@ -88,8 +89,8 @@ export interface EndStats {
   xp?: number;
 }
 
-const BLUE_NAMES = ['HAWK', 'ORION', 'DRAKE', 'MAVERICK'];
-const RED_NAMES = ['VOLK', 'KRAIT', 'BORZ', 'SKAT', 'GROM'];
+const BLUE_NAMES = ['HAWK', 'ORION', 'DRAKE', 'MAVERICK', 'SABER', 'NOMAD', 'RAVEN', 'TITAN'];
+const RED_NAMES = ['VOLK', 'KRAIT', 'BORZ', 'SKAT', 'GROM', 'BERKUT', 'SHAKAL', 'ZUBR', 'KOBRA', 'MEDVED', 'RYS'];
 const BOT_WEAPONS = ['ak', 'ak', 'smg', 'smg', 'shotgun', 'sniper', 'ak'];
 
 /**
@@ -109,7 +110,7 @@ export class Game {
   readonly vm: ViewModel;
   readonly weapons: WeaponSystem;
   readonly bots: Bot[] = [];
-  readonly tdm = new TeamDeathmatch();
+  mode: GameMode = new TeamDeathmatch(this);
   readonly brains: Record<Team, TeamBrain> = { blue: new TeamBrain(), red: new TeamBrain() };
   atmosphere!: Atmosphere;
   info!: CityInfo;
@@ -232,6 +233,7 @@ export class Game {
     await tick();
     this.createBots();
     this._combatants = [this.player, ...this.bots];
+    this.mode = new TeamDeathmatch(this);
     this.applyQuality();
     this.engine.onResize.push((w, h) => this.onResize(w, h));
     this.onResize(this.engine.width, this.engine.height);
@@ -244,8 +246,9 @@ export class Game {
     progress(1, 'Ready');
   }
 
+  private botWorld!: BotWorld;
   private createBots() {
-    const world: BotWorld = {
+    const world: BotWorld = (this.botWorld = {
       world: this.world,
       nav: this.nav,
       ballistics: this.ballistics,
@@ -261,26 +264,116 @@ export class Game {
         this.noise(pos, radius, source);
       },
       callout: (bot, kind) => this.callout(bot, kind),
-    };
-    const make = (name: string, team: Team, i: number) => {
-      const weapon = BOT_WEAPONS[(i * 3 + (team === 'red' ? 1 : 0)) % BOT_WEAPONS.length];
-      const skill = team === 'red' ? 0.42 + this.rng.range(0, 0.35) : 0.45 + this.rng.range(0, 0.3);
-      const b = new Bot(name, team, world, weapon, skill);
-      b.onDeath = (bot) => {
-        bot.respawnTimer = 4.5;
-      };
-      this.scene.add(b.model.root);
-      this.bots.push(b);
-      return b;
-    };
-    const blue = BLUE_NAMES.map((n, i) => make(n, 'blue', i));
-    const red = RED_NAMES.map((n, i) => make(n, 'red', i));
+    });
+    void world;
+    const blue = BLUE_NAMES.slice(0, 4).map(() => this.makeBot('blue'));
+    const red = RED_NAMES.slice(0, 5).map(() => this.makeBot('red'));
     // squads: blue bots follow one leader, red is split into two fire teams
     blue[2].leader = blue[0];
     blue[3].leader = blue[1];
     red[1].leader = red[0];
     red[2].leader = red[0];
     red[4].leader = red[3];
+  }
+
+  private makeBot(team: Team) {
+    const i = this.bots.filter((b) => b.team === team).length;
+    const names = team === 'blue' ? BLUE_NAMES : RED_NAMES;
+    const weapon = BOT_WEAPONS[(i * 3 + (team === 'red' ? 1 : 0)) % BOT_WEAPONS.length];
+    const baseSkill = team === 'red' ? 0.42 + this.rng.range(0, 0.35) : 0.45 + this.rng.range(0, 0.3);
+    const b = new Bot(names[i % names.length], team, this.botWorld, weapon, baseSkill);
+    b.onDeath = (bot) => {
+      bot.respawnTimer = this.mode.respawnDelay(bot);
+    };
+    this.baseSkill.set(b, baseSkill);
+    this.scene.add(b.model.root);
+    this.bots.push(b);
+    this._combatants = [this.player, ...this.bots];
+    return b;
+  }
+  private readonly baseSkill = new Map<Bot, number>();
+
+  // ------------------------------------------------------------------ mode host API
+  /** Ensure at least `n` bots exist on a team (survival needs more enemies). */
+  ensureBots(team: Team, n: number) {
+    while (this.bots.filter((b) => b.team === team).length < n) {
+      const b = this.makeBot(team);
+      this.bench(b, true);
+    }
+  }
+
+  bench(b: Bot, on: boolean) {
+    b.benched = on;
+    if (on) {
+      b.alive = false;
+      b.model.root.visible = false;
+      b.respawnTimer = 0;
+    }
+  }
+
+  isBenched(c: Combatant) {
+    return !c.isPlayer && (c as Bot).benched;
+  }
+
+  /** Slots taken by remote humans (online play). */
+  isHumanSlot(_b: Bot) {
+    return false;
+  }
+
+  difficultyMult() {
+    return DIFFICULTY[settings.get().difficulty] ?? DIFFICULTY.regular;
+  }
+
+  message(text: string, sub = '', sting?: 'objective' | 'warning' | 'streak') {
+    this.centerMessage = { text, sub, time: this.time };
+    if (sting) audio.sting(sting);
+  }
+
+  medal(name: string, xp: number) {
+    this.awardMedal(name, xp);
+  }
+
+  /** Respawn every (non-benched) combatant at their side (round-based modes). */
+  respawnAll() {
+    const used = new Set<THREE.Vector3>();
+    this.brains.blue.clear();
+    this.brains.red.clear();
+    this.grenades.clear();
+    this.spawnPlayer(used);
+    for (const b of this.bots) if (!b.benched) this.spawnBot(b, used);
+  }
+
+  respawnTeam(team: Team) {
+    const used = new Set<THREE.Vector3>();
+    if (this.player.team === team && !this.player.alive) this.spawnPlayer(used);
+    for (const b of this.bots) if (!b.benched && !b.alive && b.team === team) this.spawnBot(b, used);
+  }
+
+  /** Survival shop purchases. */
+  buy(item: string) {
+    const ws = this.weapons;
+    if (item === 'ammo') ws.refillAmmo();
+    else if (item === 'armor') this.player.armor = 100;
+    else if (item === 'frag') ws.grenades += 2;
+    else ws.give(item);
+  }
+
+  giveWeapon(c: Combatant, id: string) {
+    if (c.isPlayer) this.weapons.loadout(id, '');
+    else (c as Bot).equip(id);
+  }
+
+  private spawnBot(b: Bot, used: Set<THREE.Vector3>) {
+    const side = this.mode.spawnSide(b.team);
+    const p = this.pickSpawn(side, used);
+    const lo = this.mode.loadout(b);
+    const w = lo?.primary ?? (Math.random() < 0.3 ? pick(BOT_WEAPONS) : undefined);
+    b.spawn(p, side === 'blue' ? -Math.PI / 2 : Math.PI / 2, w);
+    // difficulty only scales the team that is hostile to the local player
+    const d = this.difficultyMult();
+    const hostile = b.team !== this.player.team;
+    b.skill = Math.min(0.97, (this.baseSkill.get(b) ?? 0.5) * (hostile ? d.skill : 1));
+    b.damageMult = hostile ? d.damage : 1;
   }
 
   // ------------------------------------------------------------------ minimap
@@ -323,11 +416,12 @@ export class Game {
   /** Positions to draw on the minimap: allies always, enemies only when firing or spotted. */
   blips(out: MinimapBlip[]) {
     out.length = 0;
+    const mine = this.player.team;
     for (const c of this.bots) {
       if (!c.alive) continue;
       const firing = (this.firingUntil.get(c) ?? 0) > this.time;
-      if (c.team === 'red' && !this.streaks.uavActive('blue')) {
-        const spotted = this.brains.blue.reports.some((r) => r.target === c && this.time - r.time < 1.5);
+      if (c.team !== mine && !this.streaks.uavActive(mine)) {
+        const spotted = this.brains[mine].reports.some((r) => r.target === c && this.time - r.time < 1.5);
         if (!firing && !spotted) continue;
       }
       out.push({ x: c.position.x, z: c.position.z, team: c.team, yaw: c.yaw, firing });
@@ -338,7 +432,13 @@ export class Game {
   // ------------------------------------------------------------------ match flow
   startMatch() {
     const s = settings.get();
-    this.tdm.reset();
+    this.mode.dispose();
+    for (const b of this.bots) {
+      b.benched = false;
+      b.objective = null;
+    }
+    this.mode = createMode(s.mode, this);
+    this.mode.reset();
     this.ended = false;
     this.endStats = null;
     this.time = 0;
@@ -365,15 +465,14 @@ export class Game {
     // operator sleeves
     const op = operatorById(s.operator);
     this.vm.setSleeves(op.look.camo);
-    this.weapons.loadout(WEAPONS[s.primary] ? s.primary : 'ak', 'pistol');
     const used = new Set<THREE.Vector3>();
-    this.spawnPlayer(used);
+    this.spawnPlayer(used, true);
     for (const b of this.bots) {
       b.kills = b.deaths = 0;
-      const p = this.pickSpawn(b.team, used);
-      b.spawn(p, b.team === 'blue' ? -Math.PI / 2 : Math.PI / 2);
+      this.spawnBot(b, used);
     }
-    this.centerMessage = { text: 'TEAM DEATHMATCH', sub: `FIRST TO ${this.tdm.scoreLimit} ELIMINATIONS`, time: 0 };
+    this.centerMessage = { text: this.mode.info.name, sub: this.mode.info.desc.toUpperCase(), time: 0 };
+    this.mode.begin();
     audio.startAmbience();
     audio.setMuffled(false);
     this.engine.grade.uniforms.uDamage.value = 0;
@@ -381,13 +480,17 @@ export class Game {
     this.engine.grade.uniforms.uFlash.value = 0;
   }
 
-  private spawnPlayer(used?: Set<THREE.Vector3>) {
-    const p = this.pickSpawn('blue', used ?? new Set());
-    this.player.spawn(p, -Math.PI / 2);
-    this.player.kills = this.player.kills;
+  private spawnPlayer(used?: Set<THREE.Vector3>, fresh = false) {
+    const side = this.mode.spawnSide(this.player.team);
+    const p = this.pickSpawn(side, used ?? new Set());
+    this.player.spawn(p, side === 'blue' ? -Math.PI / 2 : Math.PI / 2);
+    const s = settings.get();
+    const lo = this.mode.loadout(this.player);
+    const keep = this.mode.keepLoadout && !fresh && this.weapons.slots.length > 0;
+    if (!keep) this.weapons.loadout(lo?.primary ?? (WEAPONS[s.primary] ? s.primary : 'ak'), lo ? lo.secondary : 'pistol');
     this.weapons.refillAmmo();
     for (const sl of this.weapons.slots) sl.mag = sl.def.magSize;
-    this.weapons.grenades = 2;
+    this.weapons.grenades = this.mode.id === 'gungame' ? 0 : 2;
     this.deathInfo = null;
     this.killerRef = null;
   }
@@ -434,12 +537,13 @@ export class Game {
       if (killed && info.headshot) this.stats.headshots++;
     }
     if (!killed) return;
-    if (victim.isPlayer) this.player.deaths++;
+    victim.deaths += victim.isPlayer ? 1 : 0;
     let scored = false;
     if (attacker && attacker !== victim && attacker.team !== victim.team) {
       attacker.kills++;
       scored = true;
     }
+    this.mode.onKill(attacker, victim, info);
     this.killFeed.push({
       id: this.feedId++,
       killer: attacker ? attacker.name : '',
@@ -464,7 +568,7 @@ export class Game {
     // killstreaks
     this.killStreak.set(victim, 0);
     if (victim.isPlayer) this.readyStreaks = this.readyStreaks.filter((id) => id === 'heli');
-    if (scored && attacker && !info.streak) {
+    if (scored && attacker && !info.streak && this.mode.allowStreaks) {
       const n = (this.killStreak.get(attacker) ?? 0) + 1;
       this.killStreak.set(attacker, n);
       const earned = STREAKS.find((k) => k.kills === n);
@@ -482,7 +586,7 @@ export class Game {
       if (mate) this.callout(mate, 'manDown');
     }
     if (victim.isPlayer) this.onPlayerDeath(info);
-    if (scored && attacker && this.tdm.addKill(attacker.team)) {
+    if (scored && attacker && this.mode.ended && !this.ended) {
       this.finalKill = { pos: victim.position.clone(), t: 0, angle: Math.atan2(this.camera.position.x - victim.position.x, this.camera.position.z - victim.position.z) };
       this.finishMatch();
     }
@@ -589,12 +693,12 @@ export class Game {
     const k = info.attacker && info.attacker !== this.player ? info.attacker : null;
     this.deathInfo = { killer: k ? k.name : info.weaponName === 'FALL' ? 'GRAVITY' : 'YOURSELF', weapon: info.weaponName, headshot: info.headshot, time: this.time };
     this.killerRef = k;
-    this.respawnIn = 5;
+    this.respawnIn = this.mode.respawnDelay(this.player);
     this.deathCamFrom.copy(this.camera.position);
     this.weapons.ads = 0;
   }
 
-  private noise(pos: THREE.Vector3, radius: number, source: Combatant | null) {
+  noise(pos: THREE.Vector3, radius: number, source: Combatant | null) {
     for (const b of this.bots) {
       if (!b.alive) continue;
       if (b.position.distanceToSquared(pos) < radius * radius) b.hear(pos, source);
@@ -613,13 +717,13 @@ export class Game {
 
   private finishMatch() {
     if (this.ended) return;
-    const r = this.tdm.result!;
+    const r = this.mode.result!;
     this.ended = true;
     const all = this._combatants.filter((c) => c.team === r.winner || r.winner === 'draw');
     const mvp = [...(all.length ? all : this._combatants)].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)[0];
     this.endStats = {
       result: r,
-      playerWon: r.winner === 'blue',
+      playerWon: r.playerWon ?? r.winner === this.player.team,
       kills: this.player.kills,
       deaths: this.player.deaths,
       headshots: this.stats.headshots,
@@ -629,7 +733,7 @@ export class Game {
     };
     audio.stopAmbience();
     audio.setMuffled(false);
-    this.xp += r.winner === 'blue' ? 500 : 150;
+    this.xp += this.endStats.playerWon ? 500 : 150;
     this.endStats.xp = this.xp;
     if (this.finalKill) {
       // slow-motion final kill cam, then the end screen
@@ -676,7 +780,10 @@ export class Game {
     const active = !this.ended;
 
     // --- match clock
-    if (active && this.tdm.update(dt)) this.finishMatch();
+    if (active) {
+      this.mode.update(dt);
+      if (this.mode.ended) this.finishMatch();
+    }
 
     // --- player
     const p = this.player;
@@ -688,6 +795,7 @@ export class Game {
     const move = p.update(dt, p.alive && active ? input : null);
     this.weapons.update(dt, p.alive && active ? input : null, move);
     this.vm.hidden ||= !!this.finalKill;
+    if (p.alive && active) this.mode.interact(input.keys.has('KeyF'), dt);
     if (p.alive && active) {
       if (input.justPressed('Digit4')) this.useStreak('uav');
       if (input.justPressed('Digit5')) this.useStreak('airstrike');
@@ -705,22 +813,15 @@ export class Game {
     } else {
       this.deathCamera(dt);
       this.respawnIn -= dt;
-      if (this.respawnIn <= 0 && active) {
-        this.spawnPlayer();
-        this.weapons.loadout(WEAPONS[s.primary] ? s.primary : 'ak', 'pistol');
-      }
+      if (this.respawnIn <= 0 && active && this.mode.canRespawn(p)) this.spawnPlayer();
     }
     this.camera.updateMatrixWorld();
 
     // --- bots
     for (const b of this.bots) {
+      if (b.benched) continue;
       b.update(dt);
-      if (!b.alive && b.respawnTimer <= 0 && active) {
-        const sp = this.pickSpawn(b.team, new Set());
-        // rotate weapons a little on respawn so the battlefield stays varied
-        const w = Math.random() < 0.3 ? pick(BOT_WEAPONS) : undefined;
-        b.spawn(sp, b.team === 'blue' ? -Math.PI / 2 : Math.PI / 2, w);
-      }
+      if (!b.alive && b.respawnTimer <= 0 && active && this.mode.canRespawn(b)) this.spawnBot(b, new Set());
     }
 
     // --- world systems
@@ -810,7 +911,7 @@ export class Game {
 
   /** Team scoreboard rows. */
   scoreboard() {
-    const rows = this._combatants.map((c) => ({ name: c.name, team: c.team, kills: c.kills, deaths: c.deaths, alive: c.alive, isPlayer: c.isPlayer }));
+    const rows = this._combatants.filter((c) => !this.isBenched(c)).map((c) => ({ name: c.name, team: c.team, kills: c.kills, deaths: c.deaths, alive: c.alive, isPlayer: c.isPlayer }));
     rows.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     return rows;
   }

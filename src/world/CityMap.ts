@@ -11,6 +11,8 @@ import { mat } from './Materials';
 
 export interface CityInfo {
   spawns: { blue: THREE.Vector3[]; red: THREE.Vector3[] };
+  /** Game-mode objective locations. */
+  objectives: { dom: THREE.Vector3[]; sites: THREE.Vector3[]; buy: THREE.Vector3[] };
   /** Strategic points used by the AI for patrols and objectives. */
   poi: THREE.Vector3[];
   /** Street lamp light positions. */
@@ -34,6 +36,7 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export function buildCity(ctx: Ctx, decor: THREE.Group): CityInfo {
   const info: CityInfo = {
     spawns: { blue: [], red: [] },
+    objectives: { dom: [], sites: [], buy: [] },
     poi: [],
     lamps: [],
     fires: [],
@@ -806,6 +809,11 @@ function spawns(_ctx: Ctx, info: CityInfo) {
   }
   info.spawns.blue.push(V(-76, 0.02, -45), V(-76, 0.02, -25), V(-78, 0.02, 24), V(-64, 0.02, 30));
   info.spawns.red.push(V(85, 0.02, -30), V(85, 0.02, -60), V(86, 0.02, 30), V(84, 0.02, 64));
+  // game-mode objectives: domination zones west / centre / east, bomb sites on the east side,
+  // survival buy stations spread over the western half
+  info.objectives.dom.push(V(-40, 0, 2), V(2, 0, 3), V(46, 0, 0));
+  info.objectives.sites.push(V(62, 0.15, -38), V(64, 0.15, 30));
+  info.objectives.buy.push(V(-70, 0, -4), V(-30, 0, -7), V(-12, 0, 5), V(-41, 0.15, 24), V(24, 0, 4), V(-47.5, 0, -32), V(-4, 0, 37));
   // fortify spawn zones
   sandbags(_ctx, -74, -9, 5, false, 4);
   sandbags(_ctx, -74, 9, 5, false, 4);

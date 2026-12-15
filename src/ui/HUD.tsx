@@ -3,6 +3,9 @@ import { app, director } from '../core/Director';
 import { settings } from '../core/Settings';
 import type { MinimapBlip } from '../core/Game';
 import { STREAKS } from '../combat/Killstreaks';
+import * as THREE from 'three';
+
+const _m = new THREE.Vector3();
 import { useFrame, useStore } from './hooks';
 
 const blips: MinimapBlip[] = [];
@@ -33,23 +36,26 @@ export function HUD() {
   const lowAmmo = slot.mag <= Math.ceil(w.magSize * 0.25);
   const center = g.centerMessage && t - g.centerMessage.time < 2.2 ? g.centerMessage : null;
   const yaw = p.yaw;
+  const bar = g.mode.topBar();
+  const mode = g.mode;
+  const markers = mode.markers();
   return (
     <div className={'hud' + (st.phase === 'paused' ? ' dim' : '')}>
       {/* top: score + timer */}
       <div className="hud-top">
         <div className="score blue">
-          <span className="team">BLUE</span>
-          <span className="pts">{g.tdm.score.blue}</span>
-          <span className="bar"><span style={{ width: `${(g.tdm.score.blue / g.tdm.scoreLimit) * 100}%` }} /></span>
+          <span className="team">{bar.leftLabel ?? 'BLUE'}</span>
+          <span className="pts">{bar.left}</span>
+          <span className="bar"><span style={{ width: `${Math.min(1, bar.leftFill) * 100}%` }} /></span>
         </div>
-        <div className={'timer' + (g.tdm.timeLeft < 60 ? ' warn' : '')}>
-          <span>{fmtTime(g.tdm.timeLeft)}</span>
-          <small>FIRST TO {g.tdm.scoreLimit}</small>
+        <div className={'timer' + (bar.warn ? ' warn' : '')}>
+          <span>{bar.center}</span>
+          <small>{bar.sub}</small>
         </div>
         <div className="score red">
-          <span className="bar"><span style={{ width: `${(g.tdm.score.red / g.tdm.scoreLimit) * 100}%` }} /></span>
-          <span className="pts">{g.tdm.score.red}</span>
-          <span className="team">RED</span>
+          <span className="bar"><span style={{ width: `${Math.min(1, bar.rightFill) * 100}%` }} /></span>
+          <span className="pts">{bar.right}</span>
+          <span className="team">{bar.rightLabel ?? 'RED'}</span>
         </div>
       </div>
 
@@ -119,6 +125,41 @@ export function HUD() {
         </div>
       )}
 
+      {/* objective markers */}
+      {!g.finalKill &&
+        markers.map((m, i) => {
+          _m.copy(m.pos);
+          _m.y += 2.2;
+          const dist = _m.distanceTo(g.camera.position);
+          _m.project(g.camera);
+          const behind = _m.z > 1;
+          let x = (_m.x * 0.5 + 0.5) * 100, y = (-_m.y * 0.5 + 0.5) * 100;
+          if (behind) {
+            x = 100 - x;
+            y = 92;
+          }
+          x = Math.min(96, Math.max(4, x));
+          y = Math.min(92, Math.max(8, y));
+          return (
+            <div key={i} className={'obj-marker ' + (m.team ?? 'neutral') + (m.alert ? ' alert' : '')} style={{ left: `${x}%`, top: `${y}%` }}>
+              <svg viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="15" className="om-bg" />
+                {m.progress >= 0 && <circle cx="18" cy="18" r="15" className="om-ring" strokeDasharray={`${m.progress * 94.2} 94.2`} transform="rotate(-90 18 18)" />}
+              </svg>
+              <span className="om-label">{m.label}</span>
+              <span className="om-dist">{Math.round(dist)}m</span>
+            </div>
+          );
+        })}
+
+      {/* interaction prompt */}
+      {mode.prompt && p.alive && (
+        <div className="interact">
+          <span>{mode.prompt}</span>
+          {mode.holdProgress >= 0 && <span className="hold"><span style={{ width: `${Math.min(1, mode.holdProgress) * 100}%` }} /></span>}
+        </div>
+      )}
+
       {/* medals */}
       <div className="medals" style={{ display: g.finalKill ? 'none' : undefined }}>
         {g.medalPopups.map((m) => {
@@ -134,9 +175,9 @@ export function HUD() {
 
       {/* killstreaks */}
       <div className="streaks">
-        {g.streaks.uavActive('blue') && <div className="uav-badge">◉ UAV ACTIVE</div>}
-        {g.streaks.uavActive('red') && <div className="uav-badge enemy">◉ ENEMY UAV</div>}
-        {STREAKS.map((k) => {
+        {g.streaks.uavActive(p.team) && <div className="uav-badge">◉ UAV ACTIVE</div>}
+        {g.streaks.uavActive(p.team === 'blue' ? 'red' : 'blue') && <div className="uav-badge enemy">◉ ENEMY UAV</div>}
+        {mode.allowStreaks && STREAKS.map((k) => {
           const ready = g.readyStreaks.filter((r) => r === k.id).length;
           const cur = g.killStreak.get(p) ?? 0;
           return (
@@ -184,7 +225,7 @@ export function HUD() {
               <kbd>{i + 1}</kbd> {sl.def.name}
             </span>
           ))}
-          <span className={'w-slot' + (ws.grenades ? '' : ' empty')}>
+          <span className={'w-slot' + (ws.grenades ? '' : ' empty')} style={{ display: mode.id === 'gungame' ? 'none' : undefined }}>
             <kbd>3</kbd> FRAG ×{ws.grenades}
           </span>
           <span className="w-slot">
@@ -204,7 +245,7 @@ export function HUD() {
             {g.deathInfo.weapon}
             {g.deathInfo.headshot ? ' · HEADSHOT' : ''}
           </div>
-          {!g.ended && <div className="death-timer">REDEPLOYING IN {Math.max(0, Math.ceil(g.respawnIn))}</div>}
+          {!g.ended && <div className="death-timer">{mode.respawnText() ?? `REDEPLOYING IN ${Math.max(0, Math.ceil(g.respawnIn))}`}</div>}
         </div>
       )}
 
@@ -243,15 +284,15 @@ function Scoreboard() {
   return (
     <div className="scoreboard">
       <div className="sb-head">
-        <span>TEAM DEATHMATCH · ABANDONED CITY</span>
-        <span>{fmtTime(g.tdm.timeLeft)}</span>
+        <span>{g.mode.info.name} · ABANDONED CITY</span>
+        <span>{g.mode.topBar().center}</span>
       </div>
       <div className="sb-cols">
         {(['blue', 'red'] as const).map((t) => (
           <div key={t} className={'sb-team ' + t}>
             <div className="sb-team-head">
               <span>{t === 'blue' ? 'BLUE TEAM' : 'RED TEAM'}</span>
-              <span className="sb-score">{g.tdm.score[t]}</span>
+              <span className="sb-score">{g.mode.score[t]}</span>
             </div>
             <div className="sb-row sb-label">
               <span>OPERATOR</span>
@@ -307,7 +348,7 @@ function drawMinimap(c: HTMLCanvasElement | null) {
     ctx.beginPath();
     ctx.arc(x, y, b.firing ? 5 : 4, 0, Math.PI * 2);
     ctx.fill();
-    if (b.team === 'blue') {
+    if (b.team === g.player.team) {
       ctx.strokeStyle = 'rgba(76,155,255,0.9)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -315,6 +356,22 @@ function drawMinimap(c: HTMLCanvasElement | null) {
       ctx.lineTo(x - Math.sin(b.yaw) * 9, y - Math.cos(b.yaw) * 9);
       ctx.stroke();
     }
+  }
+  for (const m of g.mode.markers()) {
+    const x = (m.pos.x - p.x) * sc, y = (m.pos.z - p.z) * sc;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-yaw);
+    ctx.fillStyle = m.team === 'blue' ? '#4c9bff' : m.team === 'red' ? '#ff4a3d' : '#f2a93b';
+    ctx.globalAlpha = 0.9;
+    ctx.fillRect(-8, -8, 16, 16);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#0b0d0f';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(m.label, 0, 1);
+    ctx.restore();
   }
   for (const h of g.streaks.activeHelis) {
     const x = (h.model.root.position.x - p.x) * sc, y = (h.model.root.position.z - p.z) * sc;

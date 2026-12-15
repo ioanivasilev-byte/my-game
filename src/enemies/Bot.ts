@@ -102,7 +102,7 @@ export class Bot implements Combatant {
   private perceiveTimer = Math.random() * 0.2;
   private awareness = new Map<Combatant, number>();
   target: Combatant | null = null;
-  private targetVisible = false;
+  targetVisible = false;
   private lastSeen = -100;
   private lastKnown = new THREE.Vector3();
   private firstSeen = 0;
@@ -129,6 +129,10 @@ export class Bot implements Combatant {
   objectiveRadius = 6;
   /** If false the bot does not respawn by itself (round-based modes). */
   canRespawn = true;
+  /** Sitting this match out (mode does not use this bot). */
+  benched = false;
+  /** Outgoing damage multiplier (difficulty / survival waves). */
+  damageMult = 1;
   private meleeCooldown = 0;
   leader: Bot | null = null;
   private time = 0;
@@ -150,6 +154,15 @@ export class Bot implements Combatant {
 
   eyePosition(out: THREE.Vector3) {
     return out.set(this.position.x, this.position.y + 1.62 - this.crouch * 0.55, this.position.z);
+  }
+
+  /** Swap weapons in place (gun game). */
+  equip(weaponId: string) {
+    if (!WEAPONS[weaponId]) return;
+    this.weapon = WEAPONS[weaponId];
+    this.model.setWeapon(weaponId);
+    this.mag = this.weapon.magSize;
+    this.reloadTimer = -1;
   }
 
   spawn(p: THREE.Vector3, yaw: number, weaponId?: string) {
@@ -550,7 +563,12 @@ export class Bot implements Combatant {
           this.strafeTimer = rand(0.8, 2.2);
           this.strafeDir = Math.random() < 0.5 ? -1 : 1;
           this.crouchTarget = this.weapon.category === 'SNIPER' || (Math.random() < 0.3 && dist > 12) ? 1 : 0;
-          if (dist > ideal * 1.4 && this.weapon.category !== 'SNIPER') this.goTo(t.position.clone());
+          const obj = this.objective;
+          if (obj && obj.distanceTo(this.position) > this.objectiveRadius + 3 && Math.random() < 0.55) {
+            // objective modes: keep pushing toward the objective while trading fire
+            this.goTo(obj.clone().add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).multiplyScalar(this.objectiveRadius * 0.6)));
+            this.crouchTarget = 0;
+          } else if (dist > ideal * 1.4 && this.weapon.category !== 'SNIPER') this.goTo(t.position.clone());
           else this.path = [];
         }
         this.speedWanted = this.path.length ? 3.2 : this.crouchTarget ? 0 : 2.0;

@@ -81,7 +81,7 @@ export class Ballistics {
     if (victim) {
       point.copy(origin).addScaledVector(dir, vd);
       const falloff = this.falloff(w, vd);
-      damage = w.damage * falloff * ZONE_MULT[vz!] * (vz === 'head' ? w.headMult : 1);
+      damage = w.damage * falloff * ZONE_MULT[vz!] * (vz === 'head' ? w.headMult : 1) * (shooter.damageMult ?? 1);
       const info: DamageInfo = { amount: damage, zone: vz!, attacker: shooter, weaponName: w.name, direction: dir.clone(), headshot: vz === 'head', streak: w.id === 'heli' };
       const wasAlive = victim.alive;
       victim.applyDamage(info);

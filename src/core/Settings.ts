@@ -1,5 +1,13 @@
 import { Store } from './Store';
 import type { QualityLevel } from './types';
+import type { ModeId } from '../systems/modes/GameMode';
+
+export type Difficulty = 'recruit' | 'regular' | 'veteran';
+export const DIFFICULTY: Record<Difficulty, { label: string; skill: number; damage: number; desc: string }> = {
+  recruit: { label: 'RECRUIT', skill: 0.7, damage: 0.6, desc: 'Slower reactions, weaker shots.' },
+  regular: { label: 'REGULAR', skill: 1, damage: 1, desc: 'The intended experience.' },
+  veteran: { label: 'VETERAN', skill: 1.3, damage: 1.35, desc: 'Fast, accurate and merciless.' },
+};
 
 export interface GameSettings {
   quality: QualityLevel;
@@ -14,6 +22,10 @@ export interface GameSettings {
   operator: string;
   primary: string; // weapon id
   secondary: string;
+  mode: ModeId;
+  difficulty: Difficulty;
+  map: string;
+  playerName: string;
 }
 
 const DEFAULTS: GameSettings = {
@@ -29,6 +41,10 @@ const DEFAULTS: GameSettings = {
   operator: 'wraith',
   primary: 'ak',
   secondary: 'pistol',
+  mode: 'tdm',
+  difficulty: 'regular',
+  map: 'city',
+  playerName: '',
 };
 
 const KEY = 'blackout.settings.v1';

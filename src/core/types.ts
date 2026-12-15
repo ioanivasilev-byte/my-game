@@ -39,6 +39,8 @@ export interface Combatant {
   armor: number;
   kills: number;
   deaths: number;
+  /** Outgoing damage multiplier. */
+  damageMult?: number;
   /** Feet position. */
   readonly position: THREE.Vector3;
   readonly velocity: THREE.Vector3;
