@@ -15,7 +15,7 @@ interface Slot {
   reserve: number;
 }
 
-type State = 'idle' | 'reload' | 'shellStart' | 'shell' | 'shellEnd' | 'cycle' | 'equip' | 'throw';
+type State = 'idle' | 'reload' | 'shellStart' | 'shell' | 'shellEnd' | 'cycle' | 'equip' | 'throw' | 'melee';
 
 /** Player inventory and firing logic: 1 = primary, 2 = secondary, 3 = frag grenade. */
 export class WeaponSystem {
@@ -39,6 +39,10 @@ export class WeaponSystem {
   /** Current effective spread (degrees) for the crosshair. */
   spread = 2;
   onShot: ((r: ShotResult[]) => void) | null = null;
+  /** Performs the knife hit test; returns true when something was hit. */
+  onMelee: (() => boolean) | null = null;
+  private meleeQueued = false;
+  private meleeDone = false;
 
   constructor(
     private readonly player: Player,
@@ -60,6 +64,7 @@ export class WeaponSystem {
     this.setState('equip', 0.5);
     this.ads = 0;
     this.bloom = 0;
+    this.meleeQueued = false;
   }
 
   get weapon() {
@@ -103,6 +108,15 @@ export class WeaponSystem {
       if (input.justPressed('KeyQ')) this.switchTo(this.prevSlot);
       if ((input.justPressed('Digit3') || input.justPressed('KeyG')) && this.grenades > 0 && this.state !== 'throw') this.throwQueued = true;
       if (input.justPressed('KeyR')) this.tryReload();
+      if (input.justPressed('KeyV') && this.state !== 'melee' && this.state !== 'throw') this.meleeQueued = true;
+    }
+    // melee interrupts reloads, cycling and equips immediately
+    if (this.meleeQueued && alive && this.state !== 'throw' && this.state !== 'melee') {
+      this.meleeQueued = false;
+      this.setState('melee', 0.55);
+      this.meleeDone = false;
+      this.ads = 0;
+      audio.mechanical('equip');
     }
     // ---------------------------------------------------------------- state machine
     switch (this.state) {
@@ -150,6 +164,15 @@ export class WeaponSystem {
         if (this.stateT >= this.stateDur) {
           this.setState('equip', 0.35);
         }
+        break;
+      case 'melee':
+        if (!this.meleeDone && this.stateT >= 0.16) {
+          this.meleeDone = true;
+          const hit = this.onMelee?.() ?? false;
+          audio.knife(hit);
+          if (hit) this.player.addShake(0.08);
+        }
+        if (this.stateT >= this.stateDur) this.state = 'idle';
         break;
       case 'idle':
         if (this.pendingSlot >= 0) {
@@ -207,6 +230,7 @@ export class WeaponSystem {
       cycle: this.state === 'cycle' ? clamp(this.stateT / this.stateDur, 0, 1) : -1,
       equip: this.state === 'equip' ? clamp(this.stateT / this.stateDur, 0, 1) : 1,
       throwT: this.state === 'throw' ? clamp(this.stateT / this.stateDur, 0, 1) : -1,
+      melee: this.state === 'melee' ? clamp(this.stateT / this.stateDur, 0, 1) : -1,
       empty: slot.mag === 0,
     };
     this.vm.hidden = this.scoped || !alive;

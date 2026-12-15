@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { app, director } from '../core/Director';
 import { settings } from '../core/Settings';
 import type { MinimapBlip } from '../core/Game';
+import { STREAKS } from '../combat/Killstreaks';
 import { useFrame, useStore } from './hooks';
 
 const blips: MinimapBlip[] = [];
@@ -69,12 +70,18 @@ export function HUD() {
         {g.killFeed.map((k) => (
           <div key={k.id} className={'kf' + (k.killerIsPlayer || k.victimIsPlayer ? ' me' : '')} style={{ opacity: Math.min(1, (7 - (t - k.time)) * 1.5) }}>
             {k.killer && <span className={'kf-name ' + (k.killerTeam ?? '')}>{k.killer}</span>}
+            {k.notice ? (
+              <span className="kf-notice">CALLED IN {k.weapon}</span>
+            ) : (
+            <>
             <span className="kf-weapon">
               {k.weapon}
               {k.headshot && <span className="kf-hs">⌖</span>}
               {k.explosive && <span className="kf-hs">✷</span>}
             </span>
             <span className={'kf-name ' + k.victimTeam}>{k.victim}</span>
+            </>
+            )}
           </div>
         ))}
       </div>
@@ -111,6 +118,36 @@ export function HUD() {
           <div className="cm-sub">{center.sub}</div>
         </div>
       )}
+
+      {/* medals */}
+      <div className="medals" style={{ display: g.finalKill ? 'none' : undefined }}>
+        {g.medalPopups.map((m) => {
+          const a = t - m.time;
+          return (
+            <div key={m.id} className="medal" style={{ opacity: Math.min(1, (2.6 - a) * 2.5), transform: `scale(${a < 0.12 ? 1.4 - a * 3.3 : 1})` }}>
+              <span className="medal-name">{m.name}</span>
+              <span className="medal-xp">+{m.xp}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* killstreaks */}
+      <div className="streaks">
+        {g.streaks.uavActive('blue') && <div className="uav-badge">◉ UAV ACTIVE</div>}
+        {g.streaks.uavActive('red') && <div className="uav-badge enemy">◉ ENEMY UAV</div>}
+        {STREAKS.map((k) => {
+          const ready = g.readyStreaks.filter((r) => r === k.id).length;
+          const cur = g.killStreak.get(p) ?? 0;
+          return (
+            <div key={k.id} className={'streak' + (ready ? ' ready' : '') + (cur >= k.kills ? ' got' : '')}>
+              <kbd>{k.key}</kbd>
+              <span className="st-name">{k.name}</span>
+              <span className="st-kills">{ready ? (ready > 1 ? `×${ready}` : 'READY') : `${Math.min(cur, k.kills)}/${k.kills}`}</span>
+            </div>
+          );
+        })}
+      </div>
 
       {/* reload ring */}
       {ws.reloading && p.alive && (
@@ -150,13 +187,16 @@ export function HUD() {
           <span className={'w-slot' + (ws.grenades ? '' : ' empty')}>
             <kbd>3</kbd> FRAG ×{ws.grenades}
           </span>
+          <span className="w-slot">
+            <kbd>V</kbd> KNIFE
+          </span>
         </div>
         {lowAmmo && slot.mag > 0 && !ws.reloading && <div className="w-hint">LOW AMMO · [R] RELOAD</div>}
         {slot.mag === 0 && slot.reserve === 0 && <div className="w-hint">NO AMMO · SWITCH WEAPON</div>}
       </div>
 
       {/* death */}
-      {!p.alive && g.deathInfo && (
+      {!p.alive && g.deathInfo && !g.finalKill && (
         <div className="death">
           <div className="death-kicker">ELIMINATED BY</div>
           <div className="death-name">{g.deathInfo.killer}</div>
@@ -275,6 +315,16 @@ function drawMinimap(c: HTMLCanvasElement | null) {
       ctx.lineTo(x - Math.sin(b.yaw) * 9, y - Math.cos(b.yaw) * 9);
       ctx.stroke();
     }
+  }
+  for (const h of g.streaks.activeHelis) {
+    const x = (h.model.root.position.x - p.x) * sc, y = (h.model.root.position.z - p.z) * sc;
+    ctx.fillStyle = h.team === 'blue' ? '#7fb8ff' : '#ff7a6a';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-yaw);
+    ctx.fillText('✣', -6, 6);
+    ctx.restore();
   }
   ctx.restore();
   // player arrow + view cone (always pointing up)

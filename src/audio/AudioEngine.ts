@@ -541,6 +541,215 @@ export class AudioEngine {
     n.connect(lp).connect(g).connect(o[0]);
   }
 
+
+  // ------------------------------------------------------------------ extended effects
+  /** Jet fly-over (airstrike inbound). */
+  jet(pos: THREE.Vector3 | null) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const o = this.out(pos, 0.6, 600);
+    if (!o) return;
+    const t = ctx.currentTime;
+    const n = this.noiseSrc(t, 4.5, this.brown);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.7;
+    bp.frequency.setValueAtTime(300, t);
+    bp.frequency.exponentialRampToValueAtTime(1400, t + 1.8);
+    bp.frequency.exponentialRampToValueAtTime(200, t + 4.3);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(3.5, t + 1.9);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 4.4);
+    n.connect(bp).connect(g).connect(o[0]);
+    const w = ctx.createOscillator();
+    w.type = 'sawtooth';
+    w.frequency.setValueAtTime(900, t);
+    w.frequency.exponentialRampToValueAtTime(420, t + 4);
+    const wg = ctx.createGain();
+    wg.gain.setValueAtTime(0.0001, t);
+    wg.gain.exponentialRampToValueAtTime(0.06, t + 1.9);
+    wg.gain.exponentialRampToValueAtTime(0.0001, t + 4.2);
+    w.connect(wg).connect(o[0]);
+    w.start(t);
+    w.stop(t + 4.5);
+  }
+
+  /** Looping helicopter rotor. Returns a handle to move/stop it. */
+  rotor(): { setPos: (p: THREE.Vector3) => void; stop: () => void } | null {
+    if (!this.ctx) return null;
+    const ctx = this.ctx;
+    const p = ctx.createPanner();
+    p.panningModel = 'HRTF';
+    p.distanceModel = 'inverse';
+    p.refDistance = 12;
+    p.rolloffFactor = 1;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    g.gain.setTargetAtTime(1.4, ctx.currentTime, 0.8);
+    const n = ctx.createBufferSource();
+    n.buffer = this.brown;
+    n.loop = true;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 500;
+    const am = ctx.createGain();
+    am.gain.value = 0.5;
+    const lfo = ctx.createOscillator();
+    lfo.type = 'square';
+    lfo.frequency.value = 17;
+    const lfoG = ctx.createGain();
+    lfoG.gain.value = 0.45;
+    lfo.connect(lfoG).connect(am.gain);
+    n.connect(lp).connect(am).connect(g).connect(p).connect(this.sfx);
+    const whine = ctx.createOscillator();
+    whine.type = 'triangle';
+    whine.frequency.value = 2300;
+    const wg = ctx.createGain();
+    wg.gain.value = 0.015;
+    whine.connect(wg).connect(g);
+    n.start();
+    lfo.start();
+    whine.start();
+    return {
+      setPos: (q) => {
+        p.positionX.value = q.x;
+        p.positionY.value = q.y;
+        p.positionZ.value = q.z;
+      },
+      stop: () => {
+        g.gain.setTargetAtTime(0, ctx.currentTime, 0.6);
+        const end = ctx.currentTime + 3;
+        n.stop(end);
+        lfo.stop(end);
+        whine.stop(end);
+      },
+    };
+  }
+
+  /** Short stinger for medals / killstreak availability. */
+  sting(kind: 'medal' | 'streak' | 'uav' | 'objective' | 'warning') {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const o = this.out(null, 0.15)!;
+    const notes: Record<typeof kind, [number, number][]> = {
+      medal: [[659, 0], [988, 0.07]],
+      streak: [[523, 0], [659, 0.09], [784, 0.18], [1046, 0.27]],
+      uav: [[1400, 0], [1400, 0.25]],
+      objective: [[440, 0], [554, 0.12], [659, 0.24]],
+      warning: [[300, 0], [250, 0.2], [300, 0.4], [250, 0.6]],
+    };
+    for (const [f, at] of notes[kind]) {
+      const s = ctx.createOscillator();
+      s.type = kind === 'warning' ? 'square' : 'triangle';
+      s.frequency.value = f;
+      const g = ctx.createGain();
+      this.env(g, t + at, kind === 'warning' ? 0.05 : 0.14, 0.004, 0.22);
+      s.connect(g).connect(o[0]);
+      s.start(t + at);
+      s.stop(t + at + 0.3);
+    }
+  }
+
+  /** Knife swing (whoosh) and optional flesh impact. */
+  knife(hit: boolean) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const o = this.out(null, 0.1)!;
+    const n = this.noiseSrc(t, 0.25);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 2;
+    bp.frequency.setValueAtTime(800, t);
+    bp.frequency.exponentialRampToValueAtTime(3500, t + 0.15);
+    const g = ctx.createGain();
+    this.env(g, t, 0.5, 0.03, 0.18);
+    n.connect(bp).connect(g).connect(o[0]);
+    if (hit) {
+      const h = this.noiseSrc(t + 0.12, 0.12, this.brown);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 900;
+      const hg = ctx.createGain();
+      this.env(hg, t + 0.12, 1.6, 0.002, 0.1);
+      h.connect(lp).connect(hg).connect(o[0]);
+    }
+  }
+
+  /** Distant thunder clap with rumble. */
+  thunder(distance: number) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime + distance / 343;
+    const o = this.out(null, 0.9)!;
+    const n = this.noiseSrc(t, 6, this.brown);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(Math.max(200, 1600 - distance), t);
+    lp.frequency.exponentialRampToValueAtTime(90, t + 5);
+    const g = ctx.createGain();
+    const v = Math.max(0.6, 4 - distance / 400);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(v * 0.4, t + 1.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 5.8);
+    n.connect(lp).connect(g).connect(o[0]);
+  }
+
+  private rainNodes: AudioNode[] = [];
+  /** Rain bed on/off (intensity 0..1). */
+  setRain(intensity: number) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    for (const n of this.rainNodes) {
+      try {
+        (n as AudioBufferSourceNode).stop?.();
+      } catch {
+        /* already stopped */
+      }
+      n.disconnect();
+    }
+    this.rainNodes = [];
+    if (intensity <= 0) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1200;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 7000;
+    const g = ctx.createGain();
+    g.gain.value = 0.16 * intensity;
+    src.connect(hp).connect(lp).connect(g).connect(this.ambience);
+    src.start();
+    this.rainNodes.push(src, hp, lp, g);
+  }
+
+  /** Spoken callout through a band-limited "radio" voice (Web Speech API). */
+  voice(text: string, opts: { pos?: THREE.Vector3 | null; pitch?: number; rate?: number; radio?: boolean } = {}) {
+    if (typeof speechSynthesis === 'undefined') return;
+    const s = settings.get();
+    let vol = s.masterVolume * s.sfxVolume;
+    if (opts.pos) {
+      const d = opts.pos.distanceTo(this.listenerPos);
+      if (d > 45) return;
+      vol *= Math.max(0.15, 1 - d / 45);
+    }
+    if (vol < 0.03) return;
+    if (opts.radio && this.ctx) this.click(null, 2400, 0.05);
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    u.volume = Math.min(1, vol);
+    u.pitch = opts.pitch ?? 0.8;
+    u.rate = opts.rate ?? 1.15;
+    if (speechSynthesis.speaking && speechSynthesis.pending) return; // don't queue up a backlog
+    speechSynthesis.speak(u);
+  }
+
   // -------------------------------------------------------------------------
   /** Ambient bed: wind gusts and distant city drone, plus random distant events. */
   startAmbience() {

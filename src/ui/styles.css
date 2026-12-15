@@ -1712,3 +1712,116 @@ input[type='range']::-moz-range-thumb {
     display: none;
   }
 }
+
+/* ---------------------------------------------------------------- medals & killstreaks */
+.kf-notice {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--accent-2);
+  letter-spacing: 0.08em;
+}
+
+.medals {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.medal {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 18px;
+  background: linear-gradient(90deg, rgba(242, 169, 59, 0), rgba(242, 169, 59, 0.22), rgba(242, 169, 59, 0));
+  border-top: 1px solid rgba(242, 169, 59, 0.5);
+  border-bottom: 1px solid rgba(242, 169, 59, 0.5);
+}
+
+.medal-name {
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: 0.14em;
+  color: #fff;
+  text-shadow: 0 0 12px rgba(242, 169, 59, 0.8);
+}
+
+.medal-xp {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--accent-2);
+}
+
+.streaks {
+  position: absolute;
+  left: 28px;
+  bottom: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.streak {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 190px;
+  padding: 3px 8px;
+  background: rgba(8, 10, 12, 0.5);
+  border-left: 2px solid var(--fg-mute);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--fg-dim);
+}
+
+.streak kbd {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  color: var(--fg-dim);
+}
+
+.streak .st-name {
+  flex: 1;
+}
+
+.streak .st-kills {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.streak.ready {
+  border-left-color: var(--accent);
+  color: #fff;
+  background: rgba(242, 169, 59, 0.16);
+  animation: streakPulse 1.2s ease-in-out infinite;
+}
+
+.streak.ready .st-kills {
+  color: var(--accent-2);
+}
+
+@keyframes streakPulse {
+  50% {
+    background: rgba(242, 169, 59, 0.3);
+  }
+}
+
+.uav-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--blue);
+  padding: 2px 8px;
+}
+
+.uav-badge.enemy {
+  color: var(--red);
+}

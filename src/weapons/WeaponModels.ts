@@ -410,3 +410,31 @@ export function shellCasingGeometry() {
 export function brassMaterial() {
   return materials().brass;
 }
+
+/** Combat knife (blade points -Z, grip at origin). */
+export function buildKnife() {
+  const g = new THREE.Group();
+  const m = materials();
+  const blade = new THREE.Shape();
+  blade.moveTo(0, -0.012);
+  blade.lineTo(0.15, -0.01);
+  blade.quadraticCurveTo(0.19, -0.004, 0.205, 0.012);
+  blade.lineTo(0.15, 0.014);
+  blade.lineTo(0, 0.014);
+  blade.closePath();
+  const bg = new THREE.ExtrudeGeometry(blade, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1 });
+  bg.translate(0, 0, -0.002);
+  bg.rotateY(Math.PI / 2);
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8a8d90, metalness: 0.85, roughness: 0.32 });
+  const bm = new THREE.Mesh(bg, steel);
+  bm.position.z = -0.02;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.012), m.metal);
+  guard.position.z = -0.018;
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.012, 0.11, 10), m.polymer);
+  grip.rotation.x = Math.PI / 2;
+  grip.position.z = 0.04;
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), m.metal);
+  pommel.position.z = 0.098;
+  g.add(bm, guard, grip, pommel);
+  return g;
+}

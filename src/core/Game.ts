@@ -24,6 +24,26 @@ import { Bot, TeamBrain, type BotWorld } from '../enemies/Bot';
 import { TeamDeathmatch, type MatchResult } from '../systems/TeamDeathmatch';
 import { operatorById } from '../systems/Operators';
 import { audio } from '../audio/AudioEngine';
+import { Killstreaks, STREAKS, type StreakId } from '../combat/Killstreaks';
+import { MedalTracker } from '../systems/Medals';
+import type { CalloutKind } from '../enemies/Bot';
+
+const CALLOUTS: Record<CalloutKind, string[]> = {
+  contact: ['Contact!', 'Enemy spotted!', 'Contact front!', 'Eyes on hostile!'],
+  reload: ['Reloading!', 'Changing mag!', 'Cover me, reloading!'],
+  grenade: ['Frag out!', 'Throwing frag!'],
+  cover: ['Moving to cover!', 'Taking cover!'],
+  incoming: ['Grenade!', 'Grenade, move!'],
+  manDown: ['Man down!', 'We lost one!'],
+  flank: ['Flanking!', 'Going around!', 'Moving up the side!'],
+};
+
+export interface MedalPopup {
+  id: number;
+  name: string;
+  xp: number;
+  time: number;
+}
 
 export interface KillFeedEntry {
   id: number;
@@ -37,6 +57,8 @@ export interface KillFeedEntry {
   headshot: boolean;
   explosive: boolean;
   time: number;
+  /** Non-kill notice (killstreak called). */
+  notice?: boolean;
 }
 
 export interface DamageIndicator {
@@ -63,6 +85,7 @@ export interface EndStats {
   accuracy: number;
   damage: number;
   mvp: string;
+  xp?: number;
 }
 
 const BLUE_NAMES = ['HAWK', 'ORION', 'DRAKE', 'MAVERICK'];
@@ -108,6 +131,20 @@ export class Game {
   readonly firingUntil = new Map<Combatant, number>();
   stats = { shots: 0, hits: 0, headshots: 0, damage: 0 };
   fps = 60;
+  readonly streaks: Killstreaks;
+  readonly medals = new MedalTracker(() => this.player);
+  medalPopups: MedalPopup[] = [];
+  /** XP earned this match. */
+  xp = 0;
+  /** Kills since last death, per combatant. */
+  readonly killStreak = new Map<Combatant, number>();
+  /** Killstreak rewards the player has earned but not yet used. */
+  readyStreaks: StreakId[] = [];
+  /** Slow-motion final kill cam state. */
+  finalKill: { pos: THREE.Vector3; t: number; angle: number } | null = null;
+  timeScale = 1;
+  private medalId = 0;
+  private lastCallout = -10;
 
   private feedId = 0;
   private dmgId = 0;
@@ -144,7 +181,10 @@ export class Game {
       this.firingUntil.set(this.player, this.time + 0.6);
       this.noise(this.player.position, this.weapons.weapon.category === 'SNIPER' ? 120 : 85, this.player);
     };
-    this.scene.add(this.fx.group, this.grenades.group, this.brk.group);
+    this.streaks = new Killstreaks(this.world, this.ballistics, this.fx, () => this._combatants, new THREE.Vector3(0, 0, -3));
+    this.streaks.onCalled = (team, id, owner) => this.onStreakCalled(team, id, owner);
+    this.weapons.onMelee = () => this.playerMelee();
+    this.scene.add(this.fx.group, this.grenades.group, this.brk.group, this.streaks.group);
   }
 
   private _combatants: Combatant[] = [];
@@ -220,6 +260,7 @@ export class Game {
         this.firingUntil.set(source, this.time + 0.8);
         this.noise(pos, radius, source);
       },
+      callout: (bot, kind) => this.callout(bot, kind),
     };
     const make = (name: string, team: Team, i: number) => {
       const weapon = BOT_WEAPONS[(i * 3 + (team === 'red' ? 1 : 0)) % BOT_WEAPONS.length];
@@ -285,7 +326,7 @@ export class Game {
     for (const c of this.bots) {
       if (!c.alive) continue;
       const firing = (this.firingUntil.get(c) ?? 0) > this.time;
-      if (c.team === 'red') {
+      if (c.team === 'red' && !this.streaks.uavActive('blue')) {
         const spotted = this.brains.blue.reports.some((r) => r.target === c && this.time - r.time < 1.5);
         if (!firing && !spotted) continue;
       }
@@ -313,6 +354,14 @@ export class Game {
     this.grenades.clear();
     this.firingUntil.clear();
     this.player.kills = this.player.deaths = 0;
+    this.streaks.clear();
+    this.medals.reset();
+    this.medalPopups = [];
+    this.xp = 0;
+    this.killStreak.clear();
+    this.readyStreaks = [];
+    this.finalKill = null;
+    this.timeScale = 1;
     // operator sleeves
     const op = operatorById(s.operator);
     this.vm.setSleeves(op.look.camo);
@@ -408,8 +457,121 @@ export class Game {
     if (attacker?.isPlayer && victim !== attacker) {
       this.centerMessage = { text: info.headshot ? 'HEADSHOT' : 'ELIMINATED', sub: victim.name, time: this.time };
     }
+    // medals (local player)
+    const victimStreak = this.killStreak.get(victim) ?? 0;
+    for (const m of this.medals.onKill(attacker, victim, info, victimStreak)) this.awardMedal(m.name, m.xp);
+    if (attacker?.isPlayer && scored) this.xp += info.headshot ? 150 : 100;
+    // killstreaks
+    this.killStreak.set(victim, 0);
+    if (victim.isPlayer) this.readyStreaks = this.readyStreaks.filter((id) => id === 'heli');
+    if (scored && attacker && !info.streak) {
+      const n = (this.killStreak.get(attacker) ?? 0) + 1;
+      this.killStreak.set(attacker, n);
+      const earned = STREAKS.find((k) => k.kills === n);
+      if (earned) {
+        if (attacker.isPlayer) {
+          this.readyStreaks.push(earned.id);
+          audio.sting('streak');
+          this.centerMessage = { text: earned.name + ' READY', sub: `PRESS ${earned.key}`, time: this.time };
+        } else this.botStreak(attacker, earned.id);
+      }
+    }
+    // squad reaction
+    if (!victim.isPlayer && scored) {
+      const mate = this.bots.find((b) => b.alive && b.team === victim.team && b.position.distanceTo(victim.position) < 25);
+      if (mate) this.callout(mate, 'manDown');
+    }
     if (victim.isPlayer) this.onPlayerDeath(info);
-    if (scored && attacker && this.tdm.addKill(attacker.team)) this.finishMatch();
+    if (scored && attacker && this.tdm.addKill(attacker.team)) {
+      this.finalKill = { pos: victim.position.clone(), t: 0, angle: Math.atan2(this.camera.position.x - victim.position.x, this.camera.position.z - victim.position.z) };
+      this.finishMatch();
+    }
+  }
+
+  private awardMedal(name: string, xp: number) {
+    this.xp += xp;
+    this.medalPopups.push({ id: this.medalId++, name, xp, time: this.time });
+    if (this.medalPopups.length > 4) this.medalPopups.shift();
+    audio.sting('medal');
+  }
+
+  private callout(bot: Combatant, kind: CalloutKind) {
+    if (this.time - this.lastCallout < 1.4 || !bot.alive) return;
+    const ear = this.camera.position;
+    if (bot.position.distanceTo(ear) > 40) return;
+    this.lastCallout = this.time;
+    audio.voice(pick(CALLOUTS[kind]), { pos: bot.position.clone().setY(bot.position.y + 1.6), pitch: bot.team === 'red' ? 0.7 : 1.05, rate: 1.15, radio: bot.team === this.player.team });
+  }
+
+  /** Bots use their rewards immediately. */
+  private botStreak(bot: Combatant, id: StreakId) {
+    if (id === 'airstrike') {
+      const intel = this.brains[bot.team].freshest(bot.position, this.time, 15, 150);
+      const enemy = intel ? intel.pos : this._combatants.find((c) => c.alive && c.team !== bot.team)?.position;
+      if (!enemy) return;
+      this.streaks.call('airstrike', bot, enemy.clone());
+    } else this.streaks.call(id, bot);
+  }
+
+  private onStreakCalled(team: Team, id: StreakId, owner: Combatant) {
+    const friendly = team === this.player.team;
+    const name = STREAKS.find((k) => k.id === id)!.name;
+    this.killFeed.push({ id: this.feedId++, killer: owner.name, killerTeam: team, killerIsPlayer: owner.isPlayer, victim: '', victimTeam: team, victimIsPlayer: false, weapon: name, headshot: false, explosive: false, time: this.time, notice: true });
+    if (this.killFeed.length > 6) this.killFeed.shift();
+    if (!owner.isPlayer) {
+      this.centerMessage = { text: (friendly ? 'FRIENDLY ' : 'ENEMY ') + name + (id === 'uav' ? ' ONLINE' : ' INBOUND'), sub: owner.name, time: this.time };
+      audio.sting(friendly ? 'streak' : 'warning');
+    }
+  }
+
+  /** Player activates a killstreak via keys 4/5/6. */
+  private useStreak(id: StreakId) {
+    const i = this.readyStreaks.indexOf(id);
+    if (i < 0 || !this.player.alive) return;
+    this.readyStreaks.splice(i, 1);
+    if (id === 'airstrike') {
+      const eye = this.player.eyePosition(new THREE.Vector3());
+      const dir = this.camera.getWorldDirection(new THREE.Vector3());
+      const hit = this.world.raycast(eye, dir, 220);
+      const target = hit ? eye.clone().addScaledVector(dir, hit.dist) : eye.clone().addScaledVector(dir.setY(0).normalize(), 40);
+      target.y = this.world.floorHeight(target.x, target.z, 0.3, target.y + 1);
+      // never let the strike land on top of yourself
+      if (target.distanceTo(this.player.position) < 10) target.add(dir.setY(0).normalize().multiplyScalar(12));
+      this.streaks.call('airstrike', this.player, target);
+      this.centerMessage = { text: 'AIRSTRIKE INBOUND', sub: 'MARKED', time: this.time };
+    } else {
+      this.streaks.call(id, this.player);
+      this.centerMessage = { text: id === 'uav' ? 'UAV ONLINE' : 'ATTACK HELI INBOUND', sub: '', time: this.time };
+    }
+  }
+
+  /** Knife hit test for the local player: nearest enemy in a short cone. */
+  private playerMelee(): boolean {
+    const eye = this.player.eyePosition(new THREE.Vector3());
+    const fwd = this.camera.getWorldDirection(new THREE.Vector3());
+    const ce = new THREE.Vector3();
+    let best: Combatant | null = null;
+    let bestD = 2.3;
+    for (const c of this._combatants) {
+      if (!c.alive || c.team === this.player.team) continue;
+      c.eyePosition(ce);
+      ce.y -= 0.45;
+      const to = ce.clone().sub(eye);
+      const d = to.length();
+      if (d > bestD) continue;
+      if (to.normalize().dot(fwd) < Math.cos((40 * Math.PI) / 180)) continue;
+      if (!this.world.lineOfSight(eye, ce)) continue;
+      best = c;
+      bestD = d;
+    }
+    if (!best) return false;
+    const info: DamageInfo = { amount: 200, zone: 'chest', attacker: this.player, weaponName: 'KNIFE', direction: fwd.clone(), headshot: false, melee: true };
+    const was = best.alive;
+    best.applyDamage(info);
+    this.fx.blood(ce, fwd);
+    this.ballistics.reportDamage(best, info, was && !best.alive);
+    this.noise(this.player.position, 8, this.player);
+    return true;
   }
 
   private onPlayerDamaged(info: DamageInfo) {
@@ -467,6 +629,13 @@ export class Game {
     };
     audio.stopAmbience();
     audio.setMuffled(false);
+    this.xp += r.winner === 'blue' ? 500 : 150;
+    this.endStats.xp = this.xp;
+    if (this.finalKill) {
+      // slow-motion final kill cam, then the end screen
+      this.timeScale = 0.22;
+      this.centerMessage = { text: 'FINAL KILL', sub: '', time: this.time };
+    }
     this.onMatchEnd?.(this.endStats);
   }
 
@@ -489,7 +658,11 @@ export class Game {
 
   // ------------------------------------------------------------------ frame
   update(dtRaw: number) {
-    const dt = Math.min(dtRaw, 0.05);
+    if (this.finalKill) {
+      this.finalKill.t += Math.min(dtRaw, 0.05);
+      this.timeScale = this.finalKill.t < 2.6 ? 0.22 : damp(this.timeScale, 1, 2, dtRaw);
+    }
+    const dt = Math.min(dtRaw, 0.05) * this.timeScale;
     this.fpsAcc += dtRaw;
     this.fpsFrames++;
     if (this.fpsAcc > 0.5) {
@@ -514,12 +687,20 @@ export class Game {
     }
     const move = p.update(dt, p.alive && active ? input : null);
     this.weapons.update(dt, p.alive && active ? input : null, move);
+    this.vm.hidden ||= !!this.finalKill;
+    if (p.alive && active) {
+      if (input.justPressed('Digit4')) this.useStreak('uav');
+      if (input.justPressed('Digit5')) this.useStreak('airstrike');
+      if (input.justPressed('Digit6')) this.useStreak('heli');
+    }
     if (p.lastNoiseTime !== this.lastPlayerNoise) {
       this.lastPlayerNoise = p.lastNoiseTime;
       this.noise(p.position, p.noiseLevel * 24, p);
     }
 
-    if (p.alive) {
+    if (this.finalKill) {
+      this.finalKillCamera(dtRaw);
+    } else if (p.alive) {
       p.applyCamera(s.fov, this.zoom());
     } else {
       this.deathCamera(dt);
@@ -545,6 +726,8 @@ export class Game {
     // --- world systems
     this.ballistics.updateBarrels(dt);
     this.grenades.update(dt);
+    this.streaks.update(dt);
+    this.medals.update(dt);
     this.atmosphere.update(dt, this.time, this.camera.position, this.fx);
     this.smokeTimer -= dt;
     for (const sp of this.info.smoke) if (sp.distanceToSquared(this.camera.position) < 150 * 150) this.fx.smokeColumn(sp, dt);
@@ -567,6 +750,24 @@ export class Game {
     // stale HUD items
     while (this.damageIndicators.length && this.time - this.damageIndicators[0].time > 2.2) this.damageIndicators.shift();
     while (this.killFeed.length && this.time - this.killFeed[0].time > 7) this.killFeed.shift();
+    while (this.medalPopups.length && this.time - this.medalPopups[0].time > 2.6) this.medalPopups.shift();
+  }
+
+  /** Orbit the last victim in slow motion. */
+  private finalKillCamera(dtRaw: number) {
+    const f = this.finalKill!;
+    f.angle += dtRaw * 0.45;
+    const c = f.pos.clone().setY(f.pos.y + 1.0);
+    const want = c.clone().add(new THREE.Vector3(Math.sin(f.angle) * 4.2, 1.3, Math.cos(f.angle) * 4.2));
+    const dir = want.clone().sub(c);
+    const len = dir.length();
+    dir.divideScalar(len);
+    const hit = this.world.raycast(c, dir, len);
+    if (hit) want.copy(c).addScaledVector(dir, Math.max(0.6, hit.dist - 0.3));
+    this.camera.position.lerp(want, f.t < 0.05 ? 1 : 1 - Math.exp(-6 * dtRaw));
+    this.camera.lookAt(c);
+    this.camera.fov = settings.get().fov * 0.85;
+    this.camera.updateProjectionMatrix();
   }
 
   /** Current camera zoom factor (ADS / scope). */

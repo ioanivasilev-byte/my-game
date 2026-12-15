@@ -149,7 +149,7 @@ class DirectorImpl {
     window.setTimeout(() => {
       this.input.exitLock();
       app.set({ phase: 'ended', end: s });
-    }, 1600);
+    }, this.game.finalKill ? 3400 : 1600);
   }
 
   toggleFullscreen() {

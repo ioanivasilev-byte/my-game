@@ -10,6 +10,8 @@ import { WEAPONS, type WeaponDef } from '../weapons/WeaponData';
 import { angleDiff, clamp, damp, rand, randomInCone, rayCapsule, raySphere, pick } from '../core/math';
 import { audio } from '../audio/AudioEngine';
 
+export type CalloutKind = 'contact' | 'reload' | 'grenade' | 'cover' | 'incoming' | 'manDown' | 'flank';
+
 export type BotState = 'patrol' | 'investigate' | 'engage' | 'cover' | 'flank' | 'evade' | 'dead';
 
 export interface Intel {
@@ -61,6 +63,10 @@ export interface BotWorld {
   playerPos: () => THREE.Vector3;
   /** Gunfire noise that other combatants may hear. */
   noise: (pos: THREE.Vector3, radius: number, source: Combatant) => void;
+  /** Voice callout request (the game decides if/how it is heard). */
+  callout?: (bot: Bot, kind: CalloutKind) => void;
+  /** Damage multiplier for bot weapons (difficulty). */
+  damageScale?: () => number;
 }
 
 const RADIUS = 0.36;
@@ -117,7 +123,13 @@ export class Bot implements Combatant {
   private grenadeCooldown = 0;
   private coverNode: NavNode | null = null;
   respawnTimer = 0;
-  readonly skill: number;
+  skill: number;
+  /** Objective point the bot should move to / hold (set by game modes). */
+  objective: THREE.Vector3 | null = null;
+  objectiveRadius = 6;
+  /** If false the bot does not respawn by itself (round-based modes). */
+  canRespawn = true;
+  private meleeCooldown = 0;
   leader: Bot | null = null;
   private time = 0;
   private stepDist = 0;
@@ -133,6 +145,7 @@ export class Bot implements Combatant {
     this.mag = this.weapon.magSize;
     this.skill = skill;
     this.model = new SoldierModel(TEAM_LOOKS[team], weaponId);
+    this.model.ground = (x, z, y) => this.w.world.floorHeight(x, z, 0.25, y + 0.6);
   }
 
   eyePosition(out: THREE.Vector3) {
@@ -221,11 +234,16 @@ export class Bot implements Combatant {
       this.state = 'dead';
       this.deaths++;
       this.respawnTimer = 4.5;
-      this.model.die(info.direction);
+      this.model.die(info.direction, info.explosive ? 1 : info.melee ? 0.1 : this.forceFor(info));
       this.onDeath?.(this, info);
     } else if (this.state !== 'cover' && this.health < 55 && Math.random() < 0.6 + (1 - this.skill) * 0.3) {
       this.enterCover();
     }
+  }
+
+  private forceFor(info: DamageInfo) {
+    const w = info.weaponName;
+    return w === 'RS-338' ? 0.45 : w === 'M-12 BREACHER' ? 0.5 : 0.15;
   }
 
   /** Gunfire or explosion heard. */
@@ -271,7 +289,10 @@ export class Bot implements Combatant {
 
   private pickPatrolGoal() {
     let p: THREE.Vector3;
-    if (this.leader && this.leader.alive && this.leader.goal && Math.random() < 0.8) {
+    if (this.objective && Math.random() < 0.85) {
+      const r = this.objectiveRadius;
+      p = this.objective.clone().add(new THREE.Vector3(rand(-r, r), 0, rand(-r, r)));
+    } else if (this.leader && this.leader.alive && this.leader.goal && Math.random() < 0.8) {
       p = this.leader.goal.clone().add(new THREE.Vector3(rand(-4, 4), 0, rand(-4, 4)));
     } else {
       // bias toward the enemy half of the map and the center
@@ -279,10 +300,14 @@ export class Bot implements Combatant {
       const candidates = this.w.poi.filter((q) => q.x * enemySide > -40);
       p = pick(candidates.length ? candidates : this.w.poi).clone();
     }
-    if (!this.goTo(p)) this.goTo(this.w.nav.randomNode() ? new THREE.Vector3(this.w.nav.randomNode().x, this.w.nav.randomNode().y, this.w.nav.randomNode().z) : p);
+    if (!this.goTo(p)) {
+      const n = this.w.nav.randomNode();
+      if (n) this.goTo(new THREE.Vector3(n.x, n.y, n.z));
+    }
   }
 
   private enterCover() {
+    this.w.callout?.(this, 'cover');
     const threat = this.target ? this.target.position : this.lastKnown;
     const eye = new THREE.Vector3();
     if (this.target) this.target.eyePosition(eye);
@@ -327,6 +352,7 @@ export class Bot implements Combatant {
       const n = this.w.nav.nearest(p, 6);
       if (n && this.goTo(new THREE.Vector3(n.x, n.y, n.z))) {
         this.setState('flank');
+        this.w.callout?.(this, 'flank');
         return true;
       }
     }
@@ -379,6 +405,7 @@ export class Bot implements Combatant {
     }
     if (bestTarget) {
       if (bestTarget !== this.target || !this.targetVisible) {
+        if (this.time - this.lastSeen > 4) this.w.callout?.(this, 'contact');
         this.firstSeen = this.time;
         this.onTargetTime = 0;
         this.rollAimError();
@@ -457,6 +484,7 @@ export class Bot implements Combatant {
         const away = this.position.clone().sub(g).setY(0).normalize().multiplyScalar(10).add(this.position);
         this.goTo(away);
         this.setState('evade');
+        this.w.callout?.(this, 'incoming');
         break;
       }
     }
@@ -577,6 +605,7 @@ export class Bot implements Combatant {
 
   private startReload() {
     if (this.reloadTimer >= 0) return;
+    if (this.targetVisible || this.target) this.w.callout?.(this, 'reload');
     this.reloadTimer = this.weapon.reloadEmpty * 1.1;
     this.model.reloadT = 0;
     const d2 = this.position.distanceToSquared(this.w.playerPos());
@@ -584,6 +613,7 @@ export class Bot implements Combatant {
   }
 
   private throwGrenade(at: THREE.Vector3) {
+    this.w.callout?.(this, 'grenade');
     this.grenadeReady = false;
     this.grenadeCooldown = 15;
     const from = this.eyePosition(new THREE.Vector3());
@@ -706,6 +736,13 @@ export class Bot implements Combatant {
     this.aimYaw += clamp(dy, -turn, turn);
     this.aimPitch += clamp(wantPitch - this.aimPitch, -turn, turn);
     const onAim = Math.abs(dy) < 0.08;
+    // close-quarters melee
+    this.meleeCooldown -= dt;
+    if (dist < 1.7 && this.meleeCooldown <= 0 && Math.abs(dy) < 0.5) {
+      this.meleeCooldown = 1.2;
+      this.melee(t);
+      return;
+    }
     const reaction = 0.55 - this.skill * 0.3;
     if (this.time - this.firstSeen < reaction || !onAim) return;
     if (this.reloadTimer >= 0 || this.cycleTimer > 0 || this.fireCooldown > 0 || this.sprinting) return;
@@ -724,6 +761,16 @@ export class Bot implements Combatant {
     }
     this.burstLeft--;
     this.fire(dist);
+  }
+
+  private melee(t: Combatant) {
+    this.model.hit();
+    audio.mechanical('slide', this.position.clone().setY(this.position.y + 1.2));
+    const dir = t.position.clone().sub(this.position).setY(0).normalize();
+    const info: DamageInfo = { amount: 100 * (this.w.damageScale?.() ?? 1), zone: 'chest', attacker: this, weaponName: 'KNIFE', direction: dir, headshot: false, melee: true };
+    const was = t.alive;
+    t.applyDamage(info);
+    this.w.ballistics.reportDamage(t, info, was && !t.alive);
   }
 
   private fire(dist: number) {

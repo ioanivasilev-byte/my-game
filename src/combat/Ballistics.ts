@@ -82,7 +82,7 @@ export class Ballistics {
       point.copy(origin).addScaledVector(dir, vd);
       const falloff = this.falloff(w, vd);
       damage = w.damage * falloff * ZONE_MULT[vz!] * (vz === 'head' ? w.headMult : 1);
-      const info: DamageInfo = { amount: damage, zone: vz!, attacker: shooter, weaponName: w.name, direction: dir.clone(), headshot: vz === 'head' };
+      const info: DamageInfo = { amount: damage, zone: vz!, attacker: shooter, weaponName: w.name, direction: dir.clone(), headshot: vz === 'head', streak: w.id === 'heli' };
       const wasAlive = victim.alive;
       victim.applyDamage(info);
       killed = wasAlive && !victim.alive;
@@ -134,7 +134,7 @@ export class Ballistics {
   }
 
   /** Area damage with line-of-sight occlusion. */
-  explode(pos: THREE.Vector3, radius: number, maxDamage: number, attacker: Combatant | null, weaponName: string) {
+  explode(pos: THREE.Vector3, radius: number, maxDamage: number, attacker: Combatant | null, weaponName: string, streak = false) {
     this.fx.explosion(pos);
     this.fx.scorchMark(pos.clone().setY(this.world.floorHeight(pos.x, pos.z, 0.3, pos.y + 0.5)));
     audio.explosion(pos);
@@ -152,7 +152,7 @@ export class Ballistics {
       // friendly fire from explosions only hurts the thrower's enemies (and the thrower)
       if (attacker && c !== attacker && c.team === attacker.team) continue;
       const dir = _v.clone().sub(pos).normalize();
-      const info: DamageInfo = { amount, zone: 'chest', attacker, weaponName, direction: dir, headshot: false, explosive: true };
+      const info: DamageInfo = { amount, zone: 'chest', attacker, weaponName, direction: dir, headshot: false, explosive: true, streak };
       const wasAlive = c.alive;
       c.applyDamage(info);
       this.hooks.onDamage(c, info, wasAlive && !c.alive);
@@ -174,6 +174,11 @@ export class Ballistics {
         this.fx.glassShatter(_v, _v.clone().sub(pos).normalize());
       }
     }
+  }
+
+  /** Forward damage applied outside the ballistics system (melee, killstreaks). */
+  reportDamage(victim: Combatant, info: DamageInfo, killed: boolean) {
+    this.hooks.onDamage(victim, info, killed);
   }
 
   /** Tick barrel fuses. */

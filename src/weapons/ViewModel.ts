@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildWeapon, buildArm, buildGrenade, shellCasingGeometry, brassMaterial, type WeaponModel } from './WeaponModels';
+import { buildWeapon, buildArm, buildGrenade, buildKnife, shellCasingGeometry, brassMaterial, type WeaponModel } from './WeaponModels';
 import { camoTexture, fabricNormal, muzzleFlashTexture } from '../assets/ProceduralTextures';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { audio } from '../audio/AudioEngine';
@@ -25,6 +25,8 @@ export interface VMState {
   equip: number;
   /** Grenade throw progress 0..1 (or -1). */
   throwT: number;
+  /** Knife slash progress 0..1 (or -1). */
+  melee: number;
   empty: boolean;
 }
 
@@ -56,6 +58,7 @@ export class ViewModel {
   private armR: THREE.Group;
   private armL: THREE.Group;
   private grenade: THREE.Group;
+  private knife: THREE.Group;
   private flash: THREE.Mesh;
   private flashLight: THREE.PointLight;
   private flashT = 0;
@@ -92,6 +95,9 @@ export class ViewModel {
     this.grenade = buildGrenade();
     this.grenade.visible = false;
     this.sway.add(this.grenade);
+    this.knife = buildKnife();
+    this.knife.visible = false;
+    this.sway.add(this.knife);
     this.flash = new THREE.Mesh(
       new THREE.PlaneGeometry(0.22, 0.22),
       new THREE.MeshBasicMaterial({ map: muzzleFlashTexture(), color: new THREE.Color(4, 3, 2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
@@ -297,6 +303,26 @@ export class ViewModel {
         const wind = smoothstep(0.1, 0.4, t), fling = smoothstep(0.45, 0.6, t);
         this.grenade.position.set(lerp(-0.18, -0.12, wind) + fling * 0.05, lerp(-0.25, -0.02, wind) + fling * 0.08, lerp(-0.32, -0.15, wind) - fling * 0.4);
         leftTarget = _lt.copy(this.grenade.position).sub(c.root.position).add(_lt2.set(0, -0.03, 0.03));
+        leftTarget.applyQuaternion(_q.copy(c.root.quaternion).invert());
+      }
+    }
+    // knife slash: the weapon dips right, the left hand sweeps the blade across the view
+    this.knife.visible = false;
+    if (s.melee >= 0) {
+      const t = s.melee;
+      const dip = smoothstep(0, 0.15, t) * (1 - smoothstep(0.7, 1, t));
+      py -= 0.12 * dip;
+      px += 0.05 * dip;
+      rz -= 0.5 * dip;
+      rx -= 0.3 * dip;
+      if (t > 0.04 && t < 0.85) {
+        this.knife.visible = true;
+        const sw = smoothstep(0.12, 0.42, t);
+        const out = smoothstep(0.0, 0.12, t) * (1 - smoothstep(0.6, 0.85, t));
+        this.knife.position.set(lerp(-0.28, 0.16, sw), lerp(-0.12, -0.2, sw) - (1 - out) * 0.2, lerp(-0.32, -0.42, Math.sin(sw * Math.PI)));
+        this.knife.rotation.set(-0.3 + sw * 0.2, lerp(0.9, -0.9, sw), lerp(-1.2, -1.6, sw));
+        this.knife.updateMatrix();
+        leftTarget = _lt.copy(this.knife.position).sub(c.root.position).add(_lt2.set(0, 0, 0.06));
         leftTarget.applyQuaternion(_q.copy(c.root.quaternion).invert());
       }
     }

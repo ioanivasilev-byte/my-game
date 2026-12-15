@@ -23,6 +23,9 @@ export interface DamageInfo {
   direction: THREE.Vector3; // direction the damage travelled
   headshot: boolean;
   explosive?: boolean;
+  melee?: boolean;
+  /** Damage dealt by a killstreak (does not extend streaks). */
+  streak?: boolean;
 }
 
 /** Anything that can be shot and belongs to a team: the player and every bot. */

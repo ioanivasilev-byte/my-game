@@ -206,11 +206,59 @@ export class SoldierModel {
     });
   }
 
-  die(fromDir: THREE.Vector3) {
+  /** Ground height query used by the death physics. */
+  ground: ((x: number, z: number, y: number) => number) | null = null;
+  private dVel = new THREE.Vector3();
+  private dSpin = 0;
+  private dRoll = 0;
+  private tumble = 0;
+  private roll = 0;
+  private limp: number[] = [0, 0, 0, 0, 0, 0];
+
+  /**
+   * Start the physical death: `force` 0..1 (0.15 rifle, 0.5 shotgun, 1 explosion)
+   * launches the body along the damage direction, tumbling until it settles.
+   */
+  die(fromDir: THREE.Vector3, force = 0.15) {
     this.deathT = 0;
-    // fall away from the damage direction
+    // yaw first, then fall around the body's own axes
+    this.root.rotation.order = 'YXZ';
     const local = fromDir.clone().applyAxisAngle(_up, -this.root.rotation.y);
     this.deathDir = local.z > 0 ? -1 : 1;
+    const h = new THREE.Vector3(fromDir.x, 0, fromDir.z);
+    if (h.lengthSq() < 1e-4) h.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+    h.normalize();
+    this.dVel.copy(h).multiplyScalar(0.6 + force * 7.5);
+    this.dVel.y = force > 0.8 ? 4.5 + Math.random() * 2.5 : force * 1.2;
+    this.dSpin = force > 0.8 ? (5 + Math.random() * 5) * this.deathDir : 0;
+    this.dRoll = force > 0.8 ? (Math.random() - 0.5) * 6 : (Math.random() - 0.5) * 0.6;
+    this.tumble = 0;
+    this.roll = 0;
+    for (let i = 0; i < this.limp.length; i++) this.limp[i] = Math.random() * 2 - 1;
+  }
+
+  private deathPhysics(dt: number) {
+    const r = this.root.position;
+    const v = this.dVel;
+    r.addScaledVector(v, dt);
+    v.y -= 20 * dt;
+    const gy = this.ground ? this.ground(r.x, r.z, r.y) : 0;
+    if (r.y <= gy) {
+      r.y = gy;
+      if (v.y < -3) v.y = -v.y * 0.25; // small bounce
+      else v.y = 0;
+      const f = Math.exp(-7 * dt);
+      v.x *= f;
+      v.z *= f;
+      this.dSpin *= Math.exp(-5 * dt);
+      this.dRoll *= Math.exp(-5 * dt);
+      // settle the tumble on the nearest full turn so the body lies flat
+      const target = Math.round(this.tumble / (Math.PI * 2)) * Math.PI * 2;
+      this.tumble += (target - this.tumble) * (1 - Math.exp(-4 * dt));
+      this.roll *= Math.exp(-3 * dt);
+    }
+    this.tumble += this.dSpin * dt;
+    this.roll += this.dRoll * dt;
   }
 
   revive() {
@@ -218,6 +266,8 @@ export class SoldierModel {
     this.reloadT = -1;
     this.root.rotation.x = 0;
     this.root.rotation.z = 0;
+    this.head.rotation.z = 0;
+    this.dVel.set(0, 0, 0);
     this.hips.position.y = 0.95;
     this.hips.rotation.set(0, 0, 0);
   }
@@ -236,19 +286,26 @@ export class SoldierModel {
   update(dt: number, speed: number, sprinting: boolean, aiming: boolean) {
     if (this.deathT >= 0) {
       this.deathT += dt;
+      if (this.deathT < 6) this.deathPhysics(dt);
       const t = clamp(this.deathT / 0.7, 0, 1);
       const e = t * t * (3 - 2 * t);
+      // limp secondary motion: damped flailing that settles into a relaxed pose
+      const T = this.deathT;
+      const fl = Math.exp(-2.5 * T) * Math.sin(T * 13);
+      const L = this.limp;
       // collapse: knees buckle, then fall
       this.hips.position.y = lerp(0.95, 0.18, e);
-      this.root.rotation.x = this.deathDir * e * 1.45;
-      this.spine.rotation.x = this.deathDir * e * 0.3;
-      this.head.rotation.x = -this.deathDir * e * 0.4;
-      this.armL.upper.rotation.set(-e * 0.5, 0, -e * 1.1);
-      this.armR.upper.rotation.set(-e * 0.6, 0, e * 1.0);
-      this.armL.lower.rotation.x = -e * 0.4;
-      this.armR.lower.rotation.x = -e * 0.5;
-      this.legL.upper.rotation.x = -e * 0.4;
-      this.legR.upper.rotation.x = e * 0.2;
+      this.root.rotation.x = this.deathDir * e * 1.45 + this.tumble;
+      this.root.rotation.z = this.roll;
+      this.spine.rotation.x = this.deathDir * e * 0.3 + fl * L[0] * 0.3;
+      this.head.rotation.x = -this.deathDir * e * 0.4 + fl * L[1] * 0.5;
+      this.head.rotation.z = L[1] * 0.4 * e;
+      this.armL.upper.rotation.set(-e * (0.5 + L[2] * 0.6) + fl * 0.8, 0, -e * (1.1 + L[3] * 0.4));
+      this.armR.upper.rotation.set(-e * (0.6 - L[3] * 0.6) - fl * 0.7, 0, e * (1.0 + L[2] * 0.4));
+      this.armL.lower.rotation.x = -e * (0.4 + Math.abs(L[4]) * 0.8) + fl * 0.5;
+      this.armR.lower.rotation.x = -e * (0.5 + Math.abs(L[5]) * 0.8) - fl * 0.5;
+      this.legL.upper.rotation.x = -e * (0.4 + L[4] * 0.3) + fl * 0.4;
+      this.legR.upper.rotation.x = e * (0.2 + L[5] * 0.3) - fl * 0.4;
       this.legL.lower.rotation.x = e * 0.9;
       this.legR.lower.rotation.x = e * 0.5;
       this.weaponMount.rotation.z = e * 1.2;
