@@ -457,7 +457,7 @@ function showSelPanel() {
     el('button', { class: 'icon', onclick: deselect, text: '✕', title: 'Затвори' }),
   );
   const details = el('div', { id: 'selDetails', class: 'details', hidden: true });
-  panel.append(head, el('div', { class: 'chips' }, actions), details);
+  panel.append(head, el('div', { class: 'chips' }, actions), aimHint(), details);
   buildSelDetails(item, details);
   setTcMode(tc.mode || 'translate');
   updateSelInfo();
@@ -629,7 +629,49 @@ function pick(e, targets) {
 }
 function rootOf(o) { while (o && !o.userData.uid) o = o.parent; return o; }
 
+// Избрани са само светлини → докосване насочва (освен ако докоснеш друга светлина)
+const tapAimOn = () => project.settings.tapAim !== false;
+function aimHint() {
+  if (!selectedLightsOnly()) return null;
+  return el('div', { class: 'aimhint' },
+    el('span', { text: tapAimOn() ? '🎯 Докосни където да свети – насочва се веднага. ✓ горе за край.' : '🎯 Насочването с докосване е изключено.' }),
+    el('button', { class: 'chip', text: tapAimOn() ? 'Изкл.' : 'Вкл.', onclick: () => {
+      project.settings.tapAim = !tapAimOn(); saveProject();
+      groupSel.length ? showGroupPanel() : showSelPanel();
+    } }),
+    el('button', { class: 'chip', text: '💡 Всички', title: 'Избери всички светлини', onclick: () => selectMany(project.items.filter((i) => LIGHT_KINDS.has(i.kind)).map((i) => i.uid), false) }));
+}
+function selectedLightsOnly() {
+  const sel = selItems();
+  return sel.length && sel.every((i) => LIGHT_KINDS.has(i.kind)) ? sel : null;
+}
+function tryTapAim(e) {
+  const lights = !pickMore && tapAimOn() && selectedLightsOnly();
+  if (!lights || lights.some((i) => i.locked)) return false;
+  const hits = pick(e, [itemsGroup, venueRoot, ground]);
+  if (!hits.length) return false;
+  const root = rootOf(hits[0].object);
+  const hitItem = root && itemById(root.userData.uid);
+  if (hitItem && LIGHT_KINDS.has(hitItem.kind)) return false; // друга светлина → нормален избор
+  const ids = lights.map((i) => i.uid);
+  aimFixtures(lights, hits[0].point);
+  showAimDot(hits[0].point);
+  ids.length > 1 ? selectMany(ids, false) : select(ids[0]);
+  return true;
+}
+let aimDotTimer = 0;
+const aimDot = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.2, 32).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: '#ffb020', transparent: true, depthTest: false }));
+aimDot.renderOrder = 20; aimDot.visible = false; scene.add(aimDot);
+function showAimDot(p) {
+  aimDot.position.copy(p).add(new THREE.Vector3(0, 0.03, 0));
+  aimDot.visible = true;
+  clearTimeout(aimDotTimer);
+  aimDotTimer = setTimeout(() => { aimDot.visible = false; }, 1500);
+}
+
 function onTap(e) {
+  if (mode === 'select' && tryTapAim(e)) return;
   if (mode === 'select') {
     const hits = pick(e, [itemsGroup]);
     if (!hits.length) {
@@ -1206,7 +1248,7 @@ function openHelp() {
       el('li', { text: 'Над избрания обект има бутони: ↺ ↻ въртят на 90°, ⧉ добавя още едно до него, ✕ го маха, ✓ приключва. ↶ горе връща грешка.' }),
       el('li', { text: '⚙ отваря точните числа: позиция, ъгли, размери, ъгъл на лъча, обхват на звука.' }),
       el('li', { text: '„＋ Избери още“ – докосвай още обекти и ги местиш/въртиш заедно. „🔗 Групирай“ ги връзва – после докосване на един избира всички. 🔒 заключва, за да не се местят по грешка.' }),
-      el('li', { text: '🎯 Насочи – избери светлини и докосни точка на сцената: всички светят натам. 🎨 – цветове, редуване на 2 цвята и запазени цветни сцени.' }),
+      el('li', { text: '🎯 Насочване: избери светлина (или „💡 Всички“) и просто докосни мястото – светлините веднага светят натам. Докосване на друга светлина я избира. 🎨 – цветове, редуване на 2 цвята и запазени цветни сцени.' }),
       el('li', { text: '🌙 нощен режим – светлините светят. 🔊 – първо натискане: ветрила на покритието; второ: карта в dB (докосни земята за стойност); трето: изключено.' }),
       el('li', { text: '„Още“ → „Delay настройки“ – закъснение в ms за delay и front fill колоните спрямо главния PA (ролята се задава от ⚙ на колоната).' }),
       el('li', { text: 'Вариантите A/B/C горе вляво – различни версии на сцената за клиента.' }),
@@ -1532,7 +1574,7 @@ function showGroupPanel() {
       el('div', { class: 'sel-title' }, el('b', { text: `${grouped ? '🔗 Група · ' : ''}${items.length} обекта${locked ? ` (${locked} 🔒)` : ''}` }), el('small', { id: 'selInfo' })),
       el('button', { class: 'icon danger', onclick: () => (locked ? toast('Има заключени – първо отключи') : removeItems(items)), text: '🗑', title: 'Изтрий избраните' }),
       el('button', { class: 'icon', onclick: deselect, text: '✕', title: 'Затвори' })),
-    el('div', { class: 'chips' }, actions),
+    el('div', { class: 'chips' }, actions), aimHint(),
     el('p', { class: 'hint', text: [...kinds.entries()].map(([k, n]) => `${n} × ${k}`).join(' · ') }));
   setTcMode(tc.mode || 'translate');
   updateSelInfo();

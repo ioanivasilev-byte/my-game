@@ -1,6 +1,6 @@
 // Service worker: кешира приложението, за да работи и без интернет.
 // При промяна на файловете смени VERSION, за да се обнови кешът.
-const VERSION = 'v4-2';
+const VERSION = 'v4-3';
 const CACHE = 'scena3d-' + VERSION;
 const FILES = [
   './',

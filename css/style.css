@@ -207,3 +207,6 @@ button:disabled { opacity: 0.35; }
 .pmrow { display: flex; gap: 4px; }
 .pmrow input { flex: 1; min-width: 0; }
 .pm { flex: 0 0 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2, #2a2f38); color: inherit; font-size: 18px; }
+.aimhint { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; padding: 8px 10px; border-radius: 10px;
+  background: rgba(255, 176, 32, 0.14); border: 1px solid rgba(255, 176, 32, 0.45); font-size: 13px; }
+.aimhint span { flex: 1; }
