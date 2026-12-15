@@ -120,6 +120,14 @@ export class Breakables {
     return b;
   }
 
+  /** Remove everything (map change). */
+  clear() {
+    this.panes.length = 0;
+    this.barrels.length = 0;
+    this.boards.length = 0;
+    for (const c of [...this.group.children]) this.group.remove(c);
+  }
+
   /** Restore everything (match restart). */
   reset() {
     for (const p of this.panes) {

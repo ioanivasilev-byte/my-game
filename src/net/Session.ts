@@ -18,6 +18,7 @@ export interface MatchConfig {
   mode: ModeId;
   difficulty: Difficulty;
   weather: WeatherId;
+  map: string;
   /** Co-op: all humans on blue vs AI. Versus: humans split between the teams. */
   coop: boolean;
   hostId: number;

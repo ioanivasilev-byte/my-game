@@ -11,6 +11,7 @@ export interface LobbyState {
   difficulty: Difficulty;
   coop: boolean;
   weather: WeatherId | 'random';
+  map: string;
   teams: Record<number, Team>;
   operators: Record<number, string>;
   /** A match is running (late joiners wait). */
@@ -18,7 +19,7 @@ export interface LobbyState {
 }
 
 /** Room settings. The host owns them and pushes every change to the other players. */
-export const lobby = new Store<LobbyState>({ mode: 'tdm', difficulty: 'regular', coop: true, weather: 'random', teams: {}, operators: {}, inMatch: false });
+export const lobby = new Store<LobbyState>({ mode: 'tdm', difficulty: 'regular', coop: true, weather: 'random', map: 'city', teams: {}, operators: {}, inMatch: false });
 
 let onStart: ((cfg: MatchConfig) => void) | null = null;
 
@@ -89,6 +90,7 @@ export function startOnline() {
     mode: s.mode,
     difficulty: s.difficulty,
     weather: pickWeather(s.weather),
+    map: s.map,
     coop: s.coop,
     hostId: net.myId,
     players: roster.map((p) => ({ id: p.id, name: p.name, team: s.teams[p.id] ?? 'blue', operator: s.operators[p.id] ?? 'wraith' })),

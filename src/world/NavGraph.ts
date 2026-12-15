@@ -37,6 +37,8 @@ export class NavGraph {
 
   build(bounds: { minX: number; maxX: number; minZ: number; maxZ: number }) {
     const { col } = this;
+    this.nodes = [];
+    this.grid.clear();
     this.minX = bounds.minX;
     this.minZ = bounds.minZ;
     this.cols = Math.floor((bounds.maxX - bounds.minX) / SPACING) + 1;

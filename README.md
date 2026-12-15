@@ -2,9 +2,17 @@
 
 A realistic, browser-based tactical first-person shooter built with **Three.js, TypeScript, Vite and React**.
 
-Fight through **ABANDONED CITY** — an Eastern-European district of prefab panel blocks, a brick apartment house,
-shops, a pedestrian underpass, a warehouse, a factory, garages and ruins — in five game modes against AI squads —
-or **online with friends**.
+Fight across two maps in five game modes against AI squads — or **online with friends**.
+
+## Maps
+
+* **ABANDONED CITY** — an Eastern-European district of prefab panel blocks, a brick apartment house, shops,
+  a pedestrian underpass, a warehouse, a factory, garages and ruins. Large, with many routes.
+* **RAIL DEPOT** — a freight yard: five tracks full of box, tank, flat and hopper wagons, a derailed boxcar,
+  a station platform, a footbridge over the tracks, a signal box, a locomotive shed with a gallery,
+  a loading-dock warehouse, a container yard and fuel tanks. Tighter and faster.
+
+Pick the map under **PLAY** (offline) or in the room lobby (online — the host chooses).
 
 ## Quick start
 

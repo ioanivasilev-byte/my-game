@@ -49,7 +49,7 @@ export interface ModeInfo {
 }
 
 export const MODES: ModeInfo[] = [
-  { id: 'tdm', name: 'TEAM DEATHMATCH', short: 'TDM', desc: 'Two squads, one city. First team to 30 eliminations wins.', rules: ['30 kills or 10:00', 'Instant redeploy', 'Killstreaks on'] },
+  { id: 'tdm', name: 'TEAM DEATHMATCH', short: 'TDM', desc: 'Two squads, one battlefield. First team to 30 eliminations wins.', rules: ['30 kills or 10:00', 'Instant redeploy', 'Killstreaks on'] },
   { id: 'dom', name: 'DOMINATION', short: 'DOM', desc: 'Capture and hold three zones. Every held zone keeps scoring for your team.', rules: ['3 capture zones', 'First to 150', 'Killstreaks on'] },
   { id: 'snd', name: 'SEARCH & DESTROY', short: 'S&D', desc: 'No respawns. Attackers plant the charge at A or B, defenders stop them.', rules: ['One life per round', 'First to 4 rounds', 'Sides swap at half'] },
   { id: 'survival', name: 'SURVIVAL', short: 'SURV', desc: 'Hold out against endless waves with two allies. Earn cash, buy guns from wall stations.', rules: ['Waves get harder', 'Buy with [F]', 'Survive as long as you can'] },

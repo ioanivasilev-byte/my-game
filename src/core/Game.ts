@@ -10,10 +10,11 @@ import { CollisionWorld } from '../world/CollisionWorld';
 import { MeshBuilder, WorldBuilder } from '../world/MeshBuilder';
 import { Instancer } from '../world/Instancer';
 import { Breakables } from '../world/Breakables';
-import { buildCity, type CityInfo } from '../world/CityMap';
+import type { CityInfo } from '../world/CityMap';
 import { NavGraph } from '../world/NavGraph';
 import { Atmosphere } from '../world/Atmosphere';
 import { HeliCrash } from '../world/HeliCrash';
+import { mapInfo, type MapId } from '../world/Maps';
 import { customized, recordKill, recordStreak, finishMatch as bankMatch, newUnlockFor, weaponUnlocked, type MatchAward } from '../systems/Progression';
 import type { BoardedGap } from '../world/Breakables';
 import { Weather, pickWeather, weatherName } from '../world/Weather';
@@ -124,6 +125,8 @@ export class Game {
   mode: GameMode = new TeamDeathmatch(this);
   readonly brains: Record<Team, TeamBrain> = { blue: new TeamBrain(), red: new TeamBrain() };
   atmosphere!: Atmosphere;
+  mapId: MapId = 'city';
+  private statics: THREE.Group | null = null;
   weather: Weather | null = null;
   info!: CityInfo;
   minimap: HTMLCanvasElement | null = null;
@@ -229,34 +232,8 @@ export class Game {
   async build(progress: (p: number, label: string) => void) {
     const tick = () => new Promise<void>((r) => setTimeout(r, 0));
     initMaterials();
-    progress(0.05, 'Constructing Abandoned City');
-    await tick();
-    const mb = new MeshBuilder();
-    const wb = new WorldBuilder(mb, this.world);
-    const inst = new Instancer();
-    const decor = new THREE.Group();
-    const ctx = { wb, inst, brk: this.brk, rng: new Rng(20251) };
-    this.info = buildCity(ctx, decor);
-    progress(0.35, 'Merging geometry');
-    await tick();
-    const statics = new THREE.Group();
-    statics.name = 'city';
-    mb.build(statics);
-    inst.build(statics);
-    statics.add(decor);
-    this.scene.add(statics);
-    // static geometry never moves: freeze matrices
-    statics.traverse((o) => {
-      o.updateMatrix();
-      o.matrixAutoUpdate = false;
-    });
-    statics.updateMatrixWorld(true);
-    progress(0.55, 'Generating navigation mesh');
-    await tick();
-    this.nav.build(this.info.bounds);
-    progress(0.8, 'Lighting & atmosphere');
-    await tick();
-    this.atmosphere = new Atmosphere(this.scene, this.info);
+    const first = (settings.get().map as MapId) ?? 'city';
+    await this.buildWorld(mapInfo(first).id, progress);
     this.vm.setEnvironment(assets.envMap);
     this.fx.createLights(4);
     this.buildMinimap();
@@ -274,6 +251,67 @@ export class Game {
     this.camera.position.set(0, 2, 0);
     this.engine.renderer.compile(this.scene, this.camera);
     this.engine.renderer.compile(this.vm.scene, this.vm.camera);
+    progress(1, 'Ready');
+  }
+
+  /** Build (or rebuild) the level geometry, collision, navigation, lights and minimap. */
+  private async buildWorld(id: MapId, progress: (p: number, label: string) => void) {
+    const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+    const def = mapInfo(id);
+    progress(0.05, 'Constructing ' + def.name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()));
+    await tick();
+    if (this.statics) {
+      this.scene.remove(this.statics);
+      this.statics.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      this.statics = null;
+    }
+    this.world.clear();
+    this.brk.clear();
+    this.atmosphere?.dispose();
+    const mb = new MeshBuilder();
+    const wb = new WorldBuilder(mb, this.world);
+    const inst = new Instancer();
+    const decor = new THREE.Group();
+    const ctx = { wb, inst, brk: this.brk, rng: new Rng(20251) };
+    this.info = def.build(ctx, decor);
+    this.mapId = def.id;
+    progress(0.35, 'Merging geometry');
+    await tick();
+    const statics = new THREE.Group();
+    statics.name = 'level';
+    mb.build(statics);
+    inst.build(statics);
+    statics.add(decor);
+    this.scene.add(statics);
+    // static geometry never moves: freeze matrices
+    statics.traverse((o) => {
+      o.updateMatrix();
+      o.matrixAutoUpdate = false;
+    });
+    statics.updateMatrixWorld(true);
+    this.statics = statics;
+    progress(0.55, 'Generating navigation mesh');
+    await tick();
+    this.nav.build(this.info.bounds);
+    progress(0.8, 'Lighting & atmosphere');
+    await tick();
+    this.atmosphere = new Atmosphere(this.scene, this.info);
+    if (this.botWorld) this.botWorld.poi = this.info.poi;
+  }
+
+  /** Switch to another map (no page reload). */
+  async loadMap(id: MapId, progress: (p: number, label: string) => void = () => {}) {
+    if (id === this.mapId) return;
+    this.weather?.dispose();
+    this.weather = null;
+    this.crash.clear();
+    this.grenades.clear();
+    this.fx.clear();
+    await this.buildWorld(id, progress);
+    this.buildMinimap();
+    this.applyQuality();
+    this.camera.position.set(0, 2, 0);
+    this.engine.renderer.compile(this.scene, this.camera);
     progress(1, 'Ready');
   }
 
@@ -479,7 +517,10 @@ export class Game {
     g.fillRect(0, 0, W, H);
     // roads
     g.fillStyle = '#262b30';
-    g.fillRect((b.minX + 0 - b.minX) * s, (-8 - b.minZ) * s, (b.maxX - b.minX) * s, 16 * s);
+    for (const r of this.info.minimapRoads ?? []) {
+      const x0 = Math.max(r.x0, b.minX), x1 = Math.min(r.x1, b.maxX);
+      g.fillRect((x0 - b.minX) * s, (r.z0 - b.minZ) * s, (x1 - x0) * s, (r.z1 - r.z0) * s);
+    }
     const sorted = [...this.world.boxes].filter((bx) => bx.surface !== 'glass' && bx.maxX - bx.minX < 120 && bx.maxZ - bx.minZ < 120).sort((a, c2) => a.maxY - c2.maxY);
     for (const bx of sorted) {
       const h = bx.maxY - bx.minY;

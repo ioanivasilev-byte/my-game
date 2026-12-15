@@ -24,6 +24,8 @@ export interface CityInfo {
   /** Smoke columns. */
   smoke: THREE.Vector3[];
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** Road rectangles drawn on the minimap. */
+  minimapRoads?: { x0: number; z0: number; x1: number; z1: number }[];
 }
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -43,6 +45,7 @@ export function buildCity(ctx: Ctx, decor: THREE.Group): CityInfo {
     interiorLights: [],
     smoke: [],
     bounds: { minX: -89, maxX: 89, minZ: -75, maxZ: 71 },
+    minimapRoads: [{ x0: -150, z0: -8, x1: 150, z1: 8 }],
   };
   ground(ctx);
   boulevard(ctx, decor, info);

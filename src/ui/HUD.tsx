@@ -21,7 +21,7 @@ export function HUD() {
   const s = useStore(settings);
   useFrame(() => drawMinimap(mm.current));
   const g = director.game;
-  if (!g) return null;
+  if (!g || !g.weapons.slots.length) return null;
   const p = g.player;
   const ws = g.weapons;
   const w = ws.weapon;
@@ -287,7 +287,7 @@ function Scoreboard() {
   return (
     <div className="scoreboard">
       <div className="sb-head">
-        <span>{g.mode.info.name} · ABANDONED CITY</span>
+        <span>{g.mode.info.name} · {app.get().mapName}</span>
         <span>{g.mode.topBar().center}</span>
       </div>
       <div className="sb-cols">

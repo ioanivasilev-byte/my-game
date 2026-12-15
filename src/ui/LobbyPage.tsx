@@ -1,3 +1,4 @@
+import { MAPS } from '../world/Maps';
 import { app } from '../core/Director';
 import { DIFFICULTY, type Difficulty } from '../core/Settings';
 import { audio } from '../audio/AudioEngine';
@@ -69,6 +70,14 @@ export function LobbyPage() {
             {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
               <button key={d} className={'seg-btn' + (l.difficulty === d ? ' on' : '')} disabled={!host} onClick={click(() => hostSet({ difficulty: d }))}>
                 {DIFFICULTY[d].label}
+              </button>
+            ))}
+          </div>
+          <div className="pp-section">MAP</div>
+          <div className="seg">
+            {MAPS.map((m) => (
+              <button key={m.id} className={'seg-btn' + (l.map === m.id ? ' on' : '')} disabled={!host} onClick={click(() => hostSet({ map: m.id }))}>
+                {m.name}
               </button>
             ))}
           </div>

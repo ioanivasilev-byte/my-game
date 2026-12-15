@@ -1,3 +1,4 @@
+import { MAPS, mapInfo } from '../world/Maps';
 import { director } from '../core/Director';
 import { settings, DIFFICULTY, type Difficulty } from '../core/Settings';
 import { audio } from '../audio/AudioEngine';
@@ -53,6 +54,25 @@ export function PlayPage() {
             ))}
           </div>
           <div className="pp-hint">{DIFFICULTY[s.difficulty].desc}</div>
+        </div>
+        <div>
+          <div className="pp-section">MAP</div>
+          <div className="seg">
+            {MAPS.map((m) => (
+              <button
+                key={m.id}
+                className={'seg-btn' + (mapInfo(s.map).id === m.id ? ' on' : '')}
+                onMouseEnter={() => audio.ui('hover')}
+                onClick={() => {
+                  audio.ui('click');
+                  settings.set({ map: m.id });
+                }}
+              >
+                {m.name}
+              </button>
+            ))}
+          </div>
+          <div className="pp-hint">{mapInfo(s.map).desc}</div>
         </div>
         <div>
           <div className="pp-section">CONDITIONS</div>

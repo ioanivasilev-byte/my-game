@@ -1,3 +1,4 @@
+import { mapInfo } from '../world/Maps';
 import { Engine } from './Engine';
 import { Input } from './Input';
 import { Store } from './Store';
@@ -23,9 +24,11 @@ export interface AppState {
   end: EndStats | null;
   /** True while waiting for the browser to grant pointer lock after a resume click. */
   locking: boolean;
+  /** Name of the map being deployed to / played. */
+  mapName: string;
 }
 
-export const app = new Store<AppState>({ phase: 'loading', page: 'home', loadProgress: 0, loadLabel: 'Initialising', error: null, end: null, locking: false });
+export const app = new Store<AppState>({ phase: 'loading', page: 'home', loadProgress: 0, loadLabel: 'Initialising', error: null, end: null, locking: false, mapName: 'ABANDONED CITY' });
 
 /** Owns the engine, the main loop and the transitions between menu and gameplay. */
 class DirectorImpl {
@@ -95,10 +98,21 @@ class DirectorImpl {
   }
 
   /** PLAY / RESTART: start a fresh match (offline, or the online match the host started). */
-  deploy(online: MatchConfig | null = null) {
+  private deploying = false;
+  async deploy(online: MatchConfig | null = null) {
+    if (this.deploying) return;
+    this.deploying = true;
     audio.init();
     audio.stopMenuMusic();
-    app.set({ phase: 'deploying', end: null });
+    const map = mapInfo(online?.map ?? settings.get().map);
+    app.set({ phase: 'deploying', end: null, mapName: map.name });
+    try {
+      await this.game.loadMap(map.id);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      this.deploying = false;
+    }
     this.useGamePipeline();
     this.game.startMatch(online);
     // render one frame immediately so the deploy screen fades into the world
@@ -200,7 +214,9 @@ class DirectorImpl {
     const dt = Math.min((now - this.last) / 1000, 0.1);
     this.last = now;
     const ph = app.get().phase;
-    if (ph === 'playing' || ph === 'deploying' || (ph === 'ended' && this.game.ended)) {
+    if (this.deploying) {
+      // map is (re)building: keep the deploy overlay up, no simulation yet
+    } else if (ph === 'playing' || ph === 'deploying' || (ph === 'ended' && this.game.ended)) {
       this.game.acceptInput = true;
       if (ph !== 'ended' || this.game.session) this.game.update(dt);
       this.game.render();

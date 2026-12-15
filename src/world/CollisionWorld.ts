@@ -40,6 +40,12 @@ export class CollisionWorld {
     for (let i = 0; i < DIM * DIM; i++) this.cells.push([]);
   }
 
+  /** Remove every box (map change). */
+  clear() {
+    this.boxes.length = 0;
+    for (const c of this.cells) c.length = 0;
+  }
+
   add(minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number, surface: Surface = 'concrete', tag?: unknown): CBox {
     const b: CBox = {
       id: this.boxes.length,
