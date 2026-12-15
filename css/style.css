@@ -13,6 +13,8 @@
   --sab: env(safe-area-inset-bottom);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, .eqlist, #report { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
   font: 15px/1.35 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; overscroll-behavior: none; }
 button, input, select { font: inherit; color: inherit; }
@@ -177,3 +179,11 @@ button:disabled { opacity: 0.35; }
 .chip.preset .x { padding: 8px 8px; color: var(--muted); font-size: 12px; }
 .check.disabled { opacity: 0.5; }
 #views #btnZoomIn, #views #btnZoomOut { font-size: 20px; padding: 4px 10px; font-weight: 700; }
+
+/* ---- бутони над избрания обект ---- */
+#objBar { position: absolute; left: 0; top: 0; z-index: 4; display: flex; gap: 6px; padding: 5px; border-radius: 14px;
+  background: rgba(20, 23, 28, 0.9); border: 1px solid var(--accent); box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+#objBar button { width: 44px; height: 44px; border-radius: 10px; background: var(--panel2); font-size: 22px; font-weight: 700; }
+#objBar button:active { background: var(--line); }
+#objBar .del { background: #5a1f24; color: #ff8a8a; }
+#objBar .ok { background: #1f5a33; color: #8ff0ae; }

@@ -161,6 +161,7 @@ orbit.update();
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 renderer.domElement.addEventListener('touchstart', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 renderer.domElement.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 function zoomBy(f) {
   camera.position.sub(orbit.target).multiplyScalar(f).add(orbit.target);
   orbit.update();
@@ -382,6 +383,7 @@ function showSelPanel() {
   const head = el('div', { class: 'sel-head' },
     el('div', { class: 'sel-title' }, el('b', { text: item.name }), el('small', { id: 'selInfo' })),
     el('button', { class: 'icon', onclick: () => { const d = $('#selDetails'); d.hidden = !d.hidden; }, text: '⚙', title: 'Детайли' }),
+    el('button', { class: 'icon danger', onclick: () => removeItem(item), text: '🗑', title: 'Изтрий' }),
     el('button', { class: 'icon', onclick: deselect, text: '✕', title: 'Затвори' }),
   );
   const details = el('div', { id: 'selDetails', class: 'details', hidden: true });
@@ -620,7 +622,35 @@ function rebuildMeasures() {
   }
 }
 const tmpV = new THREE.Vector3();
+// Плаващи бутони над избрания обект: завърти, копие, изтрий, готово
+const objBar = $('#objBar');
+objBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+objBar.addEventListener('click', (e) => {
+  const act = e.target.closest('button')?.dataset.act;
+  const item = itemById(selectedId);
+  if (!act || !item) return;
+  if (act === 'rot') { pushUndo(); item.r[1] = norm(item.r[1] + 90); applyTransform(item, objs.get(item.uid)); commitAfterEdit(item); }
+  else if (act === 'rotl') { pushUndo(); item.r[1] = norm(item.r[1] - 90); applyTransform(item, objs.get(item.uid)); commitAfterEdit(item); }
+  else if (act === 'copy') appendNext(item);
+  else if (act === 'del') removeItem(item);
+  else if (act === 'ok') deselect();
+});
+const barV = new THREE.Vector3();
+function updateObjBar() {
+  const obj = selectedId && mode === 'select' && objs.get(selectedId);
+  if (!obj || !selBox.visible) { objBar.hidden = true; return; }
+  const b = selBox.box;
+  barV.set((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2).project(camera);
+  if (barV.z > 1) { objBar.hidden = true; return; }
+  objBar.hidden = false;
+  const w = view.clientWidth, h = view.clientHeight;
+  const bw = objBar.offsetWidth, bh = objBar.offsetHeight;
+  const x = Math.min(w - bw / 2 - 6, Math.max(bw / 2 + 6, (barV.x * 0.5 + 0.5) * w));
+  const y = Math.min(h - bh - 6, Math.max(6, (-barV.y * 0.5 + 0.5) * h - bh - 40));
+  objBar.style.transform = `translate(${x - bw / 2}px, ${y}px)`;
+}
 function updateLabels() {
+  updateObjBar();
   const w = view.clientWidth, h = view.clientHeight;
   for (const l of labels) {
     tmpV.copy(l.pos).project(camera);
@@ -966,7 +996,11 @@ function openMore() {
       el('button', { class: 'btn', text: '📤 Сподели файл', onclick: shareFile }),
       el('button', { class: 'btn', text: '🗂 Проекти', onclick: openProjects }),
       el('button', { class: 'btn', text: '🅰 Варианти', onclick: openVariants }),
-      el('button', { class: 'btn', text: '❓ Помощ', onclick: openHelp })),
+      el('button', { class: 'btn', text: '❓ Помощ', onclick: openHelp }),
+      el('button', { class: 'btn danger', text: '🗑 Изчисти всичко', onclick: () => {
+        if (!confirm('Да махна ли всичко от този вариант? (може да се върне с ↶)')) return;
+        pushUndo(); project.items = []; deselect(); rebuildAll(); saveProject(); closeSheet(); toast('Изчистено – ↶ връща');
+      } })),
     chk('Нощен режим (светлините светят)', s.night, setNight),
     chk('Покритие на звука върху земята', s.coverage, setCoverage),
     chk('Лъчи на осветлението', s.beams, setBeams),
@@ -1039,6 +1073,7 @@ function openHelp() {
       el('li', { text: '„Техника“ → „Подиум по размер“: пишеш напр. 8×6 или 6×4 и подиумът се сглобява от плочи 2×1 м. Ако има ферма, застава точно между кулите. „Шаблони“ за готова сцена, „Ферми“ за покрив/врата/кула.' }),
       el('li', { text: 'Докосни обект, за да го избереш. Стрелките местят (червено = X, зелено = височина, синьо = Z). Фермите и подиумите сами се прилепват един към друг.' }),
       el('li', { text: '„Продължи“ слага още едно парче до избраното. „Изправи“ прави фермата вертикална. „На ферма“ закача осветление/звук под ферма – докосни фермата.' }),
+      el('li', { text: 'Над избрания обект има бутони: ↺ ↻ въртят на 90°, ⧉ добавя още едно до него, ✕ го маха, ✓ приключва. ↶ горе връща грешка.' }),
       el('li', { text: '⚙ отваря точните числа: позиция, ъгли, размери, ъгъл на лъча, обхват на звука.' }),
       el('li', { text: '🌙 нощен режим – светлините светят. 🔊 – покритие на звука на земята.' }),
       el('li', { text: 'Вариантите A/B/C горе вляво – различни версии на сцената за клиента.' }),
