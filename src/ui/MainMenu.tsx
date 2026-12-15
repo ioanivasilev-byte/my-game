@@ -7,6 +7,8 @@ import { SettingsPanel } from './SettingsPanel';
 import { OperatorsPage } from './OperatorsPage';
 import { ArmoryPage } from './ArmoryPage';
 import { PlayPage } from './PlayPage';
+import { LobbyPage } from './LobbyPage';
+import { net } from '../net/Net';
 import { MODES } from '../systems/modes/GameMode';
 import { operatorById } from '../systems/Operators';
 import { WEAPONS } from '../weapons/WeaponData';
@@ -22,6 +24,7 @@ const ITEMS: { id: MenuPage; label: string; hint: string }[] = [
 export function MainMenu() {
   const st = useStore(app);
   const s = useStore(settings);
+  const ns = useStore(net.state);
   const page = st.page;
   useEffect(() => {
     director.menu.focus = page === 'operators' || page === 'armory' ? 1 : 0;
@@ -62,7 +65,15 @@ export function MainMenu() {
       <div className="menu-vignette" />
       <header className="menu-top">
         <div className="menu-status">
-          <span className="dot off" /> OFFLINE · {MODES.find((m) => m.id === s.mode)?.name ?? ''} VS AI
+          {ns.code ? (
+            <>
+              <span className="dot" /> ONLINE · ROOM {ns.code} · {ns.players.length} PLAYER{ns.players.length === 1 ? '' : 'S'}
+            </>
+          ) : (
+            <>
+              <span className="dot off" /> OFFLINE · {MODES.find((m) => m.id === s.mode)?.name ?? ''} VS AI
+            </>
+          )}
         </div>
         <div className="menu-profile">
           <div className="op-chip">
@@ -91,13 +102,18 @@ export function MainMenu() {
           </nav>
           <div className="menu-footer">
             <span>v1.0 · BUILD 2026.12</span>
-            <span>WASD MOVE · SHIFT SPRINT · CTRL/C CROUCH · SPACE JUMP · RMB AIM · LMB FIRE · R RELOAD · 1/2/3 WEAPONS · V KNIFE · 4/5/6 KILLSTREAKS · F INTERACT · TAB SCORES</span>
+            <span>WASD MOVE · SHIFT SPRINT · CTRL/C CROUCH · SPACE JUMP · RMB AIM · LMB FIRE · R RELOAD · 1/2/3 WEAPONS · V KNIFE · 4/5/6 KILLSTREAKS · F INTERACT · T LIGHT · TAB SCORES</span>
           </div>
         </div>
       )}
       {page === 'play' && (
         <Page title="PLAY" onBack={back} wide>
           <PlayPage />
+        </Page>
+      )}
+      {page === 'lobby' && (
+        <Page title="ONLINE ROOM" onBack={back} wide>
+          <LobbyPage />
         </Page>
       )}
       {page === 'operators' && (

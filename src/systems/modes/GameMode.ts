@@ -120,8 +120,15 @@ export abstract class GameMode {
   protected assignObjective(b: Bot) {
     b.objective = null;
   }
-  /** Interact key handling for the local player (F held). */
-  interact(_held: boolean, _dt: number) {}
+  /** Authoritative interact handling for a human (F held). Runs on the host / offline. */
+  interact(_c: Combatant, _held: boolean, _dt: number) {}
+  /** Prompt / hold bar for the local player; runs on every machine. */
+  localPrompt(_held: boolean, _dt: number) {}
+  /** Visual-only per-frame update (online clients do not run the rules). */
+  animate(_dt: number) {}
+  clientTick(dt: number) {
+    this.animate(dt);
+  }
 
   markers(): ObjectiveMarker[] {
     return [];

@@ -62,7 +62,7 @@ export class GunGame extends GameMode {
       this.finish('LADDER COMPLETE', attacker.team, { playerWon: attacker.isPlayer, summary: `${attacker.name} COMPLETED THE LADDER` });
       return;
     }
-    this.g.giveWeapon(attacker, LADDER[n]);
+    if (!attacker.remote) this.g.giveWeapon(attacker, LADDER[n]);
     if (attacker.isPlayer) this.g.message(`LEVEL ${n + 1} / ${LADDER.length}`, WEAPONS[LADDER[n]].name, 'objective');
     else if (n === LADDER.length - 1) this.g.message(`${attacker.name} IS ON THE FINAL WEAPON`, '', 'warning');
   }
@@ -84,7 +84,7 @@ export class GunGame extends GameMode {
   }
 
   net() {
-    return { s: this.score, t: this.timeLeft, l: [...this.level].map(([c, l]) => [c.id, l]) };
+    return { s: this.score, t: this.timeLeft, l: [...this.level].map(([c, l]) => [this.g.ref(c), l]) };
   }
   applyNet(d: unknown) {
     const n = d as { s: Record<Team, number>; t: number; l: [number, number][] };
@@ -92,8 +92,11 @@ export class GunGame extends GameMode {
     this.timeLeft = n.t;
     this.level.clear();
     for (const [id, l] of n.l) {
-      const c = this.g.combatants.find((x) => x.id === id);
-      if (c) this.level.set(c, l);
+      const c = this.g.byRef(id);
+      if (!c) continue;
+      // our own level went up on the host: swap to the new weapon here
+      if (c.isPlayer && l !== this.lvl(c) && l < LADDER.length) this.g.giveWeapon(c, LADDER[l]);
+      this.level.set(c, l);
     }
   }
 }

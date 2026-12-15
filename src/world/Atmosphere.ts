@@ -25,6 +25,8 @@ export class Atmosphere {
   private shadowDist = 70;
   private glowSprites: THREE.Sprite[] = [];
   private dustTimer = 0;
+  /** Street/interior light brightness multiplier (weather). */
+  lampScale = 1;
 
   constructor(private readonly scene: THREE.Scene, info: CityInfo) {
     if (assets.hdr) {
@@ -139,7 +141,7 @@ export class Atmosphere {
     for (let i = 0; i < this.pool.length; i++) {
       const s = this.assigned[i];
       if (!s) continue;
-      let base = s.kind === 'lamp' ? 14 : s.kind === 'fire' ? 9 : 6;
+      let base = (s.kind === 'lamp' ? 14 : s.kind === 'fire' ? 9 : 6) * this.lampScale;
       if (s.kind === 'fire') base *= 0.75 + Math.sin(time * 13 + s.phase) * 0.12 + Math.sin(time * 27 + s.phase * 2) * 0.1 + rand(-0.06, 0.06);
       else if (s.flicker) {
         const f = Math.sin(time * 2.3 + s.phase) + Math.sin(time * 7.1 + s.phase * 3);

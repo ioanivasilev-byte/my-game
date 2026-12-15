@@ -3,6 +3,8 @@ import { app, director } from '../core/Director';
 import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
 import { SettingsPanel } from './SettingsPanel';
+import { net } from '../net/Net';
+import { startOnline } from '../net/Lobby';
 
 export function PauseMenu() {
   const st = useStore(app);
@@ -14,7 +16,7 @@ export function PauseMenu() {
   return (
     <div className="pause">
       <div className="pause-panel">
-        <div className="pause-kicker">MATCH PAUSED</div>
+        <div className="pause-kicker">{director.online ? 'ONLINE MATCH · STILL RUNNING' : 'MATCH PAUSED'}</div>
         {view === 'main' && (
           <nav className="pause-nav">
             <button className="menu-item primary" onMouseEnter={() => audio.ui('hover')} onClick={click(() => director.resume())}>
@@ -23,9 +25,11 @@ export function PauseMenu() {
             <button className="menu-item" onMouseEnter={() => audio.ui('hover')} onClick={click(() => setView('settings'))}>
               <span className="mi-label">SETTINGS</span>
             </button>
-            <button className="menu-item" onMouseEnter={() => audio.ui('hover')} onClick={click(() => setView('confirm-restart'))}>
-              <span className="mi-label">RESTART MATCH</span>
-            </button>
+            {(!director.online || net.isHost) && (
+              <button className="menu-item" onMouseEnter={() => audio.ui('hover')} onClick={click(() => setView('confirm-restart'))}>
+                <span className="mi-label">{director.online ? 'RESTART FOR EVERYONE' : 'RESTART MATCH'}</span>
+              </button>
+            )}
             <button className="menu-item" onMouseEnter={() => audio.ui('hover')} onClick={click(() => setView('confirm-quit'))}>
               <span className="mi-label">QUIT TO MENU</span>
             </button>
@@ -41,12 +45,12 @@ export function PauseMenu() {
         )}
         {(view === 'confirm-restart' || view === 'confirm-quit') && (
           <div className="confirm">
-            <p>{view === 'confirm-restart' ? 'Restart the match? Current progress will be lost.' : 'Leave the match and return to the main menu?'}</p>
+            <p>{view === 'confirm-restart' ? 'Restart the match? Current progress will be lost.' : director.online ? (net.isHost ? 'Leave? You are the host: the room closes for everyone.' : 'Leave the online match and the room?') : 'Leave the match and return to the main menu?'}</p>
             <div className="modal-actions">
               <button className="btn" onClick={click(() => setView('main'))}>
                 CANCEL
               </button>
-              <button className="btn danger" onClick={click(() => (view === 'confirm-restart' ? director.deploy() : director.quitToMenu()))}>
+              <button className="btn danger" onClick={click(() => (view === 'confirm-restart' ? (director.online ? startOnline() : director.deploy()) : director.quitToMenu()))}>
                 {view === 'confirm-restart' ? 'RESTART' : 'QUIT'}
               </button>
             </div>
@@ -66,6 +70,10 @@ export function PauseMenu() {
           <li><kbd>1</kbd> <kbd>2</kbd> Primary / Secondary</li>
           <li><kbd>3</kbd> / <kbd>G</kbd> Frag grenade</li>
           <li><kbd>Q</kbd> Last weapon</li>
+          <li><kbd>V</kbd> Knife</li>
+          <li><kbd>T</kbd> Weapon light</li>
+          <li><kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd> Killstreaks</li>
+          <li><kbd>F</kbd> Interact (plant, defuse, buy)</li>
           <li><kbd>TAB</kbd> Scoreboard</li>
           <li><kbd>ESC</kbd> Pause</li>
         </ul>

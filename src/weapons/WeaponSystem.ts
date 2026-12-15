@@ -39,6 +39,8 @@ export class WeaponSystem {
   /** Current effective spread (degrees) for the crosshair. */
   spread = 2;
   onShot: ((r: ShotResult[]) => void) | null = null;
+  /** Raw shot data (online replication). */
+  onFire: ((origin: THREE.Vector3, dirs: THREE.Vector3[], muzzle: THREE.Vector3, weaponId: string) => void) | null = null;
   /** Performs the knife hit test; returns true when something was hit. */
   onMelee: (() => boolean) | null = null;
   private meleeQueued = false;
@@ -252,9 +254,11 @@ export class WeaponSystem {
     const results: ShotResult[] = [];
     const spreadRad = (this.spread * Math.PI) / 180;
     const dir = new THREE.Vector3();
+    const dirs: THREE.Vector3[] = [];
     for (let i = 0; i < w.pellets; i++) {
       const cone = w.pellets > 1 ? spreadRad : spreadRad * 0.5;
       randomInCone(fwd, cone, dir);
+      dirs.push(dir.clone());
       results.push(this.ballistics.fire(this.player, eye, dir, muzzle, w, w.pellets === 1 ? Math.random() < 0.55 : i < 3));
     }
     this.bloom = Math.min(this.bloom + w.bloom, 6);
@@ -273,6 +277,7 @@ export class WeaponSystem {
     if (w.cycle > 0 && slot.mag > 0) this.setState('cycle', w.cycle);
     else if (w.cycle > 0) this.setState('cycle', w.cycle * 0.6);
     this.onShot?.(results);
+    this.onFire?.(eye, dirs, muzzle, w.id);
     void move;
   }
 

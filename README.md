@@ -3,8 +3,8 @@
 A realistic, browser-based tactical first-person shooter built with **Three.js, TypeScript, Vite and React**.
 
 Fight through **ABANDONED CITY** — an Eastern-European district of prefab panel blocks, a brick apartment house,
-shops, a pedestrian underpass, a warehouse, a factory, garages and ruins — in a 5 v 5 **Team Deathmatch**
-against AI squads.
+shops, a pedestrian underpass, a warehouse, a factory, garages and ruins — in five game modes against AI squads —
+or **online with friends**.
 
 ## Quick start
 
@@ -31,15 +31,41 @@ Ultra presets.
 | R | Reload |
 | 1 / 2 | Primary / secondary (mouse wheel and Q also swap) |
 | 3 / G | Throw frag grenade |
+| V | Knife |
+| T | Weapon light (on by default at night) |
+| 4 / 5 / 6 | Killstreaks: UAV (3 kills), airstrike (5), attack helicopter (7) |
+| E (hold) | Plant / defuse bomb, buy at Survival stations |
 | Tab | Scoreboard |
 | Esc | Pause menu |
 
-## Game mode — Team Deathmatch
+## Game modes
 
-* Blue team (you + 4 AI operators) vs. red team (5 AI hostiles).
-* First team to **30 eliminations** wins; otherwise the leader after **10:00** wins (or a draw).
+* **Team Deathmatch** — 5 v 5, first to **30 eliminations** or the leader after **10:00**.
+* **Domination** — hold flags A / B / C; every owned flag scores. First to 150.
+* **Search & Destroy** — no respawns. Attackers plant the bomb at site A or B, defenders defuse. First to 4 rounds, sides swap.
+* **Survival** — co-op waves of increasingly tough enemies; earn money and buy weapons, armor and ammo at wall stations.
+* **Gun Game** — every kill promotes you to the next weapon; a knife kill demotes the victim.
+* AI difficulty: Recruit / Regular / Veteran.
 * You redeploy 5 s after death, at the safest blue spawn point (away from and out of sight of enemies).
 * Victory / defeat screen with personal stats (K/D, headshots, accuracy, damage, MVP), restart or menu.
+
+## Online multiplayer
+
+Rooms with 5-letter codes, up to 8 players. The room host runs the bots and the match rules; every other player
+simulates their own soldier and the host keeps everyone in sync over WebSocket. Empty slots are filled by bots.
+Modes: co-op versus AI (all players on blue) or players versus players (pick blue or red in the lobby).
+
+**How to play:** PLAY → type your callsign → **CREATE ROOM** → send the code to your friends → they open the
+same address, go to PLAY and **JOIN** with the code → the host presses **START MATCH**.
+
+Everybody has to open the *same server*:
+
+* **Same Wi-Fi / LAN:** run `npm run dev` on one computer (allow Node.js through the Windows firewall on
+  private networks). Friends open `http://<that-computer's-IP>:5173` (shown by Vite as `Network:`).
+* **Over the internet — free on Render:** push this project to GitHub, then on render.com choose
+  **New → Blueprint**, select the repository (it reads `render.yaml`) and deploy. Share the resulting
+  `https://….onrender.com` address with your friends. Locally the same server runs with
+  `npm run build && npm start` (port 8080).
 
 ## Features
 

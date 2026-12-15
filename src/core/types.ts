@@ -39,8 +39,12 @@ export interface Combatant {
   armor: number;
   kills: number;
   deaths: number;
+  /** Simulated on another machine (online): damage is forwarded, not applied. */
+  remote?: boolean;
   /** Outgoing damage multiplier. */
   damageMult?: number;
+  /** Carries a lit weapon light (easier to spot at night). */
+  lit?: boolean;
   /** Feet position. */
   readonly position: THREE.Vector3;
   readonly velocity: THREE.Vector3;

@@ -199,6 +199,17 @@ export class Effects {
     }
   }
 
+  /** Tiny rain splash on the ground. */
+  rainSplash(p: THREE.Vector3) {
+    for (let i = 0; i < 3; i++) {
+      this.dust.spawn({
+        x: p.x, y: p.y, z: p.z,
+        vx: rand(-0.6, 0.6), vy: rand(0.8, 1.6), vz: rand(-0.6, 0.6),
+        life: rand(0.15, 0.3), size0: 0.02, size1: 0.012, r: 0.75, g: 0.8, b: 0.88, alpha: 0.5, gravity: 9,
+      });
+    }
+  }
+
   blood(point: THREE.Vector3, dir: THREE.Vector3) {
     const k = this.particleScale;
     for (let i = 0; i < 12 * k; i++) {

@@ -17,14 +17,15 @@ export interface MoveIntent {
 
 /** The local player: first-person movement, camera, health/armor. */
 export class Player implements Combatant {
-  readonly id = 0;
+  id = 0;
   readonly isPlayer = true;
-  readonly team: Team = 'blue';
+  team: Team = 'blue';
   name = 'YOU';
   alive = true;
   health = 100;
   armor = 100;
   kills = 0;
+  lit = false;
   deaths = 0;
   readonly position = new THREE.Vector3();
   readonly velocity = new THREE.Vector3();

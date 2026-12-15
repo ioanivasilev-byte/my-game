@@ -13,6 +13,7 @@ import { Breakables } from '../world/Breakables';
 import { buildCity, type CityInfo } from '../world/CityMap';
 import { NavGraph } from '../world/NavGraph';
 import { Atmosphere } from '../world/Atmosphere';
+import { Weather, pickWeather, weatherName } from '../world/Weather';
 import { Effects } from '../combat/Effects';
 import { Ballistics, type CombatHooks } from '../combat/Ballistics';
 import { Grenades } from '../combat/Grenades';
@@ -28,6 +29,9 @@ import { audio } from '../audio/AudioEngine';
 import { Killstreaks, STREAKS, type StreakId } from '../combat/Killstreaks';
 import { MedalTracker } from '../systems/Medals';
 import type { CalloutKind } from '../enemies/Bot';
+import type { RemotePlayer } from '../net/RemotePlayer';
+import { Session, type MatchConfig } from '../net/Session';
+import { RemotePlayer as RemotePlayerClass } from '../net/RemotePlayer';
 
 const CALLOUTS: Record<CalloutKind, string[]> = {
   contact: ['Contact!', 'Enemy spotted!', 'Contact front!', 'Eyes on hostile!'],
@@ -113,6 +117,7 @@ export class Game {
   mode: GameMode = new TeamDeathmatch(this);
   readonly brains: Record<Team, TeamBrain> = { blue: new TeamBrain(), red: new TeamBrain() };
   atmosphere!: Atmosphere;
+  weather: Weather | null = null;
   info!: CityInfo;
   minimap: HTMLCanvasElement | null = null;
   readonly minimapScale = 3; // pixels per metre
@@ -133,6 +138,10 @@ export class Game {
   stats = { shots: 0, hits: 0, headshots: 0, damage: 0 };
   fps = 60;
   readonly streaks: Killstreaks;
+  /** Online session (null when playing offline). */
+  session: Session | null = null;
+  /** False while the pause menu is open in an online match (the world keeps running). */
+  acceptInput = true;
   readonly medals = new MedalTracker(() => this.player);
   medalPopups: MedalPopup[] = [];
   /** XP earned this match. */
@@ -147,10 +156,10 @@ export class Game {
   private medalId = 0;
   private lastCallout = -10;
 
-  private feedId = 0;
+  feedId = 0;
   private dmgId = 0;
   private deathCamFrom = new THREE.Vector3();
-  private killerRef: Combatant | null = null;
+  killerRef: Combatant | null = null;
   private lastPlayerNoise = -100;
   private muffleTimer = 0;
   private flash = 0;
@@ -167,6 +176,7 @@ export class Game {
       onDamage: (v, info, killed) => this.onDamage(v, info, killed),
       onNoise: (pos, radius, source) => this.noise(pos, radius, source),
       onExplosion: (pos) => this.onExplosion(pos),
+      onRemoteHit: (v, info) => this.session?.remoteHit(v, info),
     };
     this.ballistics = new Ballistics(this.world, this.brk, this.fx, () => this.combatants, hooks);
     this.ballistics.listenerHead = () => (this.player.alive ? this.player.eyePosition(new THREE.Vector3()) : null);
@@ -183,8 +193,13 @@ export class Game {
       this.noise(this.player.position, this.weapons.weapon.category === 'SNIPER' ? 120 : 85, this.player);
     };
     this.streaks = new Killstreaks(this.world, this.ballistics, this.fx, () => this._combatants, new THREE.Vector3(0, 0, -3));
-    this.streaks.onCalled = (team, id, owner) => this.onStreakCalled(team, id, owner);
+    this.streaks.onCalled = (team, id, owner, target, ang, replicated) => {
+      this.onStreakCalled(team, id, owner);
+      if (!replicated) this.session?.streak(owner, id, target, ang);
+    };
     this.weapons.onMelee = () => this.playerMelee();
+    this.weapons.onFire = (o, dirs, m, w) => this.session?.shot(o, dirs, w, m);
+    this.grenades.onThrow = (owner, from, vel, fuse) => this.session?.nade(owner, from, vel, fuse);
     this.scene.add(this.fx.group, this.grenades.group, this.brk.group, this.streaks.group);
   }
 
@@ -249,6 +264,7 @@ export class Game {
   private botWorld!: BotWorld;
   private createBots() {
     const world: BotWorld = (this.botWorld = {
+      sightRange: (t) => this.weather?.sightRange(!!t.lit) ?? 110,
       world: this.world,
       nav: this.nav,
       ballistics: this.ballistics,
@@ -264,6 +280,7 @@ export class Game {
         this.noise(pos, radius, source);
       },
       callout: (bot, kind) => this.callout(bot, kind),
+      onShot: (bot, muzzle, hits) => this.session?.botShot(bot, muzzle, hits),
     });
     void world;
     const blue = BLUE_NAMES.slice(0, 4).map(() => this.makeBot('blue'));
@@ -288,7 +305,8 @@ export class Game {
     this.baseSkill.set(b, baseSkill);
     this.scene.add(b.model.root);
     this.bots.push(b);
-    this._combatants = [this.player, ...this.bots];
+    if (this.session?.role === 'client') b.remote = true;
+    this.refreshCombatants();
     return b;
   }
   private readonly baseSkill = new Map<Bot, number>();
@@ -316,8 +334,62 @@ export class Game {
   }
 
   /** Slots taken by remote humans (online play). */
-  isHumanSlot(_b: Bot) {
-    return false;
+  isHumanSlot(b: Bot) {
+    return this.humanSlots.has(b);
+  }
+  private readonly humanSlots = new Set<Bot>();
+  /** F held this frame by the local player. */
+  interactHeld = false;
+
+  refreshCombatants() {
+    this._combatants = [this.player, ...(this.session ? this.session.remotes.values() : []), ...this.bots];
+  }
+
+  /** Stable cross-machine reference for a combatant (online messages). */
+  ref(c: Combatant | null): number {
+    if (this.session) return this.session.ref(c);
+    if (!c) return -1;
+    return c.isPlayer ? 1000 : this.bots.indexOf(c as Bot);
+  }
+  byRef(n: number): Combatant | null {
+    if (this.session) return this.session.byRef(n);
+    if (n < 0) return null;
+    return n >= 1000 ? this.player : (this.bots[n] ?? null);
+  }
+
+  /** Give a purchase to a human (online: possibly on another machine). */
+  buyFor(c: Combatant, item: string) {
+    if (c.isPlayer) this.buy(item);
+    else if (c instanceof RemotePlayerClass) this.session?.grant(c, item);
+  }
+
+  /** Host-directed spawn of the local player (online). */
+  spawnPlayerAt(pos: THREE.Vector3, yaw: number) {
+    this.player.spawn(pos, yaw);
+    const lo = this.mode.loadout(this.player);
+    const s = settings.get();
+    const keep = this.mode.keepLoadout && this.weapons.slots.length > 0;
+    if (!keep) this.weapons.loadout(lo?.primary ?? (WEAPONS[s.primary] ? s.primary : 'ak'), lo ? lo.secondary : 'pistol');
+    this.weapons.refillAmmo();
+    for (const sl of this.weapons.slots) sl.mag = sl.def.magSize;
+    this.weapons.grenades = this.mode.id === 'gungame' ? 0 : 2;
+    this.deathInfo = null;
+    this.killerRef = null;
+  }
+
+  private spawnRemote(rp: RemotePlayerClass, used: Set<THREE.Vector3>) {
+    const side = this.mode.spawnSide(rp.team);
+    const p = this.pickSpawn(side, used);
+    this.session?.spawnRemote(rp, p, side === 'blue' ? -Math.PI / 2 : Math.PI / 2);
+  }
+
+  /** Online client: the host ended the match. */
+  endFromNet(result: MatchResult, finalPos: THREE.Vector3 | null) {
+    if (this.ended) return;
+    this.mode.result = result;
+    this.mode.ended = true;
+    if (finalPos) this.finalKill = { pos: finalPos, t: 0, angle: Math.atan2(this.camera.position.x - finalPos.x, this.camera.position.z - finalPos.z) };
+    this.finishMatch();
   }
 
   difficultyMult() {
@@ -340,12 +412,14 @@ export class Game {
     this.brains.red.clear();
     this.grenades.clear();
     this.spawnPlayer(used);
+    for (const rp of this.session?.remotes.values() ?? []) this.spawnRemote(rp, used);
     for (const b of this.bots) if (!b.benched) this.spawnBot(b, used);
   }
 
   respawnTeam(team: Team) {
     const used = new Set<THREE.Vector3>();
     if (this.player.team === team && !this.player.alive) this.spawnPlayer(used);
+    for (const rp of this.session?.remotes.values() ?? []) if (rp.team === team && !rp.alive) this.spawnRemote(rp, used);
     for (const b of this.bots) if (!b.benched && !b.alive && b.team === team) this.spawnBot(b, used);
   }
 
@@ -363,7 +437,7 @@ export class Game {
     else (c as Bot).equip(id);
   }
 
-  private spawnBot(b: Bot, used: Set<THREE.Vector3>) {
+  spawnBot(b: Bot, used: Set<THREE.Vector3>) {
     const side = this.mode.spawnSide(b.team);
     const p = this.pickSpawn(side, used);
     const lo = this.mode.loadout(b);
@@ -371,7 +445,7 @@ export class Game {
     b.spawn(p, side === 'blue' ? -Math.PI / 2 : Math.PI / 2, w);
     // difficulty only scales the team that is hostile to the local player
     const d = this.difficultyMult();
-    const hostile = b.team !== this.player.team;
+    const hostile = this.session && !this.session.cfg.coop ? false : b.team !== this.player.team;
     b.skill = Math.min(0.97, (this.baseSkill.get(b) ?? 0.5) * (hostile ? d.skill : 1));
     b.damageMult = hostile ? d.damage : 1;
   }
@@ -430,14 +504,45 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ match flow
-  startMatch() {
+  startMatch(online: MatchConfig | null = null) {
     const s = settings.get();
     this.mode.dispose();
+    this.session?.dispose();
+    this.session = null;
     for (const b of this.bots) {
       b.benched = false;
       b.objective = null;
+      b.remote = false;
     }
-    this.mode = createMode(s.mode, this);
+    this.player.id = 0;
+    this.player.team = 'blue';
+    this.humanSlots.clear();
+    if (online) {
+      this.session = new Session(this, online);
+      const me = online.players.find((p) => p.id === this.session!.myRef - 1000);
+      this.player.id = this.session.myRef;
+      this.player.team = me?.team ?? 'blue';
+      if (this.session.role === 'client') for (const b of this.bots) b.remote = true;
+      // humans take the places of bots: five soldiers per side
+      for (const team of ['blue', 'red'] as Team[]) {
+        const humans = online.players.filter((p) => p.team === team).length;
+        this.ensureBots(team, 5);
+        const teamBots = this.bots.filter((b) => b.team === team);
+        teamBots.forEach((b, i) => {
+          if (i >= 5 - humans) this.humanSlots.add(b);
+        });
+      }
+    }
+    this.refreshCombatants();
+    this.weather?.dispose();
+    this.weather = new Weather(online ? online.weather : pickWeather(s.weather), this.scene, this.world, this.atmosphere, this.engine.renderer);
+    this.weather.reapplyFog();
+    const night = this.weather.id === 'night';
+    for (const b of this.bots) {
+      b.lit = night;
+      b.model.setLight(night);
+    }
+    this.mode = createMode(online ? online.mode : s.mode, this);
     this.mode.reset();
     this.ended = false;
     this.endStats = null;
@@ -471,7 +576,16 @@ export class Game {
       b.kills = b.deaths = 0;
       this.spawnBot(b, used);
     }
-    this.centerMessage = { text: this.mode.info.name, sub: this.mode.info.desc.toUpperCase(), time: 0 };
+    for (const b of this.bots) {
+      if (this.humanSlots.has(b)) this.bench(b, true);
+      // in offline play the fifth blue slot is the player
+      else if (!online && b.team === 'blue' && this.bots.filter((x) => x.team === 'blue').indexOf(b) >= 4) this.bench(b, true);
+    }
+    for (const rp of this.session?.remotes.values() ?? []) {
+      rp.kills = rp.deaths = 0;
+      if (this.session?.role === 'host') this.spawnRemote(rp, used);
+    }
+    this.centerMessage = { text: this.mode.info.name, sub: this.mode.info.desc.toUpperCase() + ' · ' + weatherName(this.weather.id), time: 0 };
     this.mode.begin();
     audio.startAmbience();
     audio.setMuffled(false);
@@ -480,7 +594,7 @@ export class Game {
     this.engine.grade.uniforms.uFlash.value = 0;
   }
 
-  private spawnPlayer(used?: Set<THREE.Vector3>, fresh = false) {
+  spawnPlayer(used?: Set<THREE.Vector3>, fresh = false) {
     const side = this.mode.spawnSide(this.player.team);
     const p = this.pickSpawn(side, used ?? new Set());
     this.player.spawn(p, side === 'blue' ? -Math.PI / 2 : Math.PI / 2);
@@ -496,7 +610,7 @@ export class Game {
   }
 
   /** Choose the spawn point that is furthest from (and hidden from) living enemies. */
-  private pickSpawn(team: Team, used: Set<THREE.Vector3>) {
+  pickSpawn(team: Team, used: Set<THREE.Vector3>) {
     const list = this.info.spawns[team];
     let best = list[0];
     let bestScore = -Infinity;
@@ -528,7 +642,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ combat hooks
-  private onDamage(victim: Combatant, info: DamageInfo, killed: boolean) {
+  onDamage(victim: Combatant, info: DamageInfo, killed: boolean) {
     const attacker = info.attacker;
     if (attacker && attacker.isPlayer && victim !== attacker) {
       this.stats.damage += info.amount;
@@ -537,13 +651,35 @@ export class Game {
       if (killed && info.headshot) this.stats.headshots++;
     }
     if (!killed) return;
-    victim.deaths += victim.isPlayer ? 1 : 0;
-    let scored = false;
-    if (attacker && attacker !== victim && attacker.team !== victim.team) {
-      attacker.kills++;
-      scored = true;
+    if (this.session?.role === 'client') {
+      // online client: only the local player can die here; the host scores it
+      if (victim.isPlayer) {
+        this.player.deaths++;
+        this.onPlayerDeath(info);
+        this.session.reportDeath(info);
+      }
+      return;
     }
+    this.processKill(attacker, victim, info);
+  }
+
+  /** Authoritative kill handling (offline, or the online host). */
+  processKill(attacker: Combatant | null, victim: Combatant, info: DamageInfo) {
+    if (victim.isPlayer || (victim as RemotePlayer).human) victim.deaths++;
+    const scored = !!attacker && attacker !== victim && attacker.team !== victim.team;
+    if (scored) attacker!.kills++;
     this.mode.onKill(attacker, victim, info);
+    this.applyKill(attacker, victim, info, scored);
+    this.session?.feed(attacker, victim, info);
+    if (victim.isPlayer) this.onPlayerDeath(info);
+    if (scored && attacker && this.mode.ended && !this.ended) {
+      this.finalKill = { pos: victim.position.clone(), t: 0, angle: Math.atan2(this.camera.position.x - victim.position.x, this.camera.position.z - victim.position.z) };
+      this.finishMatch();
+    }
+  }
+
+  /** Presentation and local-player bookkeeping for a kill (runs on every machine). */
+  applyKill(attacker: Combatant | null, victim: Combatant, info: DamageInfo, scored: boolean) {
     this.killFeed.push({
       id: this.feedId++,
       killer: attacker ? attacker.name : '',
@@ -577,7 +713,7 @@ export class Game {
           this.readyStreaks.push(earned.id);
           audio.sting('streak');
           this.centerMessage = { text: earned.name + ' READY', sub: `PRESS ${earned.key}`, time: this.time };
-        } else this.botStreak(attacker, earned.id);
+        } else if (attacker instanceof Bot && this.session?.role !== 'client') this.botStreak(attacker, earned.id);
       }
     }
     // squad reaction
@@ -585,14 +721,9 @@ export class Game {
       const mate = this.bots.find((b) => b.alive && b.team === victim.team && b.position.distanceTo(victim.position) < 25);
       if (mate) this.callout(mate, 'manDown');
     }
-    if (victim.isPlayer) this.onPlayerDeath(info);
-    if (scored && attacker && this.mode.ended && !this.ended) {
-      this.finalKill = { pos: victim.position.clone(), t: 0, angle: Math.atan2(this.camera.position.x - victim.position.x, this.camera.position.z - victim.position.z) };
-      this.finishMatch();
-    }
   }
 
-  private awardMedal(name: string, xp: number) {
+  awardMedal(name: string, xp: number) {
     this.xp += xp;
     this.medalPopups.push({ id: this.medalId++, name, xp, time: this.time });
     if (this.medalPopups.length > 4) this.medalPopups.shift();
@@ -608,7 +739,7 @@ export class Game {
   }
 
   /** Bots use their rewards immediately. */
-  private botStreak(bot: Combatant, id: StreakId) {
+  botStreak(bot: Combatant, id: StreakId) {
     if (id === 'airstrike') {
       const intel = this.brains[bot.team].freshest(bot.position, this.time, 15, 150);
       const enemy = intel ? intel.pos : this._combatants.find((c) => c.alive && c.team !== bot.team)?.position;
@@ -629,7 +760,7 @@ export class Game {
   }
 
   /** Player activates a killstreak via keys 4/5/6. */
-  private useStreak(id: StreakId) {
+  useStreak(id: StreakId) {
     const i = this.readyStreaks.indexOf(id);
     if (i < 0 || !this.player.alive) return;
     this.readyStreaks.splice(i, 1);
@@ -689,7 +820,7 @@ export class Game {
     if (this.damageIndicators.length > 6) this.damageIndicators.shift();
   }
 
-  private onPlayerDeath(info: DamageInfo) {
+  onPlayerDeath(info: DamageInfo) {
     const k = info.attacker && info.attacker !== this.player ? info.attacker : null;
     this.deathInfo = { killer: k ? k.name : info.weaponName === 'FALL' ? 'GRAVITY' : 'YOURSELF', weapon: info.weaponName, headshot: info.headshot, time: this.time };
     this.killerRef = k;
@@ -715,7 +846,7 @@ export class Game {
     }
   }
 
-  private finishMatch() {
+  finishMatch() {
     if (this.ended) return;
     const r = this.mode.result!;
     this.ended = true;
@@ -740,6 +871,7 @@ export class Game {
       this.timeScale = 0.22;
       this.centerMessage = { text: 'FINAL KILL', sub: '', time: this.time };
     }
+    this.session?.end(r, this.finalKill ? this.finalKill.pos : null);
     this.onMatchEnd?.(this.endStats);
   }
 
@@ -747,6 +879,7 @@ export class Game {
   applyQuality() {
     const q = QUALITY[settings.get().quality];
     this.atmosphere?.applyQuality(q, this.engine.renderer);
+    this.weather?.reapplyFog();
     this.fx.particleScale = q.particlesScale;
     this.camera.far = q.drawDistance;
     this.camera.updateProjectionMatrix();
@@ -780,23 +913,34 @@ export class Game {
     const active = !this.ended;
 
     // --- match clock
-    if (active) {
+    const client = this.session?.role === 'client';
+    if (active && !client) {
       this.mode.update(dt);
       if (this.mode.ended) this.finishMatch();
-    }
+    } else this.mode.clientTick(dt);
+    const takeInput = active && this.acceptInput;
 
     // --- player
     const p = this.player;
-    if (p.alive && active) {
+    if (p.alive && takeInput) {
       const zoomNow = this.zoom();
       const adsSens = this.weapons.ads > 0.5 ? s.adsSensitivity / Math.pow(zoomNow, 0.6) : 1;
       p.look(input.mouseDX, input.mouseDY, s.sensitivity * adsSens, s.invertY);
     }
-    const move = p.update(dt, p.alive && active ? input : null);
-    this.weapons.update(dt, p.alive && active ? input : null, move);
+    const move = p.update(dt, p.alive && takeInput ? input : null);
+    this.weapons.update(dt, p.alive && takeInput ? input : null, move);
     this.vm.hidden ||= !!this.finalKill;
-    if (p.alive && active) this.mode.interact(input.keys.has('KeyF'), dt);
-    if (p.alive && active) {
+    this.interactHeld = p.alive && takeInput && input.keys.has('KeyF');
+    if (active && !client) {
+      this.mode.interact(p, this.interactHeld, dt);
+      for (const rp of this.session?.remotes.values() ?? []) this.mode.interact(rp, rp.interact, dt);
+    }
+    this.mode.localPrompt(this.interactHeld, dt);
+    if (p.alive && takeInput) {
+      if (input.justPressed('KeyT') && this.weather) {
+        this.weather.toggleFlashlight();
+        audio.click(null, 2400, 0.25);
+      }
       if (input.justPressed('Digit4')) this.useStreak('uav');
       if (input.justPressed('Digit5')) this.useStreak('airstrike');
       if (input.justPressed('Digit6')) this.useStreak('heli');
@@ -820,9 +964,14 @@ export class Game {
     // --- bots
     for (const b of this.bots) {
       if (b.benched) continue;
+      if (client) {
+        b.puppetUpdate(dt);
+        continue;
+      }
       b.update(dt);
       if (!b.alive && b.respawnTimer <= 0 && active && this.mode.canRespawn(b)) this.spawnBot(b, new Set());
     }
+    this.session?.update(dt);
 
     // --- world systems
     this.ballistics.updateBarrels(dt);
@@ -830,6 +979,10 @@ export class Game {
     this.streaks.update(dt);
     this.medals.update(dt);
     this.atmosphere.update(dt, this.time, this.camera.position, this.fx);
+    if (this.weather) {
+      this.weather.update(dt, this.camera, (sp) => this.fx.rainSplash(sp));
+      p.lit = this.weather.flashlightOn && this.weather.id === 'night';
+    }
     this.smokeTimer -= dt;
     for (const sp of this.info.smoke) if (sp.distanceToSquared(this.camera.position) < 150 * 150) this.fx.smokeColumn(sp, dt);
     this.fx.update(dt);

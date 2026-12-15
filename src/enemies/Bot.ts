@@ -67,6 +67,10 @@ export interface BotWorld {
   callout?: (bot: Bot, kind: CalloutKind) => void;
   /** Damage multiplier for bot weapons (difficulty). */
   damageScale?: () => number;
+  /** Spotting range for a target (weather / lights). */
+  sightRange?: (target: Combatant) => number;
+  /** A bot fired (online: replicated to clients). */
+  onShot?: (bot: Bot, muzzle: THREE.Vector3, hits: THREE.Vector3[]) => void;
 }
 
 const RADIUS = 0.36;
@@ -75,6 +79,8 @@ let nextId = 1;
 
 /** AI soldier with a finite state machine: patrol / investigate / engage / cover / flank / evade. */
 export class Bot implements Combatant {
+  /** Weapon light on (night). */
+  lit = false;
   readonly id = nextId++;
   readonly isPlayer = false;
   alive = true;
@@ -222,6 +228,11 @@ export class Bot implements Combatant {
 
   applyDamage(info: DamageInfo) {
     if (!this.alive) return;
+    if (this.remote) {
+      // online client: the host owns this bot; the hit is forwarded over the network
+      this.model.hit();
+      return;
+    }
     let amount = info.amount;
     if (this.armor > 0 && info.zone !== 'limb' && info.zone !== 'head') {
       const absorbed = Math.min(this.armor, amount * 0.4);
@@ -381,7 +392,8 @@ export class Bot implements Combatant {
     for (const e of this.w.combatants()) {
       if (e.team === this.team || !e.alive) continue;
       const d = e.position.distanceTo(this.position);
-      if (d > 110) {
+      const range = this.w.sightRange ? this.w.sightRange(e) : 110;
+      if (d > Math.max(range, 110)) {
         this.awareness.delete(e);
         continue;
       }
@@ -392,7 +404,7 @@ export class Bot implements Combatant {
       const recentlyHurt = this.lastDamagedBy === e && this.time - this.lastDamageTime < 2.5;
       const inFov = ang < 1.15 || d < 4 || recentlyHurt;
       let visible = false;
-      if (inFov) {
+      if (inFov && (d < range || recentlyHurt || e.lit)) {
         visible = this.w.world.lineOfSight(eye, _t);
         if (!visible) {
           e.eyePosition(_t);
@@ -439,6 +451,87 @@ export class Bot implements Combatant {
     const d = this.target.position.distanceTo(this.position);
     const r = (0.25 + d * 0.022) * (1.35 - this.skill * 0.7);
     this.aimError.set(rand(-r, r), rand(-r * 0.7, r * 0.7), rand(-r, r));
+  }
+
+  // ------------------------------------------------------------------ online puppet (clients)
+  /** Mirrors a bot simulated by the online host. */
+  remote = false;
+  private netPos = new THREE.Vector3();
+  private netYaw = 0;
+  private netSprint = false;
+  private netAim = false;
+  private netFresh = false;
+
+  netApply(x: number, y: number, z: number, yaw: number, pitch: number, crouch: number, flags: number, weaponId: string, hp: number) {
+    this.netPos.set(x, y, z);
+    this.netYaw = yaw;
+    this.aimPitch = pitch;
+    this.crouch = crouch;
+    this.health = hp;
+    this.netSprint = !!(flags & 2);
+    this.netAim = !!(flags & 4);
+    const alive = !!(flags & 1);
+    if (weaponId && weaponId !== this.weapon.id && WEAPONS[weaponId]) {
+      this.weapon = WEAPONS[weaponId];
+      this.model.setWeapon(weaponId);
+    }
+    if (alive && !this.alive) {
+      this.alive = true;
+      this.position.copy(this.netPos);
+      this.yaw = yaw;
+      this.model.revive();
+      this.model.root.visible = !this.benched;
+    } else if (!alive && this.alive) this.puppetDie(new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(), 0.15);
+    if (!this.netFresh) {
+      this.position.copy(this.netPos);
+      this.yaw = yaw;
+      this.netFresh = true;
+    }
+  }
+
+  puppetDie(dir: THREE.Vector3, force: number) {
+    if (!this.alive) return;
+    this.alive = false;
+    this.health = 0;
+    this.state = 'dead';
+    this.model.die(dir, force);
+  }
+
+  puppetUpdate(dt: number) {
+    this.time += dt;
+    if (this.alive) {
+      const prev = this.position.clone();
+      if (this.netPos.distanceTo(this.position) > 6) this.position.copy(this.netPos);
+      else this.position.lerp(this.netPos, 1 - Math.exp(-12 * dt));
+      this.velocity.copy(this.position).sub(prev).divideScalar(Math.max(dt, 1e-4));
+      let dy = this.netYaw - this.yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      this.yaw += dy * (1 - Math.exp(-16 * dt));
+    } else this.velocity.set(0, 0, 0);
+    const hs = Math.hypot(this.velocity.x, this.velocity.z);
+    this.model.crouch = this.crouch;
+    this.model.aimPitch = this.aimPitch;
+    this.model.root.position.copy(this.position);
+    this.model.root.rotation.y = this.yaw;
+    const d2 = this.position.distanceToSquared(this.w.playerPos());
+    this.model.setDetail(d2 < 40 * 40);
+    this.model.update(dt, hs, this.netSprint, this.netAim);
+    if (this.alive && hs > 0.8) {
+      this.stepDist += hs * dt;
+      if (this.stepDist > (this.netSprint ? 2.6 : 2.1)) {
+        this.stepDist = 0;
+        if (d2 < 35 * 35) audio.footstep(this.w.world.surfaceBelow(this.position.x, this.position.y, this.position.z), this.position.clone().setY(this.position.y + 0.1), this.netSprint ? 1.1 : 0.7);
+      }
+    }
+  }
+
+  /** Snapshot flags for the online host. */
+  get netFlags() {
+    return (this.alive ? 1 : 0) | (this.sprinting ? 2 : 0) | (this.state === 'engage' || this.targetVisible ? 4 : 0);
+  }
+  get netCrouch() {
+    return this.crouch;
   }
 
   // ------------------------------------------------------------------ main update
@@ -786,9 +879,7 @@ export class Bot implements Combatant {
     audio.mechanical('slide', this.position.clone().setY(this.position.y + 1.2));
     const dir = t.position.clone().sub(this.position).setY(0).normalize();
     const info: DamageInfo = { amount: 100 * (this.w.damageScale?.() ?? 1), zone: 'chest', attacker: this, weaponName: 'KNIFE', direction: dir, headshot: false, melee: true };
-    const was = t.alive;
-    t.applyDamage(info);
-    this.w.ballistics.reportDamage(t, info, was && !t.alive);
+    this.w.ballistics.damage(t, info);
   }
 
   private fire(dist: number) {
@@ -801,10 +892,13 @@ export class Bot implements Combatant {
     const spreadDeg = (this.crouch > 0.5 ? 0.7 : 1) * (w.category === 'SNIPER' ? 0.15 : w.category === 'SHOTGUN' ? w.hipSpread : w.adsSpread + 0.9 + (1 - this.skill) * 1.2);
     const muzzle = this.model.muzzleWorld;
     const out = new THREE.Vector3();
+    const hits: THREE.Vector3[] = [];
     for (let i = 0; i < w.pellets; i++) {
       randomInCone(dir, (spreadDeg * Math.PI) / 180 / (w.pellets > 1 ? 1 : 2), out);
-      this.w.ballistics.fire(this, eye, out, muzzle, w, w.pellets === 1 || i < 2);
+      const r = this.w.ballistics.fire(this, eye, out, muzzle, w, w.pellets === 1 || i < 2);
+      if (i < 3) hits.push(r.point);
     }
+    this.w.onShot?.(this, muzzle.clone(), hits);
     this.w.fx.muzzleFlash(muzzle, dir, w.category === 'SHOTGUN' ? 1.4 : w.category === 'SMG' ? 0.8 : 1);
     audio.gunshot(w.sound, muzzle);
     this.w.noise(this.position, w.category === 'SNIPER' ? 110 : 75, this);

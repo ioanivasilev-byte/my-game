@@ -23,12 +23,21 @@ export class Grenades {
 
   constructor(private readonly world: CollisionWorld, private readonly ballistics: Ballistics) {}
 
+  /** Called for locally thrown grenades (online: replicated to other machines). */
+  onThrow: ((owner: Combatant, from: THREE.Vector3, vel: THREE.Vector3, fuse: number) => void) | null = null;
+
   throw(owner: Combatant, from: THREE.Vector3, dir: THREE.Vector3, speed = 17, fuse = GRENADE.fuse) {
+    const vel = dir.clone().multiplyScalar(speed).add(new THREE.Vector3(0, 2.5, 0)).add(owner.velocity.clone().multiplyScalar(0.6));
+    this.spawn(owner, from, vel, fuse);
+    this.onThrow?.(owner, from.clone(), vel.clone(), fuse);
+  }
+
+  /** Add a live grenade with a known trajectory (also used for replicated throws). */
+  spawn(owner: Combatant, from: THREE.Vector3, vel: THREE.Vector3, fuse: number) {
     const mesh = this.proto.clone();
     mesh.scale.setScalar(1.6);
     this.group.add(mesh);
-    const vel = dir.clone().multiplyScalar(speed).add(new THREE.Vector3(0, 2.5, 0)).add(owner.velocity.clone().multiplyScalar(0.6));
-    this.live.push({ mesh, pos: from.clone(), vel, fuse, owner, bounces: 0 });
+    this.live.push({ mesh, pos: from.clone(), vel: vel.clone(), fuse, owner, bounces: 0 });
     audio.mechanical('pin', owner.isPlayer ? null : from);
   }
 

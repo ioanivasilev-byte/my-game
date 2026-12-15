@@ -14,6 +14,8 @@ export interface CombatHooks {
   onNoise(pos: THREE.Vector3, radius: number, source: Combatant | null): void;
   /** Explosion near the player (screen shake). */
   onExplosion(pos: THREE.Vector3): void;
+  /** Damage to a combatant owned by another machine (online). */
+  onRemoteHit?(victim: Combatant, info: DamageInfo): void;
 }
 
 export interface ShotResult {
@@ -42,7 +44,7 @@ export class Ballistics {
   /**
    * Fire a single projectile. `muzzle` is used for the tracer start, `origin` for the actual ray (eye).
    */
-  fire(shooter: Combatant, origin: THREE.Vector3, dir: THREE.Vector3, muzzle: THREE.Vector3, w: WeaponDef, tracer: boolean): ShotResult {
+  fire(shooter: Combatant, origin: THREE.Vector3, dir: THREE.Vector3, muzzle: THREE.Vector3, w: WeaponDef, tracer: boolean, visualOnly = false): ShotResult {
     const maxDist = 400;
     // 1. world (ignore glass and chain-link fences)
     const wh = this.world.raycast(origin, dir, maxDist, (b) => b.surface !== 'glass' && !b.penetrable);
@@ -83,10 +85,18 @@ export class Ballistics {
       const falloff = this.falloff(w, vd);
       damage = w.damage * falloff * ZONE_MULT[vz!] * (vz === 'head' ? w.headMult : 1) * (shooter.damageMult ?? 1);
       const info: DamageInfo = { amount: damage, zone: vz!, attacker: shooter, weaponName: w.name, direction: dir.clone(), headshot: vz === 'head', streak: w.id === 'heli' };
-      const wasAlive = victim.alive;
-      victim.applyDamage(info);
-      killed = wasAlive && !victim.alive;
-      this.hooks.onDamage(victim, info, killed);
+      if (visualOnly) {
+        /* replicated shot: the shooter's machine reports any damage */
+      } else if (victim.remote) {
+        victim.applyDamage(info);
+        this.hooks.onRemoteHit?.(victim, info);
+        this.hooks.onDamage(victim, info, false);
+      } else {
+        const wasAlive = victim.alive;
+        victim.applyDamage(info);
+        killed = wasAlive && !victim.alive;
+        this.hooks.onDamage(victim, info, killed);
+      }
       this.fx.impact(point, _n.copy(dir).negate(), 'flesh');
       this.fx.blood(point, dir);
       audio.impact('flesh', point);
@@ -98,6 +108,7 @@ export class Ballistics {
     // near-miss crack for the player
     const head = this.listenerHead?.();
     if (head && !shooter.isPlayer) {
+      void 0;
       _v.subVectors(head, origin);
       const t = _v.dot(dir);
       if (t > 3 && t < point.distanceTo(origin)) {
@@ -151,6 +162,8 @@ export class Ballistics {
       const amount = maxDamage * k * k * 1.1 + 5;
       // friendly fire from explosions only hurts the thrower's enemies (and the thrower)
       if (attacker && c !== attacker && c.team === attacker.team) continue;
+      // remote combatants simulate the same explosion on their own machine
+      if (c.remote) continue;
       const dir = _v.clone().sub(pos).normalize();
       const info: DamageInfo = { amount, zone: 'chest', attacker, weaponName, direction: dir, headshot: false, explosive: true, streak };
       const wasAlive = c.alive;
@@ -179,6 +192,21 @@ export class Ballistics {
   /** Forward damage applied outside the ballistics system (melee, killstreaks). */
   reportDamage(victim: Combatant, info: DamageInfo, killed: boolean) {
     this.hooks.onDamage(victim, info, killed);
+  }
+
+  /** Apply direct damage (melee), forwarding it when the victim lives on another machine. */
+  damage(victim: Combatant, info: DamageInfo) {
+    if (victim.remote) {
+      victim.applyDamage(info);
+      this.hooks.onRemoteHit?.(victim, info);
+      this.hooks.onDamage(victim, info, false);
+      return false;
+    }
+    const was = victim.alive;
+    victim.applyDamage(info);
+    const killed = was && !victim.alive;
+    this.hooks.onDamage(victim, info, killed);
+    return killed;
   }
 
   /** Tick barrel fuses. */

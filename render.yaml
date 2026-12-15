@@ -1,0 +1,10 @@
+# One-click deploy on Render (https://render.com): New + > Blueprint > pick this repository.
+services:
+  - type: web
+    name: blackout
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true

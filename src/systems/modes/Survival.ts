@@ -39,7 +39,6 @@ export class Survival extends GameMode {
   private inBreak = true;
   private stations: Station[] = [];
   private huntTimer = 0;
-  private holdLatch = false;
   enemiesLeft = 0;
   private watch = new Map<Bot, { pos: THREE.Vector3; t: number }>();
 
@@ -79,10 +78,12 @@ export class Survival extends GameMode {
   begin() {
     // two allies, every other friendly bot sits this one out; enemies come in waves
     let allies = 0;
+    const humans = this.g.combatants.filter((c) => c.isPlayer || (c as { human?: boolean }).human).length;
+    const maxAllies = Math.max(0, 3 - humans);
     for (const b of this.g.bots) {
       if (b.team === this.humanTeam && !this.g.isHumanSlot(b)) {
         allies++;
-        if (allies > 2) this.g.bench(b, true);
+        if (allies > maxAllies) this.g.bench(b, true);
       } else if (b.team === this.enemyTeam) {
         this.g.bench(b, true);
       }
@@ -121,8 +122,6 @@ export class Survival extends GameMode {
 
   update(dt: number) {
     super.update(dt);
-    this.prompt = null;
-    this.holdProgress = -1;
     const enemies = this.g.bots.filter((b) => b.team === this.enemyTeam);
     const aliveEnemies = enemies.filter((b) => b.alive).length;
     this.enemiesLeft = aliveEnemies + this.toSpawn;
@@ -210,28 +209,40 @@ export class Survival extends GameMode {
     }
   }
 
-  interact(held: boolean, _dt: number) {
-    const p = this.g.player;
-    if (!p.alive) return;
-    const st = this.stations.find((s) => s.pos.distanceTo(p.position) < 2.2);
-    if (!st) {
-      this.holdLatch = false;
+  private latch = new Set<Combatant>();
+
+  private stationNear(c: Combatant) {
+    return this.stations.find((s) => s.pos.distanceTo(c.position) < 2.2);
+  }
+
+  interact(c: Combatant, held: boolean, _dt: number) {
+    if (!c.alive) return;
+    const st = this.stationNear(c);
+    if (!held || !st) {
+      this.latch.delete(c);
       return;
     }
-    const afford = this.money >= st.price;
-    this.prompt = afford ? `[F] BUY ${st.name} · $${st.price}` : `${st.name} · $${st.price} · NOT ENOUGH CASH`;
-    if (held && !this.holdLatch) {
-      this.holdLatch = true;
-      if (!afford) {
-        audio.ui('back');
-        return;
-      }
-      this.money -= st.price;
-      this.g.buy(st.item);
+    if (this.latch.has(c)) return;
+    this.latch.add(c);
+    if (this.money < st.price) {
+      if (c.isPlayer) audio.ui('back');
+      return;
+    }
+    this.money -= st.price;
+    this.g.buyFor(c, st.item);
+    if (c.isPlayer) {
       audio.ui('click');
       audio.mechanical('equip');
     }
-    if (!held) this.holdLatch = false;
+  }
+
+  localPrompt() {
+    const p = this.g.player;
+    this.prompt = null;
+    this.holdProgress = -1;
+    if (!p.alive) return;
+    const st = this.stationNear(p);
+    if (st) this.prompt = this.money >= st.price ? `[F] BUY ${st.name} · $${st.price}` : `${st.name} · $${st.price} · NOT ENOUGH CASH`;
   }
 
   protected assignObjective(b: Bot) {
@@ -276,10 +287,11 @@ export class Survival extends GameMode {
   }
 
   net() {
-    return { s: this.score, t: this.timeLeft, w: this.wave, b: this.inBreak, bt: this.breakTimer, e: this.enemiesLeft };
+    return { s: this.score, t: this.timeLeft, w: this.wave, b: this.inBreak, bt: this.breakTimer, e: this.enemiesLeft, m: this.money };
   }
   applyNet(d: unknown) {
-    const n = d as { s: Record<Team, number>; t: number; w: number; b: boolean; bt: number; e: number };
+    const n = d as { s: Record<Team, number>; t: number; w: number; b: boolean; bt: number; e: number; m: number };
+    this.money = n.m;
     this.score = n.s;
     this.timeLeft = n.t;
     this.wave = n.w;

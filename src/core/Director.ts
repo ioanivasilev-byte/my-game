@@ -7,9 +7,12 @@ import { assets } from '../assets/AssetManager';
 import { audio } from '../audio/AudioEngine';
 import { MenuScene } from '../ui/MenuScene';
 import * as THREE from 'three';
+import { net } from '../net/Net';
+import { setLobbyStartHandler, endedOnline } from '../net/Lobby';
+import type { MatchConfig } from '../net/Session';
 
 export type Phase = 'loading' | 'ready' | 'menu' | 'deploying' | 'playing' | 'paused' | 'ended';
-export type MenuPage = 'home' | 'play' | 'operators' | 'armory' | 'settings' | 'exit' | 'closed';
+export type MenuPage = 'home' | 'play' | 'lobby' | 'operators' | 'armory' | 'settings' | 'exit' | 'closed';
 
 export interface AppState {
   phase: Phase;
@@ -65,7 +68,9 @@ class DirectorImpl {
         }
         this.menu.setOperator(ns.operator, ns.primary);
       });
-      if (import.meta.env.DEV) (window as unknown as { __blackout: unknown }).__blackout = this;
+      setLobbyStartHandler((cfg) => this.deploy(cfg));
+      net.onClosed = (reason) => this.onRoomClosed(reason);
+      if (import.meta.env.DEV) Object.assign(window, { __blackout: this, __settings: settings });
       this.last = performance.now();
       requestAnimationFrame(this.frame);
     } catch (e) {
@@ -89,13 +94,13 @@ class DirectorImpl {
     this.engine.setupPipeline(this.game.scene, this.game.camera, this.game.vm.scene, this.game.vm.camera);
   }
 
-  /** PLAY / RESTART: start a fresh Team Deathmatch. */
-  deploy() {
+  /** PLAY / RESTART: start a fresh match (offline, or the online match the host started). */
+  deploy(online: MatchConfig | null = null) {
     audio.init();
     audio.stopMenuMusic();
     app.set({ phase: 'deploying', end: null });
     this.useGamePipeline();
-    this.game.startMatch();
+    this.game.startMatch(online);
     // render one frame immediately so the deploy screen fades into the world
     this.game.update(0.016);
     this.input.enabled = true;
@@ -120,7 +125,17 @@ class DirectorImpl {
     audio.setMuffled(true);
   }
 
+  get online() {
+    return !!this.game?.session;
+  }
+
+  /** Leave the current match. Online: also leaves the room (the host closes it for everyone). */
   quitToMenu() {
+    if (this.game.session) {
+      this.game.session.dispose();
+      this.game.session = null;
+      net.leave();
+    }
     this.input.enabled = false;
     this.input.exitLock();
     audio.stopAmbience();
@@ -128,6 +143,29 @@ class DirectorImpl {
     audio.playMenuMusic();
     this.useMenuPipeline();
     app.set({ phase: 'menu', page: 'home', end: null });
+  }
+
+  /** Online: back to the room after a match (the room stays open). */
+  returnToLobby() {
+    this.game.session?.dispose();
+    this.game.session = null;
+    endedOnline();
+    this.input.enabled = false;
+    this.input.exitLock();
+    audio.stopAmbience();
+    audio.setMuffled(false);
+    audio.playMenuMusic();
+    this.useMenuPipeline();
+    app.set({ phase: 'menu', page: 'lobby', end: null });
+  }
+
+  private onRoomClosed(reason: string) {
+    const ph = app.get().phase;
+    if (ph !== 'menu' && ph !== 'loading' && ph !== 'ready') {
+      this.quitToMenu();
+      app.set({ page: 'play' });
+    } else if (app.get().page === 'lobby') app.set({ page: 'play' });
+    if (reason) net.state.set({ error: reason });
   }
 
   private onLockChange(locked: boolean) {
@@ -163,7 +201,13 @@ class DirectorImpl {
     this.last = now;
     const ph = app.get().phase;
     if (ph === 'playing' || ph === 'deploying' || (ph === 'ended' && this.game.ended)) {
-      if (ph !== 'ended') this.game.update(dt);
+      this.game.acceptInput = true;
+      if (ph !== 'ended' || this.game.session) this.game.update(dt);
+      this.game.render();
+    } else if (ph === 'paused' && this.game.session) {
+      // online matches keep running behind the pause menu
+      this.game.acceptInput = false;
+      this.game.update(dt);
       this.game.render();
     } else if (ph === 'paused') {
       // frozen frame behind the pause menu

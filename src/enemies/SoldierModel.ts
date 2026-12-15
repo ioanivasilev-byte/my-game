@@ -184,6 +184,18 @@ export class SoldierModel {
     this.setWeapon(weaponId);
   }
 
+  private light: THREE.Sprite | null = null;
+  /** Weapon light glow (night). */
+  setLight(on: boolean) {
+    if (on && !this.light) {
+      this.light = new THREE.Sprite(new THREE.SpriteMaterial({ map: lightGlow(), color: 0xfff0d0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.9 }));
+      this.light.scale.setScalar(0.55);
+    }
+    if (!this.light) return;
+    if (on && this.weapon && this.light.parent !== this.weapon.muzzle) this.weapon.muzzle.add(this.light);
+    this.light.visible = on;
+  }
+
   setWeapon(id: string) {
     if (id === this.weaponId) return;
     this.weaponId = id;
@@ -191,6 +203,7 @@ export class SoldierModel {
     this.weapon = buildWeapon(id, true);
     this.weapon.root.rotation.y = 0;
     this.weaponMount.add(this.weapon.root);
+    if (this.light?.visible) this.weapon.muzzle.add(this.light);
     // pistols are held further forward
     if (id === 'pistol') this.weaponMount.position.set(0.05, 0.22, -0.42);
     else this.weaponMount.position.set(0.12, 0.2, -0.28);
@@ -409,3 +422,20 @@ const _e = new THREE.Vector3();
 const _fd = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _qi = new THREE.Quaternion();
+
+let _glow: THREE.Texture | null = null;
+function lightGlow() {
+  if (_glow) return _glow;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.25, 'rgba(255,240,210,0.5)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  _glow = new THREE.CanvasTexture(c);
+  _glow.colorSpace = THREE.SRGBColorSpace;
+  return _glow;
+}

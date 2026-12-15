@@ -1,6 +1,8 @@
 import { director } from '../core/Director';
 import type { EndStats } from '../core/Game';
 import { audio } from '../audio/AudioEngine';
+import { net } from '../net/Net';
+import { startOnline } from '../net/Lobby';
 
 export function EndScreen({ stats }: { stats: EndStats }) {
   const r = stats.result;
@@ -49,28 +51,57 @@ export function EndScreen({ stats }: { stats: EndStats }) {
             </div>
           ))}
         </div>
-        <div className="modal-actions">
-          <button
-            className="btn"
-            onMouseEnter={() => audio.ui('hover')}
-            onClick={() => {
-              audio.ui('click');
-              director.quitToMenu();
-            }}
-          >
-            MAIN MENU
-          </button>
-          <button
-            className="btn primary"
-            onMouseEnter={() => audio.ui('hover')}
-            onClick={() => {
-              audio.ui('click');
-              director.deploy();
-            }}
-          >
-            PLAY AGAIN
-          </button>
-        </div>
+        {director.online ? (
+          <div className="modal-actions">
+            <button
+              className="btn"
+              onMouseEnter={() => audio.ui('hover')}
+              onClick={() => {
+                audio.ui('click');
+                director.returnToLobby();
+              }}
+            >
+              BACK TO ROOM
+            </button>
+            {net.isHost ? (
+              <button
+                className="btn primary"
+                onMouseEnter={() => audio.ui('hover')}
+                onClick={() => {
+                  audio.ui('click');
+                  startOnline();
+                }}
+              >
+                REMATCH FOR EVERYONE
+              </button>
+            ) : (
+              <span className="end-wait">WAITING FOR THE HOST…</span>
+            )}
+          </div>
+        ) : (
+          <div className="modal-actions">
+            <button
+              className="btn"
+              onMouseEnter={() => audio.ui('hover')}
+              onClick={() => {
+                audio.ui('click');
+                director.quitToMenu();
+              }}
+            >
+              MAIN MENU
+            </button>
+            <button
+              className="btn primary"
+              onMouseEnter={() => audio.ui('hover')}
+              onClick={() => {
+                audio.ui('click');
+                director.deploy();
+              }}
+            >
+              PLAY AGAIN
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

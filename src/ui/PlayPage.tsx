@@ -3,6 +3,8 @@ import { settings, DIFFICULTY, type Difficulty } from '../core/Settings';
 import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
 import { MODES } from '../systems/modes/GameMode';
+import { OnlinePanel } from './OnlinePanel';
+import { WEATHERS } from '../world/Weather';
 
 /** Mode / difficulty selection and deploy. */
 export function PlayPage() {
@@ -52,6 +54,25 @@ export function PlayPage() {
           </div>
           <div className="pp-hint">{DIFFICULTY[s.difficulty].desc}</div>
         </div>
+        <div>
+          <div className="pp-section">CONDITIONS</div>
+          <div className="seg">
+            {[{ id: 'random' as const, name: 'RANDOM', desc: 'A different sky every match.' }, ...WEATHERS].map((w) => (
+              <button
+                key={w.id}
+                className={'seg-btn' + (s.weather === w.id ? ' on' : '')}
+                onMouseEnter={() => audio.ui('hover')}
+                onClick={() => {
+                  audio.ui('click');
+                  settings.set({ weather: w.id });
+                }}
+              >
+                {w.name}
+              </button>
+            ))}
+          </div>
+          <div className="pp-hint">{[{ id: 'random', desc: 'A different sky every match.' }, ...WEATHERS].find((w) => w.id === s.weather)?.desc}</div>
+        </div>
         <button
           className="btn primary deploy-btn"
           onMouseEnter={() => audio.ui('hover')}
@@ -63,6 +84,7 @@ export function PlayPage() {
           DEPLOY ›
         </button>
       </div>
+      <OnlinePanel />
     </div>
   );
 }

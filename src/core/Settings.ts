@@ -1,3 +1,4 @@
+import type { WeatherId } from '../world/Weather';
 import { Store } from './Store';
 import type { QualityLevel } from './types';
 import type { ModeId } from '../systems/modes/GameMode';
@@ -24,6 +25,7 @@ export interface GameSettings {
   secondary: string;
   mode: ModeId;
   difficulty: Difficulty;
+  weather: WeatherId | 'random';
   map: string;
   playerName: string;
 }
@@ -43,6 +45,7 @@ const DEFAULTS: GameSettings = {
   secondary: 'pistol',
   mode: 'tdm',
   difficulty: 'regular',
+  weather: 'random',
   map: 'city',
   playerName: '',
 };

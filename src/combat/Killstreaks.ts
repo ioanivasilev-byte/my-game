@@ -57,8 +57,11 @@ export class Killstreaks {
   private strikes: Strike[] = [];
   private helis: Heli[] = [];
   private time = 0;
+  get clock() {
+    return this.time;
+  }
   /** Notified when a streak is called (for HUD messages). */
-  onCalled: ((team: Team, id: StreakId, owner: Combatant) => void) | null = null;
+  onCalled: ((team: Team, id: StreakId, owner: Combatant, target: THREE.Vector3 | null, ang: number, replicated: boolean) => void) | null = null;
 
   constructor(
     private readonly world: CollisionWorld,
@@ -76,13 +79,15 @@ export class Killstreaks {
     return this.helis;
   }
 
-  call(id: StreakId, owner: Combatant, target?: THREE.Vector3) {
+  call(id: StreakId, owner: Combatant, target?: THREE.Vector3, angIn?: number, replicated = false) {
+    const ang = angIn ?? rand(0, Math.PI * 2);
+    let tgtOut: THREE.Vector3 | null = null;
     if (id === 'uav') {
       this.uavUntil[owner.team] = Math.max(this.uavUntil[owner.team], this.time) + 30;
       audio.sting('uav');
     } else if (id === 'airstrike') {
       const tgt = target ?? owner.position.clone();
-      const ang = rand(0, Math.PI * 2);
+      tgtOut = tgt;
       const dir = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang));
       const jet = buildJet();
       jet.visible = false;
@@ -91,11 +96,11 @@ export class Killstreaks {
     } else if (id === 'heli') {
       const model = buildHelicopter();
       this.group.add(model.root);
-      const angle = rand(0, Math.PI * 2);
+      const angle = ang;
       model.root.position.set(this.center.x + Math.sin(angle) * 140, 45, this.center.z + Math.cos(angle) * 140);
       this.helis.push({ owner, team: owner.team, model, t: 0, life: 40, angle, target: null, burst: 0, cooldown: 1, retarget: 0, sound: audio.rotor() });
     }
-    this.onCalled?.(owner.team, id, owner);
+    this.onCalled?.(owner.team, id, owner, tgtOut, ang, replicated);
   }
 
   update(dt: number) {
@@ -123,8 +128,8 @@ export class Killstreaks {
       while (s.bombsDropped < bombs && s.t > 3.25 + s.bombsDropped * 0.14) {
         const k = s.bombsDropped - (bombs - 1) / 2;
         const p = s.target.clone().addScaledVector(s.dir, k * 4.5);
-        p.x += rand(-1, 1);
-        p.z += rand(-1, 1);
+        p.x += Math.sin(k * 12.9898) * 0.8;
+        p.z += Math.cos(k * 78.233) * 0.8;
         p.y = this.world.floorHeight(p.x, p.z, 0.3, s.target.y + 6) + 0.3;
         this.ballistics.explode(p, 7.5, 170, s.owner, 'AIRSTRIKE', true);
         s.bombsDropped++;

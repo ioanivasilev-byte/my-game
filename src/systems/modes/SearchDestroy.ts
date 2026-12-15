@@ -110,10 +110,16 @@ export class SearchDestroy extends GameMode {
     if (this.score[winner] >= WIN_ROUNDS) this.finish('ROUND LIMIT REACHED', winner);
   }
 
+  private plantHeld = false;
+  private defuseHeld = false;
+  private botDefusing = false;
+
   update(dt: number) {
     super.update(dt);
-    this.prompt = null;
-    this.holdProgress = -1;
+    if (!this.plantHeld) this.plantProgress = 0;
+    if (!this.defuseHeld && !this.botDefusing) this.defuseProgress = Math.max(0, this.defuseProgress - dt * 2);
+    this.plantHeld = this.defuseHeld = false;
+    this.botDefusing = false;
     if (this.phase === 'post') {
       this.postTimer -= dt;
       if (this.postTimer <= 0 && !this.ended) {
@@ -155,10 +161,6 @@ export class SearchDestroy extends GameMode {
         this.botPlantT.set(bot, Math.max(0, t));
         if (t >= PLANT_TIME) this.plant(site.label, bot);
       }
-      if (this.carrier.isPlayer) {
-        if (site) this.prompt = 'HOLD [F] TO PLANT THE CHARGE';
-        else this.prompt = null;
-      }
     }
     // planted: fuse + defusing
     if (this.planted) {
@@ -169,9 +171,10 @@ export class SearchDestroy extends GameMode {
         audio.click(null, 2900, 0.25, this.planted.pos);
       }
       // bot defusers
-      if (this.g.bots.some((c) => c.alive && c.team === this.defenders && !c.targetVisible && c.position.distanceTo(this.planted!.pos) < 1.8)) this.defuseProgress += dt;
-      const p = this.g.player;
-      if (p.alive && p.team === this.defenders && p.position.distanceTo(this.planted.pos) < 1.8) this.prompt = 'HOLD [F] TO DEFUSE';
+      if (this.g.bots.some((c) => c.alive && !c.benched && c.team === this.defenders && !c.targetVisible && c.position.distanceTo(this.planted!.pos) < 1.8)) {
+        this.defuseProgress += dt;
+        this.botDefusing = true;
+      }
       if (this.defuseProgress >= DEFUSE_TIME) {
         this.planted = null;
         this.bomb.root.visible = false;
@@ -216,23 +219,40 @@ export class SearchDestroy extends GameMode {
     this.g.noise(pos, 60, by);
   }
 
-  interact(held: boolean, dt: number) {
-    const p = this.g.player;
-    if (!p.alive || this.phase !== 'live') return;
+  interact(p: Combatant, held: boolean, dt: number) {
+    if (!p.alive || this.phase !== 'live' || !held) return;
     if (this.carrier === p && !this.planted) {
-      const site = this.sites.find((s) => s.pos.distanceTo(p.position) < SITE_R && Math.abs(s.pos.y - p.position.y) < 2.5);
-      if (site && held) {
+      const site = this.siteAt(p);
+      if (site) {
+        this.plantHeld = true;
         this.plantProgress += dt;
+        if (this.plantProgress >= PLANT_TIME) this.plant(site.label, p);
+      }
+    } else if (this.planted && p.team === this.defenders && p.position.distanceTo(this.planted.pos) < 1.8) {
+      this.defuseHeld = true;
+      this.defuseProgress += dt;
+      if (this.defuseProgress >= DEFUSE_TIME - 0.05 && p.isPlayer) this.g.medal('DEFUSE', 200);
+    }
+  }
+
+  private siteAt(p: Combatant) {
+    return this.sites.find((s) => s.pos.distanceTo(p.position) < SITE_R && Math.abs(s.pos.y - p.position.y) < 2.5);
+  }
+
+  localPrompt(held: boolean) {
+    const p = this.g.player;
+    this.prompt = null;
+    this.holdProgress = -1;
+    if (!p.alive || this.phase !== 'live') return;
+    if (this.carrier === p && !this.planted && this.siteAt(p)) {
+      this.prompt = 'HOLD [F] TO PLANT THE CHARGE';
+      if (held) {
         this.holdProgress = this.plantProgress / PLANT_TIME;
         p.velocity.x = p.velocity.z = 0;
-        if (this.plantProgress >= PLANT_TIME) this.plant(site.label, p);
-      } else this.plantProgress = 0;
+      }
     } else if (this.planted && p.team === this.defenders && p.position.distanceTo(this.planted.pos) < 1.8) {
-      if (held) {
-        this.defuseProgress += dt;
-        this.holdProgress = this.defuseProgress / DEFUSE_TIME;
-        if (this.defuseProgress >= DEFUSE_TIME - 0.05) this.g.medal('DEFUSE', 200);
-      } else this.defuseProgress = Math.max(0, this.defuseProgress - dt * 2);
+      this.prompt = 'HOLD [F] TO DEFUSE';
+      if (held) this.holdProgress = this.defuseProgress / DEFUSE_TIME;
     }
   }
 
@@ -310,7 +330,8 @@ export class SearchDestroy extends GameMode {
       a: this.attackers,
       r: this.round,
       ph: this.phase,
-      c: this.carrier ? this.carrier.id : 0,
+      c: this.g.ref(this.carrier),
+      pp: this.plantProgress,
       d: this.dropped ? this.dropped.toArray() : null,
       p: this.planted ? { pos: this.planted.pos.toArray(), site: this.planted.site, fuse: this.planted.fuse } : null,
       df: this.defuseProgress,
@@ -319,13 +340,14 @@ export class SearchDestroy extends GameMode {
   }
 
   applyNet(d: unknown) {
-    const n = d as { s: Record<Team, number>; t: number; a: Team; r: number; ph: Phase; c: number; d: number[] | null; p: { pos: number[]; site: string; fuse: number } | null; df: number };
+    const n = d as { s: Record<Team, number>; t: number; a: Team; r: number; ph: Phase; c: number; pp: number; d: number[] | null; p: { pos: number[]; site: string; fuse: number } | null; df: number };
     this.score = n.s;
     this.timeLeft = n.t;
     this.attackers = n.a;
     this.round = n.r;
     this.phase = n.ph;
-    this.carrier = this.g.combatants.find((c) => c.id === n.c) ?? null;
+    this.carrier = this.g.byRef(n.c);
+    this.plantProgress = n.pp;
     this.dropped = n.d ? new THREE.Vector3().fromArray(n.d) : null;
     this.planted = n.p ? { pos: new THREE.Vector3().fromArray(n.p.pos), site: n.p.site, fuse: n.p.fuse, by: null } : null;
     this.defuseProgress = n.df;
