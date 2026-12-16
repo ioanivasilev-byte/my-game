@@ -20,13 +20,14 @@ const GradeShader = {
     uAberration: { value: 0.0012 },
     uSaturation: { value: 0.88 },
     uLowHealth: { value: 0 },
+    uNvg: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
-    uniform float uTime, uVignette, uGrain, uDamage, uFlash, uAberration, uSaturation, uLowHealth;
+    uniform float uTime, uVignette, uGrain, uDamage, uFlash, uAberration, uSaturation, uLowHealth, uNvg;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
@@ -42,6 +43,16 @@ const GradeShader = {
       col = mix(vec3(lum), col, sat);
       // cool shadows, warm highlights
       col *= mix(vec3(0.93, 0.97, 1.06), vec3(1.05, 1.0, 0.94), smoothstep(0.0, 0.6, lum));
+      // night vision: amplified luminance, phosphor green, noise, scanlines, tube vignette
+      if (uNvg > 0.001) {
+        float l = dot(col, vec3(0.2126, 0.7152, 0.0722)) * 22.0;
+        l = l / (1.0 + l * 0.55);
+        l += (hash(vUv * vec2(1733.0, 977.0) + fract(uTime * 13.0)) - 0.5) * 0.16;
+        l *= 0.94 + 0.06 * sin(vUv.y * 1400.0);
+        float tube = smoothstep(0.78, 0.5, length(c * vec2(1.25, 1.0)));
+        vec3 nv = vec3(0.32, 1.0, 0.42) * max(l, 0.0) * mix(0.25, 1.0, tube) + vec3(0.0, 0.012, 0.004);
+        col = mix(col, nv, uNvg);
+      }
       float vig = smoothstep(0.85, 0.2, d * (1.0 + uVignette));
       col *= mix(1.0, vig, 0.9);
       float pulse = uDamage + uLowHealth * (0.35 + 0.25 * sin(uTime * 4.0));

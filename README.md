@@ -156,7 +156,13 @@ Open the game in the phone's browser and turn the phone sideways (landscape). To
 - **Left side**: drag anywhere for the movement stick (push to the edge to sprint).
 - **Right side**: drag to look around.
 - **FIRE** (right, plus a second one on the left): hold to shoot, drag while holding to aim.
-- **AIM**, **CROUCH**, **JUMP**, **RELOAD**, and a row with weapon swap, frag, smoke, knife, use and flashlight.
+- **AIM**, **CROUCH**, **JUMP**, **RELOAD**, and a row with weapon swap, frag, smoke, knife, use, flashlight and night vision (NVG, night only).
 - Killstreak buttons appear when a streak is ready; **SCORE** and **II** (pause) are at the top.
 
 Phones start on Low graphics quality; change it in SETTINGS.
+
+## Seeing in the dark
+
+- **N** toggles night-vision goggles on night maps (green amplified image).
+- Teammates always have a name and chevron over their heads, in their team colour.
+- An enemy under your crosshair (with a clear line of sight) gets a red name tag and the crosshair turns red; it turns blue over a teammate.

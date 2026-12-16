@@ -170,6 +170,7 @@ export function TouchControls() {
             {tapBtn('small', 'KNIFE', () => input.tap('KeyV'))}
             {holdBtn('small', 'USE', 'KeyF')}
             {g?.weather && tapBtn('small', 'LIGHT', () => input.tap('KeyT'), 'Flashlight')}
+            {g?.nvgAvailable && tapBtn('small' + (g.nvg ? ' on' : ''), 'NVG', () => input.tap('KeyN'), 'Night vision')}
           </div>
           {ready.length > 0 && (
             <div className="tc-streaks">

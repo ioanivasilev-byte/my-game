@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { app, director } from '../core/Director';
 import { settings } from '../core/Settings';
 import type { MinimapBlip } from '../core/Game';
@@ -94,7 +94,7 @@ export function HUD() {
 
       {/* crosshair */}
       {!hideCross && (
-        <div className="crosshair" style={{ ['--gap' as string]: `${gap}px` }}>
+        <div className={'crosshair' + (g.aimTarget ? (g.aimTarget.team === p.team ? ' on-friend' : ' on-enemy') : '')} style={{ ['--gap' as string]: `${gap}px` }}>
           <i className="ch-t" />
           <i className="ch-b" />
           <i className="ch-l" />
@@ -124,6 +124,9 @@ export function HUD() {
           <div className="cm-sub">{center.sub}</div>
         </div>
       )}
+
+      {/* name tags: teammates always (through walls), enemies only under the crosshair */}
+      {!g.finalKill && p.alive && nameTags(g)}
 
       {/* objective markers */}
       {!g.finalKill &&
@@ -414,4 +417,34 @@ function drawMinimap(c: HTMLCanvasElement | null) {
   ctx.beginPath();
   ctx.arc(W / 2, H / 2, W / 2 - 1, 0, Math.PI * 2);
   ctx.stroke();
+}
+
+type GameRef = NonNullable<typeof director.game>;
+
+/** Team-coloured tags over soldiers' heads, projected from the world. */
+function nameTags(g: GameRef) {
+  const p = g.player;
+  const out: ReactElement[] = [];
+  const W = window.innerWidth, H = window.innerHeight;
+  for (const c of g.combatants) {
+    if (c === p || !c.alive) continue;
+    const friend = c.team === p.team;
+    const aimed = g.aimTarget === c;
+    if (!friend && !aimed) continue;
+    _m.copy(c.position);
+    _m.y += 2.05;
+    const dist = _m.distanceTo(g.camera.position);
+    if (friend && dist > 140 && !aimed) continue;
+    _m.project(g.camera);
+    if (_m.z > 1 || Math.abs(_m.x) > 1.05 || Math.abs(_m.y) > 1.05) continue;
+    const x = (_m.x * 0.5 + 0.5) * W, y = (-_m.y * 0.5 + 0.5) * H;
+    const fade = aimed ? 1 : Math.max(0.35, 1 - Math.max(0, dist - 25) / 115);
+    out.push(
+      <div key={c.id} className={'name-tag ' + c.team + (friend ? ' friend' : ' enemy') + (aimed ? ' aimed' : '')} style={{ left: x, top: y, opacity: fade }}>
+        {(aimed || dist < 45) && <span className="nt-name">{c.name}</span>}
+        <svg viewBox="0 0 16 10" className="nt-chev"><path d="M1 1 L8 8 L15 1" /></svg>
+      </div>,
+    );
+  }
+  return out;
 }

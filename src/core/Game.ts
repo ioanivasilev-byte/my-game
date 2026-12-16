@@ -138,6 +138,11 @@ export class Game {
   killFeed: KillFeedEntry[] = [];
   damageIndicators: DamageIndicator[] = [];
   hitmarker = { time: -10, kill: false, headshot: false };
+  /** Night-vision goggles worn (night only). */
+  nvg = false;
+  /** Combatant under the crosshair with a clear line of sight (for the HUD name tag). */
+  aimTarget: Combatant | null = null;
+  private aimTargetTime = -10;
   deathInfo: { killer: string; weapon: string; headshot: boolean; time: number } | null = null;
   respawnIn = 0;
   centerMessage: { text: string; sub: string; time: number } | null = null;
@@ -659,6 +664,46 @@ export class Game {
     this.engine.grade.uniforms.uDamage.value = 0;
     this.engine.grade.uniforms.uLowHealth.value = 0;
     this.engine.grade.uniforms.uFlash.value = 0;
+    this.engine.grade.uniforms.uNvg.value = 0;
+    this.nvg = false;
+    this.aimTarget = null;
+  }
+
+  /** Night vision is worth wearing only in the dark. */
+  get nvgAvailable() {
+    return this.weather?.id === 'night';
+  }
+
+  toggleNvg() {
+    if (!this.nvgAvailable) return;
+    this.nvg = !this.nvg;
+    audio.click(null, this.nvg ? 3200 : 1600, 0.3);
+  }
+
+  /** Find who the crosshair rests on (visible, not behind a wall). */
+  private updateAimTarget() {
+    const p = this.player;
+    if (!p.alive) {
+      this.aimTarget = null;
+      return;
+    }
+    this.camera.getWorldDirection(_aimDir);
+    const o = this.camera.position;
+    let best: Combatant | null = null;
+    let bestD = 160;
+    for (const c of this._combatants) {
+      if (c === p || !c.alive) continue;
+      const h = c.raycastHitboxes(o, _aimDir, bestD);
+      if (h && h.dist < bestD) {
+        bestD = h.dist;
+        best = c;
+      }
+    }
+    if (best && this.world.raycast(o, _aimDir, bestD - 0.2)) best = null;
+    if (best) {
+      this.aimTarget = best;
+      this.aimTargetTime = this.time;
+    } else if (this.aimTarget && (!this.aimTarget.alive || this.time - this.aimTargetTime > 0.35)) this.aimTarget = null;
   }
 
   spawnPlayer(used?: Set<THREE.Vector3>, fresh = false) {
@@ -1022,6 +1067,7 @@ export class Game {
     }
     this.mode.localPrompt(this.interactHeld, dt);
     if (p.alive && takeInput) {
+      if (input.justPressed('KeyN')) this.toggleNvg();
       if (input.justPressed('KeyT') && this.weather) {
         this.weather.toggleFlashlight();
         audio.click(null, 2400, 0.25);
@@ -1089,6 +1135,8 @@ export class Game {
     g.uLowHealth.value = p.alive ? clamp((40 - p.health) / 40, 0, 1) : 0;
     this.flash = Math.max(0, this.flash - dt * 0.5);
     g.uFlash.value = this.flash;
+    g.uNvg.value = damp(g.uNvg.value as number, this.nvg && this.nvgAvailable ? 1 : 0, 9, dt);
+    this.updateAimTarget();
     g.uSaturation.value = p.alive ? 1 : damp(g.uSaturation.value as number, 0.35, 2, dt);
     if (this.muffleTimer > 0) {
       this.muffleTimer -= dt;
@@ -1162,3 +1210,5 @@ export class Game {
     return rows;
   }
 }
+
+const _aimDir = new THREE.Vector3();
