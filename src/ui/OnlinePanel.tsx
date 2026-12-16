@@ -57,7 +57,7 @@ export function OnlinePanel() {
     <div className="online">
       <div className="pp-section">
         ONLINE · PLAY WITH FRIENDS
-        <span className={'net-dot ' + n.status} /> {n.status === 'online' ? `CONNECTED · ${n.ping} MS` : n.status === 'connecting' ? 'CONNECTING…' : n.status === 'error' ? 'SERVER UNREACHABLE' : 'OFFLINE'}
+        <span className={'net-dot ' + n.status} /> {n.status === 'online' ? `CONNECTED · ${net.service} · ${n.ping} MS` : n.status === 'connecting' ? 'CONNECTING…' : n.status === 'error' ? 'SERVER UNREACHABLE' : 'OFFLINE'}
       </div>
       <div className="online-row">
         <label className="field">

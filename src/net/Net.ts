@@ -1,4 +1,6 @@
 import { Store } from '../core/Store';
+import { WsTransport, type RelayMsg, type Transport } from './Transport';
+import { SupabaseTransport, supabaseConfigured } from './SupabaseTransport';
 
 export interface RosterEntry {
   id: number;
@@ -33,12 +35,18 @@ export interface NetMsg {
   [key: string]: unknown;
 }
 
-/** WebSocket connection to the BLACKOUT relay (same origin, path /ws). */
+/** Which transport to use: Supabase when the build has its keys (unless VITE_NET=ws), else the Node relay. */
+function makeTransport(): Transport {
+  if (supabaseConfigured && import.meta.env.VITE_NET !== 'ws') return new SupabaseTransport();
+  return new WsTransport();
+}
+
+/** Connection to the other players, through the Node relay or Supabase Realtime (see Transport.ts). */
 class NetClient {
   readonly state = new Store<NetState>({ status: 'offline', id: 0, code: '', hostId: 0, players: [], rooms: [], error: '', ping: 0 });
-  private ws: WebSocket | null = null;
+  private tr: Transport | null = null;
+  private connecting: Promise<void> | null = null;
   private handlers = new Set<Handler>();
-  private pending: (() => void)[] = [];
   private pingTimer = 0;
   onClosed: ((reason: string) => void) | null = null;
   onJoined: ((id: number, name: string) => void) | null = null;
@@ -54,63 +62,48 @@ class NetClient {
   get myId() {
     return this.state.get().id;
   }
-
-  url() {
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    return `${proto}://${location.host}/ws`;
+  /** State packets per second to send (lower over Supabase, which counts every message). */
+  get rate() {
+    return this.tr?.rate ?? 20;
+  }
+  get service() {
+    return this.tr?.label ?? (supabaseConfigured && import.meta.env.VITE_NET !== 'ws' ? 'SUPABASE' : 'SERVER');
   }
 
   connect(): Promise<void> {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) return Promise.resolve();
-    if (this.ws && this.ws.readyState === WebSocket.CONNECTING) return new Promise((r) => this.pending.push(r));
+    if (this.tr && this.state.get().status === 'online') return Promise.resolve();
+    if (this.connecting) return this.connecting;
     this.state.set({ status: 'connecting', error: '' });
-    return new Promise((resolve, reject) => {
-      let ws: WebSocket;
-      try {
-        ws = new WebSocket(this.url());
-      } catch (e) {
-        this.state.set({ status: 'error', error: 'CANNOT REACH SERVER' });
-        reject(e);
-        return;
-      }
-      this.ws = ws;
-      const timeout = window.setTimeout(() => {
-        if (ws.readyState !== WebSocket.OPEN) {
-          ws.close();
-          this.state.set({ status: 'error', error: 'SERVER DID NOT RESPOND' });
-          reject(new Error('timeout'));
-        }
-      }, 6000);
-      ws.onopen = () => {
-        window.clearTimeout(timeout);
+    const tr = makeTransport();
+    tr.onMessage = (m) => this.receive(m);
+    tr.onClose = () => {
+      if (this.tr !== tr) return;
+      window.clearInterval(this.pingTimer);
+      const wasInRoom = this.inRoom;
+      this.tr = null;
+      this.state.set({ status: 'offline', code: '', players: [], hostId: 0 });
+      if (wasInRoom) this.onClosed?.('CONNECTION LOST');
+    };
+    this.connecting = tr
+      .open()
+      .then(() => {
+        this.tr = tr;
         this.state.set({ status: 'online' });
-        this.pingTimer = window.setInterval(() => this.raw({ t: 'ping', c: performance.now() }), 2000);
-        resolve();
-        for (const p of this.pending.splice(0)) p();
-      };
-      ws.onerror = () => {
-        window.clearTimeout(timeout);
-        this.state.set({ status: 'error', error: 'CANNOT REACH SERVER' });
-        reject(new Error('ws error'));
-      };
-      ws.onclose = () => {
         window.clearInterval(this.pingTimer);
-        const wasInRoom = this.inRoom;
-        this.ws = null;
-        this.state.set({ status: this.state.get().status === 'error' ? 'error' : 'offline', code: '', players: [], hostId: 0 });
-        if (wasInRoom) this.onClosed?.('CONNECTION LOST');
-      };
-      ws.onmessage = (ev) => this.receive(ev.data as string);
-    });
+        this.pingTimer = window.setInterval(() => this.raw({ t: 'ping', c: performance.now() }), tr.rate < 20 ? 5000 : 2000);
+      })
+      .catch((e) => {
+        tr.close();
+        this.state.set({ status: 'error', error: 'CANNOT REACH SERVER' });
+        throw e;
+      })
+      .finally(() => {
+        this.connecting = null;
+      });
+    return this.connecting;
   }
 
-  private receive(raw: string) {
-    let m: { t: string; [k: string]: unknown };
-    try {
-      m = JSON.parse(raw);
-    } catch {
-      return;
-    }
+  private receive(m: RelayMsg) {
     switch (m.t) {
       case 'hello':
         this.state.set({ id: m.id as number });
@@ -143,8 +136,8 @@ class NetClient {
     }
   }
 
-  private raw(m: object) {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
+  private raw(m: RelayMsg) {
+    this.tr?.send(m);
   }
 
   async create(name: string, info: object) {

@@ -67,14 +67,15 @@ Modes: co-op versus AI (all players on blue) or players versus players (pick blu
 **How to play:** PLAY → type your callsign → **CREATE ROOM** → send the code to your friends → they open the
 same address, go to PLAY and **JOIN** with the code → the host presses **START MATCH**.
 
-Everybody has to open the *same server*:
+**Connection — Supabase Realtime (default).** Rooms, the room list and all game messages go through a Supabase
+project (`.env`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` — the publishable key, safe in the browser). Nothing to
+host: every copy of the game, wherever it runs (`npm run dev` on each friend's computer, Vercel, Render…), meets in
+the same lobby. Each player sends about 10 batched updates a second; a free Supabase project allows 100 realtime
+events a second, which comfortably covers 2–3 human players (bots are free).
 
-* **Same Wi-Fi / LAN:** run `npm run dev` on one computer (allow Node.js through the Windows firewall on
-  private networks). Friends open `http://<that-computer's-IP>:5173` (shown by Vite as `Network:`).
-* **Over the internet — free on Render:** push this project to GitHub, then on render.com choose
-  **New → Blueprint**, select the repository (it reads `render.yaml`) and deploy. Share the resulting
-  `https://….onrender.com` address with your friends. Locally the same server runs with
-  `npm run build && npm start` (port 8080).
+**Connection — own relay (optional).** Build with `VITE_NET=ws` to use the Node relay instead (`server/relay.mjs`,
+WebSocket on `/ws`): it runs inside `npm run dev` and in `npm start`; `render.yaml` deploys it on Render.
+Everybody then has to open the same server.
 
 ## Progression
 

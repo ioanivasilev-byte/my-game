@@ -26,8 +26,6 @@ export interface MatchConfig {
 }
 
 const WEAPON_IDS = Object.keys(WEAPONS);
-const PS_RATE = 1 / 20;
-const BS_RATE = 1 / 15;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const v3 = (v: THREE.Vector3): [number, number, number] => [r2(v.x), r2(v.y), r2(v.z)];
 const V = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -183,7 +181,7 @@ export class Session {
     for (const rp of this.remotes.values()) rp.update(dt, this.g.camera.position);
     this.psTimer -= dt;
     if (this.psTimer <= 0) {
-      this.psTimer = PS_RATE;
+      this.psTimer = 1 / net.rate;
       const p = this.g.player;
       const pk: PlayerPacket = {
         p: v3(p.position),
@@ -205,7 +203,7 @@ export class Session {
     if (this.role === 'host') {
       this.bsTimer -= dt;
       if (this.bsTimer <= 0) {
-        this.bsTimer = BS_RATE;
+        this.bsTimer = 1 / Math.min(15, net.rate);
         const b = this.g.bots.map((x) => [r2(x.position.x), r2(x.position.y), r2(x.position.z), r2(x.yaw), r2(x.aimPitch), r2(x.netCrouch), x.netFlags, WEAPON_IDS.indexOf(x.weapon.id), Math.round(x.health), x.benched ? 1 : 0, x.team === 'blue' ? 0 : 1]);
         const sc = this.g.combatants.map((c) => [this.ref(c), c.kills, c.deaths]);
         net.send('others', { k: 'bs', b, m: this.g.mode.net(), sh: this.botShots, sc, u: [r2(this.g.streaks.uavUntil.blue - this.g.streaks.clock), r2(this.g.streaks.uavUntil.red - this.g.streaks.clock)] });
