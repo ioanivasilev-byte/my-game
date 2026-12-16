@@ -1,3 +1,4 @@
+import { IS_TOUCH, goImmersive } from '../core/Device';
 import { useEffect, useState } from 'react';
 import { app, director } from '../core/Director';
 import { useStore } from './hooks';
@@ -23,10 +24,15 @@ export function LoadingScreen() {
   const ready = st.phase === 'ready';
   useEffect(() => {
     if (!ready) return;
-    const go = () => director.enterMenu();
+    const go = () => {
+      goImmersive();
+      director.enterMenu();
+    };
     window.addEventListener('keydown', go, { once: true });
     window.addEventListener('mousedown', go, { once: true });
+    window.addEventListener('touchend', go, { once: true });
     return () => {
+      window.removeEventListener('touchend', go);
       window.removeEventListener('keydown', go);
       window.removeEventListener('mousedown', go);
     };
@@ -44,7 +50,7 @@ export function LoadingScreen() {
         {st.error ? (
           <div className="loading-error">FAILED TO START: {st.error}</div>
         ) : ready ? (
-          <div className="press-any">PRESS ANY KEY TO CONTINUE</div>
+          <div className="press-any">{IS_TOUCH ? 'TAP TO CONTINUE' : 'PRESS ANY KEY TO CONTINUE'}</div>
         ) : (
           <>
             <div className="loading-label">

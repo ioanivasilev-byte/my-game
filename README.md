@@ -148,3 +148,15 @@ public/assets/  CC0 textures, models and HDRI
 All textures, the HDRI (*Industrial Sunset 02 Puresky*) and the props (barrel, road barrier, crates, boxes,
 tyre, trash bag, street lamp, utility box, covered car) are from [Poly Haven](https://polyhaven.com) and are
 licensed **CC0**. Weapons, characters, vehicles, buildings, sounds and music are generated procedurally in code.
+
+## Playing on a phone
+
+Open the game in the phone's browser and turn the phone sideways (landscape). Touch devices get on-screen controls automatically (`?touch=1` forces them on a desktop, `?touch=0` turns them off):
+
+- **Left side**: drag anywhere for the movement stick (push to the edge to sprint).
+- **Right side**: drag to look around.
+- **FIRE** (right, plus a second one on the left): hold to shoot, drag while holding to aim.
+- **AIM**, **CROUCH**, **JUMP**, **RELOAD**, and a row with weapon swap, frag, smoke, knife, use and flashlight.
+- Killstreak buttons appear when a streak is ready; **SCORE** and **II** (pause) are at the top.
+
+Phones start on Low graphics quality; change it in SETTINGS.

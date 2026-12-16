@@ -1,5 +1,6 @@
 import type { WeatherId } from '../world/Weather';
 import { Store } from './Store';
+import { IS_TOUCH } from './Device';
 import type { QualityLevel } from './types';
 import type { ModeId } from '../systems/modes/GameMode';
 
@@ -31,7 +32,7 @@ export interface GameSettings {
 }
 
 const DEFAULTS: GameSettings = {
-  quality: 'high',
+  quality: IS_TOUCH ? 'low' : 'high',
   sensitivity: 1.0,
   adsSensitivity: 0.75,
   fov: 85,

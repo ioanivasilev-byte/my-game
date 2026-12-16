@@ -1,5 +1,13 @@
-/** Keyboard + mouse input with pointer lock. */
+import { IS_TOUCH } from './Device';
+
+/** Keyboard + mouse input with pointer lock, plus the on-screen controls of touch devices. */
 export class Input {
+  /** Touch device: there is no pointer lock, the on-screen controls feed this class instead. */
+  readonly touch = IS_TOUCH;
+  /** Analog movement from the on-screen stick: x right, y forward, length up to 1. */
+  stickX = 0;
+  stickY = 0;
+  stickActive = false;
   readonly keys = new Set<string>();
   private pressed = new Set<string>();
   mouseDX = 0;
@@ -30,13 +38,59 @@ export class Input {
   }
 
   requestLock() {
+    if (this.touch) {
+      if (!this.locked) {
+        this.locked = true;
+        this.onLockChange?.(true);
+      }
+      return;
+    }
     if (document.pointerLockElement === this.element) return;
     const p = this.element.requestPointerLock() as unknown as Promise<void> | undefined;
     if (p && typeof p.catch === 'function') p.catch(() => {});
   }
 
   exitLock() {
+    if (this.touch) {
+      if (this.locked) {
+        this.locked = false;
+        this.reset();
+        this.onLockChange?.(false);
+      }
+      return;
+    }
     if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  // ---- on-screen controls (touch) ----
+  /** Hold or release a virtual key (same codes as the keyboard). */
+  setKey(code: string, down: boolean) {
+    if (!this.enabled) return;
+    if (down) {
+      if (!this.keys.has(code)) this.pressed.add(code);
+      this.keys.add(code);
+    } else this.keys.delete(code);
+  }
+  /** A single press of a virtual key. */
+  tap(code: string) {
+    if (!this.enabled) return;
+    this.pressed.add(code);
+  }
+  setButton(i: number, down: boolean) {
+    if (!this.enabled) return;
+    if (down && !this.buttons[i]) this.clicked[i] = true;
+    this.buttons[i] = down;
+  }
+  /** Look by a finger drag, in mouse-equivalent pixels. */
+  addLook(dx: number, dy: number) {
+    if (!this.enabled || !this.locked) return;
+    this.mouseDX += dx;
+    this.mouseDY += dy;
+  }
+  setStick(x: number, y: number, active: boolean) {
+    this.stickX = x;
+    this.stickY = y;
+    this.stickActive = active;
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
@@ -73,6 +127,8 @@ export class Input {
     this.clicked = [false, false, false];
     this.mouseDX = this.mouseDY = 0;
     this.wheel = 0;
+    this.stickX = this.stickY = 0;
+    this.stickActive = false;
   };
 
   down(code: string) {

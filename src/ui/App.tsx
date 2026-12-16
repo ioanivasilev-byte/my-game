@@ -6,6 +6,9 @@ import { MainMenu } from './MainMenu';
 import { HUD } from './HUD';
 import { PauseMenu } from './PauseMenu';
 import { EndScreen } from './EndScreen';
+import { TouchControls, RotateHint } from './TouchControls';
+import { IS_TOUCH } from '../core/Device';
+import { useUiScale } from './hooks';
 
 export function App() {
   const viewport = useRef<HTMLDivElement>(null);
@@ -14,15 +17,20 @@ export function App() {
     if (viewport.current) director.boot(viewport.current);
   }, []);
   const inGame = st.phase === 'playing' || st.phase === 'paused' || st.phase === 'deploying' || st.phase === 'ended';
+  const scale = useUiScale();
   return (
     <>
       <div ref={viewport} className="viewport" />
+      <div className="ui" style={scale}>
       {(st.phase === 'loading' || st.phase === 'ready') && <LoadingScreen />}
       {st.phase === 'menu' && <MainMenu />}
       {inGame && <HUD />}
       {st.phase === 'deploying' && <DeployOverlay map={st.mapName} />}
       {st.phase === 'paused' && <PauseMenu />}
       {st.phase === 'ended' && st.end && <EndScreen stats={st.end} />}
+      {IS_TOUCH && st.phase === 'playing' && <TouchControls />}
+      </div>
+      {IS_TOUCH && <RotateHint />}
     </>
   );
 }

@@ -103,12 +103,20 @@ export class Player implements Combatant {
 
     let fx = 0, fz = 0;
     let wantSprint = false, wantJump = false;
+    let stick = 1;
     if (input && this.alive) {
       if (input.down('KeyW')) fz += 1;
       if (input.down('KeyS')) fz -= 1;
       if (input.down('KeyA')) fx -= 1;
       if (input.down('KeyD')) fx += 1;
       wantSprint = input.down('ShiftLeft') || input.down('ShiftRight');
+      if (input.stickActive) {
+        // on-screen stick: analog direction; pushed all the way forward = sprint
+        fx += input.stickX;
+        fz += input.stickY;
+        stick = Math.min(1, Math.hypot(input.stickX, input.stickY));
+        if (stick > 0.94 && input.stickY > 0.8) wantSprint = true;
+      }
       wantJump = input.justPressed('Space');
       const crouchKey = input.down('ControlLeft') || input.down('ControlRight') || input.down('KeyC');
       this.crouchTarget = crouchKey ? 1 : 0;
@@ -129,6 +137,7 @@ export class Player implements Combatant {
     else if (this.crouch > 0.5) maxSpeed = 2.3;
     maxSpeed *= this.weaponSpeedMult * (1 - this.adsAmount * 0.42);
     if (fz < 0 && !this.sprinting) maxSpeed *= 0.88;
+    if (stick < 1 && !this.sprinting) maxSpeed *= Math.max(0.35, stick);
     // wish direction in world space
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const wx = -sy * fz + cy * fx;

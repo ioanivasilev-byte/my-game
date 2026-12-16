@@ -2148,3 +2148,235 @@ input[type='range']::-moz-range-thumb {
 .ea-up { color: var(--accent); font-weight: 800; letter-spacing: 0.24em; font-size: 15px; }
 .ea-unlock { font-size: 12px; letter-spacing: 0.14em; color: #fff1c4; }
 .detail .pp-section { margin-top: 16px; }
+
+/* ---------------------------------------------------------------- interface scale wrapper */
+.ui {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+:where(.ui > *) {
+  pointer-events: auto;
+}
+
+/* ---------------------------------------------------------------- touch controls (phones, tablets) */
+html.touch,
+html.touch body {
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  touch-action: none;
+}
+.tc-stick-zone {
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 0;
+  width: 42%;
+}
+.tc-look-zone {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 58%;
+}
+.tc-stick {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  margin: -75px 0 0 -75px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: rgba(10, 12, 16, 0.28);
+  pointer-events: none;
+}
+.tc-stick.idle {
+  left: 330px;
+  top: auto;
+  bottom: 70px;
+  margin: 0 0 0 -75px;
+  opacity: 0.45;
+}
+.tc-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 66px;
+  height: 66px;
+  margin: -33px 0 0 -33px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.34);
+  border: 2px solid rgba(255, 255, 255, 0.55);
+}
+.tc-btn {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(10, 12, 16, 0.38);
+  color: rgba(255, 255, 255, 0.9);
+  font-family: var(--ui);
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: 0.1em;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  padding: 0;
+}
+.tc-btn:active,
+.tc-btn.on {
+  background: rgba(240, 170, 60, 0.45);
+  border-color: rgba(255, 200, 110, 0.9);
+}
+.tc-fire {
+  right: 170px;
+  bottom: 120px;
+  width: 150px;
+  height: 150px;
+  font-size: 22px;
+  background: rgba(200, 50, 40, 0.32);
+  border-color: rgba(255, 120, 100, 0.6);
+}
+.tc-fire-left {
+  left: 40px;
+  top: 34%;
+  width: 96px;
+  height: 96px;
+  background: rgba(200, 50, 40, 0.25);
+  border-color: rgba(255, 120, 100, 0.45);
+}
+.tc-ads {
+  right: 200px;
+  bottom: 300px;
+  width: 96px;
+  height: 96px;
+}
+.tc-jump {
+  right: 40px;
+  bottom: 200px;
+  width: 104px;
+  height: 104px;
+}
+.tc-crouch {
+  right: 40px;
+  bottom: 70px;
+  width: 104px;
+  height: 104px;
+  font-size: 14px;
+}
+.tc-reload {
+  right: 350px;
+  bottom: 60px;
+  width: 96px;
+  height: 96px;
+  font-size: 15px;
+}
+.tc-row,
+.tc-top,
+.tc-streaks {
+  position: absolute;
+  display: flex;
+  gap: 12px;
+}
+.tc-row {
+  right: 40px;
+  top: 150px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 900px;
+}
+.tc-top {
+  right: 40px;
+  top: 24px;
+}
+.tc-streaks {
+  left: 40px;
+  top: 300px;
+  flex-direction: column;
+}
+.tc-row .tc-btn,
+.tc-top .tc-btn,
+.tc-streaks .tc-btn {
+  position: static;
+  border-radius: 10px;
+  height: 64px;
+  min-width: 96px;
+  padding: 0 16px;
+  font-size: 15px;
+}
+.tc-streaks .tc-btn {
+  background: rgba(240, 170, 60, 0.4);
+  border-color: rgba(255, 200, 110, 0.9);
+}
+
+/* the HUD makes room for the controls */
+html.touch .streaks .streak,
+html.touch .w-slots,
+html.touch .w-hint {
+  display: none;
+}
+html.touch .weapon {
+  bottom: auto;
+  top: 236px;
+}
+
+/* portrait: ask for landscape */
+.rotate-hint {
+  display: none;
+}
+@media (orientation: portrait) {
+  html.touch .rotate-hint {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: #050607;
+    color: var(--fg);
+    font-family: var(--ui);
+    text-align: center;
+  }
+}
+.rh-phone {
+  width: 46px;
+  height: 80px;
+  border: 3px solid var(--accent, #f0aa3c);
+  border-radius: 9px;
+  animation: rhTurn 2.2s ease-in-out infinite;
+}
+@keyframes rhTurn {
+  0%, 25% { transform: rotate(0); }
+  55%, 100% { transform: rotate(-90deg); }
+}
+.rh-text {
+  font-size: 22px;
+  letter-spacing: 0.14em;
+  font-weight: 600;
+}
+.rh-sub {
+  font-size: 14px;
+  opacity: 0.6;
+}
+
+html.touch #game-canvas {
+  touch-action: none;
+}
+
+html.touch .pause-controls {
+  display: none;
+}
