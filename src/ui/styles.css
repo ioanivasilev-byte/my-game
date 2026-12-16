@@ -2416,3 +2416,27 @@ html.touch .pause-controls {
 .name-tag.aimed .nt-name { font-size: 14px; }
 .crosshair.on-enemy i { background: var(--red); }
 .crosshair.on-friend i { background: var(--blue); }
+
+/* --- aim-down-sights centre dot and readable scope reticle */
+.ads-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #f4fff4;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.75), 0 0 6px rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+}
+.ads-dot.on-enemy { background: var(--red); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.75), 0 0 8px var(--red); }
+.ads-dot.on-friend { background: var(--blue); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.75), 0 0 8px var(--blue); }
+.scope .rh { stroke: rgba(255, 255, 255, 0.35); stroke-width: 7; }
+.scope .rh.thin { stroke-width: 3.4; }
+.scope-dot { fill: #ff3b30; }
+.scope-glow { fill: rgba(255, 70, 50, 0.35); }
+.scope.on-enemy .scope-dot { fill: #ff2a1f; }
+.scope.on-enemy .scope-glow { fill: rgba(255, 40, 30, 0.65); }
+.scope.on-friend .scope-dot { fill: var(--blue); }
+.scope.on-friend .scope-glow { fill: rgba(76, 155, 255, 0.5); }

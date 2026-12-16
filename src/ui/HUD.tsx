@@ -39,6 +39,7 @@ export function HUD() {
   const bar = g.mode.topBar();
   const mode = g.mode;
   const markers = mode.markers();
+  const tgt = g.aimTarget ? (g.aimTarget.team === p.team ? 'on-friend' : 'on-enemy') : '';
   return (
     <div className={'hud' + (st.phase === 'paused' ? ' dim' : '')}>
       {/* top: score + timer */}
@@ -94,7 +95,7 @@ export function HUD() {
 
       {/* crosshair */}
       {!hideCross && (
-        <div className={'crosshair' + (g.aimTarget ? (g.aimTarget.team === p.team ? ' on-friend' : ' on-enemy') : '')} style={{ ['--gap' as string]: `${gap}px` }}>
+        <div className={'crosshair ' + tgt} style={{ ['--gap' as string]: `${gap}px` }}>
           <i className="ch-t" />
           <i className="ch-b" />
           <i className="ch-l" />
@@ -110,7 +111,9 @@ export function HUD() {
           <i />
         </div>
       )}
-      {ws.scoped && p.alive && <ScopeOverlay />}
+      {ws.scoped && p.alive && <ScopeOverlay target={tgt} />}
+      {/* aim point while aiming down sights: shows exactly where the bullet goes */}
+      {!ws.scoped && p.alive && ws.ads > 0.6 && !g.finalKill && <div className={'ads-dot ' + tgt} />}
 
       {/* damage direction */}
       {g.damageIndicators.map((d) => {
@@ -261,16 +264,16 @@ export function HUD() {
   );
 }
 
-function ScopeOverlay() {
+function ScopeOverlay({ target }: { target: string }) {
   return (
-    <div className="scope">
+    <div className={'scope ' + target}>
       <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet">
-        <line x1="0" y1="500" x2="440" y2="500" stroke="#000" strokeWidth="3" />
-        <line x1="560" y1="500" x2="1000" y2="500" stroke="#000" strokeWidth="3" />
-        <line x1="500" y1="560" x2="500" y2="1000" stroke="#000" strokeWidth="3" />
-        <line x1="500" y1="0" x2="500" y2="440" stroke="#000" strokeWidth="3" />
-        <line x1="440" y1="500" x2="560" y2="500" stroke="#000" strokeWidth="1" />
-        <line x1="500" y1="440" x2="500" y2="560" stroke="#000" strokeWidth="1" />
+        <line x1="0" y1="500" x2="440" y2="500" className="rh" /><line x1="0" y1="500" x2="440" y2="500" stroke="#000" strokeWidth="4" />
+        <line x1="560" y1="500" x2="1000" y2="500" className="rh" /><line x1="560" y1="500" x2="1000" y2="500" stroke="#000" strokeWidth="4" />
+        <line x1="500" y1="560" x2="500" y2="1000" className="rh" /><line x1="500" y1="560" x2="500" y2="1000" stroke="#000" strokeWidth="4" />
+        <line x1="500" y1="0" x2="500" y2="440" className="rh" /><line x1="500" y1="0" x2="500" y2="440" stroke="#000" strokeWidth="4" />
+        <line x1="440" y1="500" x2="560" y2="500" className="rh thin" /><line x1="440" y1="500" x2="560" y2="500" stroke="#000" strokeWidth="1.4" />
+        <line x1="500" y1="440" x2="500" y2="560" className="rh thin" /><line x1="500" y1="440" x2="500" y2="560" stroke="#000" strokeWidth="1.4" />
         {[1, 2, 3, 4].map((i) => (
           <g key={i}>
             <line x1={500 - 4} y1={500 + i * 22} x2={500 + 4} y2={500 + i * 22} stroke="#000" strokeWidth="1.5" />
@@ -278,7 +281,9 @@ function ScopeOverlay() {
             <line x1={500 - i * 22} y1={500 - 4} x2={500 - i * 22} y2={500 + 4} stroke="#000" strokeWidth="1.5" />
           </g>
         ))}
-        <circle cx="500" cy="500" r="1.8" fill="#e33" />
+        {/* glowing centre so the reticle reads in the dark */}
+        <circle cx="500" cy="500" r="5" className="scope-glow" />
+        <circle cx="500" cy="500" r="2.6" className="scope-dot" />
       </svg>
     </div>
   );
