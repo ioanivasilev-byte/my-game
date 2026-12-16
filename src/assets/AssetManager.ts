@@ -9,6 +9,48 @@ export interface TextureSet {
   arm: THREE.Texture; // R = AO, G = roughness, B = metalness
 }
 
+/**
+ * Packed builds (VITE_PACKED=1) ship models and the HDR sky as JSON files, for hosts that only serve
+ * common web file types. A model pack is { gltf, bin } with the buffer base64-encoded; the sky is { hdr }.
+ */
+const PACKED = import.meta.env.VITE_PACKED === '1';
+
+function b64ToBuffer(b64: string): ArrayBuffer {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
+/** Assemble a binary glTF (GLB) from a glTF JSON object and its single buffer. */
+function toGlb(gltf: { buffers?: { uri?: string; byteLength: number }[] }, bin: ArrayBuffer): ArrayBuffer {
+  if (gltf.buffers?.[0]) delete gltf.buffers[0].uri;
+  const enc = new TextEncoder();
+  let json = enc.encode(JSON.stringify(gltf));
+  const jsonPad = (4 - (json.length % 4)) % 4;
+  if (jsonPad) {
+    const padded = new Uint8Array(json.length + jsonPad).fill(0x20);
+    padded.set(json);
+    json = padded;
+  }
+  const binPad = (4 - (bin.byteLength % 4)) % 4;
+  const binLen = bin.byteLength + binPad;
+  const total = 12 + 8 + json.length + 8 + binLen;
+  const out = new ArrayBuffer(total);
+  const dv = new DataView(out);
+  dv.setUint32(0, 0x46546c67, true); // 'glTF'
+  dv.setUint32(4, 2, true);
+  dv.setUint32(8, total, true);
+  dv.setUint32(12, json.length, true);
+  dv.setUint32(16, 0x4e4f534a, true); // 'JSON'
+  new Uint8Array(out, 20, json.length).set(json);
+  const o = 20 + json.length;
+  dv.setUint32(o, binLen, true);
+  dv.setUint32(o + 4, 0x004e4942, true); // 'BIN\0'
+  new Uint8Array(out, o + 8, bin.byteLength).set(new Uint8Array(bin));
+  return out;
+}
+
 /** Loads and caches all external assets, reporting progress. */
 export class AssetManager {
   readonly textures = new Map<TextureSetId, TextureSet>();
@@ -69,9 +111,8 @@ export class AssetManager {
     const modelJobs = MODELS.map(
       (id) =>
         new Promise<void>((resolve) => {
-          gltfLoader.load(
-            `${BASE}models/${id}/${id}.gltf`,
-            (g) => {
+          const dir = `${BASE}models/${id}/`;
+          const onLoad = (g: { scene: THREE.Group }) => {
               g.scene.traverse((o) => {
                 const m = o as THREE.Mesh;
                 if (m.isMesh) {
@@ -82,20 +123,26 @@ export class AssetManager {
               this.models.set(id, g.scene);
               tick(`Model ${id}`);
               resolve();
-            },
-            undefined,
-            () => {
-              tick(`Model ${id} (missing)`);
-              resolve();
-            },
-          );
+          };
+          const onError = () => {
+            tick(`Model ${id} (missing)`);
+            resolve();
+          };
+          if (PACKED) {
+            fetch(`${dir}${id}.pack.json`)
+              .then((r) => r.json())
+              .then((pk: { gltf: Parameters<typeof toGlb>[0]; bin: string }) =>
+                gltfLoader.parse(toGlb(pk.gltf, b64ToBuffer(pk.bin)), dir, onLoad, onError),
+              )
+              .catch(onError);
+          } else {
+            gltfLoader.load(`${dir}${id}.gltf`, onLoad, undefined, onError);
+          }
         }),
     );
 
     const hdrJob = new Promise<void>((resolve) => {
-      hdrLoader.load(
-        BASE + 'hdri/' + HDRI,
-        (t) => {
+      const onHdr = (t: THREE.DataTexture) => {
           t.mapping = THREE.EquirectangularReflectionMapping;
           this.hdr = t;
           const pmrem = new THREE.PMREMGenerator(renderer);
@@ -103,13 +150,28 @@ export class AssetManager {
           pmrem.dispose();
           tick('Environment lighting');
           resolve();
-        },
-        undefined,
-        () => {
-          tick('Environment lighting (missing)');
-          resolve();
-        },
-      );
+      };
+      const onHdrError = () => {
+        tick('Environment lighting (missing)');
+        resolve();
+      };
+      if (PACKED) {
+        fetch(BASE + 'hdri/' + HDRI + '.pack.json')
+          .then((r) => r.json())
+          .then((pk: { hdr: string }) => {
+            const d = hdrLoader.parse(b64ToBuffer(pk.hdr));
+            const t = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat, d.type);
+            t.colorSpace = THREE.LinearSRGBColorSpace;
+            t.minFilter = t.magFilter = THREE.LinearFilter;
+            t.generateMipmaps = false;
+            t.flipY = true;
+            t.needsUpdate = true;
+            onHdr(t);
+          })
+          .catch(onHdrError);
+      } else {
+        hdrLoader.load(BASE + 'hdri/' + HDRI, onHdr, undefined, onHdrError);
+      }
     });
 
     await Promise.all([...texJobs, ...modelJobs, hdrJob]);

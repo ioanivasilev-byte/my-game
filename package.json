@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:packed": "tsc --noEmit && VITE_PACKED=1 vite build --base=./ --outDir dist-packed && node scripts/pack.mjs dist-packed",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "start": "node server/index.mjs"
