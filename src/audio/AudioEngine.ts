@@ -625,6 +625,82 @@ export class AudioEngine {
     w.stop(t + 4.5);
   }
 
+  /** Small quadcopter buzz while flying the recon drone. */
+  droneHum(): { setPos: (p: THREE.Vector3) => void; stop: () => void } | null {
+    if (!this.ctx || !this.sfx) return null;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = 196;
+    const o2 = ctx.createOscillator();
+    o2.type = 'sawtooth';
+    o2.frequency.value = 203;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1400;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.045, t + 0.4);
+    o.connect(lp);
+    o2.connect(lp);
+    lp.connect(g).connect(this.sfx);
+    o.start(t);
+    o2.start(t);
+    return {
+      setPos: () => undefined,
+      stop: () => {
+        const n = ctx.currentTime;
+        g.gain.setTargetAtTime(0.0001, n, 0.1);
+        o.stop(n + 0.5);
+        o2.stop(n + 0.5);
+      },
+    };
+  }
+
+  /** Flashbang: a sharp crack with a bright, ringing tail. */
+  flashbang(pos: THREE.Vector3) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const o = this.out(pos, 1.4, 250);
+    if (!o) return;
+    const t = ctx.currentTime;
+    const n = this.noiseSrc(t, 0.6);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 900;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(4, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+    n.connect(hp).connect(g).connect(o[0]);
+    const b = ctx.createOscillator();
+    b.frequency.setValueAtTime(90, t);
+    b.frequency.exponentialRampToValueAtTime(40, t + 0.3);
+    const bg = ctx.createGain();
+    bg.gain.setValueAtTime(2.5, t);
+    bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    b.connect(bg).connect(o[0]);
+    b.start(t);
+    b.stop(t + 0.4);
+  }
+
+  /** High-pitched tinnitus after being flashed (intensity 0..1). */
+  tinnitus(seconds: number, intensity: number) {
+    if (!this.ctx || !this.sfx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = 3900;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.12 * intensity + 0.001, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+    o.connect(g).connect(this.sfx);
+    o.start(t);
+    o.stop(t + seconds + 0.1);
+  }
+
   /** Rocket motor ignition and the hiss of its flight. */
   rocket(pos: THREE.Vector3 | null) {
     if (!this.ctx) return;

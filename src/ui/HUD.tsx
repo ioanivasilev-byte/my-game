@@ -3,6 +3,8 @@ import { app, director } from '../core/Director';
 import { settings } from '../core/Settings';
 import type { MinimapBlip } from '../core/Game';
 import { STREAKS } from '../combat/Killstreaks';
+import { DRONE } from '../combat/Drone';
+import { IS_TOUCH } from '../core/Device';
 import * as THREE from 'three';
 
 const _m = new THREE.Vector3();
@@ -130,6 +132,18 @@ export function HUD() {
 
       {/* name tags: teammates always (through walls), enemies only under the crosshair */}
       {!g.finalKill && p.alive && nameTags(g)}
+      {g.drone.active && (
+        <div className="drone-hud">
+          <div className="dr-corner tl" /><div className="dr-corner tr" /><div className="dr-corner bl" /><div className="dr-corner br" />
+          <div className="dr-top">
+            <span className="dr-rec">● RECON DRONE</span>
+            <span className="dr-bat"><span style={{ width: `${(g.drone.battery / DRONE.battery) * 100}%` }} /></span>
+            <span>{Math.ceil(g.drone.battery)}s</span>
+          </div>
+          <div className="dr-cross" />
+          <div className="dr-bottom">{g.drone.inView ? `${g.drone.inView} HOSTILE${g.drone.inView > 1 ? 'S' : ''} MARKED` : 'SCANNING…'} · {IS_TOUCH ? 'STICK FLY · UP / DOWN' : 'WASD FLY · SPACE / CTRL ALTITUDE · X EXIT'}</div>
+        </div>
+      )}
 
       {/* objective markers */}
       {!g.finalKill &&
@@ -231,11 +245,14 @@ export function HUD() {
               <kbd>{i + 1}</kbd> {sl.def.name}
             </span>
           ))}
-          <span className={'w-slot' + (ws.grenades ? '' : ' empty')} style={{ display: mode.id === 'gungame' ? 'none' : undefined }}>
-            <kbd>3</kbd> FRAG ×{ws.grenades}
+          <span className={'w-slot' + (ws.grenades || g.grenades.hasC4(p) ? '' : ' empty')} style={{ display: mode.id === 'gungame' ? 'none' : undefined }}>
+            <kbd>3</kbd> {ws.lethalKind === 'c4' && g.grenades.hasC4(p) ? 'DETONATE C4' : `${EQUIP_NAME[ws.lethalKind]} ×${ws.grenades}`}
           </span>
           <span className={'w-slot' + (ws.smokes ? '' : ' empty')} style={{ display: mode.id === 'gungame' ? 'none' : undefined }}>
-            <kbd>H</kbd> SMOKE ×{ws.smokes}
+            <kbd>H</kbd> {EQUIP_NAME[ws.tacticalKind]} ×{ws.smokes}
+          </span>
+          <span className={'w-slot' + (g.drone.ready || g.drone.active ? '' : ' empty')}>
+            <kbd>X</kbd> {g.drone.active ? 'EXIT DRONE' : g.drone.ready ? 'DRONE' : `DRONE ${Math.ceil(g.drone.cooldown)}s`}
           </span>
           <span className="w-slot">
             <kbd>V</kbd> KNIFE
@@ -426,6 +443,8 @@ function drawMinimap(c: HTMLCanvasElement | null) {
 
 type GameRef = NonNullable<typeof director.game>;
 
+const EQUIP_NAME: Record<string, string> = { frag: 'FRAG', c4: 'C4', claymore: 'CLAYMORE', smoke: 'SMOKE', flash: 'FLASH' };
+
 /** Team-coloured tags over soldiers' heads, projected from the world. */
 function nameTags(g: GameRef) {
   const p = g.player;
@@ -435,7 +454,8 @@ function nameTags(g: GameRef) {
     if (c === p || !c.alive) continue;
     const friend = c.team === p.team;
     const aimed = g.aimTarget === c;
-    if (!friend && !aimed) continue;
+    const marked = !friend && (g.spotted.get(c) ?? 0) > g.time;
+    if (!friend && !aimed && !marked) continue;
     // just above the head, whatever the stance (standing, crouched, lying)
     c.eyePosition(_m);
     _m.y += 0.42;
@@ -446,7 +466,7 @@ function nameTags(g: GameRef) {
     const x = (_m.x * 0.5 + 0.5) * W, y = (-_m.y * 0.5 + 0.5) * H;
     const fade = aimed ? 1 : Math.max(0.35, 1 - Math.max(0, dist - 25) / 115);
     out.push(
-      <div key={c.id} className={'name-tag ' + c.team + (friend ? ' friend' : ' enemy') + (aimed ? ' aimed' : '')} style={{ left: x, top: y, opacity: fade }}>
+      <div key={c.id} className={'name-tag ' + c.team + (friend ? ' friend' : ' enemy') + (aimed ? ' aimed' : '') + (marked && !aimed ? ' marked' : '')} style={{ left: x, top: y, opacity: fade }}>
         {(aimed || dist < 45) && <span className="nt-name">{c.name}</span>}
         <svg viewBox="0 0 16 10" className="nt-chev"><path d="M1 1 L8 8 L15 1" /></svg>
       </div>,

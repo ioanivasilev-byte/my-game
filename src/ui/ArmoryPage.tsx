@@ -29,6 +29,13 @@ const STAT_LABELS: [keyof WeaponDef['stats'], string][] = [
 ];
 
 const MAX_ATTACHMENTS = 3;
+const EQUIP: Record<string, [string, string]> = {
+  frag: ['FRAG GRENADE ×2', 'COOKED 3 S FUSE, BOUNCES'],
+  c4: ['C4 CHARGE ×2', 'STICKS TO WALLS · PRESS AGAIN TO DETONATE'],
+  claymore: ['CLAYMORE ×2', 'PLANTED MINE · TRIPS WHEN AN ENEMY WALKS IN FRONT'],
+  smoke: ['SMOKE GRENADE ×1', 'THICK SCREEN FOR 17 S'],
+  flash: ['FLASHBANG ×2', 'BLINDS AND DEAFENS EVERYONE LOOKING AT IT'],
+};
 const CAMO_SWATCH: Record<CamoId, string> = {
   none: 'linear-gradient(135deg,#26282b,#3e4044)',
   woodland: 'radial-gradient(circle at 30% 30%,#2d3220 20%,transparent 22%),radial-gradient(circle at 70% 60%,#6b5a3a 18%,transparent 20%),#4b5232',
@@ -121,11 +128,30 @@ function Weapons() {
         {PRIMARIES.map(item)}
         <div className="list-head">SECONDARY</div>
         {SECONDARIES.map(item)}
-        <div className="list-head">EQUIPMENT</div>
+        <div className="list-head">LETHAL · KEY 3 / G</div>
+        {(['frag', 'c4', 'claymore'] as const).map((k) => (
+          <button key={k} className={'card' + (s.lethal === k ? ' active' : '')} onMouseEnter={() => audio.ui('hover')} onClick={() => (audio.ui('click'), settings.set({ lethal: k }))}>
+            <span className="card-text">
+              <span className="card-title">{EQUIP[k][0]}</span>
+              <span className="card-sub">{EQUIP[k][1]}</span>
+            </span>
+            {s.lethal === k && <span className="equipped">EQUIPPED</span>}
+          </button>
+        ))}
+        <div className="list-head">TACTICAL · KEY H</div>
+        {(['smoke', 'flash'] as const).map((k) => (
+          <button key={k} className={'card' + (s.tactical === k ? ' active' : '')} onMouseEnter={() => audio.ui('hover')} onClick={() => (audio.ui('click'), settings.set({ tactical: k }))}>
+            <span className="card-text">
+              <span className="card-title">{EQUIP[k][0]}</span>
+              <span className="card-sub">{EQUIP[k][1]}</span>
+            </span>
+            {s.tactical === k && <span className="equipped">EQUIPPED</span>}
+          </button>
+        ))}
         <div className="card static">
           <span className="card-text">
-            <span className="card-title">FRAG ×2 · SMOKE ×1</span>
-            <span className="card-sub">KEYS 3 / G · H</span>
+            <span className="card-title">RECON DRONE · KEY X</span>
+            <span className="card-sub">FLY AHEAD, MARK ENEMIES FOR THE TEAM · 22 S BATTERY</span>
           </span>
         </div>
       </div>

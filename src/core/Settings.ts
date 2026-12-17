@@ -30,6 +30,10 @@ export interface GameSettings {
   operator: string;
   primary: string; // weapon id
   secondary: string;
+  /** Lethal equipment: frag, C4 or claymore. */
+  lethal: 'frag' | 'c4' | 'claymore';
+  /** Tactical equipment: smoke or flashbang. */
+  tactical: 'smoke' | 'flash';
   mode: ModeId;
   difficulty: Difficulty;
   weather: WeatherId | 'random';
@@ -53,6 +57,8 @@ const DEFAULTS: GameSettings = {
   operator: 'wraith',
   primary: 'ak',
   secondary: 'pistol',
+  lethal: 'frag',
+  tactical: 'smoke',
   mode: 'tdm',
   difficulty: 'regular',
   weather: 'random',

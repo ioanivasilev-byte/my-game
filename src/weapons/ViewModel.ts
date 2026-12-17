@@ -126,6 +126,12 @@ export class ViewModel {
     this.sleeveMat.needsUpdate = true;
   }
 
+  /** Hide the arms this frame (e.g. while looking through the drone camera). */
+  forceHide() {
+    this.hidden = true;
+    this.holder.visible = false;
+  }
+
   setEnvironment(env: THREE.Texture | null) {
     this.scene.environment = env;
     this.scene.environmentIntensity = 0.28;

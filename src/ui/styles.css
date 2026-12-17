@@ -2472,3 +2472,21 @@ html.touch .touch-layer * {
 html.touch button {
   touch-action: manipulation;
 }
+
+/* --- recon drone screen */
+.drone-hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; font-family: var(--mono, monospace); color: #d8f0e0; text-shadow: 0 0 4px rgba(0,0,0,0.8);
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 20, 10, 0.45) 100%), repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px); }
+.drone-hud .dr-corner { position: absolute; width: 46px; height: 46px; border: 2px solid rgba(200, 240, 210, 0.8); }
+.drone-hud .tl { left: 6%; top: 9%; border-right: none; border-bottom: none; }
+.drone-hud .tr { right: 6%; top: 9%; border-left: none; border-bottom: none; }
+.drone-hud .bl { left: 6%; bottom: 9%; border-right: none; border-top: none; }
+.drone-hud .br { right: 6%; bottom: 9%; border-left: none; border-top: none; }
+.drone-hud .dr-top { position: absolute; top: 11%; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; font-size: 13px; letter-spacing: 0.12em; }
+.drone-hud .dr-rec { color: #ff5a4a; }
+.drone-hud .dr-bat { width: 90px; height: 8px; border: 1px solid rgba(200,240,210,0.8); }
+.drone-hud .dr-bat span { display: block; height: 100%; background: #9fe0b0; }
+.drone-hud .dr-cross { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border: 1px solid rgba(200,240,210,0.7); border-radius: 50%; }
+.drone-hud .dr-cross::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: #d8f0e0; border-radius: 50%; }
+.drone-hud .dr-bottom { position: absolute; bottom: 11%; left: 50%; transform: translateX(-50%); font-size: 12px; letter-spacing: 0.1em; white-space: nowrap; }
+.name-tag.marked .nt-chev { stroke-width: 2.6; filter: drop-shadow(0 0 4px rgba(255, 70, 60, 0.9)); }
+.tc-drone { position: absolute; right: 200px; bottom: 300px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }

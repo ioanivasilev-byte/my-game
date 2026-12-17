@@ -68,10 +68,11 @@ export function PauseMenu() {
           <li><kbd>LMB</kbd> Fire</li>
           <li><kbd>R</kbd> Reload</li>
           <li><kbd>1</kbd> <kbd>2</kbd> Primary / Secondary</li>
-          <li><kbd>3</kbd> / <kbd>G</kbd> Frag grenade</li>
+          <li><kbd>3</kbd> / <kbd>G</kbd> Lethal: frag, C4 (press again to detonate) or claymore</li>
           <li><kbd>Q</kbd> Last weapon</li>
           <li><kbd>V</kbd> Knife</li>
-          <li><kbd>H</kbd> Smoke grenade</li>
+          <li><kbd>H</kbd> Tactical: smoke or flashbang</li>
+          <li><kbd>X</kbd> Recon drone (fly, mark enemies)</li>
           <li><kbd>C</kbd> while sprinting: slide</li>
           <li><kbd>Z</kbd> Prone</li>
           <li><kbd>SPACE</kbd> at a table, car or low wall: vault / climb</li>

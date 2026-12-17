@@ -210,13 +210,20 @@ export function TouchControls() {
           {tapBtn('tc-reload', 'RELOAD', () => input.tap('KeyR'))}
           <div className="tc-row">
             {tapBtn('small', 'SWAP', () => input.tap('KeyQ'), 'Switch weapon')}
-            {ws && ws.grenades > 0 && tapBtn('small', `FRAG ${ws.grenades}`, () => input.tap('KeyG'))}
-            {ws && ws.smokes > 0 && tapBtn('small', 'SMOKE', () => input.tap('KeyH'))}
+            {ws && g && (ws.grenades > 0 || g.grenades.hasC4(g.player)) && tapBtn('small' + (g.grenades.hasC4(g.player) ? ' on' : ''), ws.lethalKind === 'c4' && g.grenades.hasC4(g.player) ? 'BOOM' : `${ws.lethalKind === 'claymore' ? 'MINE' : ws.lethalKind.toUpperCase()} ${ws.grenades}`, () => input.tap('KeyG'))}
+            {ws && ws.smokes > 0 && tapBtn('small', ws.tacticalKind === 'flash' ? `FLASH ${ws.smokes}` : 'SMOKE', () => input.tap('KeyH'))}
+            {g && (g.drone.ready || g.drone.active) && tapBtn('small' + (g.drone.active ? ' on' : ''), g.drone.active ? 'EXIT' : 'DRONE', () => input.tap('KeyX'), 'Recon drone')}
             {tapBtn('small', 'KNIFE', () => input.tap('KeyV'))}
             {holdBtn('small', 'USE', 'KeyF')}
             {g?.weather && tapBtn('small', 'LIGHT', () => input.tap('KeyT'), 'Flashlight')}
             {g?.nvgAvailable && tapBtn('small' + (g.nvg ? ' on' : ''), 'NVG', () => input.tap('KeyN'), 'Night vision')}
           </div>
+          {g?.drone.active && (
+            <div className="tc-drone">
+              {holdBtn('small', 'UP', 'Space')}
+              {holdBtn('small', 'DOWN', 'ControlLeft')}
+            </div>
+          )}
           {ready.length > 0 && (
             <div className="tc-streaks">
               {ready.map((k) => tapBtn('streak', k.name, () => input.tap('Digit' + k.key)))}

@@ -431,6 +431,7 @@ export class Bot implements Combatant {
         }
         if (visible && d > 3 && this.w.grenades.smokeBlocks(eye, _t)) visible = false;
       }
+      if (now < this.blindUntil) visible = false;
       let a = this.awareness.get(e) ?? 0;
       if (visible) {
         const moving = e.velocity.lengthSq() > 1 ? 1.35 : 1;
@@ -748,7 +749,7 @@ export class Bot implements Combatant {
           if (arrived && !br.fragged && this.grenadeReady && br.pos.distanceTo(this.position) < 26) {
             br.fragged = true;
             this.grenadeCooldown = 0;
-            this.throwGrenade(br.pos);
+            this.throwGrenade(br.pos, Math.random() < 0.45 ? 'flash' : 'frag');
             br.go = Math.max(br.go, now + 2.6);
             br.until = Math.max(br.until, br.go + 9);
           }
@@ -852,7 +853,16 @@ export class Bot implements Combatant {
     this.w.grenades.throw(this, from.addScaledVector(flat, 0.6), dir, Math.max(6, v - 1.5), 1.4, 'smoke');
   }
 
-  private throwGrenade(at: THREE.Vector3) {
+  /** Blinded by a flashbang until this time. */
+  blindUntil = 0;
+  blind(seconds: number) {
+    this.blindUntil = Math.max(this.blindUntil, this.w.time() + seconds);
+    this.burstLeft = 0;
+    // stumble back and hose the area blindly is unrealistic; mostly they freeze and cover their eyes
+    this.speedWanted = Math.min(this.speedWanted, 1.2);
+  }
+
+  private throwGrenade(at: THREE.Vector3, kind: 'frag' | 'flash' = 'frag') {
     this.w.callout?.(this, 'grenade');
     this.grenadeReady = false;
     this.grenadeCooldown = 15;
@@ -865,7 +875,7 @@ export class Bot implements Combatant {
     const v = Math.sqrt((d * g) / Math.sin(2 * angle)) * 0.9;
     const dir = new THREE.Vector3(flat.x * Math.cos(angle), Math.sin(angle), flat.z * Math.cos(angle)).normalize();
     // compensate for the extra upward push the grenade system adds
-    this.w.grenades.throw(this, from.addScaledVector(flat, 0.6), dir, Math.max(8, v - 1.5), 2.4);
+    this.w.grenades.throw(this, from.addScaledVector(flat, 0.6), dir, Math.max(8, v - 1.5), kind === 'flash' ? 1.5 : 2.4, kind);
   }
 
   private locomotion(dt: number) {
@@ -976,6 +986,7 @@ export class Bot implements Combatant {
     this.aimYaw += clamp(dy, -turn, turn);
     this.aimPitch += clamp(wantPitch - this.aimPitch, -turn, turn);
     const onAim = Math.abs(dy) < 0.08;
+    if (this.w.time() < this.blindUntil) return; // can't see a thing
     // close-quarters melee
     this.meleeCooldown -= dt;
     if (dist < 1.7 && this.meleeCooldown <= 0 && Math.abs(dy) < 0.5) {

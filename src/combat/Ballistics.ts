@@ -223,6 +223,11 @@ export class Ballistics {
     }
   }
 
+  /** Everyone who can be hurt. */
+  targets() {
+    return this.combatants();
+  }
+
   /** Let the AI hear something (rocket launch, C4...). */
   noise(pos: THREE.Vector3, radius: number, source: Combatant | null) {
     this.hooks.onNoise(pos, radius, source);

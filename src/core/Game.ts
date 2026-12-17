@@ -11,6 +11,7 @@ import { MeshBuilder, WorldBuilder } from '../world/MeshBuilder';
 import { mergeStatic } from '../world/MergeStatic';
 import { placedCars } from '../world/Vehicles';
 import { Rockets } from '../combat/Rockets';
+import { Drone } from '../combat/Drone';
 import { Instancer, lodReady, type InstanceLod } from '../world/Instancer';
 import { IS_TOUCH } from './Device';
 import { Breakables } from '../world/Breakables';
@@ -123,6 +124,11 @@ export class Game {
   readonly ballistics: Ballistics;
   readonly grenades: Grenades;
   readonly rockets: Rockets;
+  readonly drone: Drone;
+  /** Enemies marked by the recon drone, until a time. */
+  readonly spotted = new Map<Combatant, number>();
+  /** Flashbang whiteout: seconds left at full strength. */
+  private flashHold = 0;
   readonly player: Player;
   readonly vm: ViewModel;
   readonly weapons: WeaponSystem;
@@ -234,6 +240,15 @@ export class Game {
     this.weapons.onFire = (o, dirs, m, w) => this.session?.shot(o, dirs, w, m);
     this.grenades.onThrow = (owner, from, vel, fuse, kind) => this.session?.nade(owner, from, vel, fuse, kind);
     this.rockets.onLaunch = (owner, from, vel, w) => this.session?.rocket(owner, from, vel, w);
+    this.grenades.onFlash = (pos) => this.onFlashbang(pos);
+    this.grenades.onDetonate = (o) => this.session?.detonate(o);
+    this.drone = new Drone(this.world);
+    this.drone.onSpot = (c) => {
+      if (!this.spotted.has(c) || (this.spotted.get(c) ?? 0) < this.time) audio.click(null, 1900, 0.2);
+      this.spotted.set(c, this.time + 8);
+      this.brains[this.player.team].report(c, c.position, this.time);
+    };
+    this.scene.add(this.drone.mesh);
     this.ballistics.onBreach = (w) => this.session?.breach(this.brk.breaches.indexOf(w));
     this.ballistics.onCarWrecked = (c) => this.session?.car(this.brk.cars.indexOf(c));
     this.scene.add(this.fx.group, this.grenades.group, this.rockets.group, this.brk.group, this.streaks.group);
@@ -450,7 +465,7 @@ export class Game {
     if (!keep) this.weapons.loadout(lo?.primary ?? (WEAPONS[s.primary] && weaponUnlocked(s.primary) ? s.primary : 'ak'), lo ? lo.secondary : WEAPONS[s.secondary] && weaponUnlocked(s.secondary) ? s.secondary : 'pistol');
     this.weapons.refillAmmo();
     for (const sl of this.weapons.slots) sl.mag = sl.def.magSize;
-    this.weapons.grenades = this.mode.id === 'gungame' ? 0 : 2;
+    this.weapons.equip(s.lethal, s.tactical, this.mode.id === 'gungame');
     this.deathInfo = null;
     this.killerRef = null;
   }
@@ -578,7 +593,7 @@ export class Game {
       const firing = (this.firingUntil.get(c) ?? 0) > this.time;
       if (c.team !== mine && !this.streaks.uavActive(mine)) {
         const spotted = this.brains[mine].reports.some((r) => r.target === c && this.time - r.time < 1.5);
-        if (!firing && !spotted) continue;
+        if (!firing && !spotted && (this.spotted.get(c) ?? 0) < this.time) continue;
       }
       out.push({ x: c.position.x, z: c.position.z, team: c.team, yaw: c.yaw, firing });
     }
@@ -644,6 +659,10 @@ export class Game {
     this.stats = { shots: 0, hits: 0, headshots: 0, damage: 0 };
     this.brains.blue.clear();
     this.brains.red.clear();
+    this.spotted.clear();
+    this.drone.recall();
+    this.drone.cooldown = 0;
+    this.flashHold = 0;
     this.brk.reset();
     this.fx.clear();
     this.grenades.clear();
@@ -737,7 +756,7 @@ export class Game {
     if (!keep) this.weapons.loadout(lo?.primary ?? (WEAPONS[s.primary] && weaponUnlocked(s.primary) ? s.primary : 'ak'), lo ? lo.secondary : WEAPONS[s.secondary] && weaponUnlocked(s.secondary) ? s.secondary : 'pistol');
     this.weapons.refillAmmo();
     for (const sl of this.weapons.slots) sl.mag = sl.def.magSize;
-    this.weapons.grenades = this.mode.id === 'gungame' ? 0 : 2;
+    this.weapons.equip(s.lethal, s.tactical, this.mode.id === 'gungame');
     this.deathInfo = null;
     this.killerRef = null;
   }
@@ -960,6 +979,8 @@ export class Game {
   }
 
   private onPlayerDamaged(info: DamageInfo) {
+    // taking fire snaps you back from the drone screen
+    if (this.drone.active) this.drone.recall();
     this.damagePulse = Math.min(1, this.damagePulse + 0.35 + info.amount / 120);
     audio.hurt();
     if (info.attacker && info.attacker !== this.player) {
@@ -983,6 +1004,37 @@ export class Game {
     for (const b of this.bots) {
       if (!b.alive) continue;
       if (b.position.distanceToSquared(pos) < radius * radius) b.hear(pos, source);
+    }
+  }
+
+  /** A flashbang went off: blind whoever was looking (this machine's player and its bots). */
+  private onFlashbang(pos: THREE.Vector3) {
+    const R = 22;
+    const p = this.player;
+    if (p.alive && !this.drone.active) {
+      const eye = p.eyePosition(new THREE.Vector3());
+      const d = eye.distanceTo(pos);
+      if (d < R && this.world.lineOfSight(pos, eye) && !this.grenades.smokeBlocks(pos, eye)) {
+        const fwd = p.forward(new THREE.Vector3());
+        const facing = fwd.dot(pos.clone().sub(eye).normalize());
+        const k = clamp((1 - d / R) * (0.3 + 0.7 * clamp((facing + 0.35) / 1.35, 0, 1)) * 1.25, 0, 1);
+        if (k > 0.05) {
+          this.flash = Math.max(this.flash, 1);
+          this.flashHold = Math.max(this.flashHold, 0.4 + 3.2 * k);
+          this.muffleTimer = Math.max(this.muffleTimer, 1 + 3 * k);
+          audio.setMuffled(true);
+          audio.tinnitus(1 + 3.5 * k, k);
+        }
+      }
+    }
+    for (const b of this.bots) {
+      if (!b.alive || b.benched) continue;
+      const eye = b.eyePosition(new THREE.Vector3());
+      const d = eye.distanceTo(pos);
+      if (d > R || !this.world.lineOfSight(pos, eye)) continue;
+      const face = Math.cos(Math.atan2(-(pos.x - eye.x), -(pos.z - eye.z)) - b.aimYaw);
+      const k = (1 - d / R) * (0.35 + 0.65 * clamp((face + 0.35) / 1.35, 0, 1));
+      if (k > 0.08) b.blind(0.8 + 4 * k);
     }
   }
 
@@ -1113,13 +1165,20 @@ export class Game {
 
     // --- player
     const p = this.player;
-    if (p.alive && takeInput) {
+    if (p.alive && takeInput && input.justPressed('KeyX') && this.mode.allowStreaks !== false) {
+      if (this.drone.active) this.drone.recall();
+      else if (this.drone.launch(p.eyePosition(new THREE.Vector3()), p.yaw)) this.weapons.ads = 0;
+    }
+    if (!p.alive && this.drone.active) this.drone.recall();
+    const flying = this.drone.update(dt, p.alive && takeInput ? input : null, s.sensitivity, this.combatants.filter((c) => c.team !== p.team));
+    if (p.alive && takeInput && !flying) {
       const zoomNow = this.zoom();
       const adsSens = this.weapons.ads > 0.5 ? s.adsSensitivity / Math.pow(zoomNow, 0.6) : 1;
       p.look(input.mouseDX, input.mouseDY, s.sensitivity * adsSens, s.invertY);
     }
-    const move = p.update(dt, p.alive && takeInput ? input : null);
-    this.weapons.update(dt, p.alive && takeInput ? input : null, move);
+    const move = p.update(dt, p.alive && takeInput && !flying ? input : null);
+    this.weapons.update(dt, p.alive && takeInput && !flying ? input : null, move);
+    if (flying) this.vm.forceHide();
     this.vm.hidden ||= !!this.finalKill;
     this.interactHeld = p.alive && takeInput && input.keys.has('KeyF');
     if (active && !client) {
@@ -1144,6 +1203,9 @@ export class Game {
 
     if (this.finalKill) {
       this.finalKillCamera(dtRaw);
+    } else if (p.alive && flying) {
+      p.applyCamera(s.fov, 1);
+      this.drone.applyCamera(this.camera);
     } else if (p.alive) {
       p.applyCamera(s.fov, this.zoom());
     } else {
@@ -1196,7 +1258,10 @@ export class Game {
     this.damagePulse = Math.max(0, this.damagePulse - dt * 1.6);
     g.uDamage.value = this.damagePulse;
     g.uLowHealth.value = p.alive ? clamp((40 - p.health) / 40, 0, 1) : 0;
-    this.flash = Math.max(0, this.flash - dt * 0.5);
+    if (this.flashHold > 0) {
+      this.flashHold -= dt;
+      this.flash = 1;
+    } else this.flash = Math.max(0, this.flash - dt * (this.flash > 0.65 ? 0.35 : 0.5));
     g.uFlash.value = this.flash;
     g.uNvg.value = damp(g.uNvg.value as number, this.nvg && this.nvgAvailable ? 1 : 0, 9, dt);
     this.updateAimTarget();
