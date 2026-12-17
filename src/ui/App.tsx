@@ -6,7 +6,7 @@ import { MainMenu } from './MainMenu';
 import { HUD } from './HUD';
 import { PauseMenu } from './PauseMenu';
 import { EndScreen } from './EndScreen';
-import { TouchControls, RotateHint } from './TouchControls';
+import { TouchControls, RotateHint, TouchLayoutEditor, layoutEditor } from './TouchControls';
 import { IS_TOUCH } from '../core/Device';
 import { useUiScale } from './hooks';
 
@@ -18,6 +18,7 @@ export function App() {
   }, []);
   const inGame = st.phase === 'playing' || st.phase === 'paused' || st.phase === 'deploying' || st.phase === 'ended';
   const scale = useUiScale();
+  const editing = useStore(layoutEditor).open;
   return (
     <>
       <div ref={viewport} className="viewport" />
@@ -28,7 +29,8 @@ export function App() {
       {st.phase === 'deploying' && <DeployOverlay map={st.mapName} />}
       {st.phase === 'paused' && <PauseMenu />}
       {st.phase === 'ended' && st.end && <EndScreen stats={st.end} />}
-      {IS_TOUCH && st.phase === 'playing' && <TouchControls />}
+      {IS_TOUCH && st.phase === 'playing' && !editing && <TouchControls />}
+      {editing && <TouchLayoutEditor />}
       </div>
       {IS_TOUCH && <RotateHint />}
     </>

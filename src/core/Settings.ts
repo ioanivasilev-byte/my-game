@@ -39,6 +39,10 @@ export interface GameSettings {
   weather: WeatherId | 'random';
   map: string;
   playerName: string;
+  /** Phone controls: per-button offset (interface px) and size. */
+  touchLayout: Record<string, { x: number; y: number; s: number }>;
+  /** Phone controls opacity 0.3..1. */
+  touchOpacity: number;
 }
 
 const DEFAULTS: GameSettings = {
@@ -64,6 +68,8 @@ const DEFAULTS: GameSettings = {
   weather: 'random',
   map: 'city',
   playerName: '',
+  touchLayout: {},
+  touchOpacity: 1,
 };
 
 const KEY = 'blackout.settings.v1';

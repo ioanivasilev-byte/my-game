@@ -5,6 +5,7 @@ import { director } from '../core/Director';
 import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
 import { IS_TOUCH } from '../core/Device';
+import { layoutEditor } from './TouchControls';
 
 const QUALITIES: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
 const Q_DESC: Record<QualityLevel, string> = {
@@ -61,6 +62,14 @@ export function SettingsPanel() {
         <Slider label="MOUSE SENSITIVITY" value={s.sensitivity} min={0.1} max={4} step={0.05} fmt={(v) => v.toFixed(2)} onChange={(v) => set({ sensitivity: v })} />
         <Slider label="ADS SENSITIVITY" value={s.adsSensitivity} min={0.2} max={1.5} step={0.05} fmt={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ adsSensitivity: v })} />
         <Toggle label="INVERT Y AXIS" value={s.invertY} onChange={(v) => set({ invertY: v })} />
+        {IS_TOUCH && (
+          <div className="row">
+            <label>TOUCH BUTTONS</label>
+            <button className="btn" onClick={() => (audio.ui('click'), layoutEditor.set({ open: true }))}>
+              EDIT LAYOUT
+            </button>
+          </div>
+        )}
         <h3>AUDIO</h3>
         <Slider label="MASTER VOLUME" value={s.masterVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ masterVolume: v })} />
         <Slider label="EFFECTS VOLUME" value={s.sfxVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ sfxVolume: v })} />
@@ -72,7 +81,7 @@ export function SettingsPanel() {
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-function Slider({ label, value, min, max, step, fmt, onChange }: { label: string; value: number; min: number; max: number; step: number; fmt: (v: number) => string; onChange: (v: number) => void }) {
+export function Slider({ label, value, min, max, step, fmt, onChange }: { label: string; value: number; min: number; max: number; step: number; fmt: (v: number) => string; onChange: (v: number) => void }) {
   return (
     <div className="row">
       <label>{label}</label>

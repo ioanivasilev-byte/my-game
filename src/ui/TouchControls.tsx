@@ -1,7 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { director } from '../core/Director';
 import { STREAKS } from '../combat/Killstreaks';
-import { useFrame } from './hooks';
+import { useFrame, useStore } from './hooks';
+import { settings } from '../core/Settings';
+import { Store } from '../core/Store';
+import { audio } from '../audio/AudioEngine';
+import { Slider } from './SettingsPanel';
+
+/** Buttons whose place and size the player can change. */
+export const LAYOUT_KEYS = ['fire', 'fire-left', 'ads', 'jump', 'crouch', 'prone', 'reload', 'row'] as const;
+type LayoutKey = (typeof LAYOUT_KEYS)[number];
+
+/** Opens the on-screen button editor (from the settings). */
+export const layoutEditor = new Store<{ open: boolean }>({ open: false });
+
+function layoutStyle(lay: Record<string, { x: number; y: number; s: number }>, key: string): React.CSSProperties | undefined {
+  const l = lay[key];
+  if (!l) return undefined;
+  return { transform: `translate(${l.x}px, ${l.y}px) scale(${l.s})` };
+}
 
 /** Finger drag → look, in mouse-equivalent pixels per screen pixel. */
 const LOOK_GAIN = 1.5;
@@ -21,6 +38,8 @@ export function TouchControls() {
   const [ads, setAds] = useState(false);
   const [crouch, setCrouch] = useState(false);
   useFrame();
+  const { touchLayout: lay, touchOpacity } = useStore(settings);
+  const place = (cls: string) => layoutStyle(lay, cls.split(' ')[0].replace(/^tc-/, ''));
 
   // release everything when the controls go away (pause, death screen, match end)
   useEffect(
@@ -140,6 +159,7 @@ export function TouchControls() {
     <button
       className={'tc-btn ' + cls}
       aria-label={title ?? label}
+      style={place(cls)}
       onPointerDown={(e) => {
         e.stopPropagation();
         act();
@@ -178,7 +198,7 @@ export function TouchControls() {
   const alive = !!g?.player.alive;
 
   return (
-    <div ref={layer} className="touch-layer" onContextMenu={(e) => e.preventDefault()}>
+    <div ref={layer} className="touch-layer" style={{ opacity: touchOpacity }} onContextMenu={(e) => e.preventDefault()}>
       <div className="tc-stick-zone" onPointerDown={onStickDown} onPointerMove={onStickMove} onPointerUp={onStickUp} onPointerCancel={onStickUp}>
         {stick ? (
           <div className="tc-stick" style={{ left: stick.x, top: stick.y }}>
@@ -194,10 +214,10 @@ export function TouchControls() {
 
       {alive && (
         <>
-          <button className="tc-btn tc-fire" onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} onLostPointerCapture={fireUp} aria-label="Fire">
+          <button className="tc-btn tc-fire" style={place('tc-fire')} onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} onLostPointerCapture={fireUp} aria-label="Fire">
             FIRE
           </button>
-          <button className="tc-btn tc-fire-left" onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} onLostPointerCapture={fireUp} aria-label="Fire">
+          <button className="tc-btn tc-fire-left" style={place('tc-fire-left')} onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} onLostPointerCapture={fireUp} aria-label="Fire">
             FIRE
           </button>
           {tapBtn('tc-ads' + (ads ? ' on' : ''), 'AIM', () => setAds((a) => !a))}
@@ -208,7 +228,7 @@ export function TouchControls() {
             input.tap('KeyZ');
           })}
           {tapBtn('tc-reload', 'RELOAD', () => input.tap('KeyR'))}
-          <div className="tc-row">
+          <div className="tc-row" style={place('tc-row')}>
             {tapBtn('small', 'SWAP', () => input.tap('KeyQ'), 'Switch weapon')}
             {ws && g && (ws.grenades > 0 || g.grenades.hasC4(g.player)) && tapBtn('small' + (g.grenades.hasC4(g.player) ? ' on' : ''), ws.lethalKind === 'c4' && g.grenades.hasC4(g.player) ? 'BOOM' : `${ws.lethalKind === 'claymore' ? 'MINE' : ws.lethalKind.toUpperCase()} ${ws.grenades}`, () => input.tap('KeyG'))}
             {ws && ws.smokes > 0 && tapBtn('small', ws.tacticalKind === 'flash' ? `FLASH ${ws.smokes}` : 'SMOKE', () => input.tap('KeyH'))}
@@ -235,6 +255,98 @@ export function TouchControls() {
         {holdBtn('small', 'SCORE', 'Tab')}
         {tapBtn('small', 'II', () => director.pause(), 'Pause')}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Drag the on-screen buttons where your thumbs want them, pick one to resize it, and set how see-through
+ * the controls are. Saved with the settings.
+ */
+export function TouchLayoutEditor() {
+  const s = useStore(settings);
+  const lay = s.touchLayout;
+  const layer = useRef<HTMLDivElement>(null);
+  const [sel, setSel] = useState<LayoutKey | null>('fire');
+  const [folded, setFolded] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<{ key: LayoutKey; id: number; x0: number; y0: number; bx: number; by: number } | null>(null);
+  const get = (k: LayoutKey) => lay[k] ?? { x: 0, y: 0, s: 1 };
+  const put = (k: LayoutKey, v: { x: number; y: number; s: number }) => settings.set({ touchLayout: { ...settings.get().touchLayout, [k]: v } });
+  const down = (k: LayoutKey) => (e: React.PointerEvent) => {
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const c = get(k);
+    drag.current = { key: k, id: e.pointerId, x0: e.clientX, y0: e.clientY, bx: c.x, by: c.y };
+    setSel(k);
+    setDragging(true);
+  };
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const z = scaleOf(layer.current);
+    put(d.key, { ...get(d.key), x: Math.round(d.bx + (e.clientX - d.x0) / z), y: Math.round(d.by + (e.clientY - d.y0) / z) });
+  };
+  const up = (e: React.PointerEvent) => {
+    if (drag.current?.id === e.pointerId) {
+      drag.current = null;
+      setDragging(false);
+    }
+  };
+  const mock = (k: LayoutKey, cls: string, label: string) => (
+    <button key={k} className={'tc-btn ' + cls + (sel === k ? ' editing' : '')} style={layoutStyle(lay, k)} onPointerDown={down(k)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      {label}
+    </button>
+  );
+  const close = () => {
+    audio.ui('back');
+    layoutEditor.set({ open: false });
+  };
+  const size = sel ? get(sel).s : 1;
+  return (
+    <div ref={layer} className="touch-layer layout-editor">
+      <div className="tc-stick idle" style={{ opacity: 0.6 * s.touchOpacity }}>
+        <div className="tc-knob" />
+      </div>
+      <div style={{ opacity: s.touchOpacity }}>
+        {mock('fire', 'tc-fire', 'FIRE')}
+        {mock('fire-left', 'tc-fire-left', 'FIRE')}
+        {mock('ads', 'tc-ads', 'AIM')}
+        {mock('jump', 'tc-jump', 'JUMP')}
+        {mock('crouch', 'tc-crouch', 'CROUCH')}
+        {mock('prone', 'tc-prone', 'PRONE')}
+        {mock('reload', 'tc-reload', 'RELOAD')}
+        <div className={'tc-row' + (sel === 'row' ? ' editing' : '')} style={layoutStyle(lay, 'row')} onPointerDown={down('row')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          {['SWAP', 'FRAG 2', 'SMOKE', 'DRONE', 'KNIFE', 'USE'].map((l) => (
+            <span key={l} className="tc-btn small">{l}</span>
+          ))}
+        </div>
+      </div>
+      {folded ? (
+        <button className="btn le-unfold" onClick={() => setFolded(false)}>
+          LAYOUT ▾
+        </button>
+      ) : (
+      <div className={'le-panel settings' + (dragging ? ' dragging' : '')}>
+        <div className="le-head">
+          <div className="le-title">BUTTON LAYOUT</div>
+          <button className="btn ghost" onClick={() => setFolded(true)} aria-label="Hide panel">
+            ▴ HIDE
+          </button>
+        </div>
+        <div className="le-hint">Drag a button to move it. The one you touched last can be resized.</div>
+        <Slider label={'SIZE · ' + (sel ? sel.toUpperCase().replace('-', ' ') : '—')} value={size} min={0.6} max={1.6} step={0.05} fmt={(v) => `${Math.round(v * 100)}%`} onChange={(v) => sel && put(sel, { ...get(sel), s: v })} />
+        <Slider label="OPACITY" value={s.touchOpacity} min={0.3} max={1} step={0.05} fmt={(v) => `${Math.round(v * 100)}%`} onChange={(v) => settings.set({ touchOpacity: v })} />
+        <div className="le-buttons">
+          <button className="btn ghost" onClick={() => (audio.ui('click'), settings.set({ touchLayout: {}, touchOpacity: 1 }))}>
+            RESET
+          </button>
+          <button className="btn" onClick={close}>
+            DONE
+          </button>
+        </div>
+      </div>
+      )}
     </div>
   );
 }

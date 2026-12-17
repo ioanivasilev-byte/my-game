@@ -2490,3 +2490,17 @@ html.touch button {
 .drone-hud .dr-bottom { position: absolute; bottom: 11%; left: 50%; transform: translateX(-50%); font-size: 12px; letter-spacing: 0.1em; white-space: nowrap; }
 .name-tag.marked .nt-chev { stroke-width: 2.6; filter: drop-shadow(0 0 4px rgba(255, 70, 60, 0.9)); }
 .tc-drone { position: absolute; right: 200px; bottom: 300px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+
+/* --- touch button layout editor */
+.layout-editor { z-index: 60; background: radial-gradient(ellipse at 50% 40%, rgba(40, 46, 54, 0.92), rgba(6, 8, 10, 0.97)); }
+.layout-editor .tc-btn { cursor: grab; }
+.layout-editor .tc-btn.editing, .layout-editor .tc-row.editing { outline: 2px dashed rgba(255, 200, 110, 0.95); outline-offset: 6px; }
+.layout-editor .tc-row { pointer-events: auto; }
+.layout-editor .tc-row .tc-btn { pointer-events: none; }
+.le-panel { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); width: 560px; padding: 14px 20px; background: rgba(10, 12, 16, 0.92); border: 1px solid rgba(255,255,255,0.16); display: flex; flex-direction: column; gap: 6px; font-family: var(--ui); color: #e8e8e8; letter-spacing: 0.08em; transition: opacity 0.15s; }
+.le-panel.dragging { opacity: 0.15; pointer-events: none; }
+.le-head { display: flex; align-items: center; justify-content: space-between; }
+.le-title { font-weight: 700; font-size: 20px; letter-spacing: 0.2em; }
+.le-hint { font-size: 13px; opacity: 0.7; letter-spacing: 0.04em; }
+.le-buttons { display: flex; gap: 12px; justify-content: flex-end; margin-top: 6px; }
+.le-unfold { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); }
