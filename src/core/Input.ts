@@ -24,6 +24,8 @@ export class Input {
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('mousemove', this.onMouseMove);
     window.addEventListener('mousedown', this.onMouseDown);
+    window.addEventListener('touchstart', this.onTouchStart, { capture: true, passive: true });
+    window.addEventListener('touchend', this.onTouchStart, { capture: true, passive: true });
     window.addEventListener('mouseup', this.onMouseUp);
     window.addEventListener('wheel', this.onWheel, { passive: true });
     window.addEventListener('blur', this.reset);
@@ -103,18 +105,27 @@ export class Input {
     this.keys.delete(e.code);
   };
   private onMouseMove = (e: MouseEvent) => {
-    if (!this.locked) return;
+    if (!this.locked || this.emulated()) return;
     this.mouseDX += e.movementX;
     this.mouseDY += e.movementY;
   };
+  /** Time of the last touch: browsers fire emulated mouse events after taps, which must not pull the trigger. */
+  private lastTouch = -1e9;
+  private onTouchStart = () => {
+    this.lastTouch = performance.now();
+  };
+  private emulated() {
+    return performance.now() - this.lastTouch < 1500;
+  }
   private onMouseDown = (e: MouseEvent) => {
-    if (!this.locked) return;
+    if (!this.locked || this.emulated()) return;
     if (e.button < 3) {
       this.buttons[e.button] = true;
       this.clicked[e.button] = true;
     }
   };
   private onMouseUp = (e: MouseEvent) => {
+    if (this.emulated()) return;
     if (e.button < 3) this.buttons[e.button] = false;
   };
   private onWheel = (e: WheelEvent) => {

@@ -102,6 +102,39 @@ export function TouchControls() {
     if (!firing.current.size) input.setButton(0, false);
   };
 
+  // Safety net: Safari can drop the button's own pointerup (multi-touch, gestures, lost capture).
+  // Any finger lifted anywhere releases the trigger it was holding; no fingers left releases everything.
+  useEffect(() => {
+    const release = (id: number) => {
+      lookLast.current.delete(id);
+      if (firing.current.delete(id) && !firing.current.size) input.setButton(0, false);
+    };
+    const onUp = (e: PointerEvent) => release(e.pointerId);
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0 && firing.current.size) {
+        firing.current.clear();
+        lookLast.current.clear();
+        input.setButton(0, false);
+      }
+    };
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
+    window.addEventListener('touchend', onTouchEnd, true);
+    window.addEventListener('touchcancel', onTouchEnd, true);
+    const onBlur = () => {
+      firing.current.clear();
+      input.setButton(0, false);
+    };
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
+      window.removeEventListener('touchend', onTouchEnd, true);
+      window.removeEventListener('touchcancel', onTouchEnd, true);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [input]);
+
   /** A button that does one thing per tap. */
   const tapBtn = (cls: string, label: string, act: () => void, title?: string) => (
     <button
@@ -133,6 +166,14 @@ export function TouchControls() {
 
   const g = director.game;
   const ws = g?.weapons;
+  // the fire buttons vanish on death: never leave the trigger held behind them
+  const aliveNow = !!g?.player.alive;
+  useEffect(() => {
+    if (!aliveNow) {
+      firing.current.clear();
+      input.setButton(0, false);
+    }
+  }, [aliveNow, input]);
   const ready = g ? STREAKS.filter((k) => g.readyStreaks.includes(k.id)) : [];
   const alive = !!g?.player.alive;
 
@@ -153,10 +194,10 @@ export function TouchControls() {
 
       {alive && (
         <>
-          <button className="tc-btn tc-fire" onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} aria-label="Fire">
+          <button className="tc-btn tc-fire" onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} onLostPointerCapture={fireUp} aria-label="Fire">
             FIRE
           </button>
-          <button className="tc-btn tc-fire-left" onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} aria-label="Fire">
+          <button className="tc-btn tc-fire-left" onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} onLostPointerCapture={fireUp} aria-label="Fire">
             FIRE
           </button>
           {tapBtn('tc-ads' + (ads ? ' on' : ''), 'AIM', () => setAds((a) => !a))}
