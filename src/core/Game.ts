@@ -21,6 +21,7 @@ import { Atmosphere } from '../world/Atmosphere';
 import { HeliCrash } from '../world/HeliCrash';
 import { mapInfo, type MapId } from '../world/Maps';
 import { matchStarted, matchFinished } from '../net/Account';
+import { Recorder, ReplayPlayer, type Recordable, type Recording } from '../systems/Replay';
 import { customized, recordKill, recordStreak, finishMatch as bankMatch, newUnlockFor, weaponUnlocked, type MatchAward } from '../systems/Progression';
 import type { BoardedGap } from '../world/Breakables';
 import { Weather, pickWeather, weatherName } from '../world/Weather';
@@ -159,6 +160,16 @@ export class Game {
   respawnIn = 0;
   centerMessage: { text: string; sub: string; time: number } | null = null;
   ended = false;
+  /** Records the running match for the replay. */
+  readonly recorder = new Recorder();
+  /** The last finished match, ready to watch. */
+  lastRecording: Recording | null = null;
+  /** Replay being watched (after a match), or null. */
+  replay: ReplayPlayer | null = null;
+  /** Mouse / finger drag and wheel for the replay's orbit camera. */
+  readonly replayLook = { dx: 0, dy: 0, wheel: 0 };
+  /** While dead: the teammate being watched. */
+  spectating: Combatant | null = null;
   endStats: EndStats | null = null;
   onMatchEnd: ((s: EndStats) => void) | null = null;
   readonly firingUntil = new Map<Combatant, number>();
@@ -252,6 +263,18 @@ export class Game {
     this.scene.add(this.drone.mesh);
     this.ballistics.onBreach = (w) => this.session?.breach(this.brk.breaches.indexOf(w));
     this.ballistics.onCarWrecked = (c) => this.session?.car(this.brk.cars.indexOf(c));
+    // tracers and explosions go into the match recording too
+    const fxTracer = this.fx.tracer.bind(this.fx);
+    const fxBoom = this.fx.explosion.bind(this.fx);
+    this.fx.tracer = (a, b, speed) => {
+      this.recorder.tracer(a, b);
+      fxTracer(a, b, speed);
+    };
+    this.fx.explosion = (a) => {
+      this.recorder.explosion(a);
+      fxBoom(a);
+    };
+    this.replayFx = { tracer: (a, b) => fxTracer(a, b), explosion: (a) => fxBoom(a) };
     this.scene.add(this.fx.group, this.grenades.group, this.rockets.group, this.brk.group, this.streaks.group);
   }
 
@@ -425,6 +448,98 @@ export class Game {
 
   isBenched(c: Combatant) {
     return !c.isPlayer && (c as Bot).benched;
+  }
+
+  private replayFx!: { tracer: (a: THREE.Vector3, b: THREE.Vector3) => void; explosion: (a: THREE.Vector3) => void };
+
+  /** Everyone in the match, as the recorder reads them. */
+  private recordables(): Recordable[] {
+    const p = this.player;
+    const op = operatorById(settings.get().operator);
+    const me: Recordable = {
+      c: p,
+      look: { ...op.look, armband: p.team === 'blue' ? 0x2e7cff : 0xff3b2e },
+      weapon: () => this.weapons.weapon.id,
+      yaw: () => p.yaw,
+      crouch: () => p.crouch,
+      prone: () => p.prone,
+      sprint: () => p.sprinting,
+      aim: () => this.weapons.ads > 0.5,
+      shown: () => true,
+    };
+    const others: Recordable[] = [];
+    for (const rp of this.session?.remotes.values() ?? []) {
+      others.push({
+        c: rp,
+        look: rp.model.look,
+        weapon: () => rp.weapon.id,
+        yaw: () => rp.yaw,
+        crouch: () => rp.model.crouch,
+        prone: () => rp.model.prone,
+        sprint: () => rp.sprinting,
+        aim: () => true,
+        shown: () => true,
+      });
+    }
+    for (const b of this.bots) {
+      others.push({
+        c: b,
+        look: b.model.look,
+        weapon: () => b.weapon.id,
+        yaw: () => b.yaw,
+        crouch: () => b.model.crouch,
+        prone: () => b.model.prone,
+        sprint: () => !!(b.netFlags & 2),
+        aim: () => !!(b.netFlags & 4),
+        shown: () => !b.benched,
+      });
+    }
+    return [me, ...others];
+  }
+
+  /** Watch the last match. */
+  startReplay() {
+    if (!this.lastRecording || this.lastRecording.samples < 2) return false;
+    this.stopReplay();
+    for (const b of this.bots) b.model.root.visible = false;
+    for (const rp of this.session?.remotes.values() ?? []) rp.model.root.visible = false;
+    this.vm.scene.visible = false;
+    this.replay = new ReplayPlayer(this.lastRecording, {
+      scene: this.scene,
+      camera: this.camera,
+      raycast: (a, d, l) => this.world.raycast(a, d, l),
+      ground: (x, z, y) => this.world.floorHeight(x, z, 0.25, y + 0.6),
+      tracer: this.replayFx.tracer,
+      explosion: this.replayFx.explosion,
+      fov: () => settings.get().fov,
+    });
+    return true;
+  }
+
+  stopReplay() {
+    if (!this.replay) return;
+    this.replay.dispose();
+    this.replay = null;
+    this.vm.scene.visible = true;
+    for (const b of this.bots) b.model.root.visible = !b.benched;
+    for (const rp of this.session?.remotes.values() ?? []) rp.model.root.visible = true;
+  }
+
+  /** One frame of the replay: its own clock, plus the effects and weather around it. */
+  updateReplay(dtRaw: number) {
+    const r = this.replay;
+    if (!r) return;
+    const dt = Math.min(dtRaw, 0.05);
+    r.update(dtRaw, this.replayLook);
+    this.replayLook.dx = this.replayLook.dy = this.replayLook.wheel = 0;
+    this.atmosphere.update(dt, this.time, this.camera.position, this.fx);
+    this.lod?.update(this.camera.position);
+    this.weather?.update(dt, this.camera, (sp) => this.fx.rainSplash(sp));
+    this.fx.update(dt);
+    audio.updateListener(this.camera);
+    this.engine.grade.uniforms.uSaturation.value = 1;
+    this.engine.grade.uniforms.uLowHealth.value = 0;
+    this.engine.grade.uniforms.uDamage.value = 0;
   }
 
   /** Slots taken by remote humans (online play). */
@@ -620,6 +735,7 @@ export class Game {
 
   startMatch(online: MatchConfig | null = null) {
     const s = settings.get();
+    this.stopReplay();
     this.mode.dispose();
     this.session?.dispose();
     this.session = null;
@@ -709,6 +825,8 @@ export class Game {
     }
     this.centerMessage = { text: this.mode.info.name, sub: this.mode.info.desc.toUpperCase() + ' · ' + weatherName(this.weather.id), time: 0 };
     this.mode.begin();
+    this.spectating = null;
+    this.recorder.start(this.recordables(), this.mapId, this.mode.info.id);
     audio.startAmbience();
     audio.setMuffled(false);
     this.engine.grade.uniforms.uDamage.value = 0;
@@ -1006,6 +1124,8 @@ export class Game {
     const k = info.attacker && info.attacker !== this.player ? info.attacker : null;
     this.deathInfo = { killer: k ? k.name : info.weaponName === 'FALL' ? 'GRAVITY' : 'YOURSELF', weapon: info.weaponName, headshot: info.headshot, time: this.time };
     this.killerRef = k;
+    this.spectating = null;
+    this.specSnap = true;
     this.respawnIn = this.mode.respawnDelay(this.player);
     this.deathCamFrom.copy(this.camera.position);
     this.weapons.ads = 0;
@@ -1079,6 +1199,7 @@ export class Game {
     audio.setMuffled(false);
     this.xp += this.endStats.playerWon ? 500 : 150;
     this.endStats.xp = this.xp;
+    this.lastRecording = this.recorder.stop();
     this.endStats.award = bankMatch(this.xp, this.endStats.playerWon, this.mode.info.id);
     const wave = (this.mode as { wave?: number }).wave;
     void matchFinished({
@@ -1229,7 +1350,17 @@ export class Game {
     } else if (p.alive) {
       p.applyCamera(s.fov, this.zoom());
     } else {
-      this.deathCamera(dt);
+      // a couple of seconds on the killer, then watch a living teammate until the redeploy
+      const since = this.time - (this.deathInfo?.time ?? this.time);
+      const mates = this.spectateCandidates();
+      if (since > 2.2 && mates.length && active) {
+        if (!this.spectating || !mates.includes(this.spectating)) this.spectating = mates[0];
+        if (takeInput && (input.justClicked(0) || input.justPressed('Space'))) this.spectateNext(1);
+        this.spectateCamera(dt);
+      } else {
+        this.spectating = null;
+        this.deathCamera(dt);
+      }
       this.respawnIn -= dt;
       if (this.respawnIn <= 0 && active && this.mode.canRespawn(p)) this.spawnPlayer();
     }
@@ -1246,6 +1377,7 @@ export class Game {
       if (!b.alive && b.respawnTimer <= 0 && active && this.mode.canRespawn(b)) this.spawnBot(b, new Set());
     }
     this.session?.update(dt);
+    if (active) this.recorder.update(dt, this.killFeed);
 
     // --- world systems
     this.ballistics.updateBarrels(dt);
@@ -1319,6 +1451,50 @@ export class Game {
     const a = this.weapons.ads;
     if (w.scope) return this.weapons.scoped ? w.adsZoom : 1 + (1.3 - 1) * a;
     return 1 + (w.adsZoom - 1) * a;
+  }
+
+  /** Living teammates, the order they are cycled in. */
+  spectateCandidates() {
+    return this._combatants.filter((c) => !c.isPlayer && c.alive && c.team === this.player.team && !this.isBenched(c));
+  }
+
+  spectateNext(step: number) {
+    const mates = this.spectateCandidates();
+    if (!mates.length) return;
+    const i = this.spectating ? mates.indexOf(this.spectating) : -1;
+    this.spectating = mates[(i + step + mates.length) % mates.length];
+    this.specSnap = true;
+  }
+
+  private specSnap = true;
+  private specPos = new THREE.Vector3();
+  private specAt = new THREE.Vector3();
+  /** Over-the-shoulder camera behind the watched teammate. */
+  private spectateCamera(dt: number) {
+    const c = this.spectating!;
+    const yaw = (c as { yaw?: number }).yaw ?? 0;
+    const eye = c.eyePosition(new THREE.Vector3());
+    const at = eye.clone().addScaledVector(new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), 6);
+    const back = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    let want = eye.clone().addScaledVector(back, 2.8).addScaledVector(right, 0.6).add(new THREE.Vector3(0, 0.45, 0));
+    const d = want.clone().sub(eye);
+    const len = d.length();
+    d.divideScalar(len);
+    const hit = this.world.raycast(eye, d, len);
+    if (hit) want = eye.clone().addScaledVector(d, Math.max(0.35, hit.dist - 0.25));
+    const k = this.specSnap ? 1 : 1 - Math.exp(-9 * dt);
+    this.specSnap = false;
+    this.specPos.lerp(want, k);
+    this.specAt.lerp(at, k);
+    if (k === 1) {
+      this.specPos.copy(want);
+      this.specAt.copy(at);
+    }
+    this.camera.position.copy(this.specPos);
+    this.camera.lookAt(this.specAt);
+    this.camera.fov = settings.get().fov;
+    this.camera.updateProjectionMatrix();
   }
 
   private deathCamera(dt: number) {

@@ -274,6 +274,7 @@ export function TouchControls() {
           )}
         </>
       )}
+      {!alive && g?.spectating && !g.ended && tapBtn('small tc-spec', 'NEXT TEAMMATE ›', () => g.spectateNext(1))}
       <div className="tc-top">
         {holdBtn('small', 'SCORE', 'Tab')}
         {net.inRoom && tapBtn('small', 'CHAT', () => openChat(), 'Chat')}

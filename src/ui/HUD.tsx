@@ -9,6 +9,7 @@ import { IS_TOUCH } from '../core/Device';
 import * as THREE from 'three';
 
 const _m = new THREE.Vector3();
+import { IS_TOUCH as IS_TOUCH_UI } from '../core/Device';
 import { useFrame, useStore } from './hooks';
 
 const blips: MinimapBlip[] = [];
@@ -266,7 +267,19 @@ export function HUD() {
       </div>
 
       {/* death */}
-      {!p.alive && g.deathInfo && !g.finalKill && (
+      {!p.alive && g.spectating && !g.finalKill && !g.ended && (
+        <div className="spectate">
+          <div className="spec-kicker">SPECTATING</div>
+          <div className="spec-name">{g.spectating.name}</div>
+          {!IS_TOUCH_UI && (
+            <button className="spec-next" onPointerDown={(e) => (e.stopPropagation(), g.spectateNext(1))}>
+              NEXT ›
+            </button>
+          )}
+          <div className="spec-hint">{IS_TOUCH_UI ? '' : '[CLICK] / [SPACE] NEXT TEAMMATE · '}{mode.respawnText() ?? `REDEPLOYING IN ${Math.max(0, Math.ceil(g.respawnIn))}`}</div>
+        </div>
+      )}
+      {!p.alive && g.deathInfo && !g.finalKill && !g.spectating && (
         <div className="death">
           <div className="death-kicker">ELIMINATED BY</div>
           <div className="death-name">{g.deathInfo.killer}</div>

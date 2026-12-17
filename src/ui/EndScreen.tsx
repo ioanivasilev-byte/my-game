@@ -62,6 +62,16 @@ export function EndScreen({ stats }: { stats: EndStats }) {
               onMouseEnter={() => audio.ui('hover')}
               onClick={() => {
                 audio.ui('click');
+                director.game.startReplay();
+              }}
+            >
+              ▶ WATCH REPLAY
+            </button>
+            <button
+              className="btn"
+              onMouseEnter={() => audio.ui('hover')}
+              onClick={() => {
+                audio.ui('click');
                 director.returnToLobby();
               }}
             >
@@ -84,6 +94,16 @@ export function EndScreen({ stats }: { stats: EndStats }) {
           </div>
         ) : (
           <div className="modal-actions">
+            <button
+              className="btn"
+              onMouseEnter={() => audio.ui('hover')}
+              onClick={() => {
+                audio.ui('click');
+                director.game.startReplay();
+              }}
+            >
+              ▶ WATCH REPLAY
+            </button>
             <button
               className="btn"
               onMouseEnter={() => audio.ui('hover')}

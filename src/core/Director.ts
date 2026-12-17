@@ -154,6 +154,7 @@ class DirectorImpl {
 
   /** Leave the current match. Online: also leaves the room (the host closes it for everyone). */
   quitToMenu() {
+    this.game.stopReplay();
     if (this.game.session) {
       this.game.session.dispose();
       this.game.session = null;
@@ -170,6 +171,7 @@ class DirectorImpl {
 
   /** Online: back to the room after a match (the room stays open). */
   returnToLobby() {
+    this.game.stopReplay();
     this.game.session?.dispose();
     this.game.session = null;
     endedOnline();
@@ -225,6 +227,11 @@ class DirectorImpl {
     const ph = app.get().phase;
     if (this.deploying) {
       // map is (re)building: keep the deploy overlay up, no simulation yet
+    } else if (this.game.replay) {
+      // watching the last match; an online room keeps its own simulation going underneath
+      if (this.game.session) this.game.update(dt);
+      this.game.updateReplay(dt);
+      this.game.render();
     } else if (ph === 'playing' || ph === 'deploying' || (ph === 'ended' && this.game.ended)) {
       this.game.acceptInput = true;
       if (ph !== 'ended' || this.game.session) this.game.update(dt);

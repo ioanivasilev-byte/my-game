@@ -2624,3 +2624,36 @@ html.touch .hud-chat:not(.open) { opacity: 0.85; }
 .lb-member button { background: none; border: 0; color: rgba(255, 255, 255, 0.45); font-size: 16px; cursor: pointer; }
 .lb-member button:hover { color: #ff6b5a; }
 .lb-side .lb-add input { width: auto; }
+/* --- spectating a teammate while dead */
+.spectate { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.spec-kicker { font-size: 11px; letter-spacing: 0.3em; color: rgba(255, 255, 255, 0.55); }
+.spec-name { font-family: var(--display, inherit); font-size: 30px; letter-spacing: 0.14em; color: #7fb6ff; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7); }
+.spec-next { pointer-events: auto; margin-top: 4px; padding: 8px 22px; font: inherit; font-size: 14px; letter-spacing: 0.2em; color: #fff; background: rgba(10, 14, 20, 0.6); border: 1px solid rgba(255, 255, 255, 0.3); cursor: pointer; }
+.spec-hint { font-size: 11px; letter-spacing: 0.18em; color: rgba(255, 255, 255, 0.6); }
+.touch-layer .tc-btn.small.tc-spec { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); border-radius: 10px; height: 64px; padding: 0 22px; font-size: 15px; }
+
+/* --- match replay */
+.replay { position: fixed; inset: 0; z-index: 40; cursor: grab; touch-action: none; }
+.replay:active { cursor: grabbing; }
+.replay > * { cursor: default; }
+.rp-top { position: absolute; top: 20px; left: 24px; right: 24px; display: flex; align-items: center; gap: 18px; pointer-events: none; }
+.rp-top .btn { pointer-events: auto; }
+.rp-title { display: flex; flex-direction: column; gap: 2px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8); }
+.rp-title b { font-size: 22px; letter-spacing: 0.3em; color: #e8b84a; }
+.rp-title span { font-size: 11px; letter-spacing: 0.2em; color: rgba(255, 255, 255, 0.7); }
+.rp-feed { position: absolute; top: 24px; right: 24px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; pointer-events: none; }
+.rp-feed-row { display: flex; gap: 8px; align-items: center; padding: 4px 10px; background: rgba(8, 10, 14, 0.6); font-size: 13px; letter-spacing: 0.08em; }
+.rp-who { position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; }
+.rp-name { min-width: 180px; text-align: center; font-size: 22px; letter-spacing: 0.16em; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8); }
+.rp-name.blue { color: #7fb6ff; }
+.rp-name.red { color: #ff7b6b; }
+.rp-bar { position: absolute; left: 24px; right: 24px; bottom: 48px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; background: rgba(8, 10, 14, 0.72); border: 1px solid rgba(255, 255, 255, 0.08); }
+.rp-play { min-width: 52px; font-size: 16px; }
+.rp-time { font-variant-numeric: tabular-nums; font-size: 14px; letter-spacing: 0.08em; min-width: 92px; }
+.rp-scrub { flex: 1 1 260px; accent-color: #e8b84a; }
+.rp-seg button { padding: 8px 12px; font-size: 12px; }
+.rp-hint { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 10px; letter-spacing: 0.18em; color: rgba(255, 255, 255, 0.45); pointer-events: none; }
+html.touch .rp-hint { display: none; }
+.rp-scrub { -webkit-appearance: none; appearance: none; height: 6px; background: rgba(255, 255, 255, 0.18); border-radius: 3px; outline: none; }
+.rp-scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #e8b84a; border: 2px solid #fff; cursor: pointer; }
+.rp-scrub::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #e8b84a; border: 2px solid #fff; cursor: pointer; }
