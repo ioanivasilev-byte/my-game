@@ -4,6 +4,7 @@ import { mat } from './Materials';
 import type { CollisionWorld, CBox } from './CollisionWorld';
 import type { Surface } from '../core/types';
 import { IS_TOUCH } from '../core/Device';
+import { noteSurface } from './Damage';
 
 /** Phones pay more per draw call than per triangle: bigger chunks there. */
 const CHUNK = IS_TOUCH ? 64 : 32;
@@ -102,9 +103,11 @@ export class WorldBuilder {
   /** Visual + collision box by min/max corners. */
   solid(matKey: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, surface?: Surface, castShadow = true): CBox {
     this.mb.box(matKey, x0, y0, z0, x1, y1, z1, castShadow);
+    noteSurface(matKey, x0, y0, z0, x1, y1, z1);
     return this.col.add(x0, y0, z0, x1, y1, z1, surface ?? mat(matKey).surface);
   }
   visual(matKey: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, castShadow = true) {
+    noteSurface(matKey, x0, y0, z0, x1, y1, z1);
     this.mb.box(matKey, x0, y0, z0, x1, y1, z1, castShadow);
   }
   collider(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, surface: Surface = 'concrete') {

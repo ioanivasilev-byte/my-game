@@ -7,6 +7,7 @@ import { placeCar, createBus } from './Vehicles';
 import { prop, kiosk, bench, rubble, sandbags, dumpster, tree, fence } from './Props';
 import { assets } from '../assets/AssetManager';
 import type { CityInfo } from './CityMap';
+import { metroCar, gangway, cableRun, danglingCable } from './MetroDetail';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -43,9 +44,10 @@ export function buildMetro(ctx: Ctx, decor: THREE.Group): CityInfo {
   ground(ctx);
   hall(ctx, info);
   trench(ctx);
-  train(ctx, info);
+  train(ctx, info, decor);
   mezzanine(ctx);
-  tunnels(ctx, info);
+  tunnels(ctx, info, decor);
+  wires(ctx, info, decor);
   street(ctx, info);
   buildings(ctx, info);
   boundary(ctx);
@@ -184,11 +186,12 @@ function trench(ctx: Ctx) {
 }
 
 /** Stranded three-car train on the north track: walk through the cars from platform to platform. */
-function train(ctx: Ctx, info: CityInfo) {
+function train(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
   const { wb } = ctx;
   const z = TRACKS[1];
   const W = 1.45;
-  for (const [x0, x1] of [[-37, -21.5], [-21, -5.5], [6, 21.5]] as const) {
+  for (const [x0, x1, cabW, cabE] of [[-37, -21.5, true, false], [-21, -5.5, false, true], [6, 21.5, true, true]] as const) {
+    metroCar(decor, x0, x1, z, W, 0, { cabW, cabE, lit: x0 > 0 });
     const B = { x0, z0: z - W, x1, z1: z + W };
     // car floor at platform level bridges the trench
     wb.solid('darkMetal', x0, BED + 0.2, z - W, x1, 0, z + W, 'metal');
@@ -212,6 +215,7 @@ function train(ctx: Ctx, info: CityInfo) {
   }
   // gaps between cars: gangway plates
   wb.solid('metalPlate', -21.5, -0.1, z - 0.6, -21, 0, z + 0.6, 'metal');
+  gangway(decor, -21.25, z, 0);
   // a derailed car on the south track at the east end (big cover, blocks the trench partly)
   const dz = TRACKS[0];
   wb.solid('paintedMetal', 26, BED, dz - 1.4, 39, BED + 2.6, dz + 1.6, 'metal');
@@ -234,7 +238,7 @@ function mezzanine(ctx: Ctx) {
 }
 
 /** Dark tunnels east and west with emergency stairs up to the street. */
-function tunnels(ctx: Ctx, info: CityInfo) {
+function tunnels(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
   const { wb } = ctx;
   // concrete lining
   for (const [x0, x1] of [[MAP.x0, HALL.x0], [HALL.x1, MAP.x1]] as const) {
@@ -279,10 +283,35 @@ function tunnels(ctx: Ctx, info: CityInfo) {
     wb.solid('metalPlate', B.x0 - 0.2, top, B.z0 - 0.2, B.x1 + 0.2, top + 0.2, B.z1 + 0.2);
     info.interiorLights.push(V((s.x0 + s.x1) / 2, ST + 2.3, (s.z0 + s.z1) / 2));
   }
-  // a second, shorter train in the west tunnel: cover and a hiding spot
+  // a second car stranded in the west tunnel: walk-through, with steps up from the track bed
   const z = TRACKS[0];
-  wb.solid('paintedMetal', -56, BED + 0.2, z - 1.45, -44, BED + 3.6, z + 1.45, 'metal');
-  wb.visual('windowDark', -55.5, BED + 2.0, z - 1.46, -44.5, BED + 2.9, z + 1.46, false);
+  const W = 1.45;
+  const [x0, x1] = [-56, -44];
+  wb.solid('darkMetal', x0, BED + 0.2, z - W, x1, 0, z + W, 'metal');
+  wb.visual('floorConcrete', x0 + 0.1, 0, z - W + 0.1, x1 - 0.1, 0.01, z + W - 0.1, false);
+  const tDoors = [door(x0 + 2.2, 1.4, 0, 2.0), door(x0 + 7.1, 1.4, 0, 2.0)];
+  const tWins = [win(x0 + 0.6, 1.3, 0, 0.95, 0.9), win(x0 + 4.2, 2.4, 0, 0.95, 0.9, true), win(x0 + 9.1, 2.4, 0, 0.95, 0.9)];
+  exteriorWalls(ctx, { x0, z0: z - W, x1, z1: z + W }, 0, 2.5, 0.08, 'paintedMetal', 'plasterBlue', {
+    n: [...tDoors, ...tWins],
+    s: [...tDoors, ...tWins],
+    w: [door(z - 0.5, 1.0, 0, 1.95)],
+    e: [door(z - 0.5, 1.0, 0, 1.95)],
+  });
+  wb.solid('paintedMetal', x0, 2.5, z - W, x1, 2.8, z + W, 'metal');
+  for (const s of [-1, 1]) for (const a of [0.6, 4.2, 9.1]) wb.solid('rubber', x0 + a, 0, z + s * (W - 0.55), x0 + a + 1.2, 0.48, z + s * (W - 0.08));
+  for (const s of [-1, 1]) wb.visual('corrugatedRed', x0, 0.75, z + s * (W + 0.005) - 0.005, x1, 0.9, z + s * (W + 0.005) + 0.005, false);
+  // steps up to the doors (the floor is 1.3 m above the track bed)
+  for (const d of [x0 + 2.2, x0 + 7.1]) {
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 3; k++) {
+        const top = BED + 0.43 * (k + 1);
+        const za = z + s * (W + 0.3 * (3 - k)), zb = z + s * (W + 0.3 * (2 - k));
+        wb.solid('metalPlate', d, BED, Math.min(za, zb), d + 1.4, top, Math.max(za, zb), 'metal');
+      }
+    }
+  }
+  metroCar(decor, x0, x1, z, W, 0, { cabW: true, lit: false });
+  info.interiorLights.push(V((x0 + x1) / 2, 2.3, z));
   info.smoke.push(V(-63, 1, 0));
 }
 
@@ -446,6 +475,33 @@ function placeCarAt(ctx: Ctx, x: number, z: number, r: number, o: { burned?: boo
 }
 function createBusAt(ctx: Ctx, x: number, z: number) {
   createBus(ctx.brk.group, ctx.wb.col, x, z, true, ST);
+}
+
+/** Cabling: bundles along the tunnel walls and trench sides, and torn live ends hanging down that spark. */
+function wires(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
+  const rng = new Rng(4411);
+  // tunnels: three cables on each wall, above the old cable trays
+  for (const [x0, x1] of [[MAP.x0 + 2, HALL.x0], [HALL.x1, MAP.x1 - 2]] as const) {
+    cableRun(decor, x0, x1, TRENCH.z1, -1, 3.7, rng);
+    cableRun(decor, x0, x1, TRENCH.z0, 1, 3.7, rng);
+  }
+  // hall: along both sides of the trench, under the platform edge
+  cableRun(decor, HALL.x0, HALL.x1, TRENCH.z1, -1, -0.45, rng);
+  cableRun(decor, HALL.x0, HALL.x1, TRENCH.z0, 1, -0.45, rng);
+  // torn ends: from the ceiling beams over the platforms and the trench, and off the tunnel walls
+  const BEAM = ST - 1.1;
+  const ends: [THREE.Vector3, THREE.Vector3][] = [
+    [V(-20, BEAM, 9.6), V(-19.6, 2.35, 9.9)],
+    [V(12, BEAM, -10.2), V(12.3, 2.3, -10.6)],
+    [V(28, BEAM, 11), V(27.6, 2.4, 11.3)],
+    [V(-4, BEAM, -3.2), V(-3.6, BED + 2.3, -3.4)],
+    [V(-36, BEAM, -9.8), V(-35.7, 2.35, -10.1)],
+    [V(-52, 3.75, TRENCH.z1 - 0.2), V(-51.6, 0.95, TRENCH.z1 - 0.5)],
+    [V(-61, 3.75, TRENCH.z0 + 0.2), V(-60.4, BED + 1.9, TRENCH.z0 + 0.6)],
+    [V(47, 3.75, TRENCH.z1 - 0.2), V(47.4, 0.9, TRENCH.z1 - 0.55)],
+    [V(56, 3.75, TRENCH.z0 + 0.2), V(55.5, BED + 1.9, TRENCH.z0 + 0.6)],
+  ];
+  info.sparks = ends.map(([top, end]) => danglingCable(decor, top, end, rng));
 }
 
 function boundary(ctx: Ctx) {

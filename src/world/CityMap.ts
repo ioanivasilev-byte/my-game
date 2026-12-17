@@ -28,6 +28,8 @@ export interface CityInfo {
   minimapRoads?: { x0: number; z0: number; x1: number; z1: number }[];
   /** Snow-covered map: falling snow instead of rain. */
   snowy?: boolean;
+  /** Torn live cables that arc now and then. */
+  sparks?: THREE.Vector3[];
 }
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);

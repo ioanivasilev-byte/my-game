@@ -1,3 +1,4 @@
+import type { Damage } from '../world/Damage';
 import * as THREE from 'three';
 import type { Combatant, DamageInfo, HitZone, Surface } from '../core/types';
 import type { CollisionWorld, CBox } from '../world/CollisionWorld';
@@ -41,6 +42,8 @@ export class Ballistics {
     private readonly combatants: () => Combatant[],
     private readonly hooks: CombatHooks,
   ) {}
+  /** Wall soot and thrown rubble from explosions. */
+  wallDamage: Damage | null = null;
 
   /**
    * Fire a single projectile. `muzzle` is used for the tracer start, `origin` for the actual ray (eye).
@@ -126,6 +129,18 @@ export class Ballistics {
     if (tag && tag.kind === 'car') {
       // small arms barely hurt a car, but a long burst into the engine sets it alight
       this.damageCar(tag, w.damage * w.pellets * 0.2, shooter, false);
+      // the first hit sets the alarm off; shots at window height break a window (four per car)
+      const cr = tag as CarRecord & { alarmed?: boolean; windows?: number };
+      if (!cr.destroyed && !cr.alarmed) {
+        cr.alarmed = true;
+        audio.carAlarm(new THREE.Vector3(cr.x, cr.y + 0.8, cr.z));
+      }
+      if (!cr.destroyed && p.y > cr.y + 0.85 && (cr.windows ?? 0) < 4 && Math.random() < 0.35) {
+        cr.windows = (cr.windows ?? 0) + 1;
+        this.fx.glassShatter(p, dir);
+        audio.glassBreak(p);
+        return;
+      }
       this.fx.impact(p, n, 'metal');
       audio.impact('metal', p);
       this.fx.bulletHole(p, n);
@@ -161,6 +176,7 @@ export class Ballistics {
   explode(pos: THREE.Vector3, radius: number, maxDamage: number, attacker: Combatant | null, weaponName: string, streak = false) {
     this.fx.explosion(pos);
     this.fx.scorchMark(pos.clone().setY(this.world.floorHeight(pos.x, pos.z, 0.3, pos.y + 0.5)));
+    this.wallDamage?.explosion(pos);
     audio.explosion(pos);
     this.hooks.onNoise(pos, 120, attacker);
     this.hooks.onExplosion(pos);

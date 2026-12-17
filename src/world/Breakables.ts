@@ -251,6 +251,8 @@ export class Breakables {
     for (const c of this.cars) {
       c.health = CAR_HP;
       c.fuse = -1;
+      (c as { alarmed?: boolean; windows?: number }).alarmed = false;
+      (c as { alarmed?: boolean; windows?: number }).windows = 0;
       c.lastAttacker = null;
       if (!c.destroyed) continue;
       c.destroyed = false;

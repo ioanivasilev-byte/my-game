@@ -7,6 +7,8 @@ import { Rng, clamp, damp, pick, rand } from './math';
 import { assets } from '../assets/AssetManager';
 import { initMaterials } from '../world/Materials';
 import { CollisionWorld } from '../world/CollisionWorld';
+import { Damage, resetSurfaces } from '../world/Damage';
+import { Sparks } from '../world/Sparks';
 import { MeshBuilder, WorldBuilder } from '../world/MeshBuilder';
 import { mergeStatic } from '../world/MergeStatic';
 import { placedCars } from '../world/Vehicles';
@@ -121,6 +123,8 @@ export class Game {
   readonly camera = new THREE.PerspectiveCamera(70, 1, 0.05, 600);
   readonly world = new CollisionWorld();
   readonly brk: Breakables;
+  readonly damage: Damage;
+  readonly sparks: Sparks;
   readonly nav: NavGraph;
   readonly fx = new Effects();
   readonly ballistics: Ballistics;
@@ -221,6 +225,18 @@ export class Game {
       onRemoteHit: (v, info) => this.session?.remoteHit(v, info),
     };
     this.ballistics = new Ballistics(this.world, this.brk, this.fx, () => this.combatants, hooks);
+    this.damage = new Damage(this.world);
+    this.scene.add(this.damage.group);
+    this.ballistics.wallDamage = this.damage;
+    this.sparks = new Sparks(this.fx);
+    this.sparks.onArc = (pos, reach) => {
+      // a shock for anyone standing under a live end
+      const p = this.player;
+      if (!p.alive) return;
+      const chest = p.position.clone().setY(p.position.y + 1.1);
+      if (chest.distanceTo(pos) > reach + 0.4) return;
+      this.ballistics.damage(p, { amount: 25, zone: 'chest', attacker: null, weaponName: 'LIVE WIRE', headshot: false, direction: chest.sub(pos).normalize() });
+    };
     this.ballistics.listenerHead = () => (this.player.alive ? this.player.eyePosition(new THREE.Vector3()) : null);
     this.grenades = new Grenades(this.world, this.ballistics, this.fx);
     this.rockets = new Rockets(this.world, this.ballistics, this.fx, () => this._combatants);
@@ -330,6 +346,7 @@ export class Game {
     const decor = new THREE.Group();
     const ctx = { wb, inst, brk: this.brk, rng: new Rng(20251) };
     placedCars.length = 0;
+    resetSurfaces();
     this.info = def.build(ctx, decor);
     mergeStatic(decor);
     for (const c of placedCars) this.brk.addCar(c);
@@ -355,6 +372,8 @@ export class Game {
     progress(0.55, 'Generating navigation mesh');
     await tick();
     this.nav.build(this.info.bounds);
+    this.sparks.set(this.info.sparks);
+    this.damage.dress(def.id.length * 131 + def.id.charCodeAt(0), Math.min(1, Math.max(0.5, qualityFor(settings.get().quality).particlesScale)), this.info.bounds);
     progress(0.8, 'Lighting & atmosphere');
     await tick();
     this.atmosphere = new Atmosphere(this.scene, this.info);
@@ -790,6 +809,7 @@ export class Game {
     this.drone.cooldown = 0;
     this.flashHold = 0;
     this.brk.reset();
+    this.damage.reset();
     this.fx.clear();
     this.grenades.clear();
     this.rockets.clear();
@@ -1381,6 +1401,7 @@ export class Game {
 
     // --- world systems
     this.ballistics.updateBarrels(dt);
+    this.sparks.update(dt, this.camera.position);
     this.grenades.update(dt);
     this.rockets.update(dt);
     this.streaks.update(dt);

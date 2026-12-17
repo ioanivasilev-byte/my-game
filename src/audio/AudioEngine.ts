@@ -505,6 +505,64 @@ export class AudioEngine {
     }
   }
 
+  /** A live cable arcing: a sharp crackle over a mains buzz. */
+  electricArc(pos: THREE.Vector3) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const o = this.out(pos, 0.35, 45);
+    if (!o) return;
+    const t = ctx.currentTime;
+    const dst = o[0];
+    for (let i = 0; i < 6; i++) {
+      const tt = t + Math.random() * 0.18;
+      const n = this.noiseSrc(tt, 0.06);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = rand(1800, 5200);
+      bp.Q.value = 0.8;
+      const g = ctx.createGain();
+      this.env(g, tt, rand(0.25, 0.5), 0.001, rand(0.02, 0.06));
+      n.connect(bp).connect(g).connect(dst);
+    }
+    const buzz = ctx.createOscillator();
+    buzz.type = 'sawtooth';
+    buzz.frequency.setValueAtTime(100, t);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 900;
+    const bg = ctx.createGain();
+    this.env(bg, t, 0.12, 0.005, 0.28);
+    buzz.connect(lp).connect(bg).connect(dst);
+    buzz.start(t);
+    buzz.stop(t + 0.4);
+  }
+
+  /** A parked car's alarm: two alternating horn tones for a few seconds. */
+  carAlarm(pos: THREE.Vector3, seconds = 7) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const o = this.out(pos, 0.2, 90);
+    if (!o) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'square';
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2400;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    for (let i = 0; i < seconds * 4; i++) {
+      const tt = t + i * 0.25;
+      osc.frequency.setValueAtTime(i % 2 ? 640 : 900, tt);
+      g.gain.setValueAtTime(0.11, tt);
+      g.gain.setValueAtTime(0.11, tt + 0.2);
+      g.gain.linearRampToValueAtTime(0, tt + 0.24);
+    }
+    osc.connect(lp).connect(g).connect(o[0]);
+    osc.start(t);
+    osc.stop(t + seconds + 0.1);
+  }
+
   glassBreak(pos: THREE.Vector3) {
     if (!this.ctx) return;
     const ctx = this.ctx;
