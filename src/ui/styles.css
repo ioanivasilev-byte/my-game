@@ -2440,3 +2440,28 @@ html.touch .pause-controls {
 .scope.on-enemy .scope-glow { fill: rgba(255, 40, 30, 0.65); }
 .scope.on-friend .scope-dot { fill: var(--blue); }
 .scope.on-friend .scope-glow { fill: rgba(76, 155, 255, 0.5); }
+
+/* --- no text selection, copy callout or tap highlight while playing (phones select text on repeated taps) */
+html,
+body,
+#root {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+input,
+textarea,
+[contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+html.touch .touch-layer,
+html.touch .touch-layer * {
+  touch-action: none;
+}
+/* menu buttons: no double-tap zoom, but a swipe that starts on one still scrolls the page */
+html.touch button {
+  touch-action: manipulation;
+}

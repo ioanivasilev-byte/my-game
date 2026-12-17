@@ -28,3 +28,17 @@ export function goImmersive() {
   const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
   o?.lock?.('landscape').catch(() => {});
 }
+
+// Repeated taps make Safari select text and pop the copy menu; nothing in the game is meant to be selected
+// except text fields.
+const editable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA)$/.test(t.tagName));
+document.addEventListener('selectstart', (e) => {
+  if (!editable(e.target)) e.preventDefault();
+});
+if (IS_TOUCH) {
+  // double-tap zoom and long-press menus on the game surface
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('contextmenu', (e) => {
+    if (!editable(e.target)) e.preventDefault();
+  });
+}
