@@ -6,6 +6,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { IS_TOUCH } from './Device';
 import { MAX_DPR, MIN_DYN_SCALE, qualityFor, settings, type QualityProfile } from './Settings';
 
 /** Cinematic grade: vignette, film grain, chromatic aberration, damage pulse, flash-bang white-out. */
@@ -21,13 +22,16 @@ const GradeShader = {
     uSaturation: { value: 0.88 },
     uLowHealth: { value: 0 },
     uNvg: { value: 0 },
+    uSharpen: { value: 0.5 },
+    uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
-    uniform float uTime, uVignette, uGrain, uDamage, uFlash, uAberration, uSaturation, uLowHealth, uNvg;
+    uniform float uTime, uVignette, uGrain, uDamage, uFlash, uAberration, uSaturation, uLowHealth, uNvg, uSharpen;
+    uniform vec2 uTexel;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
@@ -38,6 +42,20 @@ const GradeShader = {
       col.r = texture2D(tDiffuse, vUv + c * ab).r;
       col.g = texture2D(tDiffuse, vUv).g;
       col.b = texture2D(tDiffuse, vUv - c * ab).b;
+      // contrast-adaptive sharpening: recovers detail lost to lower render scales and SMAA,
+      // backing off on high-contrast edges (no halos around lamps)
+      if (uSharpen > 0.001) {
+        vec3 n = texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb;
+        vec3 s = texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb;
+        vec3 e = texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb;
+        vec3 w = texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb;
+        vec3 mn = min(min(min(n, s), min(e, w)), col);
+        vec3 mx = max(max(max(n, s), max(e, w)), col);
+        float lmn = dot(mn, vec3(0.299, 0.587, 0.114)), lmx = dot(mx, vec3(0.299, 0.587, 0.114));
+        float amp = clamp(min(lmn, 2.0 - lmx) / max(lmx, 1e-4), 0.0, 1.0);
+        float k = uSharpen * sqrt(amp) * 0.22;
+        col = max(col + (col * 4.0 - (n + s + e + w)) * k, vec3(0.0));
+      }
       float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
       float sat = uSaturation * (1.0 - uLowHealth * 0.7);
       col = mix(vec3(lum), col, sat);
@@ -95,6 +113,15 @@ export class Engine {
     this.resize();
   }
 
+  /** Sharpening from the setting, stronger when rendering below native resolution. */
+  updateSharpen() {
+    const base = settings.get().sharpness;
+    this.grade.uniforms.uSharpen.value = Math.min(1.6, base + (1 - this.renderScale) * 1.4 * (base > 0 ? 1 : 0));
+    // phones: small screens make chromatic fringes and grain read as blur
+    this.grade.uniforms.uAberration.value = IS_TOUCH ? 0.0003 : 0.0012;
+    this.grade.uniforms.uGrain.value = IS_TOUCH ? 0.006 : 0.012;
+  }
+
   /** Dynamic resolution scale (0.5..1) chosen from the frame rate. */
   dynScale = 1;
   get renderScale() {
@@ -118,12 +145,14 @@ export class Engine {
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    const pr = Math.min(window.devicePixelRatio || 1, MAX_DPR) * this.quality.pixelRatio * this.renderScale;
+    const pr = Math.min(window.devicePixelRatio || 1, this.quality.dprCap ?? MAX_DPR) * this.quality.pixelRatio * this.renderScale;
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h);
     this.composer?.setPixelRatio(pr);
     this.composer?.setSize(w, h);
     this.aoPass?.setSize(w * pr, h * pr);
+    (this.grade.uniforms.uTexel.value as THREE.Vector2).set(1 / (w * pr), 1 / (h * pr));
+    this.updateSharpen();
     for (const cb of this.onResize) cb(w, h);
   }
 

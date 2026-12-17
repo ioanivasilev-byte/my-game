@@ -44,7 +44,7 @@ export function SettingsPanel() {
             ))}
           </div>
         </div>
-        <div className="row note">{Q_DESC[s.quality]}{IS_TOUCH && s.quality !== 'ultra' && s.quality !== 'low' ? ' Phones: ambient occlusion only on Ultra.' : ''}</div>
+        <div className="row note">{Q_DESC[s.quality]}{IS_TOUCH && s.quality !== 'ultra' && s.quality !== 'low' ? ' Phones: full native screen resolution on Ultra.' : ''}{IS_TOUCH && s.quality === 'ultra' ? ' Phones: full native screen resolution (no ambient occlusion).' : ''}</div>
         <Slider label="FIELD OF VIEW" value={s.fov} min={70} max={110} step={1} fmt={(v) => `${v}°`} onChange={(v) => set({ fov: v })} />
         <Toggle label="FULLSCREEN" value={fs} onChange={() => director.toggleFullscreen()} />
         <Toggle label="DYNAMIC RESOLUTION" value={s.dynamicRes} onChange={(v) => set({ dynamicRes: v })} />
@@ -53,6 +53,7 @@ export function SettingsPanel() {
         ) : (
           <Slider label="RENDER SCALE" value={s.renderScale} min={0.5} max={1} step={0.05} fmt={pct} onChange={(v) => set({ renderScale: v })} />
         )}
+        <Slider label="SHARPNESS" value={s.sharpness} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => set({ sharpness: v })} />
         <Toggle label="SHOW FPS" value={s.showFps} onChange={(v) => set({ showFps: v })} />
       </section>
       <section>

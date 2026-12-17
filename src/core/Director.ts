@@ -71,6 +71,7 @@ class DirectorImpl {
           this.engine.applyQuality(qualityFor(ns.quality));
           this.game.applyQuality();
         }
+        this.engine.updateSharpen();
         if (ns.dynamicRes !== prevDyn || ns.renderScale !== prevScale) {
           prevDyn = ns.dynamicRes;
           prevScale = ns.renderScale;

@@ -172,4 +172,4 @@ Phones start on Low graphics quality; change it in SETTINGS.
 - **Dynamic resolution** (Settings, on by default) lowers the render resolution when the frame rate drops under ~50 FPS and raises it again when there is headroom. Turn it off to pick a fixed **render scale** (50–100%). **Show FPS** displays the frame rate and the current scale.
 - Detailed scanned props (barriers, lamps, crates) switch to simplified versions beyond a short distance, and are grouped per map area so off-screen ones are skipped.
 - Soldiers are drawn as one skinned mesh per material (about 15 draw calls instead of 50), and static decor such as cars is merged per material.
-- Phones use the same presets tuned for mobile GPUs: ambient occlusion only on Ultra, fewer dynamic lights, smaller shadow maps and range, bigger merge chunks.
+- Phones use the same presets tuned for mobile GPUs: no ambient occlusion, native screen density on Ultra (2x on the other presets), image sharpening (adjustable under SHARPNESS), fewer dynamic lights, smaller shadow maps and range, bigger merge chunks.

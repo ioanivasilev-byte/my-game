@@ -25,6 +25,8 @@ export interface GameSettings {
   dynamicRes: boolean;
   /** Fixed render scale 0.5..1 when dynamic resolution is off. */
   renderScale: number;
+  /** Image sharpening 0..1. */
+  sharpness: number;
   operator: string;
   primary: string; // weapon id
   secondary: string;
@@ -47,6 +49,7 @@ const DEFAULTS: GameSettings = {
   showFps: false,
   dynamicRes: true,
   renderScale: 1,
+  sharpness: IS_TOUCH ? 0.6 : 0.35,
   operator: 'wraith',
   primary: 'ak',
   secondary: 'pistol',
@@ -92,6 +95,8 @@ export interface QualityProfile {
   softShadows: boolean;
   lodBias: number; // multiplier for LOD distances
   smaa: boolean;
+  /** Pixel density cap (default MAX_DPR). */
+  dprCap?: number;
 }
 
 export const QUALITY: Record<QualityLevel, QualityProfile> = {
@@ -103,19 +108,22 @@ export const QUALITY: Record<QualityLevel, QualityProfile> = {
 
 /**
  * Phones and tablets: the same look, tuned for mobile GPUs (they are fill-rate bound):
- * a lower pixel-density cap, no screen-space AO below Ultra, fewer dynamic lights, smaller shadow maps.
+ * no screen-space AO (Ultra renders at native density instead), fewer dynamic lights, smaller shadow maps.
  */
 export function qualityFor(level: QualityLevel): QualityProfile {
   const q = QUALITY[level];
   if (!IS_TOUCH) return q;
   return {
     ...q,
-    ao: level === 'ultra' && q.ao,
+    // screen-space AO costs too much at phone pixel densities; Ultra spends that budget on resolution
+    ao: false,
     maxPointLights: Math.min(q.maxPointLights, level === 'ultra' ? 4 : 3),
     shadowMapSize: Math.min(q.shadowMapSize, level === 'ultra' ? 2048 : 1024),
     shadowDistance: Math.min(q.shadowDistance, level === 'ultra' ? 60 : 45),
     smaa: q.smaa,
     pixelRatio: Math.min(q.pixelRatio, 1),
+    // Ultra renders at the phone's native density (3x on iPhones): the sharpest picture
+    dprCap: level === 'ultra' ? 3 : 2,
   };
 }
 
