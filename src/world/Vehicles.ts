@@ -145,6 +145,8 @@ export interface CarOpts {
   burned?: boolean;
   rusty?: boolean;
   doorOpen?: boolean;
+  /** Ground height (default 0). */
+  y?: number;
 }
 
 export function createCar(o: CarOpts = {}) {
@@ -204,6 +206,7 @@ export interface CarRecord {
   kind: 'car';
   object: THREE.Object3D;
   x: number;
+  y: number;
   z: number;
   rotY: number;
   health: number;
@@ -224,10 +227,11 @@ export const placedCars: CarRecord[] = [];
 /** Place a car with collision. rotY in radians. */
 export function placeCar(parent: THREE.Object3D, col: CollisionWorld, x: number, z: number, rotY: number, o: CarOpts = {}) {
   const car = createCar(o);
-  car.position.set(x, 0, z);
+  const y = o.y ?? 0;
+  car.position.set(x, y, z);
   car.rotation.y = rotY;
   parent.add(car);
-  const rec: CarRecord | undefined = o.burned ? undefined : { kind: 'car', object: car, x, z, rotY, health: 320, fuse: -1, destroyed: false, lastAttacker: null, pieces: [], wreck: null, burn: 0 };
+  const rec: CarRecord | undefined = o.burned ? undefined : { kind: 'car', object: car, x, y, z, rotY, health: 320, fuse: -1, destroyed: false, lastAttacker: null, pieces: [], wreck: null, burn: 0 };
   if (rec) {
     placedCars.push(rec);
     car.traverse((m) => (m.userData.car = rec));
@@ -238,19 +242,19 @@ export function placeCar(parent: THREE.Object3D, col: CollisionWorld, x: number,
   const hx = alongX ? L / 2 : W / 2, hz = alongX ? W / 2 : L / 2;
   // for diagonal cars use a slightly smaller square
   if (Math.abs(Math.cos(rotY)) > 0.92 || Math.abs(Math.sin(rotY)) > 0.92) {
-    col.add(x - hx, 0, z - hz, x + hx, 0.92, z + hz, 'metal', rec);
+    col.add(x - hx, y, z - hz, x + hx, y + 0.92, z + hz, 'metal', rec);
     const fx = Math.cos(rotY), fz = -Math.sin(rotY);
     const cx = x - fx * 0.15, cz = z - fz * 0.15;
     const chx = alongX ? 1.1 : 0.72, chz = alongX ? 0.72 : 1.1;
-    col.add(cx - chx, 0.92, cz - chz, cx + chx, 1.42, cz + chz, 'metal', rec);
+    col.add(cx - chx, y + 0.92, cz - chz, cx + chx, y + 1.42, cz + chz, 'metal', rec);
   } else {
-    col.add(x - 1.6, 0, z - 1.6, x + 1.6, 1.3, z + 1.6, 'metal', rec);
+    col.add(x - 1.6, y, z - 1.6, x + 1.6, y + 1.3, z + 1.6, 'metal', rec);
   }
   return car;
 }
 
 /** Burned-out city bus shell. */
-export function createBus(parent: THREE.Object3D, col: CollisionWorld, x: number, z: number, alongX: boolean) {
+export function createBus(parent: THREE.Object3D, col: CollisionWorld, x: number, z: number, alongX: boolean, y = 0) {
   const m = materials();
   const group = new THREE.Group();
   const L = 11, W = 2.5, H = 3.0;
@@ -287,21 +291,21 @@ export function createBus(parent: THREE.Object3D, col: CollisionWorld, x: number
       w.position.set(px, 0.32, pz);
       group.add(w);
     }
-  group.position.set(x, 0, z);
+  group.position.set(x, y, z);
   group.rotation.y = alongX ? 0 : Math.PI / 2;
   group.rotation.z = 0.02;
   parent.add(group);
   const hx = alongX ? L / 2 : W / 2, hz = alongX ? W / 2 : L / 2;
   // walls of bus as colliders: lower body solid, roof
   if (alongX) {
-    col.add(x - hx, 0, z + W / 2 - 0.1, x + hx, 1.4, z + W / 2 + 0.05, 'metal');
-    col.add(x - hx, 0, z - W / 2 - 0.05, x + hx, 1.4, z - W / 2 + 0.1, 'metal');
-    col.add(x - hx - 0.05, 0, z - hz, x - hx + 0.1, H, z + hz, 'metal');
-    col.add(x - hx, H - 0.1, z - hz, x + hx, H + 0.05, z + hz, 'metal');
-    col.add(x - hx, 0, z - hz, x + hx, 0.5, z + hz, 'metal');
+    col.add(x - hx, y + 0, z + W / 2 - 0.1, x + hx, y + 1.4, z + W / 2 + 0.05, 'metal');
+    col.add(x - hx, y + 0, z - W / 2 - 0.05, x + hx, y + 1.4, z - W / 2 + 0.1, 'metal');
+    col.add(x - hx - 0.05, y + 0, z - hz, x - hx + 0.1, y + H, z + hz, 'metal');
+    col.add(x - hx, y + H - 0.1, z - hz, x + hx, y + H + 0.05, z + hz, 'metal');
+    col.add(x - hx, y + 0, z - hz, x + hx, y + 0.5, z + hz, 'metal');
   } else {
-    col.add(x - hx, 0, z - hz, x + hx, 1.4, z + hz, 'metal');
-    col.add(x - hx, H - 0.1, z - hz, x + hx, H + 0.05, z + hz, 'metal');
+    col.add(x - hx, y + 0, z - hz, x + hx, y + 1.4, z + hz, 'metal');
+    col.add(x - hx, y + H - 0.1, z - hz, x + hx, y + H + 0.05, z + hz, 'metal');
   }
   return group;
 }

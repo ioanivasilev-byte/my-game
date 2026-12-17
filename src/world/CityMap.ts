@@ -26,6 +26,8 @@ export interface CityInfo {
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Road rectangles drawn on the minimap. */
   minimapRoads?: { x0: number; z0: number; x1: number; z1: number }[];
+  /** Snow-covered map: falling snow instead of rain. */
+  snowy?: boolean;
 }
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);

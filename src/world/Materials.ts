@@ -60,6 +60,8 @@ export function initMaterials() {
   def('shutter', pbr('painted_metal_shutter', { color: 0xbbbbbb }), 3, 'metal');
   def('metalPlate', pbr('metal_plate', { color: 0x9a9a9a }), 2, 'metal');
   def('gravel', pbr('gravel_floor', { color: 0xa09a90 }), 3, 'gravel');
+  def('snow', pbr('snow_02', { color: 0xf2f4f8 }), 4, 'dirt');
+  def('water', new THREE.MeshStandardMaterial({ color: 0x1a2a30, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.1 }), 1, 'dirt');
 
   def('darkMetal', new THREE.MeshStandardMaterial({ color: 0x2a2c2e, roughness: 0.55, metalness: 0.85 }), 1, 'metal');
   def('paintedMetal', new THREE.MeshStandardMaterial({ color: 0x3c4a3e, roughness: 0.6, metalness: 0.5 }), 1, 'metal');

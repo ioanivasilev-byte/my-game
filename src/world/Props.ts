@@ -88,14 +88,14 @@ function buildTree(seed: number) {
   return mergeGeometries(parts)!;
 }
 
-export function tree(ctx: Ctx, x: number, z: number, variant: number, scale = 1) {
+export function tree(ctx: Ctx, x: number, z: number, variant: number, scale = 1, y = 0) {
   if (!ctx.inst.has('tree0')) {
     const wood = assets.tex('old_wood_floor');
     const bark = new THREE.MeshStandardMaterial({ color: 0x4a3f36, map: wood.map, normalMap: wood.normal, roughness: 0.95, metalness: 0 });
     for (let i = 0; i < 3; i++) ctx.inst.register('tree' + i, buildTree(100 + i * 17), bark, true);
   }
-  ctx.inst.add('tree' + (variant % 3), trs(x, 0, z, ctx.rng.range(0, 6.28), scale));
-  ctx.wb.collider(x - 0.2 * scale, 0, z - 0.2 * scale, x + 0.2 * scale, 3 * scale, z + 0.2 * scale, 'wood');
+  ctx.inst.add('tree' + (variant % 3), trs(x, y, z, ctx.rng.range(0, 6.28), scale));
+  ctx.wb.collider(x - 0.2 * scale, y, z - 0.2 * scale, x + 0.2 * scale, y + 3 * scale, z + 0.2 * scale, 'wood');
 }
 
 // ---------------------------------------------------------------------------

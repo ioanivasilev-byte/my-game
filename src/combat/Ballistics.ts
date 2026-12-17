@@ -208,7 +208,7 @@ export class Ballistics {
     // cars catch fire or go up straight away
     for (const c of this.brk.cars) {
       if (c.destroyed) continue;
-      _v.set(c.x, 0.8, c.z);
+      _v.set(c.x, c.y + 0.8, c.z);
       const d = Math.max(0, _v.distanceTo(pos) - 2.3);
       if (d < radius) this.damageCar(c, maxDamage * 2 * (1 - d / (radius + 2)), attacker, true);
     }
@@ -309,11 +309,11 @@ export class Ballistics {
       if (c.destroyed) {
         if (c.burn > 0) {
           c.burn -= dt;
-          this.fx.fire(_v.set(c.x, 0.7, c.z), dt, Math.min(1, c.burn / 10) * 1.4);
+          this.fx.fire(_v.set(c.x, c.y + 0.7, c.z), dt, Math.min(1, c.burn / 10) * 1.4);
         }
         continue;
       }
-      _v.set(c.x, 0.9, c.z);
+      _v.set(c.x, c.y + 0.9, c.z);
       if (c.fuse < 0) {
         // damaged engine smokes
         if (c.health < 210 && Math.random() < dt * 4 * this.fx.particleScale)

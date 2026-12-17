@@ -101,7 +101,7 @@ export function LobbyPage() {
             ))}
           </div>
           <div className="pp-section">MAP</div>
-          <div className="seg">
+          <div className="seg wrap">
             {MAPS.map((m) => (
               <button key={m.id} className={'seg-btn' + (l.map === m.id ? ' on' : '')} disabled={!host} onClick={click(() => hostSet({ map: m.id }))}>
                 {m.name}

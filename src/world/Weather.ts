@@ -72,11 +72,14 @@ export class Weather {
     private readonly world: CollisionWorld,
     private readonly atmo: Atmosphere,
     private readonly renderer: THREE.WebGLRenderer,
+    /** Snow-covered map: rain becomes snowfall, and it snows lightly in any weather. */
+    readonly snowy = false,
   ) {
     this.id = id;
-    this.look = LOOKS[id];
+    this.look = snowy ? { ...LOOKS[id], hemiGround: id === 'night' ? 0x2a3040 : 0x8a9098, fog: id === 'rain' || id === 'storm' ? 0x9aa2ac : LOOKS[id].fog, rain: 0 } : LOOKS[id];
     this.apply();
     if (this.look.rain > 0) this.buildRain();
+    if (snowy) this.buildSnow(LOOKS[id].rain > 0 ? LOOKS[id].rain : 0.45);
     this.flashlight = new THREE.SpotLight(0xfff2dc, 0, 42, 0.36, 0.55, 1.6);
     this.flashlight.castShadow = false;
     scene.add(this.flashlight, this.flashlight.target);
@@ -131,6 +134,62 @@ export class Weather {
     audio.setRain(this.look.rain);
   }
 
+  // ---- snow: slow drifting flakes as points
+  private snow: THREE.Points | null = null;
+  private flakes: Float32Array | null = null;
+  private snowRate = 0;
+  private buildSnow(intensity: number) {
+    this.snowRate = intensity;
+    const n = Math.round(N_FLAKES * Math.min(1.4, intensity));
+    this.flakes = new Float32Array(n * 3);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.flakes, 3));
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const x = c.getContext('2d')!;
+    const grd = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grd.addColorStop(0, 'rgba(255,255,255,1)');
+    grd.addColorStop(0.5, 'rgba(255,255,255,0.6)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = grd;
+    x.fillRect(0, 0, 32, 32);
+    const m = new THREE.PointsMaterial({ color: 0xffffff, size: 0.07, map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.9, depthWrite: false, fog: true });
+    this.snow = new THREE.Points(g, m);
+    this.snow.frustumCulled = false;
+    this.snow.renderOrder = 2;
+    this.scene.add(this.snow);
+  }
+
+  private updateSnow(dt: number, cam: THREE.Vector3) {
+    const p = this.flakes!;
+    const n = p.length / 3;
+    const t = performance.now() * 0.001;
+    const fall = (this.id === 'storm' ? 2.6 : 1.3) * dt;
+    const wind = (this.id === 'storm' ? 2.4 : 0.5) * dt;
+    if (!this.snowInit) {
+      for (let i = 0; i < n; i++) {
+        p[i * 3] = cam.x + rand(-SNOW_BOX, SNOW_BOX);
+        p[i * 3 + 1] = cam.y + rand(-4, 10);
+        p[i * 3 + 2] = cam.z + rand(-SNOW_BOX, SNOW_BOX);
+      }
+      this.snowInit = true;
+    }
+    for (let i = 0; i < n; i++) {
+      const o = i * 3;
+      p[o + 1] -= fall * (0.7 + (i % 7) * 0.08);
+      p[o] += wind + Math.sin(t * 1.3 + i) * 0.25 * dt;
+      p[o + 2] += Math.cos(t * 1.1 + i * 0.7) * 0.25 * dt;
+      const dx = p[o] - cam.x, dz = p[o + 2] - cam.z;
+      if (p[o + 1] < cam.y - 4 || Math.abs(dx) > SNOW_BOX || Math.abs(dz) > SNOW_BOX) {
+        p[o] = cam.x + rand(-SNOW_BOX, SNOW_BOX);
+        p[o + 1] = cam.y + rand(6, 10);
+        p[o + 2] = cam.z + rand(-SNOW_BOX, SNOW_BOX);
+      }
+    }
+    (this.snow!.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+  }
+  private snowInit = false;
+
   private resetDrop(i: number, cam: THREE.Vector3, anyY: boolean) {
     const p = this.pos!;
     const x = cam.x + rand(-BOX, BOX), z = cam.z + rand(-BOX, BOX);
@@ -151,6 +210,7 @@ export class Weather {
   private initialised = false;
 
   update(dt: number, cam: THREE.PerspectiveCamera, onSplash: (p: THREE.Vector3) => void) {
+    if (this.snow) this.updateSnow(dt, cam.position);
     // --- rain
     if (this.rain && this.pos) {
       const p = this.pos;
@@ -228,6 +288,12 @@ export class Weather {
       this.rain.geometry.dispose();
       (this.rain.material as THREE.Material).dispose();
     }
+    if (this.snow) {
+      this.scene.remove(this.snow);
+      this.snow.geometry.dispose();
+      (this.snow.material as THREE.PointsMaterial).map?.dispose();
+      (this.snow.material as THREE.Material).dispose();
+    }
     this.scene.remove(this.flashlight, this.flashlight.target);
     if (this.flashGlow) this.scene.remove(this.flashGlow);
     audio.setRain(0);
@@ -235,5 +301,7 @@ export class Weather {
 }
 
 let skyTex: THREE.Texture | null = null;
+const N_FLAKES = 2600;
+const SNOW_BOX = 16;
 const _dir = new THREE.Vector3();
 const _right = new THREE.Vector3();

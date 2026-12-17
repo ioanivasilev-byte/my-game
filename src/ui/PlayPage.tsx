@@ -57,7 +57,7 @@ export function PlayPage() {
         </div>
         <div>
           <div className="pp-section">MAP</div>
-          <div className="seg">
+          <div className="seg wrap">
             {MAPS.map((m) => (
               <button
                 key={m.id}

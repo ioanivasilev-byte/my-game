@@ -15,6 +15,7 @@ export const TEXTURE_SETS = [
   'metal_plate',
   'gravel_floor',
   'concrete_floor_damaged_01',
+  'snow_02',
 ] as const;
 export type TextureSetId = (typeof TEXTURE_SETS)[number];
 

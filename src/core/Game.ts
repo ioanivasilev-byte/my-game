@@ -648,7 +648,7 @@ export class Game {
     }
     this.refreshCombatants();
     this.weather?.dispose();
-    this.weather = new Weather(online ? online.weather : pickWeather(s.weather), this.scene, this.world, this.atmosphere, this.engine.renderer);
+    this.weather = new Weather(online ? online.weather : pickWeather(s.weather), this.scene, this.world, this.atmosphere, this.engine.renderer, !!this.info.snowy);
     this.weather.reapplyFog();
     const night = this.weather.id === 'night';
     for (const b of this.bots) {
