@@ -10,7 +10,14 @@ import { net } from '../net/Net';
 import { open as openChat } from './ChatBox';
 
 /** Buttons whose place and size the player can change. */
-export const LAYOUT_KEYS = ['fire', 'fire-left', 'ads', 'jump', 'crouch', 'prone', 'reload', 'row'] as const;
+/** Every piece of the on-screen controls that can be moved and resized on its own. */
+export const LAYOUT_KEYS = ['stick', 'fire', 'ads', 'jump', 'crouch', 'prone', 'reload', 'b-swap', 'b-lethal', 'b-tactical', 'b-drone', 'b-knife', 'b-use', 'b-light', 'b-nvg'] as const;
+const LAYOUT_NAMES: Record<string, string> = {
+  stick: 'MOVE STICK', fire: 'FIRE', ads: 'AIM', jump: 'JUMP', crouch: 'CROUCH', prone: 'PRONE', reload: 'RELOAD',
+  'b-swap': 'SWAP', 'b-lethal': 'GRENADE', 'b-tactical': 'SMOKE / FLASH', 'b-drone': 'DRONE', 'b-knife': 'KNIFE', 'b-use': 'USE', 'b-light': 'LIGHT', 'b-nvg': 'NVG',
+};
+/** The small buttons, in their default order along the top-right row. */
+const SMALL_KEYS = ['b-swap', 'b-lethal', 'b-tactical', 'b-drone', 'b-knife', 'b-use', 'b-light', 'b-nvg'] as const;
 type LayoutKey = (typeof LAYOUT_KEYS)[number];
 
 /** Opens the on-screen button editor (from the settings). */
@@ -42,6 +49,8 @@ export function TouchControls() {
   useFrame();
   const { touchLayout: lay, touchOpacity } = useStore(settings);
   const place = (cls: string) => layoutStyle(lay, cls.split(' ')[0].replace(/^tc-/, ''));
+  const stickScale = lay.stick?.s ?? 1;
+  const home = useRef<HTMLDivElement>(null);
 
   // release everything when the controls go away (pause, death screen, match end)
   useEffect(
@@ -65,10 +74,20 @@ export function TouchControls() {
     if (stickId.current !== -1) return;
     stickId.current = e.pointerId;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    stickOrigin.current = { x: e.clientX, y: e.clientY };
+    // a touch on (or near) the stick's resting place grabs it there; anywhere else on the left it appears under the thumb
+    let ox = e.clientX, oy = e.clientY;
+    const hr = home.current?.getBoundingClientRect();
+    if (hr) {
+      const cx = hr.left + hr.width / 2, cy = hr.top + hr.height / 2;
+      if (Math.hypot(e.clientX - cx, e.clientY - cy) < hr.width * 0.75) {
+        ox = cx;
+        oy = cy;
+      }
+    }
+    stickOrigin.current = { x: ox, y: oy };
     const z = scaleOf(layer.current);
     const r = layer.current!.getBoundingClientRect();
-    const x = (e.clientX - r.left) / z, y = (e.clientY - r.top) / z;
+    const x = (ox - r.left) / z, y = (oy - r.top) / z;
     setStick({ x, y, kx: 0, ky: 0 });
     input.setStick(0, 0, true);
   };
@@ -77,13 +96,14 @@ export function TouchControls() {
     const z = scaleOf(layer.current);
     let dx = (e.clientX - stickOrigin.current.x) / z;
     let dy = (e.clientY - stickOrigin.current.y) / z;
+    const rad = STICK_RADIUS * stickScale;
     const len = Math.hypot(dx, dy);
-    if (len > STICK_RADIUS) {
-      dx *= STICK_RADIUS / len;
-      dy *= STICK_RADIUS / len;
+    if (len > rad) {
+      dx *= rad / len;
+      dy *= rad / len;
     }
     setStick((s) => (s ? { ...s, kx: dx, ky: dy } : s));
-    input.setStick(dx / STICK_RADIUS, -dy / STICK_RADIUS, true);
+    input.setStick(dx / rad, -dy / rad, true);
   };
   const onStickUp = (e: React.PointerEvent) => {
     if (e.pointerId !== stickId.current) return;
@@ -157,11 +177,11 @@ export function TouchControls() {
   }, [input]);
 
   /** A button that does one thing per tap. */
-  const tapBtn = (cls: string, label: string, act: () => void, title?: string) => (
+  const tapBtn = (cls: string, label: string, act: () => void, title?: string, key?: string) => (
     <button
       className={'tc-btn ' + cls}
       aria-label={title ?? label}
-      style={place(cls)}
+      style={key ? layoutStyle(lay, key) : place(cls)}
       onPointerDown={(e) => {
         e.stopPropagation();
         act();
@@ -171,9 +191,10 @@ export function TouchControls() {
     </button>
   );
   /** A button that is held. */
-  const holdBtn = (cls: string, label: string, code: string) => (
+  const holdBtn = (cls: string, label: string, code: string, key?: string) => (
     <button
       className={'tc-btn ' + cls}
+      style={key ? layoutStyle(lay, key) : undefined}
       onPointerDown={(e) => {
         e.stopPropagation();
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -196,30 +217,27 @@ export function TouchControls() {
       input.setButton(0, false);
     }
   }, [aliveNow, input]);
+  const slot = (key: string) => <span key={key} className="tc-btn small slot" aria-hidden="true" />;
   const ready = g ? STREAKS.filter((k) => g.readyStreaks.includes(k.id)) : [];
   const alive = !!g?.player.alive;
 
   return (
     <div ref={layer} className="touch-layer" style={{ opacity: touchOpacity }} onContextMenu={(e) => e.preventDefault()}>
-      <div className="tc-stick-zone" onPointerDown={onStickDown} onPointerMove={onStickMove} onPointerUp={onStickUp} onPointerCancel={onStickUp}>
-        {stick ? (
-          <div className="tc-stick" style={{ left: stick.x, top: stick.y }}>
-            <div className="tc-knob" style={{ transform: `translate(${stick.kx}px, ${stick.ky}px)` }} />
-          </div>
-        ) : (
-          <div className="tc-stick idle">
-            <div className="tc-knob" />
-          </div>
-        )}
-      </div>
+      <div className="tc-stick-zone" onPointerDown={onStickDown} onPointerMove={onStickMove} onPointerUp={onStickUp} onPointerCancel={onStickUp} />
       <div className="tc-look-zone" onPointerDown={lookDown} onPointerMove={lookMove} onPointerUp={lookUp} onPointerCancel={lookUp} />
+      {/* the stick's resting place: movable in the layout editor, and touchable wherever it was put */}
+      <div ref={home} className={'tc-stick idle home' + (stick ? ' hidden' : '')} style={place('tc-stick')} onPointerDown={onStickDown} onPointerMove={onStickMove} onPointerUp={onStickUp} onPointerCancel={onStickUp}>
+        <div className="tc-knob" />
+      </div>
+      {stick && (
+        <div className="tc-stick" style={{ left: stick.x, top: stick.y, transform: `scale(${stickScale})` }}>
+          <div className="tc-knob" style={{ transform: `translate(${stick.kx / stickScale}px, ${stick.ky / stickScale}px)` }} />
+        </div>
+      )}
 
       {alive && (
         <>
           <button className="tc-btn tc-fire" style={place('tc-fire')} onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} onLostPointerCapture={fireUp} aria-label="Fire">
-            FIRE
-          </button>
-          <button className="tc-btn tc-fire-left" style={place('tc-fire-left')} onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} onLostPointerCapture={fireUp} aria-label="Fire">
             FIRE
           </button>
           {tapBtn('tc-ads' + (ads ? ' on' : ''), 'AIM', () => setAds((a) => !a))}
@@ -231,14 +249,17 @@ export function TouchControls() {
           })}
           {tapBtn('tc-reload', 'RELOAD', () => input.tap('KeyR'))}
           <div className="tc-row" style={place('tc-row')}>
-            {tapBtn('small', 'SWAP', () => input.tap('KeyQ'), 'Switch weapon')}
-            {ws && g && (ws.grenades > 0 || g.grenades.hasC4(g.player)) && tapBtn('small' + (g.grenades.hasC4(g.player) ? ' on' : ''), ws.lethalKind === 'c4' && g.grenades.hasC4(g.player) ? 'BOOM' : `${ws.lethalKind === 'claymore' ? 'MINE' : ws.lethalKind.toUpperCase()} ${ws.grenades}`, () => input.tap('KeyG'))}
-            {ws && ws.smokes > 0 && tapBtn('small', ws.tacticalKind === 'flash' ? `FLASH ${ws.smokes}` : 'SMOKE', () => input.tap('KeyH'))}
-            {g && (g.drone.ready || g.drone.active) && tapBtn('small' + (g.drone.active ? ' on' : ''), g.drone.active ? 'EXIT' : 'DRONE', () => input.tap('KeyX'), 'Recon drone')}
-            {tapBtn('small', 'KNIFE', () => input.tap('KeyV'))}
-            {holdBtn('small', 'USE', 'KeyF')}
-            {g?.weather && tapBtn('small', 'LIGHT', () => input.tap('KeyT'), 'Flashlight')}
-            {g?.nvgAvailable && tapBtn('small' + (g.nvg ? ' on' : ''), 'NVG', () => input.tap('KeyN'), 'Night vision')}
+            {/* every slot is always there (hidden when not available) so moved buttons never shift */}
+            {tapBtn('small', 'SWAP', () => input.tap('KeyQ'), 'Switch weapon', 'b-swap')}
+            {ws && g && (ws.grenades > 0 || g.grenades.hasC4(g.player))
+              ? tapBtn('small' + (g.grenades.hasC4(g.player) ? ' on' : ''), ws.lethalKind === 'c4' && g.grenades.hasC4(g.player) ? 'BOOM' : `${ws.lethalKind === 'claymore' ? 'MINE' : ws.lethalKind.toUpperCase()} ${ws.grenades}`, () => input.tap('KeyG'), undefined, 'b-lethal')
+              : slot('b-lethal')}
+            {ws && ws.smokes > 0 ? tapBtn('small', ws.tacticalKind === 'flash' ? `FLASH ${ws.smokes}` : 'SMOKE', () => input.tap('KeyH'), undefined, 'b-tactical') : slot('b-tactical')}
+            {g && (g.drone.ready || g.drone.active) ? tapBtn('small' + (g.drone.active ? ' on' : ''), g.drone.active ? 'EXIT' : 'DRONE', () => input.tap('KeyX'), 'Recon drone', 'b-drone') : slot('b-drone')}
+            {tapBtn('small', 'KNIFE', () => input.tap('KeyV'), undefined, 'b-knife')}
+            {holdBtn('small', 'USE', 'KeyF', 'b-use')}
+            {g?.weather ? tapBtn('small', 'LIGHT', () => input.tap('KeyT'), 'Flashlight', 'b-light') : slot('b-light')}
+            {g?.nvgAvailable ? tapBtn('small' + (g.nvg ? ' on' : ''), 'NVG', () => input.tap('KeyN'), 'Night vision', 'b-nvg') : slot('b-nvg')}
           </div>
           {g?.drone.active && (
             <div className="tc-drone">
@@ -308,21 +329,18 @@ export function TouchLayoutEditor() {
   const size = sel ? get(sel).s : 1;
   return (
     <div ref={layer} className="touch-layer layout-editor">
-      <div className="tc-stick idle" style={{ opacity: 0.6 * s.touchOpacity }}>
-        <div className="tc-knob" />
-      </div>
       <div style={{ opacity: s.touchOpacity }}>
+        <div className={'tc-stick idle home' + (sel === 'stick' ? ' editing' : '')} style={layoutStyle(lay, 'stick')} onPointerDown={down('stick')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <div className="tc-knob" />
+        </div>
         {mock('fire', 'tc-fire', 'FIRE')}
-        {mock('fire-left', 'tc-fire-left', 'FIRE')}
         {mock('ads', 'tc-ads', 'AIM')}
         {mock('jump', 'tc-jump', 'JUMP')}
         {mock('crouch', 'tc-crouch', 'CROUCH')}
         {mock('prone', 'tc-prone', 'PRONE')}
         {mock('reload', 'tc-reload', 'RELOAD')}
-        <div className={'tc-row' + (sel === 'row' ? ' editing' : '')} style={layoutStyle(lay, 'row')} onPointerDown={down('row')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-          {['SWAP', 'FRAG 2', 'SMOKE', 'DRONE', 'KNIFE', 'USE'].map((l) => (
-            <span key={l} className="tc-btn small">{l}</span>
-          ))}
+        <div className="tc-row" style={layoutStyle(lay, 'row')}>
+          {SMALL_KEYS.map((k) => mock(k, 'small', LAYOUT_NAMES[k].split(' ')[0]))}
         </div>
       </div>
       {folded ? (
@@ -337,8 +355,8 @@ export function TouchLayoutEditor() {
             ▴ HIDE
           </button>
         </div>
-        <div className="le-hint">Drag a button to move it. The one you touched last can be resized.</div>
-        <Slider label={'SIZE · ' + (sel ? sel.toUpperCase().replace('-', ' ') : '—')} value={size} min={0.6} max={1.6} step={0.05} fmt={(v) => `${Math.round(v * 100)}%`} onChange={(v) => sel && put(sel, { ...get(sel), s: v })} />
+        <div className="le-hint">Drag any button or the move stick to put it where you want. The one you touched last can be resized.</div>
+        <Slider label={'SIZE · ' + (sel ? LAYOUT_NAMES[sel] : '—')} value={size} min={0.6} max={1.6} step={0.05} fmt={(v) => `${Math.round(v * 100)}%`} onChange={(v) => sel && put(sel, { ...get(sel), s: v })} />
         <Slider label="OPACITY" value={s.touchOpacity} min={0.3} max={1} step={0.05} fmt={(v) => `${Math.round(v * 100)}%`} onChange={(v) => settings.set({ touchOpacity: v })} />
         <div className="le-buttons">
           <button className="btn ghost" onClick={() => (audio.ui('click'), settings.set({ touchLayout: {}, touchOpacity: 1 }))}>

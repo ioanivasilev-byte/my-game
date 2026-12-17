@@ -2495,8 +2495,9 @@ html.touch button {
 .layout-editor { z-index: 60; background: radial-gradient(ellipse at 50% 40%, rgba(40, 46, 54, 0.92), rgba(6, 8, 10, 0.97)); }
 .layout-editor .tc-btn { cursor: grab; }
 .layout-editor .tc-btn.editing, .layout-editor .tc-row.editing { outline: 2px dashed rgba(255, 200, 110, 0.95); outline-offset: 6px; }
-.layout-editor .tc-row { pointer-events: auto; }
-.layout-editor .tc-row .tc-btn { pointer-events: none; }
+.layout-editor .tc-row { pointer-events: none; }
+.layout-editor .tc-row .tc-btn, .layout-editor .tc-stick.home { pointer-events: auto; }
+.layout-editor .tc-stick.home.editing { outline: 2px dashed rgba(255, 200, 110, 0.95); outline-offset: 6px; opacity: 0.8; }
 .le-panel { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); width: 560px; padding: 14px 20px; background: rgba(10, 12, 16, 0.92); border: 1px solid rgba(255,255,255,0.16); display: flex; flex-direction: column; gap: 6px; font-family: var(--ui); color: #e8e8e8; letter-spacing: 0.08em; transition: opacity 0.15s; }
 .le-panel.dragging { opacity: 0.15; pointer-events: none; }
 .le-head { display: flex; align-items: center; justify-content: space-between; }
@@ -2600,3 +2601,10 @@ html.touch .hud-chat:not(.open) { opacity: 0.85; }
 .lb-card input[type='password'] { text-transform: none; }
 .lb-add input { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 10px 12px; font: inherit; font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; outline: none; }
 .lb-add input:focus { border-color: rgba(232,184,74,0.8); }
+
+/* the stick's resting place is its own touch target, wherever it was moved */
+.touch-layer .tc-stick.home { pointer-events: auto; touch-action: none; transform-origin: center; }
+.tc-stick.home.hidden { opacity: 0; }
+.tc-stick:not(.idle) { transform-origin: center; }
+.tc-row .tc-btn.slot { visibility: hidden; pointer-events: none; }
+.tc-row .tc-btn { transform-origin: center; }
