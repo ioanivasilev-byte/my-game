@@ -494,6 +494,14 @@ export class Game {
     if (sting) audio.sting(sting);
   }
 
+  /** HUD toast for daily challenges just completed (XP is paid at the end of the match). */
+  private dailyToast(list: { name: string; xp: number }[]) {
+    for (const d of list) {
+      this.medal(`DAILY COMPLETE · ${d.name}`, 0);
+      audio.sting('objective');
+    }
+  }
+
   medal(name: string, xp: number) {
     this.awardMedal(name, xp);
   }
@@ -855,7 +863,8 @@ export class Game {
     if (attacker?.isPlayer && scored) {
       this.xp += info.headshot ? 150 : 100;
       const wid = info.melee || info.explosive || info.streak ? null : this.weapons.weapon.id;
-      recordKill(wid, { headshot: info.headshot, knife: !!info.melee, explosive: !!info.explosive, distance: attacker.position.distanceTo(victim.position) });
+      const daily = recordKill(wid, { headshot: info.headshot, knife: !!info.melee, explosive: !!info.explosive, distance: attacker.position.distanceTo(victim.position) });
+      this.dailyToast(daily);
       const un = wid ? newUnlockFor(wid, info.headshot) : null;
       if (un) {
         this.medal(un, 0);
@@ -925,7 +934,7 @@ export class Game {
     const i = this.readyStreaks.indexOf(id);
     if (i < 0 || !this.player.alive) return;
     this.readyStreaks.splice(i, 1);
-    recordStreak();
+    this.dailyToast(recordStreak());
     if (id === 'airstrike') {
       const eye = this.player.eyePosition(new THREE.Vector3());
       const dir = this.camera.getWorldDirection(new THREE.Vector3());

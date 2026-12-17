@@ -2537,3 +2537,26 @@ html.touch .hud-chat:not(.open) { opacity: 0.85; }
 @media (max-height: 520px) {
   .lobby-chat .chat-log { height: 96px; }
 }
+
+/* ---------- daily challenges ---------- */
+.daily { display: flex; flex-direction: column; gap: 8px; background: rgba(8,10,12,0.55); border: 1px solid rgba(255,255,255,0.08); border-left: 3px solid #e8b84a; padding: 12px 14px; margin: 4px 0 8px; }
+.daily-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.daily-title { font-weight: 700; letter-spacing: 0.22em; font-size: 13px; color: #e8b84a; }
+.daily-reset { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; color: rgba(255,255,255,0.5); }
+.daily-item { display: grid; grid-template-columns: 1fr; gap: 3px; }
+.daily-top { display: flex; justify-content: space-between; gap: 10px; }
+.daily-name { font-weight: 700; letter-spacing: 0.12em; font-size: 13px; }
+.daily-xp { font-size: 11px; letter-spacing: 0.12em; color: #e8b84a; white-space: nowrap; }
+.daily-item.done .daily-xp { color: #6fd08c; }
+.daily-item.done .xp-bar span { background: #6fd08c; }
+.daily-desc { font-size: 12px; color: rgba(255,255,255,0.6); }
+.daily-prog { font-family: var(--mono); font-size: 10px; color: rgba(255,255,255,0.5); text-align: right; }
+.daily-foot { font-size: 11px; letter-spacing: 0.12em; color: rgba(255,255,255,0.7); }
+.daily-foot.dim { color: rgba(255,255,255,0.4); font-size: 10px; }
+.menu-home .daily.compact { position: fixed; right: 5vw; bottom: 64px; width: 330px; animation: fadeUp 1.2s ease both; animation-delay: 0.5s; }
+.daily.compact .daily-item { gap: 2px; }
+.ea-unlock.ea-daily { color: #6fd08c; }
+@media (max-height: 520px) {
+  .menu-home .daily.compact { bottom: 12px; width: 280px; padding: 8px 10px; gap: 5px; }
+  .menu-home .daily.compact .daily-desc, .menu-home .daily.compact .daily-prog, .menu-home .daily.compact .daily-foot.dim { display: none; }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { DailyPanel } from './DailyPanel';
 import { app, director, type MenuPage } from '../core/Director';
 import { settings } from '../core/Settings';
 import { audio } from '../audio/AudioEngine';
@@ -112,6 +113,7 @@ export function MainMenu() {
               </button>
             ))}
           </nav>
+          <DailyPanel compact />
           <div className="menu-footer">
             <span>v1.0 · BUILD 2026.12</span>
             <span>WASD MOVE · SHIFT SPRINT · CTRL/C CROUCH (SPRINTING: SLIDE) · Z PRONE · SPACE JUMP · RMB AIM · LMB FIRE · R RELOAD · 1/2/3 WEAPONS · 3/G LETHAL (C4: AGAIN TO DETONATE) · H TACTICAL · X DRONE · V KNIFE · 4/5/6 KILLSTREAKS · F INTERACT · T LIGHT · N NIGHT VISION · TAB SCORES</span>

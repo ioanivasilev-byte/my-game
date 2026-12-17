@@ -3,7 +3,7 @@ import type { EndStats } from '../core/Game';
 import { audio } from '../audio/AudioEngine';
 import { net } from '../net/Net';
 import { startOnline } from '../net/Lobby';
-import { levelInfo } from '../systems/Progression';
+import { levelInfo, DAILY_SWEEP_XP } from '../systems/Progression';
 
 export function EndScreen({ stats }: { stats: EndStats }) {
   const r = stats.result;
@@ -140,6 +140,12 @@ function Award({ a }: { a: NonNullable<EndStats['award']> }) {
       {a.unlocks.map((u) => (
         <div key={u} className="ea-unlock">NEW WEAPON · {u}</div>
       ))}
+      {a.dailies.map((c) => (
+        <div key={c.id} className="ea-unlock ea-daily">
+          DAILY COMPLETE · {c.name} · +{c.xp} XP
+        </div>
+      ))}
+      {a.sweep && <div className="ea-unlock ea-daily">ALL DAILIES DONE · +{DAILY_SWEEP_XP} XP BONUS</div>}
       {a.challenges.map((c) => (
         <div key={c.id} className="ea-unlock">
           CHALLENGE COMPLETE · {c.name} · +{c.xp} XP

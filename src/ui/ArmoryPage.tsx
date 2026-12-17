@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DailyPanel } from './DailyPanel';
 import { settings } from '../core/Settings';
 import { PRIMARIES, SECONDARIES, WEAPONS, type WeaponDef } from '../weapons/WeaponData';
 import { audio } from '../audio/AudioEngine';
@@ -37,6 +38,8 @@ const EQUIP: Record<string, [string, string]> = {
   flash: ['FLASHBANG ×2', 'BLINDS AND DEAFENS EVERYONE LOOKING AT IT'],
 };
 const CAMO_SWATCH: Record<CamoId, string> = {
+  arctic: 'radial-gradient(circle at 30% 35%,#9aa3ab 20%,transparent 22%),radial-gradient(circle at 70% 65%,#6a737b 16%,transparent 18%),#d8dde2',
+  crimson: 'radial-gradient(circle at 30% 35%,#7a1a1e 20%,transparent 22%),radial-gradient(circle at 70% 65%,#a32a2a 16%,transparent 18%),#1c0a0b',
   none: 'linear-gradient(135deg,#26282b,#3e4044)',
   woodland: 'radial-gradient(circle at 30% 30%,#2d3220 20%,transparent 22%),radial-gradient(circle at 70% 60%,#6b5a3a 18%,transparent 20%),#4b5232',
   urban: 'radial-gradient(circle at 30% 60%,#2f3134 20%,transparent 22%),radial-gradient(circle at 70% 30%,#b9bbbd 18%,transparent 20%),#8c8f92',
@@ -242,6 +245,7 @@ function Career() {
           <span>HEADSHOTS · {c.headshots ?? 0}</span>
         </div>
       </div>
+      <DailyPanel />
       <div className="pp-section">CHALLENGES</div>
       <div className="chal-grid">
         {CHALLENGES.map((ch) => {
