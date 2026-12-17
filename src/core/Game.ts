@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import type { Engine } from './Engine';
 import type { Input } from './Input';
-import { settings, QUALITY, DIFFICULTY } from './Settings';
+import { settings, qualityFor, DIFFICULTY } from './Settings';
 import type { Combatant, DamageInfo, Team } from './types';
 import { Rng, clamp, damp, pick, rand } from './math';
 import { assets } from '../assets/AssetManager';
 import { initMaterials } from '../world/Materials';
 import { CollisionWorld } from '../world/CollisionWorld';
 import { MeshBuilder, WorldBuilder } from '../world/MeshBuilder';
-import { Instancer } from '../world/Instancer';
+import { mergeStatic } from '../world/MergeStatic';
+import { Instancer, lodReady, type InstanceLod } from '../world/Instancer';
+import { IS_TOUCH } from './Device';
 import { Breakables } from '../world/Breakables';
 import type { CityInfo } from '../world/CityMap';
 import { NavGraph } from '../world/NavGraph';
@@ -152,6 +154,8 @@ export class Game {
   readonly firingUntil = new Map<Combatant, number>();
   stats = { shots: 0, hits: 0, headshots: 0, damage: 0 };
   fps = 60;
+  private lod: InstanceLod | null = null;
+  private fpsStart = 0;
   readonly streaks: Killstreaks;
   crash!: HeliCrash;
   private crashAt = -1;
@@ -279,13 +283,16 @@ export class Game {
     const decor = new THREE.Group();
     const ctx = { wb, inst, brk: this.brk, rng: new Rng(20251) };
     this.info = def.build(ctx, decor);
+    mergeStatic(decor);
     this.mapId = def.id;
     progress(0.35, 'Merging geometry');
     await tick();
     const statics = new THREE.Group();
     statics.name = 'level';
     mb.build(statics);
-    inst.build(statics);
+    await lodReady;
+    this.lod = inst.build(statics);
+    this.applyLodDistance();
     statics.add(decor);
     this.scene.add(statics);
     // static geometry never moves: freeze matrices
@@ -1006,14 +1013,48 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ quality / resize
+  /** Full-detail range for scanned props: shorter on phones and lower presets. */
+  private applyLodDistance() {
+    if (!this.lod) return;
+    const q = qualityFor(settings.get().quality);
+    this.lod.distance = (IS_TOUCH ? 16 : 28) * q.lodBias;
+  }
+
   applyQuality() {
-    const q = QUALITY[settings.get().quality];
+    this.applyLodDistance();
+    const q = qualityFor(settings.get().quality);
     this.atmosphere?.applyQuality(q, this.engine.renderer);
     this.weather?.reapplyFog();
     this.fx.particleScale = q.particlesScale;
     this.camera.far = q.drawDistance;
     this.camera.updateProjectionMatrix();
     assets.setAnisotropy(q.anisotropy);
+  }
+
+  private resTimer = 0;
+  private resGood = 0;
+  private resWarm = 0;
+  /**
+   * Dynamic resolution: render fewer pixels when the frame rate drops below the target,
+   * creep back up when there is headroom. Pixel cost grows with the square of the scale.
+   */
+  private tuneResolution() {
+    const e = this.engine;
+    // skip the first seconds after loading (shader compiles cause spikes)
+    if (!settings.get().dynamicRes || ++this.resWarm < 6) return;
+    const target = 55;
+    this.resTimer++;
+    if (this.fps < target - 5 && this.resTimer >= 2) {
+      this.resTimer = 0;
+      this.resGood = 0;
+      const f = Math.sqrt(Math.max(0.2, this.fps / target));
+      e.setDynScale(Math.max(e.dynScale * f, e.dynScale - 0.25));
+    } else if (this.fps >= target + 2) {
+      if (++this.resGood >= 6 && e.dynScale < 1) {
+        this.resGood = 0;
+        e.setDynScale(e.dynScale + 0.05);
+      }
+    } else this.resGood = 0;
   }
 
   private onResize(w: number, h: number) {
@@ -1030,12 +1071,17 @@ export class Game {
       this.timeScale = this.finalKill.t < 2.6 ? 0.22 : damp(this.timeScale, 1, 2, dtRaw);
     }
     const dt = Math.min(dtRaw, 0.05) * this.timeScale;
-    this.fpsAcc += dtRaw;
+    // measured with the wall clock: dtRaw is capped, which would hide frame rates under 10
+    const nowMs = performance.now();
+    if (!this.fpsStart) this.fpsStart = nowMs;
     this.fpsFrames++;
+    this.fpsAcc = (nowMs - this.fpsStart) / 1000;
     if (this.fpsAcc > 0.5) {
       this.fps = Math.round(this.fpsFrames / this.fpsAcc);
+      this.fpsStart = nowMs;
       this.fpsAcc = 0;
       this.fpsFrames = 0;
+      this.tuneResolution();
     }
     this.time += dt;
     const s = settings.get();
@@ -1118,6 +1164,7 @@ export class Game {
     this.crash.update(dt);
     this.medals.update(dt);
     this.atmosphere.update(dt, this.time, this.camera.position, this.fx);
+    this.lod?.update(this.camera.position);
     if (this.weather) {
       this.weather.update(dt, this.camera, (sp) => this.fx.rainSplash(sp));
       p.lit = this.weather.flashlightOn && this.weather.id === 'night';

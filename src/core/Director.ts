@@ -2,7 +2,7 @@ import { mapInfo } from '../world/Maps';
 import { Engine } from './Engine';
 import { Input } from './Input';
 import { Store } from './Store';
-import { settings, QUALITY } from './Settings';
+import { settings, qualityFor } from './Settings';
 import { Game, type EndStats } from './Game';
 import { assets } from '../assets/AssetManager';
 import { audio } from '../audio/AudioEngine';
@@ -62,12 +62,19 @@ class DirectorImpl {
       app.set({ phase: 'ready' });
       this.useMenuPipeline();
       let prevQuality = s.quality;
+      let prevDyn = s.dynamicRes;
+      let prevScale = s.renderScale;
       settings.subscribe(() => {
         const ns = settings.get();
         if (ns.quality !== prevQuality) {
           prevQuality = ns.quality;
-          this.engine.applyQuality(QUALITY[ns.quality]);
+          this.engine.applyQuality(qualityFor(ns.quality));
           this.game.applyQuality();
+        }
+        if (ns.dynamicRes !== prevDyn || ns.renderScale !== prevScale) {
+          prevDyn = ns.dynamicRes;
+          prevScale = ns.renderScale;
+          this.engine.resize();
         }
         this.menu.setOperator(ns.operator, ns.primary);
       });

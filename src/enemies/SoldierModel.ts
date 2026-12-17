@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { camoTexture, fabricNormal } from '../assets/ProceduralTextures';
+import { skinMerge } from '../world/MergeStatic';
 import { buildWeapon, type WeaponModel } from '../weapons/WeaponModels';
 import type { Team } from '../core/types';
 import { clamp, lerp } from '../core/math';
@@ -178,6 +179,9 @@ export class SoldierModel {
     this.armR = makeLimb(this.chest, 0.22, 0.28, 0, 0.29, 0.27, 0.05, 0.043, uniform, glove, false, false);
     this.legL = makeLimb(this.hips, -0.1, -0.06, 0, 0.44, 0.44, 0.075, 0.06, uniform, boots, true, true);
     this.legR = makeLimb(this.hips, 0.1, -0.06, 0, 0.44, 0.44, 0.075, 0.06, uniform, boots, true, false);
+
+    // ~50 rigid parts become one skinned mesh per material (each part rides its own bone)
+    this.details = skinMerge(this.root, new Set(this.details));
 
     this.chest.add(this.weaponMount);
     this.weaponMount.position.set(0.14, 0.2, -0.32);

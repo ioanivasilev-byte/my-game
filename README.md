@@ -166,3 +166,10 @@ Phones start on Low graphics quality; change it in SETTINGS.
 - **N** toggles night-vision goggles on night maps (green amplified image).
 - Teammates always have a name and chevron over their heads, in their team colour.
 - An enemy under your crosshair (with a clear line of sight) gets a red name tag and the crosshair turns red; it turns blue over a teammate.
+
+## Performance
+
+- **Dynamic resolution** (Settings, on by default) lowers the render resolution when the frame rate drops under ~50 FPS and raises it again when there is headroom. Turn it off to pick a fixed **render scale** (50–100%). **Show FPS** displays the frame rate and the current scale.
+- Detailed scanned props (barriers, lamps, crates) switch to simplified versions beyond a short distance, and are grouped per map area so off-screen ones are skipped.
+- Soldiers are drawn as one skinned mesh per material (about 15 draw calls instead of 50), and static decor such as cars is merged per material.
+- Phones use the same presets tuned for mobile GPUs: pixel density capped at 1.5x, ambient occlusion only on Ultra, fewer dynamic lights, smaller shadow maps and range, bigger merge chunks.

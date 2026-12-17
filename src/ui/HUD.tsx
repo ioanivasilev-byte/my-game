@@ -259,7 +259,7 @@ export function HUD() {
       )}
 
       {showBoard && <Scoreboard />}
-      {s.showFps && <div className="fps">{g.fps} FPS</div>}
+      {s.showFps && <div className="fps">{g.fps} FPS · {Math.round(director.engine.renderScale * 100)}%</div>}
     </div>
   );
 }

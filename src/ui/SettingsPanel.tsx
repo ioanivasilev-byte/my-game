@@ -4,6 +4,7 @@ import type { QualityLevel } from '../core/types';
 import { director } from '../core/Director';
 import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
+import { IS_TOUCH } from '../core/Device';
 
 const QUALITIES: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
 const Q_DESC: Record<QualityLevel, string> = {
@@ -43,9 +44,15 @@ export function SettingsPanel() {
             ))}
           </div>
         </div>
-        <div className="row note">{Q_DESC[s.quality]}</div>
+        <div className="row note">{Q_DESC[s.quality]}{IS_TOUCH && s.quality !== 'ultra' && s.quality !== 'low' ? ' Phones: ambient occlusion only on Ultra.' : ''}</div>
         <Slider label="FIELD OF VIEW" value={s.fov} min={70} max={110} step={1} fmt={(v) => `${v}°`} onChange={(v) => set({ fov: v })} />
         <Toggle label="FULLSCREEN" value={fs} onChange={() => director.toggleFullscreen()} />
+        <Toggle label="DYNAMIC RESOLUTION" value={s.dynamicRes} onChange={(v) => set({ dynamicRes: v })} />
+        {s.dynamicRes ? (
+          <div className="row note">Lowers the render resolution when the frame rate drops and raises it back when there is headroom.</div>
+        ) : (
+          <Slider label="RENDER SCALE" value={s.renderScale} min={0.5} max={1} step={0.05} fmt={pct} onChange={(v) => set({ renderScale: v })} />
+        )}
         <Toggle label="SHOW FPS" value={s.showFps} onChange={(v) => set({ showFps: v })} />
       </section>
       <section>

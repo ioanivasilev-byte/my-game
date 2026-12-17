@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 
 interface Batch {
   geometry: THREE.BufferGeometry;
@@ -6,6 +7,78 @@ interface Batch {
   matrices: THREE.Matrix4[];
   colors: THREE.Color[];
   castShadow: boolean;
+}
+
+/** Resolves when the mesh simplifier (used to build far LODs) is ready. */
+export const lodReady: Promise<void> = MeshoptSimplifier.ready;
+
+/** Batches heavier than this (triangles x instances) are split into map cells and get a far LOD. */
+const HEAVY = 20000;
+const CELL = 48;
+
+interface Chunk {
+  center: THREE.Vector3;
+  radius: number;
+  hi: THREE.InstancedMesh;
+  lo: THREE.InstancedMesh | null;
+}
+
+/**
+ * Per-frame switching between full and simplified instance batches.
+ * Detailed scanned props (barriers, lamps, crates) are only drawn at full detail up close.
+ */
+export class InstanceLod {
+  constructor(readonly chunks: Chunk[]) {}
+  /** Distance (m) under which full detail is shown. */
+  distance = 28;
+  update(cam: THREE.Vector3) {
+    for (const c of this.chunks) {
+      if (!c.lo) continue;
+      const near = c.center.distanceTo(cam) - c.radius < this.distance;
+      c.hi.visible = near;
+      c.lo.visible = !near;
+    }
+  }
+  get triangles() {
+    let hi = 0, lo = 0;
+    for (const c of this.chunks) {
+      const t = (m: THREE.InstancedMesh) => ((m.geometry.index?.count ?? 0) / 3) * m.count;
+      hi += t(c.hi);
+      if (c.lo) lo += t(c.lo);
+    }
+    return { hi, lo };
+  }
+}
+
+const lodCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry | null>();
+
+/** Simplified copy of an indexed geometry sharing its vertex buffers, or null when not worth it. */
+function simplified(geo: THREE.BufferGeometry): THREE.BufferGeometry | null {
+  if (lodCache.has(geo)) return lodCache.get(geo)!;
+  let out: THREE.BufferGeometry | null = null;
+  const idx = geo.index;
+  const pos = geo.attributes.position;
+  if (idx && pos && idx.count / 3 >= 1200) {
+    const positions = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      positions[i * 3] = pos.getX(i);
+      positions[i * 3 + 1] = pos.getY(i);
+      positions[i * 3 + 2] = pos.getZ(i);
+    }
+    const indices = new Uint32Array(idx.count);
+    for (let i = 0; i < idx.count; i++) indices[i] = idx.getX(i);
+    const target = Math.max(900, Math.floor((idx.count * 0.12) / 3) * 3);
+    const [res] = MeshoptSimplifier.simplify(indices, positions, 3, target, 0.04, []);
+    if (res.length < idx.count * 0.7) {
+      out = new THREE.BufferGeometry();
+      for (const [k, a] of Object.entries(geo.attributes)) out.setAttribute(k, a);
+      out.setIndex(new THREE.BufferAttribute(res, 1));
+      out.boundingBox = geo.boundingBox;
+      out.boundingSphere = geo.boundingSphere;
+    }
+  }
+  lodCache.set(geo, out);
+  return out;
 }
 
 /** Collects many copies of the same mesh and emits InstancedMeshes (one draw call per batch). */
@@ -54,25 +127,58 @@ export class Instancer {
     return this.modelParts.has(name);
   }
 
+  private mesh(name: string, b: Batch, geo: THREE.BufferGeometry, ids: number[]) {
+    const im = new THREE.InstancedMesh(geo, b.material, ids.length);
+    ids.forEach((id, i) => {
+      im.setMatrixAt(i, b.matrices[id]);
+      im.setColorAt(i, b.colors[id]);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.castShadow = b.castShadow;
+    im.receiveShadow = true;
+    im.computeBoundingSphere();
+    im.name = 'inst:' + name;
+    return im;
+  }
+
+  /**
+   * Emit the instanced meshes. Light batches stay one draw call each; heavy ones are split
+   * into map cells (so the off-screen ones are frustum-culled) with a simplified far version.
+   * Call after `lodReady` resolved.
+   */
   build(parent: THREE.Object3D) {
-    let calls = 0;
+    const chunks: Chunk[] = [];
     for (const [name, b] of this.batches) {
-      if (!b.matrices.length) continue;
-      const im = new THREE.InstancedMesh(b.geometry, b.material, b.matrices.length);
+      const n = b.matrices.length;
+      if (!n) continue;
+      const tris = (b.geometry.index ? b.geometry.index.count : b.geometry.attributes.position.count) / 3;
+      if (tris * n < HEAVY) {
+        parent.add(this.mesh(name, b, b.geometry, b.matrices.map((_, i) => i)));
+        continue;
+      }
+      const lo = simplified(b.geometry);
+      const cells = new Map<string, number[]>();
       b.matrices.forEach((m, i) => {
-        im.setMatrixAt(i, m);
-        im.setColorAt(i, b.colors[i]);
+        const k = Math.floor(m.elements[12] / CELL) + ',' + Math.floor(m.elements[14] / CELL);
+        let c = cells.get(k);
+        if (!c) cells.set(k, (c = []));
+        c.push(i);
       });
-      im.instanceMatrix.needsUpdate = true;
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
-      im.castShadow = b.castShadow;
-      im.receiveShadow = true;
-      im.computeBoundingSphere();
-      im.name = 'inst:' + name;
-      parent.add(im);
-      calls++;
+      for (const ids of cells.values()) {
+        const hi = this.mesh(name, b, b.geometry, ids);
+        parent.add(hi);
+        let loMesh: THREE.InstancedMesh | null = null;
+        if (lo) {
+          loMesh = this.mesh(name + ':lod', b, lo, ids);
+          loMesh.visible = false;
+          parent.add(loMesh);
+        }
+        const sphere = hi.boundingSphere!;
+        chunks.push({ center: sphere.center.clone(), radius: sphere.radius, hi, lo: loMesh });
+      }
     }
-    return calls;
+    return new InstanceLod(chunks);
   }
 }
 

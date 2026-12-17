@@ -21,6 +21,10 @@ export interface GameSettings {
   sfxVolume: number;
   musicVolume: number;
   showFps: boolean;
+  /** Lower the resolution automatically to hold the frame rate. */
+  dynamicRes: boolean;
+  /** Fixed render scale 0.5..1 when dynamic resolution is off. */
+  renderScale: number;
   operator: string;
   primary: string; // weapon id
   secondary: string;
@@ -41,6 +45,8 @@ const DEFAULTS: GameSettings = {
   sfxVolume: 0.9,
   musicVolume: 0.55,
   showFps: false,
+  dynamicRes: true,
+  renderScale: 1,
   operator: 'wraith',
   primary: 'ak',
   secondary: 'pistol',
@@ -94,3 +100,24 @@ export const QUALITY: Record<QualityLevel, QualityProfile> = {
   high: { pixelRatio: 1, shadows: true, shadowMapSize: 2048, shadowDistance: 75, ao: true, bloom: true, maxPointLights: 6, drawDistance: 360, anisotropy: 8, particlesScale: 1, softShadows: true, lodBias: 1, smaa: true },
   ultra: { pixelRatio: 1.5, shadows: true, shadowMapSize: 4096, shadowDistance: 95, ao: true, bloom: true, maxPointLights: 10, drawDistance: 450, anisotropy: 16, particlesScale: 1.3, softShadows: true, lodBias: 1.4, smaa: true },
 };
+
+/**
+ * Phones and tablets: the same look, tuned for mobile GPUs (they are fill-rate bound):
+ * a lower pixel-density cap, no screen-space AO below Ultra, fewer dynamic lights, smaller shadow maps.
+ */
+export function qualityFor(level: QualityLevel): QualityProfile {
+  const q = QUALITY[level];
+  if (!IS_TOUCH) return q;
+  return {
+    ...q,
+    ao: level === 'ultra' && q.ao,
+    maxPointLights: Math.min(q.maxPointLights, level === 'ultra' ? 4 : 3),
+    shadowMapSize: Math.min(q.shadowMapSize, level === 'ultra' ? 2048 : 1024),
+    shadowDistance: Math.min(q.shadowDistance, level === 'ultra' ? 60 : 45),
+    smaa: q.smaa,
+    pixelRatio: Math.min(q.pixelRatio, 1),
+  };
+}
+
+/** Device pixel density cap: phones have 3x screens that no mobile GPU can fill in a shooter. */
+export const MAX_DPR = IS_TOUCH ? 1.5 : 2;

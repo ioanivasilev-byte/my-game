@@ -6,7 +6,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { QUALITY, settings, type QualityProfile } from './Settings';
+import { MAX_DPR, qualityFor, settings, type QualityProfile } from './Settings';
 
 /** Cinematic grade: vignette, film grain, chromatic aberration, damage pulse, flash-bang white-out. */
 const GradeShader = {
@@ -90,9 +90,23 @@ export class Engine {
     this.canvas = this.renderer.domElement;
     this.canvas.id = 'game-canvas';
     container.appendChild(this.canvas);
-    this.quality = QUALITY[settings.get().quality];
+    this.quality = qualityFor(settings.get().quality);
     window.addEventListener('resize', () => this.resize());
     this.resize();
+  }
+
+  /** Dynamic resolution scale (0.5..1) chosen from the frame rate. */
+  dynScale = 1;
+  get renderScale() {
+    const s = settings.get();
+    return s.dynamicRes ? this.dynScale : Math.min(1, Math.max(0.5, s.renderScale));
+  }
+  /** Change the dynamic scale; resizes buffers only when it really changed. */
+  setDynScale(v: number) {
+    const n = Math.round(Math.min(1, Math.max(0.5, v)) * 20) / 20;
+    if (n === this.dynScale) return;
+    this.dynScale = n;
+    if (settings.get().dynamicRes) this.resize();
   }
 
   get width() {
@@ -104,7 +118,7 @@ export class Engine {
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    const pr = Math.min(window.devicePixelRatio || 1, 2) * this.quality.pixelRatio;
+    const pr = Math.min(window.devicePixelRatio || 1, MAX_DPR) * this.quality.pixelRatio * this.renderScale;
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h);
     this.composer?.setPixelRatio(pr);
@@ -143,6 +157,18 @@ export class Engine {
       const ao = new GTAOPass(this.sceneRef!, this.cameraRef as THREE.PerspectiveCamera, w, h);
       ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.5, scale: 1.2, samples: q.lodBias > 1 ? 16 : 10 });
       ao.blendIntensity = 0.85;
+      // glow sprites and see-through effects must not occlude: hide them from the AO depth/normal pass
+      const scene = this.sceneRef!;
+      const aoInternal = ao as unknown as { _overrideVisibility: () => void; _visibilityCache: THREE.Object3D[] };
+      const base = aoInternal._overrideVisibility.bind(ao);
+      aoInternal._overrideVisibility = () => {
+        base();
+        scene.traverseVisible((o) => {
+          const mt = (o as THREE.Mesh).material as THREE.Material | undefined;
+          if ((o as THREE.Sprite).isSprite || ((o as THREE.Mesh).isMesh && mt && !Array.isArray(mt) && mt.transparent && !mt.depthWrite)) aoInternal._visibilityCache.push(o);
+        });
+        for (const o of aoInternal._visibilityCache) o.visible = false;
+      };
       this.aoPass = ao;
       composer.addPass(ao);
     }

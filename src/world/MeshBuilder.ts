@@ -3,8 +3,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mat } from './Materials';
 import type { CollisionWorld, CBox } from './CollisionWorld';
 import type { Surface } from '../core/types';
+import { IS_TOUCH } from '../core/Device';
 
-const CHUNK = 32;
+/** Phones pay more per draw call than per triangle: bigger chunks there. */
+const CHUNK = IS_TOUCH ? 64 : 32;
 
 /**
  * Accumulates static geometry per material and spatial chunk, assigns world-space UVs,
