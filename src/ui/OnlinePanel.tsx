@@ -6,6 +6,7 @@ import { useStore } from './hooks';
 import { net } from '../net/Net';
 import { lobby, shareOperator } from '../net/Lobby';
 import { MODES } from '../systems/modes/GameMode';
+import { account } from '../net/Account';
 import { invitedRoom } from '../net/Chat';
 
 let inviteUsed = false;
@@ -16,7 +17,8 @@ export function OnlinePanel() {
   const n = useStore(net.state);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const name = s.playerName;
+  const acc = useStore(account);
+  const name = acc.token ? acc.name : s.playerName;
 
   // opened from an invite link: join that room right away
   useEffect(() => {
@@ -78,7 +80,7 @@ export function OnlinePanel() {
       <div className="online-row">
         <label className="field">
           <span>CALLSIGN</span>
-          <input value={name} maxLength={16} placeholder="YOUR NAME" onChange={(e) => settings.set({ playerName: e.target.value.toUpperCase() })} />
+          <input value={acc.token ? acc.name : name} disabled={!!acc.token} title={acc.token ? 'Your account name' : ''} maxLength={16} placeholder="YOUR NAME" onChange={(e) => settings.set({ playerName: e.target.value.toUpperCase() })} />
         </label>
         <button className="btn" disabled={busy} onMouseEnter={() => audio.ui('hover')} onClick={create}>
           CREATE ROOM

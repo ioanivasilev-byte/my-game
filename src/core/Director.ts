@@ -14,7 +14,7 @@ import { invitedRoom } from '../net/Chat';
 import type { MatchConfig } from '../net/Session';
 
 export type Phase = 'loading' | 'ready' | 'menu' | 'deploying' | 'playing' | 'paused' | 'ended';
-export type MenuPage = 'home' | 'play' | 'lobby' | 'operators' | 'armory' | 'settings' | 'exit' | 'closed';
+export type MenuPage = 'home' | 'play' | 'lobby' | 'operators' | 'armory' | 'settings' | 'leaderboard' | 'exit' | 'closed';
 
 export interface AppState {
   phase: Phase;

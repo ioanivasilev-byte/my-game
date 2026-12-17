@@ -9,6 +9,7 @@ import { OperatorsPage } from './OperatorsPage';
 import { ArmoryPage } from './ArmoryPage';
 import { PlayPage } from './PlayPage';
 import { LobbyPage } from './LobbyPage';
+import { LeaderboardPage } from './LeaderboardPage';
 import { net } from '../net/Net';
 import { profile, levelInfo } from '../systems/Progression';
 import { MODES } from '../systems/modes/GameMode';
@@ -19,6 +20,7 @@ const ITEMS: { id: MenuPage; label: string; hint: string }[] = [
   { id: 'play', label: 'PLAY', hint: 'Modes, difficulty & online' },
   { id: 'operators', label: 'OPERATORS', hint: 'Choose your operator' },
   { id: 'armory', label: 'ARMORY', hint: 'Configure your loadout' },
+  { id: 'leaderboard', label: 'LEADERBOARD', hint: 'Ranked players & friends' },
   { id: 'settings', label: 'SETTINGS', hint: 'Graphics, controls & audio' },
   { id: 'exit', label: 'EXIT', hint: 'Leave the game' },
 ];
@@ -143,6 +145,11 @@ export function MainMenu() {
       {page === 'settings' && (
         <Page title="SETTINGS" onBack={back} wide>
           <SettingsPanel />
+        </Page>
+      )}
+      {page === 'leaderboard' && (
+        <Page title="LEADERBOARD" onBack={back} wide>
+          <LeaderboardPage />
         </Page>
       )}
       {page === 'exit' && <ExitDialog onCancel={back} />}

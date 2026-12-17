@@ -2560,3 +2560,43 @@ html.touch .hud-chat:not(.open) { opacity: 0.85; }
   .menu-home .daily.compact { bottom: 12px; width: 280px; padding: 8px 10px; gap: 5px; }
   .menu-home .daily.compact .daily-desc, .menu-home .daily.compact .daily-prog, .menu-home .daily.compact .daily-foot.dim { display: none; }
 }
+
+/* --- leaderboard */
+.lb { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 24px; align-items: start; }
+.lb-side { display: flex; flex-direction: column; gap: 14px; }
+.lb-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lb-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: rgba(10, 14, 20, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); }
+.lb-card input { user-select: text; -webkit-user-select: text; }
+.lb-err { color: #ff6b5a; font-size: 12px; letter-spacing: 0.08em; }
+.lb-hint, .lb-fair { color: rgba(255, 255, 255, 0.45); font-size: 11px; letter-spacing: 0.06em; line-height: 1.5; }
+.lb-note { padding: 24px; color: rgba(255, 255, 255, 0.6); }
+.lb-me { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lb-name { font-size: 20px; font-weight: 700; letter-spacing: 0.12em; color: #ffb648; }
+.lb-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; font-size: 10px; letter-spacing: 0.14em; color: rgba(255, 255, 255, 0.45); }
+.lb-stats b { display: block; font-size: 18px; color: #fff; letter-spacing: 0.04em; }
+.lb-add { display: flex; gap: 8px; }
+.lb-add input { flex: 1; min-width: 0; }
+.lb-friends { display: flex; flex-wrap: wrap; gap: 6px; }
+.lb-friend { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; font-size: 12px; letter-spacing: 0.1em; background: rgba(255, 255, 255, 0.07); }
+.lb-friend button { background: none; border: 0; color: rgba(255, 255, 255, 0.5); font-size: 16px; cursor: pointer; padding: 0 6px; }
+.lb-friend button:hover { color: #ff6b5a; }
+.lb-table { display: flex; flex-direction: column; max-height: 56vh; overflow-y: auto; border: 1px solid rgba(255, 255, 255, 0.08); }
+.lb-row { display: grid; grid-template-columns: 48px 1fr 110px 80px; gap: 8px; padding: 8px 14px; font-size: 14px; letter-spacing: 0.08em; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.lb-row span:nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
+.lb-head { font-size: 10px; letter-spacing: 0.18em; color: rgba(255, 255, 255, 0.45); position: sticky; top: 0; background: rgba(8, 11, 16, 0.95); }
+.lb-row.me { background: rgba(255, 182, 72, 0.14); color: #ffcf88; }
+.lb-row.top1 span:first-child { color: #ffd24a; font-weight: 700; }
+.lb-row.top2 span:first-child { color: #d8dde4; font-weight: 700; }
+.lb-row.top3 span:first-child { color: #d08a52; font-weight: 700; }
+.lb-empty { padding: 24px; text-align: center; color: rgba(255, 255, 255, 0.45); font-size: 12px; letter-spacing: 0.1em; }
+.end-ranked { margin-top: 8px; font-size: 12px; letter-spacing: 0.14em; color: rgba(255, 255, 255, 0.55); text-align: center; }
+.end-ranked.ok { color: #7fe08a; }
+.end-ranked.rejected, .end-ranked.error { color: #ff8a6b; }
+@media (max-width: 760px), (max-height: 520px) {
+  .lb { grid-template-columns: 1fr; }
+  .lb-table { max-height: none; }
+}
+.lb-card .field input { width: 100%; box-sizing: border-box; }
+.lb-card input[type='password'] { text-transform: none; }
+.lb-add input { background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 10px 12px; font: inherit; font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; outline: none; }
+.lb-add input:focus { border-color: rgba(232,184,74,0.8); }

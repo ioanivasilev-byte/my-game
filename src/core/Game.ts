@@ -20,6 +20,7 @@ import { NavGraph } from '../world/NavGraph';
 import { Atmosphere } from '../world/Atmosphere';
 import { HeliCrash } from '../world/HeliCrash';
 import { mapInfo, type MapId } from '../world/Maps';
+import { matchStarted, matchFinished } from '../net/Account';
 import { customized, recordKill, recordStreak, finishMatch as bankMatch, newUnlockFor, weaponUnlocked, type MatchAward } from '../systems/Progression';
 import type { BoardedGap } from '../world/Breakables';
 import { Weather, pickWeather, weatherName } from '../world/Weather';
@@ -656,6 +657,7 @@ export class Game {
       b.model.setLight(night);
     }
     this.mode = createMode(online ? online.mode : s.mode, this);
+    matchStarted(this.mode.info.id, this.mapId);
     this.mode.reset();
     this.ended = false;
     this.endStats = null;
@@ -1078,6 +1080,15 @@ export class Game {
     this.xp += this.endStats.playerWon ? 500 : 150;
     this.endStats.xp = this.xp;
     this.endStats.award = bankMatch(this.xp, this.endStats.playerWon, this.mode.info.id);
+    const wave = (this.mode as { wave?: number }).wave;
+    void matchFinished({
+      kills: this.endStats.kills,
+      deaths: this.endStats.deaths,
+      headshots: this.endStats.headshots,
+      won: this.endStats.playerWon,
+      xp: this.xp,
+      wave: this.mode.info.id === 'survival' && typeof wave === 'number' ? wave : null,
+    });
     if (this.finalKill) {
       // slow-motion final kill cam, then the end screen
       this.timeScale = 0.22;

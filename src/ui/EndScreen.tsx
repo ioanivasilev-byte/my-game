@@ -3,6 +3,7 @@ import type { EndStats } from '../core/Game';
 import { audio } from '../audio/AudioEngine';
 import { net } from '../net/Net';
 import { startOnline } from '../net/Lobby';
+import { RankedLine } from './LeaderboardPage';
 import { levelInfo, DAILY_SWEEP_XP } from '../systems/Progression';
 
 export function EndScreen({ stats }: { stats: EndStats }) {
@@ -37,6 +38,7 @@ export function EndScreen({ stats }: { stats: EndStats }) {
           {stats.xp ? ` · +${stats.xp} XP` : ''}
         </div>
         {stats.award && <Award a={stats.award} />}
+        <RankedLine />
         <div className="end-board">
           {(['blue', 'red'] as const).map((t) => (
             <div className={'eb-col ' + t} key={t}>
