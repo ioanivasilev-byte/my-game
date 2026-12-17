@@ -95,8 +95,18 @@ export class Input {
     this.stickActive = active;
   }
 
+  /** Let go of every key, button and the stick (e.g. when a text field takes the keyboard). */
+  releaseAll() {
+    this.keys.clear();
+    this.pressed.clear();
+    for (let i = 0; i < this.buttons.length; i++) this.buttons[i] = false;
+    this.setStick(0, 0, false);
+  }
+
   private onKeyDown = (e: KeyboardEvent) => {
     if (!this.enabled) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     if (['Space', 'Tab', 'ControlLeft', 'KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     if (!this.keys.has(e.code)) this.pressed.add(e.code);
     this.keys.add(e.code);

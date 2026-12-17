@@ -6,6 +6,8 @@ import { settings } from '../core/Settings';
 import { Store } from '../core/Store';
 import { audio } from '../audio/AudioEngine';
 import { Slider } from './SettingsPanel';
+import { net } from '../net/Net';
+import { open as openChat } from './ChatBox';
 
 /** Buttons whose place and size the player can change. */
 export const LAYOUT_KEYS = ['fire', 'fire-left', 'ads', 'jump', 'crouch', 'prone', 'reload', 'row'] as const;
@@ -253,6 +255,7 @@ export function TouchControls() {
       )}
       <div className="tc-top">
         {holdBtn('small', 'SCORE', 'Tab')}
+        {net.inRoom && tapBtn('small', 'CHAT', () => openChat(), 'Chat')}
         {tapBtn('small', 'II', () => director.pause(), 'Pause')}
       </div>
     </div>

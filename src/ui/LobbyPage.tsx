@@ -8,11 +8,15 @@ import { lobby, hostSet, requestTeam, startOnline } from '../net/Lobby';
 import { MODES } from '../systems/modes/GameMode';
 import type { Team } from '../core/types';
 import { WEATHERS } from '../world/Weather';
+import { useState } from 'react';
+import { LobbyChat } from './ChatBox';
+import { inviteLink } from '../net/Chat';
 
 /** Room screen: roster, teams and match settings. */
 export function LobbyPage() {
   const n = useStore(net.state);
   const l = useStore(lobby);
+  const [invited, setInvited] = useState('');
   const host = n.hostId === n.id;
   const mode = MODES.find((m) => m.id === l.mode) ?? MODES[0];
   const click = (f: () => void) => () => {
@@ -35,6 +39,25 @@ export function LobbyPage() {
     navigator.clipboard?.writeText(n.code).catch(() => {});
     audio.ui('click');
   };
+  const invite = async () => {
+    audio.ui('click');
+    const url = inviteLink(n.code);
+    const text = `Join my BLACKOUT room ${n.code}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'BLACKOUT', text, url });
+        return;
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setInvited('LINK COPIED');
+    } catch {
+      setInvited(url);
+    }
+  };
   return (
     <div className="lobby">
       <div className="lobby-code">
@@ -42,6 +65,10 @@ export function LobbyPage() {
         <button className="lc-code" onClick={copy} title="Copy">
           {n.code}
         </button>
+        <button className="btn lc-invite" onClick={invite}>
+          INVITE FRIENDS
+        </button>
+        {invited && <span className="lc-invited">{invited}</span>}
         <span className="lc-hint">{n.players.length}/8 PLAYERS · {host ? 'YOU ARE THE HOST' : 'HOST RUNS THE MATCH'} · {n.ping} MS</span>
       </div>
       <div className="lobby-grid">
@@ -114,6 +141,7 @@ export function LobbyPage() {
               ))}
             </div>
           ))}
+          <LobbyChat />
         </div>
       </div>
       <div className="lobby-actions">

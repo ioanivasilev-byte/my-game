@@ -81,6 +81,7 @@ export function PauseMenu() {
           <li><kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd> Killstreaks</li>
           <li><kbd>F</kbd> Interact (plant, defuse, buy)</li>
           <li><kbd>TAB</kbd> Scoreboard</li>
+          <li><kbd>ENTER</kbd> Chat (online)</li>
           <li><kbd>ESC</kbd> Pause</li>
         </ul>
       </div>

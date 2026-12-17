@@ -10,6 +10,7 @@ import { MenuScene } from '../ui/MenuScene';
 import * as THREE from 'three';
 import { net } from '../net/Net';
 import { setLobbyStartHandler, endedOnline } from '../net/Lobby';
+import { invitedRoom } from '../net/Chat';
 import type { MatchConfig } from '../net/Session';
 
 export type Phase = 'loading' | 'ready' | 'menu' | 'deploying' | 'playing' | 'paused' | 'ended';
@@ -94,7 +95,7 @@ class DirectorImpl {
   enterMenu() {
     audio.init();
     audio.playMenuMusic();
-    app.set({ phase: 'menu', page: 'home' });
+    app.set({ phase: 'menu', page: invitedRoom ? 'play' : 'home' });
   }
 
   private useMenuPipeline() {

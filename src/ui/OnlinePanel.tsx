@@ -6,6 +6,9 @@ import { useStore } from './hooks';
 import { net } from '../net/Net';
 import { lobby, shareOperator } from '../net/Lobby';
 import { MODES } from '../systems/modes/GameMode';
+import { invitedRoom } from '../net/Chat';
+
+let inviteUsed = false;
 
 /** Create / join an online room. */
 export function OnlinePanel() {
@@ -15,6 +18,19 @@ export function OnlinePanel() {
   const [busy, setBusy] = useState(false);
   const name = s.playerName;
 
+  // opened from an invite link: join that room right away
+  useEffect(() => {
+    if (!invitedRoom || inviteUsed) return;
+    inviteUsed = true;
+    setCode(invitedRoom);
+    try {
+      history.replaceState(null, '', location.pathname);
+    } catch {
+      /* sandboxed */
+    }
+    join(invitedRoom);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     net.list().catch(() => {});
     const iv = window.setInterval(() => net.state.get().status === 'online' && net.list().catch(() => {}), 4000);
@@ -88,7 +104,7 @@ export function OnlinePanel() {
           ))}
         </div>
       )}
-      <div className="pp-hint">Share the room code with friends. Everyone must open the same server address (see README: LAN or Render hosting).</div>
+      <div className="pp-hint">Share the room code with friends. Or press INVITE FRIENDS in the room to send a link that joins it directly.</div>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useRef, type ReactElement } from 'react';
 import { app, director } from '../core/Director';
+import { HudChat } from './ChatBox';
 import { settings } from '../core/Settings';
 import type { MinimapBlip } from '../core/Game';
 import { STREAKS } from '../combat/Killstreaks';
@@ -73,6 +74,8 @@ export function HUD() {
           <span>D {p.deaths}</span>
         </div>
       </div>
+
+      <HudChat />
 
       {/* kill feed */}
       <div className="killfeed">
