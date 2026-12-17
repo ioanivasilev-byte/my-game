@@ -67,8 +67,8 @@ function simplified(geo: THREE.BufferGeometry): THREE.BufferGeometry | null {
     }
     const indices = new Uint32Array(idx.count);
     for (let i = 0; i < idx.count; i++) indices[i] = idx.getX(i);
-    const target = Math.max(900, Math.floor((idx.count * 0.12) / 3) * 3);
-    const [res] = MeshoptSimplifier.simplify(indices, positions, 3, target, 0.04, []);
+    const target = Math.max(1200, Math.floor((idx.count * 0.2) / 3) * 3);
+    const [res] = MeshoptSimplifier.simplify(indices, positions, 3, target, 0.02, []);
     if (res.length < idx.count * 0.7) {
       out = new THREE.BufferGeometry();
       for (const [k, a] of Object.entries(geo.attributes)) out.setAttribute(k, a);

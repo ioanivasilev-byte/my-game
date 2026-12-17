@@ -120,4 +120,6 @@ export function qualityFor(level: QualityLevel): QualityProfile {
 }
 
 /** Device pixel density cap: phones have 3x screens that no mobile GPU can fill in a shooter. */
-export const MAX_DPR = IS_TOUCH ? 1.5 : 2;
+export const MAX_DPR = 2;
+/** Lowest dynamic resolution scale: below this the image turns visibly soft. */
+export const MIN_DYN_SCALE = IS_TOUCH ? 0.75 : 0.65;

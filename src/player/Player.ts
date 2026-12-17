@@ -117,6 +117,8 @@ export class Player implements Combatant {
         stick = Math.min(1, Math.hypot(input.stickX, input.stickY));
         if (stick > 0.94 && input.stickY > 0.8) wantSprint = true;
       }
+      // firing or aiming always wins over sprinting: shoot and aim on the move
+      if (input.buttons[0] || input.buttons[2]) wantSprint = false;
       wantJump = input.justPressed('Space');
       const crouchKey = input.down('ControlLeft') || input.down('ControlRight') || input.down('KeyC');
       this.crouchTarget = crouchKey ? 1 : 0;

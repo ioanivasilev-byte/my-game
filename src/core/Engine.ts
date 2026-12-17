@@ -6,7 +6,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { MAX_DPR, qualityFor, settings, type QualityProfile } from './Settings';
+import { MAX_DPR, MIN_DYN_SCALE, qualityFor, settings, type QualityProfile } from './Settings';
 
 /** Cinematic grade: vignette, film grain, chromatic aberration, damage pulse, flash-bang white-out. */
 const GradeShader = {
@@ -103,7 +103,7 @@ export class Engine {
   }
   /** Change the dynamic scale; resizes buffers only when it really changed. */
   setDynScale(v: number) {
-    const n = Math.round(Math.min(1, Math.max(0.5, v)) * 20) / 20;
+    const n = Math.round(Math.min(1, Math.max(MIN_DYN_SCALE, v)) * 20) / 20;
     if (n === this.dynScale) return;
     this.dynScale = n;
     if (settings.get().dynamicRes) this.resize();

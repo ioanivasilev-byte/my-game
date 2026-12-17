@@ -1017,7 +1017,7 @@ export class Game {
   private applyLodDistance() {
     if (!this.lod) return;
     const q = qualityFor(settings.get().quality);
-    this.lod.distance = (IS_TOUCH ? 16 : 28) * q.lodBias;
+    this.lod.distance = (IS_TOUCH ? 24 : 30) * q.lodBias;
   }
 
   applyQuality() {
@@ -1042,13 +1042,14 @@ export class Game {
     const e = this.engine;
     // skip the first seconds after loading (shader compiles cause spikes)
     if (!settings.get().dynamicRes || ++this.resWarm < 6) return;
-    const target = 55;
+    // phones run the browser at 60 Hz: hold ~45 there rather than trading sharpness for the last frames
+    const target = IS_TOUCH ? 45 : 55;
     this.resTimer++;
     if (this.fps < target - 5 && this.resTimer >= 2) {
       this.resTimer = 0;
       this.resGood = 0;
       const f = Math.sqrt(Math.max(0.2, this.fps / target));
-      e.setDynScale(Math.max(e.dynScale * f, e.dynScale - 0.25));
+      e.setDynScale(Math.max(e.dynScale * f, e.dynScale - 0.1));
     } else if (this.fps >= target + 2) {
       if (++this.resGood >= 6 && e.dynScale < 1) {
         this.resGood = 0;
