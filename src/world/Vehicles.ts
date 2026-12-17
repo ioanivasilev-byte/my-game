@@ -199,25 +199,52 @@ export function createCar(o: CarOpts = {}) {
   return lod;
 }
 
+/** A parked car that explosions (or enough gunfire) can set alight and blow up. */
+export interface CarRecord {
+  kind: 'car';
+  object: THREE.Object3D;
+  x: number;
+  z: number;
+  rotY: number;
+  health: number;
+  /** Seconds until it explodes once burning (<0 = not burning). */
+  fuse: number;
+  destroyed: boolean;
+  lastAttacker: import('../core/types').Combatant | null;
+  /** Vertex ranges of this car inside statically merged meshes. */
+  pieces: { mesh: THREE.Mesh; start: number; count: number; saved?: Float32Array }[];
+  wreck: THREE.Object3D | null;
+  /** Seconds the wreck keeps burning. */
+  burn: number;
+}
+
+/** Cars placed while building the current map (collected by the game into Breakables). */
+export const placedCars: CarRecord[] = [];
+
 /** Place a car with collision. rotY in radians. */
 export function placeCar(parent: THREE.Object3D, col: CollisionWorld, x: number, z: number, rotY: number, o: CarOpts = {}) {
   const car = createCar(o);
   car.position.set(x, 0, z);
   car.rotation.y = rotY;
   parent.add(car);
+  const rec: CarRecord | undefined = o.burned ? undefined : { kind: 'car', object: car, x, z, rotY, health: 320, fuse: -1, destroyed: false, lastAttacker: null, pieces: [], wreck: null, burn: 0 };
+  if (rec) {
+    placedCars.push(rec);
+    car.traverse((m) => (m.userData.car = rec));
+  }
   // colliders: approximate with two boxes oriented to nearest axis
   const alongX = Math.abs(Math.cos(rotY)) > 0.7;
   const L = 4.3, W = 1.7;
   const hx = alongX ? L / 2 : W / 2, hz = alongX ? W / 2 : L / 2;
   // for diagonal cars use a slightly smaller square
   if (Math.abs(Math.cos(rotY)) > 0.92 || Math.abs(Math.sin(rotY)) > 0.92) {
-    col.add(x - hx, 0, z - hz, x + hx, 0.92, z + hz, 'metal');
+    col.add(x - hx, 0, z - hz, x + hx, 0.92, z + hz, 'metal', rec);
     const fx = Math.cos(rotY), fz = -Math.sin(rotY);
     const cx = x - fx * 0.15, cz = z - fz * 0.15;
     const chx = alongX ? 1.1 : 0.72, chz = alongX ? 0.72 : 1.1;
-    col.add(cx - chx, 0.92, cz - chz, cx + chx, 1.42, cz + chz, 'metal');
+    col.add(cx - chx, 0.92, cz - chz, cx + chx, 1.42, cz + chz, 'metal', rec);
   } else {
-    col.add(x - 1.6, 0, z - 1.6, x + 1.6, 1.3, z + 1.6, 'metal');
+    col.add(x - 1.6, 0, z - 1.6, x + 1.6, 1.3, z + 1.6, 'metal', rec);
   }
   return car;
 }

@@ -324,6 +324,135 @@ export function buildWeapon(id: string, world = false): WeaponModel {
     muzzle.position.set(0, 0.05, -0.76);
     ejector.position.set(0.03, 0.05, -0.08);
     leftHand.position.set(0, -0.012, -0.36);
+  } else if (id === 'lmg') {
+    // heavy receiver with feed tray cover
+    p.box('metal', 0.06, 0.085, 0.42, 0, 0.035, -0.13, 0, 0, 0, 0.008);
+    p.box('metalWorn', 0.064, 0.026, 0.24, 0, 0.09, -0.12, 0, 0, 0, 0.006); // feed cover
+    p.box('metal', 0.012, 0.03, 0.03, 0.03, 0.1, -0.03); // cover latch
+    rail(p, 0.106, -0.22, 0.0);
+    redDot(p, root, 0.141, -0.12);
+    sight.position.set(0, 0.143, -0.12);
+    // pistol grip, trigger guard, skeleton stock with butt pad
+    p.box('polymer', 0.036, 0.115, 0.042, 0, -0.065, 0.03, 0.3, 0, 0, 0.008);
+    p.box('metal', 0.006, 0.03, 0.07, 0, -0.02, -0.03);
+    p.box('polymer', 0.046, 0.075, 0.14, 0, 0.025, 0.14, 0, 0, 0, 0.01);
+    p.box('polymer', 0.048, 0.13, 0.14, 0, -0.005, 0.27, -0.1, 0, 0, 0.012);
+    p.box('rubber', 0.05, 0.15, 0.018, 0, -0.012, 0.345, -0.1);
+    p.box('metal', 0.012, 0.012, 0.2, 0, -0.06, 0.25, 0.25); // monopod tube
+    // ribbed handguard + heavy barrel with carry handle
+    p.box('polymer', 0.066, 0.07, 0.26, 0, 0.03, -0.47, 0, 0, 0, 0.012);
+    for (let z = -0.58; z < -0.36; z += 0.035) p.box('polymer', 0.07, 0.012, 0.012, 0, 0.066, z);
+    p.cylZ('metal', 0.017, 0.5, 0, 0.04, -0.82, 16);
+    p.cylZ('metalWorn', 0.024, 0.08, 0, 0.04, -1.08, 14); // flash hider
+    for (let k = 0; k < 4; k++) p.box('metal', 0.005, 0.03, 0.06, Math.cos(k * 1.57) * 0.02, 0.04 + Math.sin(k * 1.57) * 0.02, -1.08);
+    p.box('metal', 0.012, 0.05, 0.012, 0, 0.09, -0.74); // carry handle posts
+    p.box('metal', 0.012, 0.05, 0.012, 0, 0.09, -0.62);
+    p.box('polymer', 0.02, 0.016, 0.16, 0, 0.12, -0.68, 0, 0, 0, 0.005);
+    p.box('metal', 0.03, 0.045, 0.025, 0, 0.075, -0.95); // front sight block
+    // folded bipod
+    for (const x of [0.018, -0.018]) p.box('metal', 0.009, 0.009, 0.26, x, -0.015, -0.78);
+    p.box('metal', 0.05, 0.02, 0.03, 0, -0.0, -0.92);
+    // 100-round box with hanging belt
+    mag = new THREE.Group();
+    const mp = new Part(mag);
+    mp.box('polymer', 0.1, 0.13, 0.13, -0.03, -0.075, -0.17, 0, 0, 0, 0.012);
+    mp.box('polymerTan', 0.102, 0.018, 0.132, -0.03, -0.02, -0.17, 0, 0, 0, 0.004);
+    mp.box('metal', 0.02, 0.04, 0.05, -0.085, -0.07, -0.17); // latch
+    for (let i = 0; i < 6; i++) mp.cylX('brass', 0.006, 0.05, 0.03, 0.02 + i * 0.006, -0.19 + i * 0.012, 8);
+    mp.build(world);
+    root.add(mag);
+    magWell.position.set(-0.03, -0.02, -0.17);
+    bolt = new THREE.Group();
+    const bp = new Part(bolt);
+    bp.box('metalWorn', 0.03, 0.016, 0.03, 0.045, 0.04, -0.2);
+    bp.build(world);
+    root.add(bolt);
+    boltHandle.position.set(0.06, 0.04, -0.2);
+    muzzle.position.set(0, 0.04, -1.12);
+    ejector.position.set(0.035, 0.03, -0.12);
+    leftHand.position.set(0, -0.005, -0.47);
+  } else if (id === 'dmr') {
+    // long receiver with wood furniture (classic marksman look)
+    p.box('metal', 0.046, 0.07, 0.38, 0, 0.035, -0.12, 0, 0, 0, 0.006);
+    p.box('metalWorn', 0.044, 0.022, 0.3, 0, 0.078, -0.1, 0, 0, 0, 0.008);
+    p.box('wood', 0.036, 0.11, 0.045, 0, -0.06, 0.035, 0.28, 0, 0, 0.01); // grip
+    p.box('metal', 0.006, 0.03, 0.06, 0, -0.022, -0.035);
+    // thumbhole skeleton stock with cheek riser
+    p.box('wood', 0.04, 0.05, 0.26, 0, 0.055, 0.2, 0.05, 0, 0, 0.01);
+    p.box('wood', 0.04, 0.04, 0.24, 0, -0.06, 0.22, -0.22, 0, 0, 0.01);
+    p.box('wood', 0.042, 0.15, 0.04, 0, -0.005, 0.32, -0.05, 0, 0, 0.01);
+    p.box('rubber', 0.044, 0.16, 0.016, 0, -0.005, 0.345, -0.05);
+    p.box('polymer', 0.03, 0.025, 0.1, 0, 0.09, 0.2, 0, 0, 0, 0.008);
+    // handguard, long thin barrel, flash hider
+    p.box('wood', 0.05, 0.055, 0.28, 0, 0.025, -0.47, 0, 0, 0, 0.012);
+    p.box('wood', 0.04, 0.026, 0.22, 0, 0.083, -0.45, 0, 0, 0, 0.008);
+    p.cylZ('metal', 0.011, 0.56, 0, 0.042, -0.83, 14, 0.0095);
+    p.cylZ('metal', 0.015, 0.08, 0, 0.042, -1.12, 12);
+    for (const z of [-1.1, -1.13]) p.box('metal', 0.032, 0.006, 0.008, 0, 0.042, z);
+    p.box('metal', 0.026, 0.045, 0.024, 0, 0.068, -0.95);
+    // side-mount 2.5x prism sight with illuminated chevron
+    rail(p, 0.095, -0.22, 0.0);
+    p.box('metal', 0.03, 0.02, 0.09, 0, 0.11, -0.11);
+    p.cylZ('polymer', 0.02, 0.07, 0, 0.142, -0.16, 18, 0.024);
+    p.box('polymer', 0.046, 0.044, 0.07, 0, 0.142, -0.1, 0, 0, 0, 0.008);
+    p.cylZ('polymer', 0.017, 0.04, 0, 0.142, -0.045, 18);
+    p.cylY('metal', 0.008, 0.016, 0, 0.17, -0.1);
+    const plens = new THREE.Mesh(new THREE.CircleGeometry(0.02, 20), materials().glass);
+    plens.position.set(0, 0.142, -0.196);
+    root.add(plens);
+    const chev = new THREE.Mesh(new THREE.PlaneGeometry(0.006, 0.006), materials().reticle);
+    chev.position.set(0, 0.142, -0.196);
+    chev.renderOrder = 10;
+    root.add(chev);
+    sight.position.set(0, 0.142, -0.02);
+    mag = new THREE.Group();
+    const mp = new Part(mag);
+    mp.box('metal', 0.03, 0.12, 0.075, 0, -0.06, -0.17, 0.06, 0, 0, 0.004);
+    mp.box('polymer', 0.034, 0.014, 0.08, 0, -0.125, -0.175, 0.06);
+    mp.build(world);
+    root.add(mag);
+    magWell.position.set(0, -0.02, -0.17);
+    bolt = new THREE.Group();
+    const bp = new Part(bolt);
+    bp.box('metalWorn', 0.025, 0.014, 0.03, 0.035, 0.055, -0.12);
+    bp.cylX('metalWorn', 0.007, 0.02, 0.05, 0.055, -0.12);
+    bp.build(world);
+    root.add(bolt);
+    boltHandle.position.set(0.055, 0.055, -0.12);
+    muzzle.position.set(0, 0.042, -1.17);
+    ejector.position.set(0.03, 0.06, -0.1);
+    leftHand.position.set(0, -0.005, -0.47);
+  } else if (id === 'launcher') {
+    // olive launch tube over the shoulder with grip, trigger group and optic
+    p.cylZ('polymerTan', 0.042, 0.95, 0, 0.07, -0.2, 20);
+    p.cylZ('metal', 0.05, 0.06, 0, 0.07, 0.29, 20, 0.044); // rear venturi bell
+    p.cylZ('metal', 0.046, 0.04, 0, 0.07, -0.69, 20); // muzzle ring
+    p.cylZ('rubber', 0.045, 0.12, 0, 0.07, 0.05, 20); // heat shield
+    p.box('polymer', 0.034, 0.11, 0.04, 0, -0.03, 0.05, 0.28, 0, 0, 0.008); // rear grip
+    p.box('polymer', 0.03, 0.09, 0.035, 0, -0.02, -0.25, 0.1, 0, 0, 0.008); // fore grip
+    p.box('metal', 0.006, 0.03, 0.06, 0, 0.01, 0.0); // trigger guard
+    p.box('metal', 0.04, 0.02, 0.18, 0, 0.025, -0.1);
+    // optic on the left
+    p.box('metal', 0.02, 0.04, 0.04, -0.045, 0.1, -0.08);
+    p.cylZ('polymer', 0.016, 0.12, -0.06, 0.13, -0.08, 14);
+    p.cylZ('rubber', 0.019, 0.03, -0.06, 0.13, -0.01, 14);
+    // iron sights
+    p.box('metal', 0.012, 0.03, 0.01, 0, 0.125, 0.12);
+    p.box('metal', 0.006, 0.028, 0.006, 0, 0.125, -0.55);
+    sight.position.set(0, 0.135, 0.14);
+    // rocket (the "magazine"): warhead sticking out of the front
+    mag = new THREE.Group();
+    const mp = new Part(mag);
+    mp.cylZ('polymerTan', 0.05, 0.16, 0, 0.07, -0.78, 18, 0.042);
+    mp.cylZ('metalWorn', 0.05, 0.08, 0, 0.07, -0.9, 18, 0.03);
+    mp.cylZ('metal', 0.03, 0.06, 0, 0.07, -0.97, 14, 0.008);
+    mp.build(world);
+    root.add(mag);
+    magWell.position.set(0, 0.03, -0.75);
+    boltHandle.position.set(0, 0.03, -0.25);
+    muzzle.position.set(0, 0.07, -1.0);
+    ejector.position.set(0, 0.07, 0.32);
+    leftHand.position.set(0, -0.04, -0.25);
   } else {
     // pistol
     p.box('polymer', 0.03, 0.03, 0.16, 0, 0.005, -0.055, 0, 0, 0, 0.004); // frame

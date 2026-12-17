@@ -24,6 +24,8 @@ export interface Opening {
   glass?: boolean;
   /** Door nailed shut with planks (destructible). */
   boarded?: boolean;
+  /** Bricked-up doorway that explosives can blow open. */
+  breach?: boolean;
 }
 
 export interface WallOpts {
@@ -95,6 +97,10 @@ function openingFrame(ctx: Ctx, o: WallOpts, op: Opening) {
     if (o.axis === 'x') wb.visual(m, a0, y0, cc0, a1, y1, cc1, false);
     else wb.visual(m, cc0, y0, a0, cc1, y1, a1, false);
   };
+  if (op.breach) {
+    ctx.brk.addBreach(o.axis, op.from, op.to, o.c, o.t, op.bottom, op.top, o.outMat === 'brick' ? 'brickDark' : 'brick');
+    return;
+  }
   if (op.kind === 'hole') return;
   if (op.kind === 'door' && op.boarded) ctx.brk.addBoards(o.axis, op.from + ft, op.to - ft, o.c + (o.outSide ?? 1) * (o.t / 2 + 0.04), op.bottom, op.top - ft);
   // sides + top

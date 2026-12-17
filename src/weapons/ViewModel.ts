@@ -43,8 +43,11 @@ const HIP: Record<string, [number, number, number]> = {
   sniper: [0.165, -0.185, -0.45],
   shotgun: [0.16, -0.18, -0.45],
   pistol: [0.14, -0.16, -0.42],
+  lmg: [0.17, -0.19, -0.46],
+  dmr: [0.16, -0.18, -0.46],
+  launcher: [0.17, -0.2, -0.32],
 };
-const EYE: Record<string, number> = { ak: 0.27, smg: 0.24, sniper: 0.12, shotgun: 0.32, pistol: 0.34 };
+const EYE: Record<string, number> = { ak: 0.27, smg: 0.24, sniper: 0.12, shotgun: 0.32, pistol: 0.34, lmg: 0.27, dmr: 0.2, launcher: 0.3 };
 
 /** First-person arms and weapon rendered in their own scene (no clipping into walls). */
 export class ViewModel {
@@ -157,7 +160,7 @@ export class ViewModel {
     this.kickRot += 0.06 * w.kick;
     this.flashT = w.suppressed ? 0 : 0.045;
     if (w.id === 'pistol') this.slideKick = 1;
-    if (w.cycle === 0 || w.id === 'shotgun') this.ejectCasing();
+    if ((w.cycle === 0 && !w.rocket) || w.id === 'shotgun') this.ejectCasing();
   }
 
   ejectCasing() {
@@ -243,6 +246,13 @@ export class ViewModel {
       magY = -0.38 * outT * (1 - inT);
       magZ = 0.06 * outT * (1 - inT);
       magVis = !(t > 0.34 && t < 0.44);
+      if (id === 'launcher') {
+        // a fresh rocket comes up from below and slides into the tube
+        const up = smoothstep(0.15, 0.45, t), slide = smoothstep(0.5, 0.75, t);
+        magY = -0.35 * (1 - up);
+        magZ = -0.3 * (1 - slide);
+        magVis = t > 0.15;
+      }
       if (t > 0.12 && t < 0.7) {
         leftTarget = _lt.copy(c.magWell.position).add(_lt2.set(-0.01, magY - 0.06, magZ));
       }
@@ -336,7 +346,7 @@ export class ViewModel {
     this.sway.position.set(0, 0, 0);
     if (c.mag) {
       c.mag.position.set(0, magY, magZ);
-      c.mag.visible = magVis;
+      c.mag.visible = magVis && !(id === 'launcher' && s.empty && s.reload < 0);
     }
     if (c.bolt) {
       c.bolt.position.z = boltZ;

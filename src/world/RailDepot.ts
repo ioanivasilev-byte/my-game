@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rng } from '../core/math';
 import type { Ctx } from './Structures';
 import { slab, stairs, railing, wall } from './Structures';
-import { exteriorWalls, partition, win, door, hole, boardedDoor } from './Layout';
+import { exteriorWalls, partition, win, door, hole, boardedDoor, breach } from './Layout';
 import { placeCar } from './Vehicles';
 import { prop, container, cable, fence, rubble, sandbags, dumpster, bench } from './Props';
 import { assets } from '../assets/AssetManager';
@@ -256,7 +256,7 @@ function shed(ctx: Ctx, info: CityInfo) {
   };
   exteriorWalls(ctx, B, 0, H, t, 'brickDark', undefined, {
     n: [...bays, ...clere(B.x0, B.x1).filter((o) => !bays.some((b) => o.to > b.from && o.from < b.to))],
-    s: clere(B.x0, B.x1),
+    s: [...clere(B.x0, B.x1).filter((o) => o.to <= -13.5 || o.from >= -10), breach(-13.4, 3, 0.15, 2.6)],
     w: [door(40, 2, 0.15, 2.6), ...clere(B.z0, B.z1).filter((o) => o.from > 43)],
     e: [door(36, 2.2, 0.15, 2.6), boardedDoor(47, 1.6, 0.15), ...clere(B.z0, B.z1).filter((o) => o.from > 39 && o.to < 46)],
   });
@@ -321,7 +321,7 @@ function warehouse(ctx: Ctx, info: CityInfo) {
   const doors = [-27, -13, 1].map((x) => hole(x, x + 4.5, F, 5));
   exteriorWalls(ctx, B, 0, H, t, 'corrugated', 'concrete', {
     s: doors,
-    n: [win(-20, 2, F, 1.0, 1.2), win(-6, 2, F, 2.6, 1.2), win(4, 2, F, 2.6, 1.2, true)],
+    n: [win(-20, 2, F, 1.0, 1.2), breach(-13, 2, F), win(-6, 2, F, 2.6, 1.2), win(4, 2, F, 2.6, 1.2, true)],
     w: [door(-48, 1.6, F)],
     e: [win(-50, 2, F, 2.6, 1.2), win(-43, 2, F, 2.6, 1.2)],
   });
@@ -366,7 +366,7 @@ function depot(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   exteriorWalls(ctx, B, 0, 4.2, t, 'plasterYellow', 'plaster', {
     w: [door(-12, 2, 0.15, 2.6), win(-6, 2, 0.15, 1, 1.4, true), door(0, 2, 0.15, 2.6)],
     e: [door(-6, 2, 0.15, 2.6)],
-    n: [win(62, 2, 0.15, 1, 1.4), win(67, 2, 0.15, 1, 1.4, true)],
+    n: [win(62, 2, 0.15, 1, 1.4), breach(64.6, 1.8, 0.15), win(67, 2, 0.15, 1, 1.4, true)],
     s: [win(62, 2, 0.15, 1, 1.4, true), door(67, 1.6, 0.15)],
   });
   wb.solid('concrete', B.x0 - 0.3, 4.2, B.z0 - 0.3, B.x1 + 0.3, 4.5, B.z1 + 0.3);

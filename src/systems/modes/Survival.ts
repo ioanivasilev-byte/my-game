@@ -23,6 +23,9 @@ const ITEMS: { item: string; name: string; price: number }[] = [
   { item: 'frag', name: 'FRAG ×2', price: 300 },
   { item: 'ak', name: WEAPONS.ak.name, price: 1250 },
   { item: 'sniper', name: WEAPONS.sniper.name, price: 1500 },
+  { item: 'dmr', name: WEAPONS.dmr.name, price: 1250 },
+  { item: 'lmg', name: WEAPONS.lmg.name, price: 1750 },
+  { item: 'launcher', name: WEAPONS.launcher.name, price: 2000 },
 ];
 
 const BREAK = 14;

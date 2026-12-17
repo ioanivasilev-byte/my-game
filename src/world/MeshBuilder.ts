@@ -69,7 +69,7 @@ export class MeshBuilder {
 }
 
 /** Planar UV projection from world position by dominant normal axis. */
-function worldUV(geo: THREE.BufferGeometry, scale: number) {
+export function worldUV(geo: THREE.BufferGeometry, scale: number) {
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
   const nor = geo.getAttribute('normal') as THREE.BufferAttribute;
   const uv = new Float32Array(pos.count * 2);

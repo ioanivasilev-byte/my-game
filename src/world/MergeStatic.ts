@@ -35,10 +35,18 @@ export function mergeStatic(group: THREE.Object3D) {
       for (const g of b.geos) g.dispose();
       continue;
     }
+    const counts = b.geos.map((g) => g.getAttribute('position').count);
     const merged = mergeGeometries(b.geos, false);
     for (const g of b.geos) g.dispose();
     if (!merged) continue;
     const mesh = new THREE.Mesh(merged, b.mat);
+    // remember where destructible objects ended up so they can be hidden later
+    let start = 0;
+    b.meshes.forEach((m, i) => {
+      const owner = m.userData.car as { pieces: { mesh: THREE.Mesh; start: number; count: number }[] } | undefined;
+      if (owner) owner.pieces.push({ mesh, start, count: counts[i] });
+      start += counts[i];
+    });
     mesh.castShadow = b.cast;
     mesh.receiveShadow = b.recv;
     mesh.renderOrder = b.order;

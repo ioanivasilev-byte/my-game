@@ -9,6 +9,8 @@ import { initMaterials } from '../world/Materials';
 import { CollisionWorld } from '../world/CollisionWorld';
 import { MeshBuilder, WorldBuilder } from '../world/MeshBuilder';
 import { mergeStatic } from '../world/MergeStatic';
+import { placedCars } from '../world/Vehicles';
+import { Rockets } from '../combat/Rockets';
 import { Instancer, lodReady, type InstanceLod } from '../world/Instancer';
 import { IS_TOUCH } from './Device';
 import { Breakables } from '../world/Breakables';
@@ -105,7 +107,7 @@ export interface EndStats {
 
 const BLUE_NAMES = ['HAWK', 'ORION', 'DRAKE', 'MAVERICK', 'SABER', 'NOMAD', 'RAVEN', 'TITAN'];
 const RED_NAMES = ['VOLK', 'KRAIT', 'BORZ', 'SKAT', 'GROM', 'BERKUT', 'SHAKAL', 'ZUBR', 'KOBRA', 'MEDVED', 'RYS'];
-const BOT_WEAPONS = ['ak', 'ak', 'smg', 'smg', 'shotgun', 'sniper', 'ak'];
+const BOT_WEAPONS = ['ak', 'ak', 'smg', 'lmg', 'shotgun', 'sniper', 'dmr', 'ak', 'smg'];
 
 /**
  * The gameplay session: owns the 3D world, combatants and game rules.
@@ -120,6 +122,7 @@ export class Game {
   readonly fx = new Effects();
   readonly ballistics: Ballistics;
   readonly grenades: Grenades;
+  readonly rockets: Rockets;
   readonly player: Player;
   readonly vm: ViewModel;
   readonly weapons: WeaponSystem;
@@ -202,11 +205,13 @@ export class Game {
     this.ballistics = new Ballistics(this.world, this.brk, this.fx, () => this.combatants, hooks);
     this.ballistics.listenerHead = () => (this.player.alive ? this.player.eyePosition(new THREE.Vector3()) : null);
     this.grenades = new Grenades(this.world, this.ballistics, this.fx);
+    this.rockets = new Rockets(this.world, this.ballistics, this.fx, () => this._combatants);
     this.player = new Player(this.world, this.camera);
     this.player.onDamage = (info) => this.onPlayerDamaged(info);
     const op = operatorById(settings.get().operator);
     this.vm = new ViewModel(op.look.camo);
     this.weapons = new WeaponSystem(this.player, this.vm, this.ballistics, this.grenades, this.fx);
+    this.weapons.rockets = this.rockets;
     this.weapons.customize = customized;
     this.weapons.onShot = (results) => {
       this.stats.shots++;
@@ -228,7 +233,10 @@ export class Game {
     this.ballistics.onBoardsBroken = (b) => this.session?.boards(this.brk.boards.indexOf(b));
     this.weapons.onFire = (o, dirs, m, w) => this.session?.shot(o, dirs, w, m);
     this.grenades.onThrow = (owner, from, vel, fuse, kind) => this.session?.nade(owner, from, vel, fuse, kind);
-    this.scene.add(this.fx.group, this.grenades.group, this.brk.group, this.streaks.group);
+    this.rockets.onLaunch = (owner, from, vel, w) => this.session?.rocket(owner, from, vel, w);
+    this.ballistics.onBreach = (w) => this.session?.breach(this.brk.breaches.indexOf(w));
+    this.ballistics.onCarWrecked = (c) => this.session?.car(this.brk.cars.indexOf(c));
+    this.scene.add(this.fx.group, this.grenades.group, this.rockets.group, this.brk.group, this.streaks.group);
   }
 
   private _combatants: Combatant[] = [];
@@ -282,8 +290,11 @@ export class Game {
     const inst = new Instancer();
     const decor = new THREE.Group();
     const ctx = { wb, inst, brk: this.brk, rng: new Rng(20251) };
+    placedCars.length = 0;
     this.info = def.build(ctx, decor);
     mergeStatic(decor);
+    for (const c of placedCars) this.brk.addCar(c);
+    placedCars.length = 0;
     this.mapId = def.id;
     progress(0.35, 'Merging geometry');
     await tick();
@@ -318,6 +329,7 @@ export class Game {
     this.weather = null;
     this.crash.clear();
     this.grenades.clear();
+    this.rockets.clear();
     this.fx.clear();
     await this.buildWorld(id, progress);
     this.buildMinimap();
@@ -435,7 +447,7 @@ export class Game {
     const lo = this.mode.loadout(this.player);
     const s = settings.get();
     const keep = this.mode.keepLoadout && this.weapons.slots.length > 0;
-    if (!keep) this.weapons.loadout(lo?.primary ?? (WEAPONS[s.primary] && weaponUnlocked(s.primary) ? s.primary : 'ak'), lo ? lo.secondary : 'pistol');
+    if (!keep) this.weapons.loadout(lo?.primary ?? (WEAPONS[s.primary] && weaponUnlocked(s.primary) ? s.primary : 'ak'), lo ? lo.secondary : WEAPONS[s.secondary] && weaponUnlocked(s.secondary) ? s.secondary : 'pistol');
     this.weapons.refillAmmo();
     for (const sl of this.weapons.slots) sl.mag = sl.def.magSize;
     this.weapons.grenades = this.mode.id === 'gungame' ? 0 : 2;
@@ -477,6 +489,7 @@ export class Game {
     this.brains.blue.clear();
     this.brains.red.clear();
     this.grenades.clear();
+    this.rockets.clear();
     this.spawnPlayer(used);
     for (const rp of this.session?.remotes.values() ?? []) this.spawnRemote(rp, used);
     for (const b of this.bots) if (!b.benched) this.spawnBot(b, used);
@@ -634,6 +647,7 @@ export class Game {
     this.brk.reset();
     this.fx.clear();
     this.grenades.clear();
+    this.rockets.clear();
     this.firingUntil.clear();
     this.player.kills = this.player.deaths = 0;
     this.streaks.clear();
@@ -720,7 +734,7 @@ export class Game {
     const s = settings.get();
     const lo = this.mode.loadout(this.player);
     const keep = this.mode.keepLoadout && !fresh && this.weapons.slots.length > 0;
-    if (!keep) this.weapons.loadout(lo?.primary ?? (WEAPONS[s.primary] && weaponUnlocked(s.primary) ? s.primary : 'ak'), lo ? lo.secondary : 'pistol');
+    if (!keep) this.weapons.loadout(lo?.primary ?? (WEAPONS[s.primary] && weaponUnlocked(s.primary) ? s.primary : 'ak'), lo ? lo.secondary : WEAPONS[s.secondary] && weaponUnlocked(s.secondary) ? s.secondary : 'pistol');
     this.weapons.refillAmmo();
     for (const sl of this.weapons.slots) sl.mag = sl.def.magSize;
     this.weapons.grenades = this.mode.id === 'gungame' ? 0 : 2;
@@ -1154,6 +1168,7 @@ export class Game {
     // --- world systems
     this.ballistics.updateBarrels(dt);
     this.grenades.update(dt);
+    this.rockets.update(dt);
     this.streaks.update(dt);
     if (this.crashAt > 0 && this.time >= this.crashAt && active) {
       this.crashAt = -1;

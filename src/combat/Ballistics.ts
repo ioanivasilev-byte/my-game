@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { Combatant, DamageInfo, HitZone, Surface } from '../core/types';
 import type { CollisionWorld, CBox } from '../world/CollisionWorld';
-import type { Breakables, BoardedGap, ExplosiveBarrel, GlassPane } from '../world/Breakables';
+import type { Breakables, BoardedGap, BreachWall, ExplosiveBarrel, GlassPane } from '../world/Breakables';
+import type { CarRecord } from '../world/Vehicles';
 import type { Effects } from './Effects';
 import type { WeaponDef } from '../weapons/WeaponData';
 import { audio } from '../audio/AudioEngine';
@@ -121,7 +122,15 @@ export class Ballistics {
 
   private surfaceHit(box: CBox, p: THREE.Vector3, n: THREE.Vector3, dir: THREE.Vector3, w: WeaponDef, shooter: Combatant) {
     const surf: Surface = box.surface;
-    const tag = box.tag as ExplosiveBarrel | BoardedGap | undefined;
+    const tag = box.tag as ExplosiveBarrel | BoardedGap | CarRecord | undefined;
+    if (tag && tag.kind === 'car') {
+      // small arms barely hurt a car, but a long burst into the engine sets it alight
+      this.damageCar(tag, w.damage * w.pellets * 0.2, shooter, false);
+      this.fx.impact(p, n, 'metal');
+      audio.impact('metal', p);
+      this.fx.bulletHole(p, n);
+      return;
+    }
     if (tag && tag.kind === 'boards') {
       this.hitBoards(tag, w.damage * (w.pellets > 1 ? 1.6 : 1), p, n);
       return;
@@ -188,6 +197,21 @@ export class Ballistics {
       const d = b.center.distanceTo(pos);
       if (d < radius) this.brk.damageBoards(b, 260 * (1 - d / radius) + 40);
     }
+    // blow open bricked-up doorways
+    for (const w of this.brk.breaches) {
+      if (w.broken) continue;
+      const b = w.box;
+      _v.set(clamp(pos.x, b.minX, b.maxX), clamp(pos.y, b.minY, b.maxY), clamp(pos.z, b.minZ, b.maxZ));
+      const d = _v.distanceTo(pos);
+      if (d < radius) this.breach(w, maxDamage * 1.6 * (1 - d / (radius + 1.5)), pos);
+    }
+    // cars catch fire or go up straight away
+    for (const c of this.brk.cars) {
+      if (c.destroyed) continue;
+      _v.set(c.x, 0.8, c.z);
+      const d = Math.max(0, _v.distanceTo(pos) - 2.3);
+      if (d < radius) this.damageCar(c, maxDamage * 2 * (1 - d / (radius + 2)), attacker, true);
+    }
     // shatter nearby glass
     for (const g of this.brk.panes) {
       if (g.broken) continue;
@@ -196,6 +220,20 @@ export class Ballistics {
         this.brk.breakGlass(g);
         this.fx.glassShatter(_v, _v.clone().sub(pos).normalize());
       }
+    }
+  }
+
+  /** Let the AI hear something (rocket launch, C4...). */
+  noise(pos: THREE.Vector3, radius: number, source: Combatant | null) {
+    this.hooks.onNoise(pos, radius, source);
+  }
+
+  /** Break a glass pane hit by a projectile. */
+  shatter(box: CBox, point: THREE.Vector3, dir: THREE.Vector3) {
+    const pane = box.tag as GlassPane | undefined;
+    if (pane && this.brk.breakGlass(pane)) {
+      this.fx.glassShatter(point, dir);
+      audio.glassBreak(point);
     }
   }
 
@@ -231,8 +269,60 @@ export class Ballistics {
     return killed;
   }
 
+  /** Explosive damage to a bricked-up doorway. */
+  breach(w: BreachWall, amount: number, from: THREE.Vector3 | null) {
+    if (!this.brk.damageBreach(w, amount)) return;
+    for (let i = 0; i < 26 * this.fx.particleScale; i++) {
+      const side = from ? Math.sign(_v.subVectors(w.center, from).dot(w.normal)) || 1 : Math.random() < 0.5 ? -1 : 1;
+      this.fx.smoke.spawn({
+        x: w.center.x + rand(-0.8, 0.8), y: w.center.y + rand(-1, 0.8), z: w.center.z + rand(-0.8, 0.8),
+        vx: w.normal.x * side * rand(1, 5) + rand(-1, 1), vy: rand(0, 1.5), vz: w.normal.z * side * rand(1, 5) + rand(-1, 1),
+        life: rand(2.5, 5), size0: 0.6, size1: rand(2.5, 4.5), r: 0.6, g: 0.55, b: 0.5, alpha: 0.55, drag: 1.6,
+      });
+    }
+    for (let i = 0; i < 8; i++) this.fx.impact(w.center.clone().add(new THREE.Vector3(rand(-0.6, 0.6), rand(-0.9, 0.9), rand(-0.6, 0.6))), w.normal, 'concrete');
+    audio.glassBreak(w.center);
+    this.onBreach?.(w);
+  }
+  onBreach: ((w: BreachWall) => void) | null = null;
+
+  /** Damage a parked car: past zero it burns for a few seconds and then explodes. */
+  damageCar(c: CarRecord, amount: number, attacker: Combatant | null, explosive: boolean) {
+    if (c.destroyed) return;
+    c.health -= amount;
+    if (attacker) c.lastAttacker = attacker;
+    if (c.health > 0) return;
+    if (explosive && c.health < -60) c.fuse = c.fuse < 0 ? 0.08 : Math.min(c.fuse, 0.08);
+    else if (c.fuse < 0) c.fuse = rand(3.5, 5.5);
+  }
+  /** Local car explosion (online: replicated to the other machines). */
+  onCarWrecked: ((c: CarRecord) => void) | null = null;
+
   /** Tick barrel fuses. */
   updateBarrels(dt: number) {
+    for (const c of this.brk.cars) {
+      if (c.destroyed) {
+        if (c.burn > 0) {
+          c.burn -= dt;
+          this.fx.fire(_v.set(c.x, 0.7, c.z), dt, Math.min(1, c.burn / 10) * 1.4);
+        }
+        continue;
+      }
+      _v.set(c.x, 0.9, c.z);
+      if (c.fuse < 0) {
+        // damaged engine smokes
+        if (c.health < 210 && Math.random() < dt * 4 * this.fx.particleScale)
+          this.fx.smoke.spawn({ x: c.x + rand(-0.4, 0.4), y: 1.1, z: c.z + rand(-0.4, 0.4), vx: rand(-0.2, 0.2), vy: rand(0.6, 1.2), vz: rand(-0.2, 0.2), life: rand(2, 3.5), size0: 0.3, size1: 1.6, r: 0.2, g: 0.2, b: 0.2, alpha: 0.35 });
+        continue;
+      }
+      this.fx.fire(_v, dt, 1.2);
+      c.fuse -= dt;
+      if (c.fuse <= 0) {
+        this.brk.wreckCar(c);
+        this.explode(_v.clone(), 8, 160, c.lastAttacker, 'CAR EXPLOSION');
+        this.onCarWrecked?.(c);
+      }
+    }
     for (const b of this.brk.barrels) {
       if (b.exploded || b.fuse < 0) continue;
       // burning barrel effect

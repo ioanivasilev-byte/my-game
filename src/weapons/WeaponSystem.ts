@@ -5,6 +5,7 @@ import type { Player, MoveIntent } from '../player/Player';
 import type { Input } from '../core/Input';
 import type { Ballistics, ShotResult } from '../combat/Ballistics';
 import type { Grenades } from '../combat/Grenades';
+import type { Rockets } from '../combat/Rockets';
 import type { Effects } from '../combat/Effects';
 import { audio } from '../audio/AudioEngine';
 import { clamp, damp, randomInCone, rand } from '../core/math';
@@ -43,6 +44,7 @@ export class WeaponSystem {
   /** Current effective spread (degrees) for the crosshair. */
   spread = 2;
   onShot: ((r: ShotResult[]) => void) | null = null;
+  rockets: Rockets | null = null;
   /** Raw shot data (online replication). */
   onFire: ((origin: THREE.Vector3, dirs: THREE.Vector3[], muzzle: THREE.Vector3, weaponId: string) => void) | null = null;
   /** Performs the knife hit test; returns true when something was hit. */
@@ -268,7 +270,11 @@ export class WeaponSystem {
     const spreadRad = (this.spread * Math.PI) / 180;
     const dir = new THREE.Vector3();
     const dirs: THREE.Vector3[] = [];
-    for (let i = 0; i < w.pellets; i++) {
+    if (w.rocket && this.rockets) {
+      // the rocket leaves the tube a little ahead of the eye
+      randomInCone(fwd, spreadRad * 0.5, dir);
+      this.rockets.fire(this.player, eye.clone().addScaledVector(dir, 0.9).add(_down), dir, w);
+    } else for (let i = 0; i < w.pellets; i++) {
       const cone = w.pellets > 1 ? spreadRad : spreadRad * 0.5;
       randomInCone(fwd, cone, dir);
       dirs.push(dir.clone());
@@ -290,7 +296,7 @@ export class WeaponSystem {
     if (w.cycle > 0 && slot.mag > 0) this.setState('cycle', w.cycle);
     else if (w.cycle > 0) this.setState('cycle', w.cycle * 0.6);
     this.onShot?.(results);
-    this.onFire?.(eye, dirs, muzzle, w.id);
+    if (!w.rocket) this.onFire?.(eye, dirs, muzzle, w.id);
     void move;
   }
 
@@ -336,7 +342,12 @@ export class WeaponSystem {
       return;
     }
     if (this.slots.length < 2) this.slots.unshift(slot);
-    else this.slots[0] = slot;
+    else if (def.slot === 'secondary') {
+      this.slots[1] = slot;
+      this.active = -1;
+      this.doSwitch(1);
+      return;
+    } else this.slots[0] = slot;
     this.active = -1;
     this.doSwitch(0);
   }
@@ -345,3 +356,5 @@ export class WeaponSystem {
     for (const s of this.slots) s.reserve = s.def.reserve;
   }
 }
+
+const _down = new THREE.Vector3(0, -0.08, 0);

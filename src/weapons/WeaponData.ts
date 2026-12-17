@@ -1,6 +1,6 @@
 import type { GunSound } from '../audio/AudioEngine';
 
-export type WeaponCategory = 'AR' | 'SMG' | 'SNIPER' | 'SHOTGUN' | 'PISTOL';
+export type WeaponCategory = 'AR' | 'SMG' | 'SNIPER' | 'SHOTGUN' | 'PISTOL' | 'LMG' | 'DMR' | 'LAUNCHER';
 export type ReloadType = 'mag' | 'shell';
 
 export interface WeaponDef {
@@ -40,6 +40,8 @@ export interface WeaponDef {
   look?: { att: string[]; camo: string };
   /** Fitted with a suppressor. */
   suppressed?: boolean;
+  /** Fires a slow explosive rocket instead of a bullet. */
+  rocket?: { speed: number; radius: number; damage: number };
   /** Bot usage: preferred engagement distance. */
   botRange: number;
   stats: { damage: number; fireRate: number; accuracy: number; range: number; mobility: number; control: number };
@@ -91,8 +93,37 @@ export const WEAPONS: Record<string, WeaponDef> = {
     sound: { thump: 140, crack: 2400, decay: 0.06, tail: 0.6, gain: 0.65 }, kick: 1.1, botRange: 14,
     stats: { damage: 45, fireRate: 50, accuracy: 70, range: 35, mobility: 95, control: 70 },
   },
+  lmg: {
+    id: 'lmg', name: 'HX-100', category: 'LMG', slot: 'primary',
+    description: 'Belt-fed 7.62mm light machine gun. A 100-round box keeps a whole street pinned down, but it is heavy and slow to reload.',
+    damage: 29, pellets: 1, rpm: 720, auto: true, magSize: 100, reserve: 200, reloadType: 'mag', reloadTime: 4.6, reloadEmpty: 5.2, cycle: 0,
+    hipSpread: 3.2, adsSpread: 0.22, moveSpread: 3.4, bloom: 0.26, recoilV: 0.5, recoilH: 0.38, adsTime: 0.34, adsZoom: 1.3, scope: false,
+    moveSpeed: 0.84, range: [32, 85, 0.7], headMult: 2.2,
+    sound: { thump: 70, crack: 1100, decay: 0.12, tail: 1.3, gain: 1.0 }, kick: 1.1, botRange: 38,
+    stats: { damage: 72, fireRate: 72, accuracy: 50, range: 78, mobility: 28, control: 52 },
+  },
+  dmr: {
+    id: 'dmr', name: 'SVR-7', category: 'DMR', slot: 'primary',
+    description: 'Semi-automatic 7.62mm marksman rifle with a 2.5x prism sight. Two body shots or one to the head at any range.',
+    damage: 58, pellets: 1, rpm: 320, auto: false, magSize: 10, reserve: 60, reloadType: 'mag', reloadTime: 2.4, reloadEmpty: 2.9, cycle: 0,
+    hipSpread: 4, adsSpread: 0.04, moveSpread: 3, bloom: 0.9, recoilV: 1.5, recoilH: 0.45, adsTime: 0.28, adsZoom: 2.4, scope: false,
+    moveSpeed: 0.9, range: [60, 140, 0.85], headMult: 2.3,
+    sound: { thump: 65, crack: 1000, decay: 0.13, tail: 1.8, gain: 1.1 }, kick: 1.8, botRange: 50,
+    stats: { damage: 86, fireRate: 32, accuracy: 88, range: 90, mobility: 48, control: 45 },
+  },
+  launcher: {
+    id: 'launcher', name: 'RG-7', category: 'LAUNCHER', slot: 'secondary',
+    description: 'Shoulder-fired rocket launcher. Blows up cars, barricades and weak brick walls; one rocket clears a room. Carry 3 spare rockets.',
+    damage: 0, pellets: 1, rpm: 30, auto: false, magSize: 1, reserve: 3, reloadType: 'mag', reloadTime: 3.0, reloadEmpty: 3.0, cycle: 0,
+    hipSpread: 2.5, adsSpread: 0.2, moveSpread: 2, bloom: 0, recoilV: 4, recoilH: 1, adsTime: 0.4, adsZoom: 1.5, scope: false,
+    moveSpeed: 0.9, range: [100, 200, 1], headMult: 1,
+    sound: { thump: 45, crack: 380, decay: 0.3, tail: 2.6, gain: 1.3 }, kick: 4, botRange: 30,
+    rocket: { speed: 55, radius: 7, damage: 210 },
+    stats: { damage: 100, fireRate: 5, accuracy: 60, range: 70, mobility: 50, control: 20 },
+  },
 };
 
-export const PRIMARIES = ['ak', 'smg', 'sniper', 'shotgun'];
+export const PRIMARIES = ['ak', 'smg', 'lmg', 'dmr', 'sniper', 'shotgun'];
+export const SECONDARIES = ['pistol', 'launcher'];
 
 export const GRENADE = { damage: 160, radius: 8, fuse: 3.0, count: 2 };

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rng } from '../core/math';
 import type { Ctx } from './Structures';
 import { slab, stairs, railing, wall, panelBlock, facadeWindow, FACADE_WIN } from './Structures';
-import { exteriorWalls, partition, win, door, hole, boardedDoor } from './Layout';
+import { exteriorWalls, partition, win, door, hole, boardedDoor, breach } from './Layout';
 import { placeCar, createBus } from './Vehicles';
 import { prop, tree, container, dumpster, kiosk, pole, cable, fence, rubble, playground, bench, sandbags } from './Props';
 import { signTexture, graffitiTexture, grimeTexture } from '../assets/ProceduralTextures';
@@ -275,7 +275,7 @@ function apartmentC(ctx: Ctx, info: CityInfo) {
     s: [win(17.4, 1.5, 0.15, 0.9, 1.5, true), win(20.8, 1.5, 0.15), door(26, 2, 0.15), win(30.6, 1.5, 0.15, 0.9, 1.5, true), win(33.6, 1.5, 0.15), hole(35.8, 37.2, 1.0, 2.5)],
     n: [win(18, 1.5, 0.15), win(21.5, 1.5, 0.15, 0.9, 1.5, true), boardedDoor(30.2, 1.4, 0.15), win(34, 1.5, 0.15)],
     w: [win(-37.6, 1.4, 0.15), hole(-33.2, -30.6, 0.15, 2.3), win(-28.4, 1.4, 0.15, 0.9, 1.5, true), win(-25.2, 1.4, 0.15)],
-    e: [win(-37.4, 1.4, 0.15), win(-33.2, 1.4, 0.15, 0.9, 1.5, true), win(-27.4, 1.4, 0.15), win(-24.6, 1.4, 0.15)],
+    e: [win(-37.4, 1.4, 0.15), win(-33.2, 1.4, 0.15, 0.9, 1.5, true), breach(-30.6, 1.6, 0.15), win(-27.4, 1.4, 0.15), win(-24.6, 1.4, 0.15)],
   });
   partition(ctx, 'z', iz0, iz1, 24, 0.15, 3.2, [[-27.2, -26.0], [-36.2, -35.0]], 'plaster');
   partition(ctx, 'z', iz0, iz1, 30, 0.15, 3.2, [[-26.4, -25.2], [-38.7, -37.5]], 'plaster');
@@ -362,7 +362,7 @@ function shopRow(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   exteriorWalls(ctx, B, 0, 4, t, 'plasterYellow', 'plaster', {
     n: north,
     s: shops.flatMap((s, i) => [(i === 1 ? boardedDoor : door)(s + 2, 1.2, 0.15), win(s + 7, 1.2, 0.15, 1.8, 0.9)]),
-    w: [win(20, 1.4, 0.15), win(24.5, 1.4, 0.15)],
+    w: [win(20, 1.4, 0.15), breach(21.9, 1.5, 0.15), win(24.5, 1.4, 0.15)],
     e: [door(20, 1.5, 0.15), win(25, 1.4, 0.15, 0.9, 1.5, true)],
   });
   // shop 1 and 2 are connected through a blown-out breach
@@ -527,7 +527,7 @@ function factory(ctx: Ctx, info: CityInfo) {
   const tall = (from: number, glass = false) => ({ from, to: from + 2, bottom: 2.2, top: 6, kind: 'window' as const, glass });
   exteriorWalls(ctx, B, 0, H, t, 'brick', 'brickDark', {
     n: [tall(50.5), tall(53.5, true), hole(58, 64, 0.15, 5), tall(67), tall(70, true), tall(73), tall(76), tall(79)],
-    s: [tall(51), tall(55), tall(59, true), tall(63), door(70, 2, 0.15, 2.6), tall(75), tall(78.5)],
+    s: [tall(51), tall(55), tall(59, true), tall(63), breach(66.2, 2, 0.15, 2.6), door(70, 2, 0.15, 2.6), tall(75), tall(78.5)],
     w: [tall(19), boardedDoor(28, 2.5, 0.15, 2.6), tall(33, true), tall(38), tall(42.5)],
     e: [door(22, 2, 0.15, 2.6), tall(27), tall(31), tall(35, true), tall(39)],
   });

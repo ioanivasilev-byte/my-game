@@ -31,7 +31,7 @@ export const CAMOS: { id: CamoId; name: string; desc: string; kills: number; hea
 ];
 
 /** Player level needed to use each weapon. */
-export const WEAPON_LEVEL: Record<string, number> = { ak: 1, pistol: 1, smg: 2, shotgun: 4, sniper: 6 };
+export const WEAPON_LEVEL: Record<string, number> = { ak: 1, pistol: 1, smg: 2, dmr: 3, shotgun: 4, lmg: 5, sniper: 6, launcher: 7 };
 
 export interface Challenge {
   id: string;

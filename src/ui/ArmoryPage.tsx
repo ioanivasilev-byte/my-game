@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { settings } from '../core/Settings';
-import { PRIMARIES, WEAPONS, type WeaponDef } from '../weapons/WeaponData';
+import { PRIMARIES, SECONDARIES, WEAPONS, type WeaponDef } from '../weapons/WeaponData';
 import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
 import {
@@ -94,7 +94,7 @@ function Weapons() {
     const def = WEAPONS[id];
     const need = WEAPON_LEVEL[id] ?? 1;
     const lk = level < need;
-    const equipped = id === s.primary || id === 'pistol';
+    const equipped = id === s.primary || id === (WEAPONS[s.secondary] ? s.secondary : 'pistol');
     return (
       <button
         key={id}
@@ -103,7 +103,7 @@ function Weapons() {
         onClick={() => {
           audio.ui('click');
           setView(id);
-          if (!lk && id !== 'pistol') settings.set({ primary: id });
+          if (!lk) settings.set(def.slot === 'secondary' ? { secondary: id } : { primary: id });
         }}
       >
         <span className="card-text">
@@ -120,7 +120,7 @@ function Weapons() {
         <div className="list-head">PRIMARY</div>
         {PRIMARIES.map(item)}
         <div className="list-head">SECONDARY</div>
-        {item('pistol')}
+        {SECONDARIES.map(item)}
         <div className="list-head">EQUIPMENT</div>
         <div className="card static">
           <span className="card-text">
@@ -156,6 +156,7 @@ function Weapons() {
           <span>MODE · {w.auto ? 'AUTO' : w.cycle > 0 ? (w.category === 'SHOTGUN' ? 'PUMP' : 'BOLT') : 'SEMI'}</span>
           <span>RELOAD · {w.reloadType === 'shell' ? `${w.reloadTime.toFixed(2)}s / SHELL` : `${w.reloadTime.toFixed(1)}s`}</span>
         </div>
+        {!base.rocket && (<>
         <div className="pp-section">
           ATTACHMENTS · {look.att.length}/{MAX_ATTACHMENTS}
         </div>
@@ -185,6 +186,7 @@ function Weapons() {
             );
           })}
         </div>
+        </>)}
       </div>
     </div>
   );
@@ -249,5 +251,5 @@ function Career() {
 }
 
 function catName(w: WeaponDef) {
-  return { AR: 'ASSAULT RIFLE', SMG: 'SUBMACHINE GUN', SNIPER: 'SNIPER RIFLE', SHOTGUN: 'SHOTGUN', PISTOL: 'PISTOL' }[w.category];
+  return { AR: 'ASSAULT RIFLE', SMG: 'SUBMACHINE GUN', SNIPER: 'SNIPER RIFLE', SHOTGUN: 'SHOTGUN', PISTOL: 'PISTOL', LMG: 'LIGHT MACHINE GUN', DMR: 'MARKSMAN RIFLE', LAUNCHER: 'ROCKET LAUNCHER' }[w.category];
 }

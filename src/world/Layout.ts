@@ -12,6 +12,8 @@ export const door = (from: number, width: number, floorY: number, h = 2.15): Ope
 });
 /** Door nailed shut with breakable planks. */
 export const boardedDoor = (from: number, width: number, floorY: number, h = 2.15): Opening => ({ ...door(from, width, floorY, h), boarded: true });
+/** Bricked-up doorway: solid until a rocket, C4 or grenades blow it open. */
+export const breach = (from: number, width: number, floorY: number, h = 2.2): Opening => ({ from, to: from + width, bottom: floorY, top: floorY + h, kind: 'hole', breach: true });
 export const hole = (from: number, to: number, bottom: number, top: number): Opening => ({ from, to, bottom, top, kind: 'hole' });
 
 /** Four exterior walls of a rectangular building storey. */

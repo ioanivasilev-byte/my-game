@@ -625,6 +625,26 @@ export class AudioEngine {
     w.stop(t + 4.5);
   }
 
+  /** Rocket motor ignition and the hiss of its flight. */
+  rocket(pos: THREE.Vector3 | null) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const o = this.out(pos, 0.9, 300);
+    if (!o) return;
+    const t = ctx.currentTime;
+    const n = this.noiseSrc(t, 1.6, this.brown);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(1800, t);
+    bp.frequency.exponentialRampToValueAtTime(500, t + 1.4);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(2.2, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+    n.connect(bp).connect(g).connect(o[0]);
+  }
+
   /** Looping helicopter rotor. Returns a handle to move/stop it. */
   rotor(): { setPos: (p: THREE.Vector3) => void; stop: () => void } | null {
     if (!this.ctx) return null;

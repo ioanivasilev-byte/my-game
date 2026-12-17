@@ -123,6 +123,21 @@ export class Session {
     net.send('others', { k: 'brd', i });
   }
 
+  rocket(owner: Combatant, from: THREE.Vector3, vel: THREE.Vector3, weaponId: string) {
+    if (owner instanceof RemotePlayer || (owner instanceof Bot && this.role === 'client')) return;
+    net.send('others', { k: 'rkt', o: this.ref(owner), p: v3(from), v: v3(vel), w: weaponId });
+  }
+
+  /** A bricked-up doorway was blown open here. */
+  breach(i: number) {
+    if (i >= 0) net.send('others', { k: 'bre', i });
+  }
+
+  /** A car blew up here. */
+  car(i: number) {
+    if (i >= 0) net.send('others', { k: 'car', i });
+  }
+
   /** Host: scripted map event. */
   mapEvent(e: string, i: number, a: number) {
     net.send('others', { k: 'evt', e, i, a: r2(a) });
@@ -311,6 +326,22 @@ export class Session {
       case 'stk': {
         const owner = this.byRef(d.o as number);
         if (owner) g.streaks.call(d.id as StreakId, owner, d.t ? V(d.t as number[]) : undefined, d.an as number, true);
+        break;
+      }
+      case 'rkt': {
+        const owner = this.byRef(d.o as number);
+        const w = WEAPONS[d.w as string];
+        if (owner && w) g.rockets.spawn(owner, V(d.p as number[]), V(d.v as number[]), w, true);
+        break;
+      }
+      case 'bre': {
+        const w = g.brk.breaches[d.i as number];
+        if (w && !w.broken) g.ballistics.breach(w, 9999, null);
+        break;
+      }
+      case 'car': {
+        const c = g.brk.cars[d.i as number];
+        if (c && !c.destroyed && c.fuse < 0) c.fuse = 0.05;
         break;
       }
       case 'brd': {
