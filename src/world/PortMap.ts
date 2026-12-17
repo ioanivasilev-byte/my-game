@@ -8,6 +8,7 @@ import { prop, container, cable, fence, rubble, sandbags, dumpster } from './Pro
 import { assets } from '../assets/AssetManager';
 import { mat } from './Materials';
 import type { CityInfo } from './CityMap';
+import { hullSkin, deckPlate, bulwark, lifeboat, radarMast, tyreFenders, type Outline } from './PortDetail';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -38,6 +39,7 @@ export function buildPort(ctx: Ctx, decor: THREE.Group): CityInfo {
   };
   ground(ctx, decor);
   ship(ctx, decor, info);
+  tug(ctx, decor, info);
   crane(ctx, decor);
   containers(ctx, info);
   warehouse(ctx, info);
@@ -81,17 +83,48 @@ function ground(ctx: Ctx, decor: THREE.Group) {
 function ship(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   const { wb } = ctx;
   const S = SHIP, D = S.deck;
-  // hull (solid; the deck is its top) and a tapered bow
-  wb.solid('corrugatedRed', S.x0, WATER - 3, S.z0, S.x1, D - 0.6, S.z1, 'metal');
-  wb.solid('darkMetal', S.x0, D - 0.6, S.z0, S.x1, D, S.z1, 'metal');
-  wb.visual('paintedMetal', S.x0 - 0.02, WATER - 0.2, S.z0 - 0.02, S.x1 + 0.02, WATER + 0.6, S.z1 + 0.02, false);
-  for (let i = 0; i < 6; i++) {
-    const t = i / 6, w = (S.z1 - S.z0) / 2;
-    const zc = (S.z0 + S.z1) / 2;
-    const half = w * (1 - t * 0.85);
-    wb.solid('corrugatedRed', S.x1 + i * 1.4, WATER - 3, zc - half, S.x1 + (i + 1) * 1.4, D - 0.6 + t * 0.6, zc + half, 'metal');
-    wb.solid('darkMetal', S.x1 + i * 1.4, D - 0.6 + t * 0.6, zc - half, S.x1 + (i + 1) * 1.4, D + t * 0.6, zc + half, 'metal');
+  const zc = (S.z0 + S.z1) / 2, half0 = (S.z1 - S.z0) / 2;
+  const BOW = 8.4;
+  // plan outline: rounded stern, straight sides, a fine bow
+  const outline: Outline = [];
+  const e = 0.03;
+  for (let i = 0; i <= 6; i++) {
+    const a = Math.PI / 2 + (i / 6) * (Math.PI / 2);
+    outline.push([S.x0 + 1.6 + Math.cos(a) * 1.6 - e, S.z0 + 1.6 - Math.sin(a) * 1.6 - e]);
   }
+  outline.reverse();
+  const bowPts: Outline = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    bowPts.push([S.x1 + t * BOW, zc - half0 * (1 - Math.pow(t, 1.8) * 0.9) - e]);
+  }
+  for (let i = 9; i >= 0; i--) bowPts.push([bowPts[i][0], 2 * zc - bowPts[i][1]]);
+  const stern2: Outline = [];
+  for (let i = 0; i <= 6; i++) {
+    const a = (i / 6) * (Math.PI / 2);
+    stern2.push([S.x0 + 1.6 - Math.sin(a) * 1.6 - e, S.z1 - 1.6 + Math.cos(a) * 1.6 + e]);
+  }
+  const full: Outline = [...outline, ...bowPts, ...stern2];
+  hullSkin(decor, full, WATER - 3, D, { top: '#22303a', bottom: '#7a2a22', name: 'MV KALINA', water: WATER + 0.9, seed: 21 }, [0.18, 0.62]);
+  // hull body: colliders around an open cargo hold under the middle hatch
+  const HX0 = -24, HX1 = -12, HZ0 = -45.5, HZ1 = -35.5, HF = 0.2;
+  wb.collider(S.x0, WATER - 3, S.z0, S.x1, HF, S.z1, 'metal');
+  wb.collider(S.x0, HF, S.z0, HX0, D - 0.6, S.z1, 'metal');
+  wb.collider(HX1, HF, S.z0, S.x1, D - 0.6, S.z1, 'metal');
+  wb.collider(HX0, HF, S.z0, HX1, D - 0.6, HZ0, 'metal');
+  wb.collider(HX0, HF, HZ1, HX1, D - 0.6, S.z1, 'metal');
+  const OPEN = { x0: -22, z0: -43, x1: -14, z1: -38 };
+  slab(ctx, 'darkMetal', S.x0, S.z0, S.x1, S.z1, D, 0.6, [OPEN]);
+  for (let i = 0; i < 6; i++) {
+    const t = i / 6;
+    const half = half0 * (1 - Math.pow(t + 1 / 6, 1.8) * 0.9);
+    wb.collider(S.x1 + i * 1.4, WATER - 3, zc - half, S.x1 + (i + 1) * 1.4, D, zc + half, 'metal');
+    // bow bulwark edges
+    for (const sgn of [-1, 1]) wb.collider(S.x1 + i * 1.4, D, zc + sgn * half - 0.12, S.x1 + (i + 1) * 1.4, D + 2.6, zc + sgn * half + 0.12, 'metal');
+  }
+  deckPlate(decor, bowPts, D + 0.002);
+  bulwark(decor, bowPts, D, 1.0, 0x22303a);
+  hold(ctx, decor, info, { x0: HX0, z0: HZ0, x1: HX1, z1: HZ1, floor: HF, ceil: D - 0.6 }, OPEN);
   // gunwale (low edge = cover) with gaps where the gangways land
   const gw = 1.0;
   const gaps = [[-38, -35], [2, 5]];
@@ -103,22 +136,22 @@ function ship(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
     for (const [x0, x1] of segs) wb.solid('paintedMetal', x0, D, z, x1, D + gw, z + 0.25, 'metal');
   }
   wb.solid('paintedMetal', S.x0, D, S.z0, S.x0 + 0.25, D + gw, S.z1, 'metal');
-  // gangways from the quay up to the deck
-  for (const [g0] of gaps) {
-    const x = g0 + 1.5;
-    // a steep gangway approximated with steps: from the quay edge up to the deck edge
-    stairs(ctx, 'metalPlate', x, QUAY, 'z-', 2.2, 0, D, QUAY - S.z1);
-    for (const s of [-1, 1]) {
-      railing(ctx, x + s * 1.1, QUAY - 4, x + s * 1.1, QUAY, D, 1.0, false);
-      wb.collider(x + s * 1.1 - 0.05, 0, S.z1, x + s * 1.1 + 0.05, D + 1.2, QUAY);
-    }
+  // gangways: a stair along the quay up to deck height, then a bridge across to the gap in the gunwale
+  for (const [g0, g1] of gaps) {
+    const zq0 = QUAY, zq1 = QUAY + 2.2;
+    stairs(ctx, 'metalPlate', g0 - 8, (zq0 + zq1) / 2, 'x+', zq1 - zq0, 0, D, 8);
+    slab(ctx, 'metalPlate', g0, S.z1, g1, zq1, D, 0.2);
+    railing(ctx, g0, zq1, g1, zq1, D, 1.0);
+    railing(ctx, g1, S.z1, g1, zq1, D, 1.0);
+    railing(ctx, g0, S.z1, g0, zq0, D, 1.0);
+    for (const [x, z] of [[g0 + 0.2, zq1 - 0.2], [g1 - 0.2, zq1 - 0.2], [g1 - 0.2, zq0 + 0.3]] as const) wb.solid('darkMetal', x - 0.12, 0, z - 0.12, x + 0.12, D - 0.2, z + 0.12, 'metal');
   }
   // hatch covers (raised, give cover on deck)
-  for (const hx of [-30, -18, -6]) wb.solid('rust', hx - 4.5, D, -44.5, hx + 4.5, D + 1.2, -36.5, 'metal');
+  for (const hx of [-30, -6]) wb.solid('rust', hx - 4.5, D, -44.5, hx + 4.5, D + 1.2, -36.5, 'metal');
   // deck containers
   const cols = ['corrugated', 'corrugatedRed', 'rust', 'paintedMetal'];
   const r = new Rng(13);
-  for (const [x, z, n] of [[-30, -40.5, 2], [-18, -40.5, 1], [-6, -40.5, 2]] as const) for (let i = 0; i < n; i++) container(ctx, x, D + 1.2 + i * 2.59, z, true, cols[r.int(0, 3)]);
+  for (const [x, z, n] of [[-30, -40.5, 2], [-6, -40.5, 2]] as const) for (let i = 0; i < n; i++) container(ctx, x, D + 1.2 + i * 2.59, z, true, cols[r.int(0, 3)]);
   container(ctx, 6, D, -42, true, 'corrugated', true);
   // mast + derricks (visual)
   wb.solid('paintedMetal', -12.2, D, -40.7, -11.8, D + 12, -40.3, 'metal');
@@ -145,7 +178,146 @@ function ship(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   wb.solid('paintedMetal', B.x1 - 2.4, L2, B.z0 + 1, B.x1 - 1.2, L2 + 1.1, B.z1 - 1, 'metal'); // console
   wb.solid('corrugatedRed', B.x0 + 3, L3, (B.z0 + B.z1) / 2 - 1, B.x0 + 5, L3 + 3, (B.z0 + B.z1) / 2 + 1, 'metal'); // funnel
   info.interiorLights.push(V(B.x0 + 4.5, L2 - 0.4, -40.5), V(B.x0 + 4.5, L3 - 0.4, -40.5));
+  lifeboat(decor, B.x0 + 4.5, L2 + 1.6, S.z0 - 0.9, -1);
+  lifeboat(decor, B.x0 + 4.5, L2 + 1.6, S.z1 + 0.9, 1);
+  radarMast(decor, B.x0 + 7.5, L3 + 0.25, (B.z0 + B.z1) / 2, 4.5);
+  railing(ctx, B.x0 - 0.6, B.z0 - 0.6, B.x1 + 0.6, B.z0 - 0.6, L3 + 0.25, 1.0, false);
+  railing(ctx, B.x0 - 0.6, B.z1 + 0.6, B.x1 + 0.6, B.z1 + 0.6, L3 + 0.25, 1.0, false);
+  wb.visual('plasterYellow', B.x0 + 2.98, L3 + 2.1, (B.z0 + B.z1) / 2 - 1.02, B.x0 + 5.02, L3 + 2.5, (B.z0 + B.z1) / 2 + 1.02, false);
   info.smoke.push(V(B.x0 + 4, L3 + 4, -40.5));
+}
+
+/** The cargo hold under the open middle hatch: two stairways down, cargo, frames and lights. */
+function hold(ctx: Ctx, decor: THREE.Group, info: CityInfo, H: { x0: number; z0: number; x1: number; z1: number; floor: number; ceil: number }, O: { x0: number; z0: number; x1: number; z1: number }) {
+  const { wb } = ctx;
+  const D = SHIP.deck;
+  const t = 0.05;
+  // floor, walls and the underside of the deck
+  wb.visual('metalPlate', H.x0, H.floor - 0.02, H.z0, H.x1, H.floor, H.z1, false);
+  wb.visual('rust', H.x0, H.floor, H.z0, H.x1, H.ceil, H.z0 + t, false);
+  wb.visual('rust', H.x0, H.floor, H.z1 - t, H.x1, H.ceil, H.z1, false);
+  wb.visual('rust', H.x0, H.floor, H.z0, H.x0 + t, H.ceil, H.z1, false);
+  wb.visual('rust', H.x1 - t, H.floor, H.z0, H.x1, H.ceil, H.z1, false);
+  // ribs and longitudinal frames
+  for (let x = H.x0 + 0.6; x < H.x1; x += 1.2) {
+    for (const z of [H.z0 + t, H.z1 - t - 0.18]) wb.visual('darkMetal', x - 0.06, H.floor, z, x + 0.06, H.ceil, z + 0.18, false);
+  }
+  for (const z of [H.z0 + 0.2, H.z1 - 0.4]) wb.visual('darkMetal', H.x0, H.ceil - 0.35, z, H.x1, H.ceil - 0.15, z + 0.2, false);
+  // stairways: one up to each long edge of the hatch opening
+  stairs(ctx, 'metalPlate', -19.5, -45.3, 'z+', 1.6, H.floor, D, 7.3);
+  stairs(ctx, 'metalPlate', -15, -35.7, 'z-', 1.6, H.floor, D, 7.3);
+  // hatch coaming around the opening, open where the stairs arrive
+  const c = 0.3, ch = 0.7;
+  wb.solid('rust', O.x0 - c, D, O.z0 - c, O.x0, D + ch, O.z1 + c, 'metal');
+  wb.solid('rust', O.x1, D, O.z0 - c, O.x1 + c, D + ch, O.z1 + c, 'metal');
+  wb.solid('rust', O.x0, D, O.z1, -20.4, D + ch, O.z1 + c, 'metal');
+  wb.solid('rust', -18.6, D, O.z1, O.x1, D + ch, O.z1 + c, 'metal');
+  wb.solid('rust', O.x0, D, O.z0 - c, -15.9, D + ch, O.z0, 'metal');
+  // cargo: crates, pallets of sacks, a stack of pipes and an abandoned forklift
+  for (const [x, z, r] of [[-23, -44.6, 0.1], [-23, -42.9, 0.4], [-13, -37, 0.2], [-13.2, -44.5, 0.9]] as const) prop(ctx, 'wooden_crate_01', x, H.floor, z, r, 1.6);
+  prop(ctx, 'old_military_crate', -17.8, H.floor, -36.3, 0.0, 1.4);
+  prop(ctx, 'old_military_crate', -22.5, H.floor, -37, 1.6, 1.4);
+  for (const [x, z] of [[-17.2, -41], [-12.9, -40.5]] as const) {
+    wb.solid('wood', x - 0.6, H.floor, z - 0.5, x + 0.6, H.floor + 0.15, z + 0.5);
+    wb.solid('dirt', x - 0.55, H.floor + 0.15, z - 0.45, x + 0.55, H.floor + 0.95, z + 0.45, 'dirt');
+  }
+  const pipe = new THREE.CylinderGeometry(0.22, 0.22, 3, 10);
+  pipe.rotateZ(Math.PI / 2);
+  for (let i = 0; i < 6; i++) {
+    const m = new THREE.Mesh(pipe, mat('rust').material);
+    m.position.set(-22.35 + (i % 3) * 0.02, H.floor + 0.22 + Math.floor(i / 3) * 0.4, -39.6 + (i % 3) * 0.45 + Math.floor(i / 3) * 0.22);
+    m.castShadow = true;
+    decor.add(m);
+  }
+  wb.collider(-23.9, H.floor, -40.1, -20.8, H.floor + 0.85, -38.4, 'metal');
+  for (let x = -22; x <= -14; x += 4) info.interiorLights.push(V(x, H.ceil - 0.4, -40.5));
+  info.poi.push(V(-18, H.floor, -40.5), V(-23, H.floor, -44));
+}
+
+/** A harbour tug moored east of the ship: walk across the plank; deckhouse and wheelhouse are enterable. */
+function tug(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
+  const { wb } = ctx;
+  const X0 = 31.5, X1 = 46, Z0 = -40.5, Z1 = -33.5, DK = -0.2;
+  const zc = (Z0 + Z1) / 2, hw = (Z1 - Z0) / 2;
+  const bow: Outline = [];
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    bow.push([X1 - 4 + t * 4, zc - hw * (1 - Math.pow(t, 2) * 0.85)]);
+  }
+  for (let i = 7; i >= 0; i--) bow.push([bow[i][0], 2 * zc - bow[i][1]]);
+  const ring: Outline = [];
+  {
+    // stern half-circle (south → west → north) + straight sides + bow
+    ring.push([X0 + 2, Z0]);
+    ring.push(...bow);
+    ring.push([X0 + 2, Z1]);
+    for (let i = 1; i < 8; i++) {
+      const a = Math.PI / 2 + (i / 8) * Math.PI;
+      ring.push([X0 + 2 + Math.cos(a) * 2, zc + Math.sin(a) * hw]);
+    }
+  }
+  hullSkin(decor, ring, WATER - 2, DK, { top: '#151617', bottom: '#8a2b20', name: 'BURYA', water: WATER + 0.5, seed: 33 }, [0.3, 0.62]);
+  deckPlate(decor, ring, DK + 0.002, 'metalPlate');
+  // bulwark with a gap for the plank on the quay side
+  const PL0 = 37.0, PL1 = 39.2;
+  bulwark(decor, [[X0 + 2, Z0], ...bow.slice(0, 9)], DK, 0.9, 0x1b1c1e);
+  bulwark(decor, [...bow.slice(8), [PL1, Z1]], DK, 0.9, 0x1b1c1e);
+  bulwark(decor, [[PL0, Z1], [X0 + 2, Z1], ...ring.slice(ring.length - 7)], DK, 0.9, 0x1b1c1e);
+  bulwark(decor, [ring[ring.length - 1], [X0 + 2, Z0]], DK, 0.9, 0x1b1c1e);
+  tyreFenders(decor, X0 + 2.5, X1 - 4, Z1 + 0.12, DK - 0.5);
+  tyreFenders(decor, X0 + 2.5, X1 - 4, Z0 - 0.12, DK - 0.5);
+  // hull and deck collision: the hull is a box with a tapered bow
+  wb.collider(X0, WATER - 2, Z0, X1 - 4, DK, Z1, 'metal');
+  for (let i = 0; i < 4; i++) {
+    const t = (i + 1) / 4;
+    const h = hw * (1 - t * t * 0.85);
+    wb.collider(X1 - 4 + i, WATER - 2, zc - h, X1 - 3 + i, DK, zc + h, 'metal');
+    for (const sg of [-1, 1]) wb.collider(X1 - 4 + i, DK, zc + sg * h - 0.12, X1 - 3 + i, DK + 2.4, zc + sg * h + 0.12, 'metal');
+  }
+  // bulwark collision and an invisible rail so nobody falls in the harbour
+  wb.collider(X0, DK, Z0 - 0.1, X1, DK + 2.4, Z0 + 0.1);
+  wb.collider(X0, DK, Z1 - 0.1, PL0, DK + 2.4, Z1 + 0.1);
+  wb.collider(PL1, DK, Z1 - 0.1, X1, DK + 2.4, Z1 + 0.1);
+  wb.collider(X0 - 0.1, DK, Z0, X0 + 0.1, DK + 2.4, Z1);
+  wb.collider(X1 - 0.1, DK, Z0, X1 + 0.1, DK + 2.4, Z1);
+  // the plank from the quay
+  wb.solid('wood', PL0, DK, Z1 - 0.2, PL1, DK + 0.12, QUAY - 0.6);
+  wb.collider(PL0 - 0.1, DK, Z1, PL0, DK + 2.4, QUAY);
+  wb.collider(PL1, DK, Z1, PL1 + 0.1, DK + 2.4, QUAY);
+  // deckhouse (enterable: doors both sides) with the wheelhouse on top
+  const Hs = { x0: 36, z0: zc - 1.9, x1: 42, z1: zc + 1.9 };
+  const h1 = DK + 2.4;
+  exteriorWalls(ctx, Hs, DK, h1, 0.15, 'paintedMetal', 'plasterBlue', {
+    n: [door(37, 1.0, DK, 2.0), win(39, 1.4, DK, 1.0, 0.8)],
+    s: [door(37, 1.0, DK, 2.0), win(39, 1.4, DK, 1.0, 0.8)],
+    e: [win(zc - 0.6, 1.2, DK, 1.0, 0.8)],
+  });
+  wb.solid('metalPlate', Hs.x0 - 0.2, h1, Hs.z0 - 0.2, Hs.x1 + 0.2, h1 + 0.15, Hs.z1 + 0.2, 'metal');
+  wb.solid('rubber', 40.2, DK, Hs.z0 + 0.2, 41.8, DK + 0.5, Hs.z1 - 0.2); // bunk / bench
+  info.interiorLights.push(V(39, h1 - 0.4, zc));
+  // ladder-stairs at the stern up to the roof and the wheelhouse
+  stairs(ctx, 'metalPlate', 32.6, zc, 'x+', 1.0, DK, h1 + 0.15, 3.4);
+  const Wh = { x0: 37.2, z0: zc - 1.4, x1: 40.6, z1: zc + 1.4 };
+  const h2 = h1 + 0.15 + 2.2;
+  exteriorWalls(ctx, Wh, h1 + 0.15, h2, 0.1, 'frameWhite', 'plaster', {
+    w: [door(zc - 0.5, 1.0, h1 + 0.15, 1.95)],
+    e: [win(Wh.z0 + 0.2, 2.4, h1 + 0.15, 0.9, 1.0)],
+    n: [win(37.6, 2.6, h1 + 0.15, 0.9, 1.0)],
+    s: [win(37.6, 2.6, h1 + 0.15, 0.9, 1.0)],
+  });
+  wb.solid('frameWhite', Wh.x0 - 0.15, h2, Wh.z0 - 0.15, Wh.x1 + 0.15, h2 + 0.12, Wh.z1 + 0.15);
+  wb.solid('darkMetal', 39.8, h1 + 0.15, zc - 0.9, 40.4, h1 + 1.15, zc + 0.9, 'metal'); // helm console
+  railing(ctx, Hs.x0 - 0.2, Hs.z0 - 0.2, Hs.x1 + 0.2, Hs.z0 - 0.2, h1 + 0.15, 1.0);
+  railing(ctx, Hs.x0 - 0.2, Hs.z1 + 0.2, Hs.x1 + 0.2, Hs.z1 + 0.2, h1 + 0.15, 1.0);
+  railing(ctx, Hs.x1 + 0.2, Hs.z0 - 0.2, Hs.x1 + 0.2, Hs.z1 + 0.2, h1 + 0.15, 1.0);
+  radarMast(decor, 39, h2 + 0.12, zc, 2.6);
+  // funnel, towing bitt and winch on the after deck
+  wb.solid('corrugatedRed', 42.3, h1 - 1.2, zc - 0.6, 43.3, h1 + 1.6, zc + 0.6, 'metal');
+  wb.visual('darkMetal', 42.28, h1 + 1.3, zc - 0.62, 43.32, h1 + 1.6, zc + 0.62, false);
+  wb.solid('darkMetal', 33.2, DK, zc + 1.6, 33.8, DK + 0.8, zc + 2.2, 'metal');
+  wb.solid('paintedMetal', 34.4, DK, zc - 2.5, 35.4, DK + 0.9, zc - 1.7, 'metal');
+  info.smoke.push(V(42.8, h1 + 2.2, zc));
+  info.poi.push(V(39, DK, zc), V(38.9, h1 + 0.15, zc), V(34, DK, zc + 1.6));
 }
 
 /** Gantry crane straddling the quay rails. */
@@ -354,7 +526,7 @@ function boundary(ctx: Ctx) {
   wb.collider(MAP.x0 - 2, 0, MAP.z1 + 0.3, MAP.x1 + 2, 50, MAP.z1 + 2);
   // the quay edge: an invisible rail keeps players out of the water (except onto the gangways)
   let a = MAP.x0;
-  for (const [g0, g1] of [[-38, -35], [2, 5]]) {
+  for (const [g0, g1] of [[-38, -35], [2, 5], [37.0, 39.2]]) {
     wb.collider(a, 0, QUAY - 0.9, g0, 2.2, QUAY - 0.7);
     a = g1;
   }
