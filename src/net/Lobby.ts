@@ -16,6 +16,8 @@ export interface LobbyState {
   operators: Record<number, string>;
   /** A match is running (late joiners wait). */
   inMatch: boolean;
+  /** Made by QUICK MATCH: strangers may join, and the match starts on its own. */
+  quick?: boolean;
 }
 
 /** Room settings. The host owns them and pushes every change to the other players. */
@@ -52,7 +54,7 @@ export function pushLobby() {
   balance();
   const s = lobby.get();
   net.send('others', { k: 'lobby', s });
-  net.roomInfo({ mode: s.mode, coop: s.coop }, !s.inMatch);
+  net.roomInfo({ mode: s.mode, coop: s.coop, quick: !!s.quick }, !s.inMatch);
 }
 
 export function hostSet(patch: Partial<LobbyState>) {

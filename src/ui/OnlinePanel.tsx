@@ -6,7 +6,7 @@ import { useStore } from './hooks';
 import { net } from '../net/Net';
 import { lobby, shareOperator } from '../net/Lobby';
 import { MODES } from '../systems/modes/GameMode';
-import { account } from '../net/Account';
+import { account, onlineName } from '../net/Account';
 import { invitedRoom } from '../net/Chat';
 
 let inviteUsed = false;
@@ -52,16 +52,48 @@ export function OnlinePanel() {
 
   const ensureName = () => {
     const nm = (name || '').trim() || 'OPERATOR-' + Math.floor(Math.random() * 900 + 100);
-    if (nm !== name) settings.set({ playerName: nm });
-    return nm;
+    if (nm !== name && !acc.token) settings.set({ playerName: nm });
+    return onlineName(nm);
   };
   const create = () => {
     audio.ui('click');
     setBusy(true);
     net.state.set({ error: '' });
     const st = settings.get();
-    lobby.set({ mode: st.mode, difficulty: st.difficulty, coop: true, weather: st.weather, teams: {}, operators: {}, inMatch: false });
+    lobby.set({ mode: st.mode, difficulty: st.difficulty, coop: true, weather: st.weather, teams: {}, operators: {}, inMatch: false, quick: false });
     net.create(ensureName(), { mode: st.mode, coop: true }).catch(() => setBusy(false));
+  };
+  /** Join the fullest open quick-match room (or any open room); make one when there is none. */
+  const quick = async () => {
+    audio.ui('click');
+    setBusy(true);
+    net.state.set({ error: '' });
+    try {
+      const before = net.state.get().rooms;
+      await net.list();
+      // the list arrives as a separate message: wait for it (or give up after a moment)
+      await new Promise<void>((res) => {
+        const t = window.setTimeout(done, 2500);
+        const off = net.state.subscribe(() => net.state.get().rooms !== before && done());
+        function done() {
+          window.clearTimeout(t);
+          off();
+          res();
+        }
+      });
+      const rooms = net.state.get().rooms.filter((r) => r.players < 8);
+      const pick = (list: typeof rooms) => [...list].sort((a, b) => b.players - a.players)[0];
+      const room = pick(rooms.filter((r) => (r.info as { quick?: boolean } | null)?.quick)) ?? pick(rooms);
+      if (room) {
+        await net.join(room.code, ensureName());
+        return;
+      }
+      const st = settings.get();
+      lobby.set({ mode: 'tdm', difficulty: st.difficulty, coop: true, weather: 'random', teams: {}, operators: {}, inMatch: false, quick: true });
+      await net.create(ensureName(), { mode: 'tdm', coop: true, quick: true });
+    } catch {
+      setBusy(false);
+    }
   };
   const join = (c: string) => {
     if (c.trim().length < 5) return;
@@ -77,10 +109,14 @@ export function OnlinePanel() {
         ONLINE · PLAY WITH FRIENDS
         <span className={'net-dot ' + n.status} /> {n.status === 'online' ? `CONNECTED · ${net.service} · ${n.ping} MS` : n.status === 'connecting' ? 'CONNECTING…' : n.status === 'error' ? 'SERVER UNREACHABLE' : 'OFFLINE'}
       </div>
+      <button className="btn primary quick-btn" disabled={busy || n.status === 'error'} onMouseEnter={() => audio.ui('hover')} onClick={quick}>
+        ⚡ QUICK MATCH
+        <span>Join a game with other players in one tap</span>
+      </button>
       <div className="online-row">
         <label className="field">
           <span>CALLSIGN</span>
-          <input value={acc.token ? acc.name : name} disabled={!!acc.token} title={acc.token ? 'Your account name' : ''} maxLength={16} placeholder="YOUR NAME" onChange={(e) => settings.set({ playerName: e.target.value.toUpperCase() })} />
+          <input value={acc.token ? onlineName(acc.name) : name} disabled={!!acc.token} title={acc.token ? 'Your account name' : ''} maxLength={16} placeholder="YOUR NAME" onChange={(e) => settings.set({ playerName: e.target.value.toUpperCase() })} />
         </label>
         <button className="btn" disabled={busy} onMouseEnter={() => audio.ui('hover')} onClick={create}>
           CREATE ROOM

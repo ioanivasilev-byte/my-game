@@ -39,6 +39,7 @@ const EQUIP: Record<string, [string, string]> = {
 };
 const CAMO_SWATCH: Record<CamoId, string> = {
   arctic: 'radial-gradient(circle at 30% 35%,#9aa3ab 20%,transparent 22%),radial-gradient(circle at 70% 65%,#6a737b 16%,transparent 18%),#d8dde2',
+  champion: 'radial-gradient(circle at 30% 35%,#b8862b 20%,transparent 22%),radial-gradient(circle at 70% 65%,#e9c46a 16%,transparent 18%),#0d0d0f',
   crimson: 'radial-gradient(circle at 30% 35%,#7a1a1e 20%,transparent 22%),radial-gradient(circle at 70% 65%,#a32a2a 16%,transparent 18%),#1c0a0b',
   none: 'linear-gradient(135deg,#26282b,#3e4044)',
   woodland: 'radial-gradient(circle at 30% 30%,#2d3220 20%,transparent 22%),radial-gradient(circle at 70% 60%,#6b5a3a 18%,transparent 20%),#4b5232',

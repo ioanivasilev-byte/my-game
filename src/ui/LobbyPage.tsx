@@ -8,7 +8,7 @@ import { lobby, hostSet, requestTeam, startOnline } from '../net/Lobby';
 import { MODES } from '../systems/modes/GameMode';
 import type { Team } from '../core/types';
 import { WEATHERS } from '../world/Weather';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LobbyChat } from './ChatBox';
 import { inviteLink } from '../net/Chat';
 
@@ -154,6 +154,7 @@ export function LobbyPage() {
         >
           LEAVE ROOM
         </button>
+        {l.quick && !l.inMatch && <QuickCountdown host={host} players={n.players.length} />}
         {host ? (
           <button className="btn primary deploy-btn" onClick={click(() => startOnline())}>
             START MATCH ›
@@ -164,4 +165,21 @@ export function LobbyPage() {
       </div>
     </div>
   );
+}
+
+/** Quick-match rooms start on their own: soon once someone else joined, a little later when alone. */
+const QUICK_WAIT_ALONE = 30;
+const QUICK_WAIT_GROUP = 12;
+function QuickCountdown({ host, players }: { host: boolean; players: number }) {
+  const [left, setLeft] = useState(players > 1 ? QUICK_WAIT_GROUP : QUICK_WAIT_ALONE);
+  // a newcomer shortens the wait, never lengthens it
+  useEffect(() => setLeft((t) => Math.min(t, players > 1 ? QUICK_WAIT_GROUP : QUICK_WAIT_ALONE)), [players]);
+  useEffect(() => {
+    const iv = window.setInterval(() => setLeft((t) => t - 1), 1000);
+    return () => window.clearInterval(iv);
+  }, []);
+  useEffect(() => {
+    if (left <= 0 && host && !lobby.get().inMatch) startOnline();
+  }, [left, host]);
+  return <span className="end-wait quick-wait">QUICK MATCH · STARTS IN {Math.max(0, left)} S{players < 2 ? ' · WAITING FOR PLAYERS' : ''}</span>;
 }

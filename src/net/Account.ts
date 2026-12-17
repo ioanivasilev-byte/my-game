@@ -16,9 +16,18 @@ const STORE_KEY = 'blackout.account.v1';
 
 export type SubmitState = '' | 'pending' | 'ok' | 'offline' | 'rejected' | 'error';
 
+export interface SeasonAward {
+  season: string;
+  rank: number;
+}
+
 interface AccountState {
   name: string;
   token: string;
+  /** Clan tag, '' when not in a clan. */
+  tag: string;
+  /** Finished seasons the player ended in the top 10. */
+  awards: SeasonAward[];
   /** Result of sending the last match to the leaderboard. */
   submit: SubmitState;
   submitNote: string;
@@ -27,18 +36,19 @@ interface AccountState {
 function load(): AccountState {
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
-    if (typeof s.name === 'string' && typeof s.token === 'string') return { name: s.name, token: s.token, submit: '', submitNote: '' };
+    if (typeof s.name === 'string' && typeof s.token === 'string')
+      return { name: s.name, token: s.token, tag: typeof s.tag === 'string' ? s.tag : '', awards: Array.isArray(s.awards) ? s.awards : [], submit: '', submitNote: '' };
   } catch {
     /* storage off */
   }
-  return { name: '', token: '', submit: '', submitNote: '' };
+  return { name: '', token: '', tag: '', awards: [], submit: '', submitNote: '' };
 }
 
 export const account = new Store<AccountState>(load());
 account.subscribe(() => {
-  const { name, token } = account.get();
+  const { name, token, tag, awards } = account.get();
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ name, token }));
+    localStorage.setItem(STORE_KEY, JSON.stringify({ name, token, tag, awards }));
   } catch {
     /* storage off */
   }
@@ -57,6 +67,13 @@ const MESSAGES: Record<string, string> = {
   NO_SUCH_PLAYER: 'No player with that name',
   SELF: "That's you",
   TOO_MANY: 'Limit reached',
+  IN_CLAN: 'Leave your clan first',
+  BAD_TAG: 'Tag: 2–5 letters or digits',
+  BAD_CLAN_NAME: 'Clan name: 3–24 letters, digits, spaces, _ or -',
+  TAG_TAKEN: 'That tag is taken',
+  NO_SUCH_CLAN: 'No clan with that tag',
+  CLAN_FULL: 'That clan is full (30 members)',
+  NOT_OWNER: 'Only the clan leader can do that',
   NETWORK: 'No connection to the leaderboard server (the claude.ai link cannot reach it: use the installed version)',
 };
 export const errorText = (code: string) => MESSAGES[code] ?? code;
@@ -83,14 +100,87 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 }
 
 function signedOut() {
-  account.set({ name: '', token: '' });
+  account.set({ name: '', token: '', tag: '', awards: [] });
 }
 
 function signedIn(r: { name: string; token: string }) {
-  account.set({ name: r.name, token: r.token });
+  account.set({ name: r.name, token: r.token, tag: '', awards: [] });
   // the account name is the callsign online, so a leaderboard name always matches the player you met
   settings.set({ playerName: r.name });
+  void refreshAccount();
 }
+
+/** Name shown to other players online: the clan tag in front when there is one. */
+export function onlineName(fallback: string) {
+  const a = account.get();
+  if (!a.token) return fallback;
+  return a.tag ? `[${a.tag}] ${a.name}` : a.name;
+}
+
+/** Fresh clan tag and season awards from the server (they can change on other devices). */
+export async function refreshAccount() {
+  if (!account.get().token) return;
+  try {
+    const me = await rpc<{ tag: string | null }>('lb_me', { p_token: account.get().token });
+    const aw = await rpc<{ awards: SeasonAward[] }>('lb_season_awards', { p_token: account.get().token });
+    account.set({ tag: me.tag ?? '', awards: aw.awards });
+  } catch {
+    /* offline: keep what we had */
+  }
+}
+if (account.get().token) void refreshAccount();
+
+// ------------------------------------------------------------------ seasons
+/** A season is a calendar month. */
+export function seasonInfo(now = new Date()) {
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const name = start.toLocaleString('en', { month: 'long', year: 'numeric' }).toUpperCase();
+  const days = Math.max(0, Math.ceil((end.getTime() - now.getTime()) / 86400000));
+  return { name, days, id: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}` };
+}
+export const seasonLabel = (id: string) => {
+  const [y, m] = id.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleString('en', { month: 'short', year: 'numeric' }).toUpperCase();
+};
+
+// ------------------------------------------------------------------ clans
+export interface ClanMember {
+  name: string;
+  kills: number;
+  matches: number;
+}
+export interface Clan {
+  tag: string;
+  name: string;
+  owner: string;
+  mine: boolean;
+  members: ClanMember[];
+}
+export const fetchClan = async (tag?: string) => (await rpc<{ clan: Clan | null }>('lb_clan_info', { p_token: account.get().token || null, p_tag: tag ?? null })).clan;
+export async function createClan(tag: string, name: string) {
+  const r = await rpc<{ tag: string }>('lb_clan_create', { p_token: account.get().token, p_tag: tag.trim(), p_name: name.trim() });
+  account.set({ tag: r.tag });
+}
+export async function joinClan(tag: string) {
+  await rpc('lb_clan_join', { p_token: account.get().token, p_tag: tag.trim() });
+  account.set({ tag: tag.trim().toUpperCase() });
+}
+export async function leaveClan() {
+  await rpc('lb_clan_leave', { p_token: account.get().token });
+  account.set({ tag: '' });
+}
+export const kickMember = (name: string) => rpc('lb_clan_kick', { p_token: account.get().token, p_name: name });
+export interface ClanRow {
+  rank: number;
+  tag: string;
+  name: string;
+  value: number;
+  members: number;
+  mine: boolean;
+}
+export const fetchClanBoard = (metric: Metric, period: Period) =>
+  rpc<ClanRow[]>('lb_clan_board', { p_metric: metric, p_period: period, p_token: account.get().token || null });
 
 export async function register(name: string, pass: string) {
   signedIn(await rpc<{ name: string; token: string }>('lb_register', { p_name: name.trim(), p_pass: pass }));
@@ -116,10 +206,11 @@ export interface Career {
 export const fetchCareer = () => rpc<Career>('lb_me', { p_token: account.get().token });
 
 export type Metric = 'kills' | 'wins' | 'xp' | 'kd' | 'headshots' | 'wave';
-export type Period = 'week' | 'all' | 'friends';
+export type Period = 'season' | 'week' | 'all' | 'friends';
 export interface BoardRow {
   rank: number;
   name: string;
+  tag: string | null;
   value: number;
   matches: number;
   me: boolean;

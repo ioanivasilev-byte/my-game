@@ -1,4 +1,5 @@
 import { Store } from '../core/Store';
+import { account } from '../net/Account';
 import { WEAPONS, type WeaponDef } from '../weapons/WeaponData';
 
 /**
@@ -7,7 +8,7 @@ import { WEAPONS, type WeaponDef } from '../weapons/WeaponData';
  */
 
 export type AttachmentId = 'suppressor' | 'extmag' | 'grip' | 'laser';
-export type CamoId = 'none' | 'woodland' | 'digital' | 'urban' | 'tiger' | 'gold' | 'arctic' | 'crimson';
+export type CamoId = 'none' | 'woodland' | 'digital' | 'urban' | 'tiger' | 'gold' | 'arctic' | 'crimson' | 'champion';
 
 export interface WeaponLook {
   att: AttachmentId[];
@@ -21,7 +22,7 @@ export const ATTACHMENTS: { id: AttachmentId; name: string; desc: string; kills:
   { id: 'laser', name: 'TACTICAL LASER', desc: '−35% hip-fire spread.', kills: 50 },
 ];
 
-export const CAMOS: { id: CamoId; name: string; desc: string; kills: number; headshots: number; dailies?: number }[] = [
+export const CAMOS: { id: CamoId; name: string; desc: string; kills: number; headshots: number; dailies?: number; season?: boolean }[] = [
   { id: 'none', name: 'FACTORY', desc: 'Standard finish.', kills: 0, headshots: 0 },
   { id: 'woodland', name: 'WOODLAND', desc: '25 kills with this weapon.', kills: 25, headshots: 0 },
   { id: 'urban', name: 'URBAN', desc: '15 headshots with this weapon.', kills: 0, headshots: 15 },
@@ -30,6 +31,7 @@ export const CAMOS: { id: CamoId; name: string; desc: string; kills: number; hea
   { id: 'gold', name: 'GOLD', desc: '150 kills and 60 headshots with this weapon.', kills: 150, headshots: 60 },
   { id: 'arctic', name: 'ARCTIC', desc: 'Complete 5 daily challenges (all weapons).', kills: 0, headshots: 0, dailies: 5 },
   { id: 'crimson', name: 'CRIMSON', desc: 'Complete 15 daily challenges (all weapons).', kills: 0, headshots: 0, dailies: 15 },
+  { id: 'champion', name: 'CHAMPION', desc: 'Finish a season in the top 10 of the leaderboard (all weapons).', kills: 0, headshots: 0, season: true },
 ];
 
 /** Player level needed to use each weapon. */
@@ -109,6 +111,7 @@ export const attachmentUnlocked = (wid: string, a: AttachmentId) => (profile.get
 export function camoUnlocked(wid: string, c: CamoId) {
   const def = CAMOS.find((x) => x.id === c);
   if (!def) return false;
+  if (def.season) return account.get().awards.length > 0;
   const p = profile.get();
   if (def.dailies) return (p.counters.dailies ?? 0) >= def.dailies;
   return (p.weaponKills[wid] ?? 0) >= def.kills && (p.weaponHeadshots[wid] ?? 0) >= def.headshots;

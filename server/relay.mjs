@@ -29,7 +29,7 @@ export function createRelay() {
       if (!rooms.has(c)) return c;
     }
   };
-  const cleanName = (n) => String(n || 'OPERATOR').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16).toUpperCase() || 'OPERATOR';
+  const cleanName = (n) => String(n || 'OPERATOR').replace(/[^\p{L}\p{N} _\[\]-]/gu, '').trim().slice(0, 24).toUpperCase() || 'OPERATOR';
 
   const leave = (peer) => {
     const room = peer.room;

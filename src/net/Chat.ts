@@ -2,6 +2,7 @@ import { Store } from '../core/Store';
 import type { Team } from '../core/types';
 import { settings } from '../core/Settings';
 import { net } from './Net';
+import { onlineName } from './Account';
 import { lobby } from './Lobby';
 
 export interface ChatLine {
@@ -51,7 +52,7 @@ export function sendChat(raw: string, teamOnly = chat.get().teamOnly): boolean {
   if (now - lastSent < 600) return false;
   lastSent = now;
   const team = teamOnly ? myTeam() : null;
-  net.send('others', { k: 'chat', n: settings.get().playerName || 'OPERATOR', x: text, tm: team });
+  net.send('others', { k: 'chat', n: onlineName(settings.get().playerName || 'OPERATOR'), x: text, tm: team });
   push({ name: settings.get().playerName || 'YOU', text, team, sys: false, mine: true });
   return true;
 }
@@ -62,7 +63,7 @@ net.on((_from, d) => {
   if (team && team !== myTeam()) return;
   const text = String(d.x ?? '').slice(0, CHAT_MAX);
   if (!text) return;
-  push({ name: String(d.n ?? '?').slice(0, 16), text, team, sys: false, mine: false });
+  push({ name: String(d.n ?? '?').slice(0, 24), text, team, sys: false, mine: false });
 });
 
 // roster changes: join / leave notices; a new room starts a fresh log

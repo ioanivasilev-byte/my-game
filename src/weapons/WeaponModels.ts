@@ -588,6 +588,7 @@ function camoTexture(camo: string) {
     tiger: ['#b06a24', '#1a1612', '#c88a3e', '#1a1612'],
     arctic: ['#d8dde2', '#9aa3ab', '#6a737b', '#f2f4f6'],
     crimson: ['#1c0a0b', '#7a1a1e', '#3a0e10', '#a32a2a'],
+    champion: ['#0d0d0f', '#b8862b', '#1e1a12', '#e9c46a'],
   };
   const cols = pal[camo] ?? pal.woodland;
   g.fillStyle = cols[0];

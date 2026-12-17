@@ -20,9 +20,9 @@ const LOBBY = 'blackout-lobby-v1';
 const roomChannel = (code: string) => `blackout-room-v1-${code}`;
 const cleanName = (n: unknown) =>
   String(n || 'OPERATOR')
-    .replace(/[^\p{L}\p{N} _-]/gu, '')
+    .replace(/[^\p{L}\p{N} _\[\]-]/gu, '')
     .trim()
-    .slice(0, 16)
+    .slice(0, 24)
     .toUpperCase() || 'OPERATOR';
 
 interface Member {
