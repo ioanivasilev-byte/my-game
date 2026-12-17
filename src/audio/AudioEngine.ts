@@ -325,6 +325,56 @@ export class AudioEngine {
     n.connect(bp).connect(g).connect(o[0]);
   }
 
+  /** Body sliding over the ground: a long filtered scrape plus cloth rustle. */
+  slide(surface: Surface, pos: THREE.Vector3 | null = null) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const o = this.out(pos, 0.2, 40);
+    if (!o) return;
+    const t = ctx.currentTime;
+    const n = this.noiseSrc(t, 0.75);
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(surface === 'gravel' || surface === 'dirt' ? 2600 : 1500, t);
+    f.frequency.exponentialRampToValueAtTime(600, t + 0.7);
+    f.Q.value = 0.7;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.32, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+    n.connect(f).connect(g).connect(o[0]);
+    this.footstep(surface, pos, 1.1);
+  }
+
+  /** Hands and boots on an obstacle: a grab thump, gear rattle, then the landing. */
+  vault(surface: Surface, climb: boolean) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const o = this.out(null, 0.15, 40);
+    if (!o) return;
+    const t = ctx.currentTime;
+    const th = ctx.createOscillator();
+    th.frequency.setValueAtTime(120, t);
+    th.frequency.exponentialRampToValueAtTime(55, t + 0.08);
+    const tg = ctx.createGain();
+    this.env(tg, t, 0.28, 0.002, 0.1);
+    th.connect(tg).connect(o[0]);
+    th.start(t);
+    th.stop(t + 0.12);
+    for (let i = 0; i < 3; i++) {
+      const tt = t + 0.05 + i * 0.07;
+      const n = this.noiseSrc(tt, 0.05);
+      const f = ctx.createBiquadFilter();
+      f.type = 'highpass';
+      f.frequency.value = 3500;
+      const g = ctx.createGain();
+      this.env(g, tt, 0.07, 0.001, 0.04);
+      n.connect(f).connect(g).connect(o[0]);
+    }
+    void surface;
+    void climb;
+  }
+
   footstep(surface: Surface, pos: THREE.Vector3 | null, loud = 1) {
     if (!this.ctx) return;
     const ctx = this.ctx;

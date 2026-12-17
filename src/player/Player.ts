@@ -7,7 +7,20 @@ import { audio } from '../audio/AudioEngine';
 
 const STAND_H = 1.8;
 const CROUCH_H = 1.2;
+const PRONE_H = 0.55;
+const SLIDE_H = 1.0;
 const RADIUS = 0.36;
+
+/** A vault or climb in progress: the body follows a scripted path over the obstacle. */
+interface Vault {
+  t: number;
+  dur: number;
+  pts: THREE.Vector3[];
+  /** Fraction of the duration spent on each segment. */
+  w: number[];
+  dir: THREE.Vector3;
+  climb: boolean;
+}
 
 export interface MoveIntent {
   sprinting: boolean;
@@ -36,6 +49,20 @@ export class Player implements Combatant {
   private height = STAND_H;
   readonly move: MoveState = { onGround: false, vy: 0 };
   sprinting = false;
+  /** 0..1 smoothed prone amount; target toggled with Z / the PRONE button. */
+  prone = 0;
+  proneTarget = false;
+  /** Remaining slide time (s), 0 when not sliding. */
+  slideT = 0;
+  private slideSpeed = 0;
+  private readonly slideDir = new THREE.Vector3();
+  private vault: Vault | null = null;
+  get vaulting() {
+    return !!this.vault;
+  }
+  get sliding() {
+    return this.slideT > 0;
+  }
   // camera effects
   private bobPhase = 0;
   private bobAmp = 0;
@@ -68,6 +95,10 @@ export class Player implements Combatant {
     this.armor = 100;
     this.alive = true;
     this.crouch = this.crouchTarget = 0;
+    this.prone = 0;
+    this.proneTarget = false;
+    this.slideT = 0;
+    this.vault = null;
     this.height = STAND_H;
     this.move.vy = 0;
     this.move.onGround = false;
@@ -101,8 +132,11 @@ export class Player implements Combatant {
     // health regeneration after 5 s without damage
     if (this.alive && this.time - this.lastDamageTime > 5 && this.health < 100) this.health = Math.min(100, this.health + 22 * dt);
 
+    // scripted vault / climb: no other movement until it ends
+    if (this.vault) return this.updateVault(dt);
+
     let fx = 0, fz = 0;
-    let wantSprint = false, wantJump = false;
+    let wantSprint = false, wantJump = false, crouchPressed = false;
     let stick = 1;
     if (input && this.alive) {
       if (input.down('KeyW')) fz += 1;
@@ -110,6 +144,7 @@ export class Player implements Combatant {
       if (input.down('KeyA')) fx -= 1;
       if (input.down('KeyD')) fx += 1;
       wantSprint = input.down('ShiftLeft') || input.down('ShiftRight');
+      const sprintKey = wantSprint;
       if (input.stickActive) {
         // on-screen stick: analog direction; pushed all the way forward = sprint
         fx += input.stickX;
@@ -121,21 +156,53 @@ export class Player implements Combatant {
       if (input.buttons[0] || input.buttons[2]) wantSprint = false;
       wantJump = input.justPressed('Space');
       const crouchKey = input.down('ControlLeft') || input.down('ControlRight') || input.down('KeyC');
+      crouchPressed = input.justPressed('ControlLeft') || input.justPressed('ControlRight') || input.justPressed('KeyC');
       this.crouchTarget = crouchKey ? 1 : 0;
+      // prone: Z toggles; crouch, jump or sprint get you up again
+      if (input.justPressed('KeyZ')) this.proneTarget = !this.proneTarget;
+      // (the touch stick's automatic sprint does not count: crawling forward must stay prone)
+      else if (this.proneTarget && (crouchPressed || wantJump || (sprintKey && fz > 0.5))) {
+        this.proneTarget = false;
+        if (wantJump) wantJump = false;
+      }
+    }
+    if (!this.alive) this.proneTarget = false;
+    // can't get up from prone under something low
+    if (!this.proneTarget && this.prone > 0.05 && !this.world.capsuleFree(this.position.x, this.position.y + 0.3, this.position.z, RADIUS * 0.9, CROUCH_H - 0.3)) this.proneTarget = true;
+    this.prone = damp(this.prone, this.proneTarget ? 1 : 0, 6, dt);
+
+    // slide: crouch while sprinting
+    if (crouchPressed && this.sprinting && this.move.onGround && this.slideT <= 0 && !this.proneTarget) {
+      const hs = Math.hypot(this.velocity.x, this.velocity.z);
+      if (hs > 4.5) {
+        this.slideT = 0.85;
+        this.slideSpeed = Math.max(hs, 6.9) + 1.9;
+        this.slideDir.set(this.velocity.x / hs, 0, this.velocity.z / hs);
+        audio.slide(this.surface);
+        this.makeNoise(0.8);
+      }
+    }
+    if (this.slideT > 0) {
+      this.crouchTarget = 1;
+      this.slideT -= dt;
+      this.slideSpeed = Math.max(0, this.slideSpeed - 7.5 * dt);
+      if (this.slideSpeed < 3 || !this.move.onGround && this.move.vy < -2) this.slideT = 0;
     }
     // can't stand up under a low ceiling
     if (this.crouchTarget === 0 && this.crouch > 0.05 && !this.world.capsuleFree(this.position.x, this.position.y + 0.3, this.position.z, RADIUS * 0.9, STAND_H - 0.3)) this.crouchTarget = 1;
     this.crouch = damp(this.crouch, this.crouchTarget, 12, dt);
-    this.height = STAND_H + (CROUCH_H - STAND_H) * this.crouch;
+    this.height = STAND_H + ((this.slideT > 0 ? SLIDE_H : CROUCH_H) - STAND_H) * this.crouch;
+    this.height += (PRONE_H - this.height) * this.prone;
 
     const len = Math.hypot(fx, fz);
     if (len > 0) {
       fx /= len;
       fz /= len;
     }
-    this.sprinting = wantSprint && fz > 0.5 && this.crouch < 0.3 && this.adsAmount < 0.3 && !this.reloading && this.move.onGround;
+    this.sprinting = wantSprint && fz > 0.5 && this.crouch < 0.3 && this.prone < 0.3 && this.adsAmount < 0.3 && !this.reloading && this.move.onGround && this.slideT <= 0;
     let maxSpeed = 4.6;
     if (this.sprinting) maxSpeed = 6.9;
+    else if (this.prone > 0.5) maxSpeed = 1.15;
     else if (this.crouch > 0.5) maxSpeed = 2.3;
     maxSpeed *= this.weaponSpeedMult * (1 - this.adsAmount * 0.42);
     if (fz < 0 && !this.sprinting) maxSpeed *= 0.88;
@@ -146,12 +213,24 @@ export class Player implements Combatant {
     const wz = -cy * fz - sy * fx;
     const targetVX = wx * maxSpeed, targetVZ = wz * maxSpeed;
     const accel = this.move.onGround ? (len > 0 ? 14 : 11) : 2.2;
-    this.velocity.x = damp(this.velocity.x, targetVX, accel, dt);
-    this.velocity.z = damp(this.velocity.z, targetVZ, accel, dt);
+    if (this.slideT > 0 && this.move.onGround) {
+      // momentum along the slide direction, a little steering from the stick / keys
+      this.slideDir.x += wx * dt * 1.2;
+      this.slideDir.z += wz * dt * 1.2;
+      this.slideDir.normalize();
+      this.velocity.x = this.slideDir.x * this.slideSpeed;
+      this.velocity.z = this.slideDir.z * this.slideSpeed;
+    } else {
+      this.velocity.x = damp(this.velocity.x, targetVX, accel, dt);
+      this.velocity.z = damp(this.velocity.z, targetVZ, accel, dt);
+    }
 
     const wasGround = this.move.onGround;
     const fallSpeed = this.move.vy;
-    if (wantJump && this.move.onGround && this.crouch < 0.5) {
+    // jump next to a table, car or low wall: vault over it (or climb onto it)
+    if (wantJump && this.move.onGround && this.prone < 0.3 && this.tryVault()) return this.updateVault(0);
+    if (wantJump && this.move.onGround && (this.crouch < 0.5 || this.slideT > 0) && this.prone < 0.3) {
+      this.slideT = 0;
       this.move.vy = 6.3;
       this.move.onGround = false;
       audio.footstep(this.surface, null, 0.8);
@@ -194,7 +273,117 @@ export class Player implements Combatant {
     if (this.position.y < -25 && this.alive) {
       this.applyDamage({ amount: 999, zone: 'chest', attacker: null, weaponName: 'FALL', direction: new THREE.Vector3(0, -1, 0), headshot: false });
     }
-    return { sprinting: this.sprinting, speed: hspeed, moving: hspeed > 0.5 };
+    // crawling: the rifle is carried, not aimed
+    const crawling = this.prone > 0.5 && hspeed > 0.4;
+    return { sprinting: this.sprinting || crawling || this.prone > 0.1 && this.prone < 0.9, speed: hspeed, moving: hspeed > 0.5 };
+  }
+
+  /**
+   * Look for something to vault in the facing / moving direction: a top between 0.5 m and 1.6 m above the
+   * feet (tables, car bonnets and roofs, crates, low walls, barriers), room to pass over it, and either a
+   * drop within 2.4 m behind it (vault over) or a flat top to stand on (climb up).
+   */
+  private tryVault() {
+    const hs = Math.hypot(this.velocity.x, this.velocity.z);
+    const dir = new THREE.Vector3();
+    if (hs > 1.2) dir.set(this.velocity.x / hs, 0, this.velocity.z / hs);
+    else dir.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    // must face it: no vaulting sideways or backwards
+    const face = -Math.sin(this.yaw) * dir.x - Math.cos(this.yaw) * dir.z;
+    if (face < 0.5) return this.fail('facing');
+    const p = this.position, y0 = p.y;
+    let front = -1, top = 0;
+    for (let d = 0.42; d <= 1.3; d += 0.11) {
+      const h = this.world.floorHeight(p.x + dir.x * d, p.z + dir.z * d, 0.06, y0 + 1.75);
+      if (h > -Infinity && h - y0 >= 0.5 && h - y0 <= 1.6) {
+        front = d;
+        top = h;
+        break;
+      }
+      if (h - y0 > 0.48 && h > -Infinity) return this.fail('tooHighFirst');
+    }
+    if (front < 0) return this.fail('noFront');
+    // the highest point we have to pass over (a car's cabin behind its bonnet, a crate on a table...)
+    for (let d = front; d <= front + 2.6; d += 0.15) {
+      const h = this.world.floorHeight(p.x + dir.x * d, p.z + dir.z * d, 0.15, y0 + 1.75);
+      if (h < top - 0.3) break;
+      if (h > top && h - y0 <= 1.6) top = h;
+    }
+    // room above the start (no low ceiling) and above the obstacle top
+    if (!this.world.capsuleFree(p.x, top + 0.02, p.z, 0.2, 0.95)) return this.fail('noRoomStart');
+    let drop = -1, dropY = 0, flat = 0;
+    for (let d = front + 0.15; d <= front + 2.6; d += 0.15) {
+      const qx = p.x + dir.x * d, qz = p.z + dir.z * d;
+      if (!this.world.capsuleFree(qx, top + 0.03, qz, 0.22, 0.95)) return this.fail('blockedTop'); // blocked over the top
+      const g = this.world.floorHeight(qx, qz, 0.2, top + 0.05);
+      if (g < top - 0.3) {
+        drop = d;
+        dropY = g === -Infinity ? top - 3 : g;
+        break;
+      }
+      flat = d - front;
+    }
+    const pts: THREE.Vector3[] = [p.clone()];
+    const at = (d: number, y: number) => new THREE.Vector3(p.x + dir.x * d, y, p.z + dir.z * d);
+    const rise = top - y0;
+    let climb = false;
+    if (drop > 0) {
+      if (top - dropY > 3.2) return this.fail('longFall'); // not over a ledge into a long fall
+      const land = drop + 0.45;
+      const lx = p.x + dir.x * land, lz = p.z + dir.z * land;
+      const ly = Math.max(this.world.floorHeight(lx, lz, 0.25, top + 0.05), dropY);
+      if (!this.world.capsuleFree(lx, ly + 0.05, lz, RADIUS * 0.9, CROUCH_H)) return this.fail('landBlocked');
+      pts.push(at(front - 0.15, top + 0.18), at(Math.min(drop, front + 0.5), top + 0.22), at(drop, top + 0.12), at(land, ly));
+    } else {
+      if (flat < 0.7) return this.fail('tooShallow');
+      const land = front + 0.6;
+      if (!this.world.capsuleFree(p.x + dir.x * land, top + 0.02, p.z + dir.z * land, RADIUS * 0.9, CROUCH_H)) return this.fail('climbBlocked');
+      pts.push(at(front - 0.2, top + 0.1), at(land, top));
+      climb = true;
+    }
+    // segment timing weighted by length; higher obstacles take longer
+    const lens = pts.slice(1).map((q, i) => q.distanceTo(pts[i]));
+    const total = lens.reduce((a, b) => a + b, 0);
+    const dur = 0.32 + rise * 0.22 + total * 0.07 + (climb ? 0.15 : 0);
+    this.vault = { t: 0, dur, pts, w: lens.map((l) => l / total), dir, climb };
+    this.slideT = 0;
+    this.crouchTarget = 1;
+    audio.vault(this.surface, climb);
+    this.makeNoise(0.6);
+    return true;
+  }
+
+  /** Why the last vault attempt was refused (debugging aid). */
+  vaultFail = '';
+  private fail(reason: string) {
+    this.vaultFail = reason;
+    return false;
+  }
+
+  private updateVault(dt: number): MoveIntent {
+    const v = this.vault!;
+    v.t += dt;
+    let k = Math.min(1, v.t / v.dur);
+    // ease in-out over the whole move
+    k = k * k * (3 - 2 * k);
+    let acc = 0, i = 0;
+    while (i < v.w.length - 1 && acc + v.w[i] < k) acc += v.w[i++];
+    const f = v.w[i] > 0 ? (k - acc) / v.w[i] : 1;
+    this.position.lerpVectors(v.pts[i], v.pts[i + 1], Math.min(1, f));
+    // crouched body over the obstacle, standing up again as it lands
+    this.crouch = damp(this.crouch, k < 0.85 ? 1 : 0, 10, dt);
+    this.height = STAND_H + (CROUCH_H - STAND_H) * this.crouch;
+    this.bobAmp = damp(this.bobAmp, 0, 8, dt);
+    if (v.t >= v.dur) {
+      this.vault = null;
+      this.velocity.set(v.dir.x * (v.climb ? 1.5 : 4.2), 0, v.dir.z * (v.climb ? 1.5 : 4.2));
+      this.move.vy = 0;
+      this.move.onGround = false;
+      this.landDip = 0.06;
+      audio.footstep(this.surface, null, 1.0);
+    }
+    // weapon held low while vaulting
+    return { sprinting: true, speed: 4, moving: true };
   }
 
   private makeNoise(level: number) {
@@ -229,7 +418,7 @@ export class Player implements Combatant {
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.y = this.yaw + this.recoilYaw + syy;
     this.camera.rotation.x = this.pitch + this.recoilPitch + sx;
-    this.camera.rotation.z = Math.sin(this.bobPhase * 0.5) * 0.004 * bob + sx * 0.5;
+    this.camera.rotation.z = Math.sin(this.bobPhase * 0.5) * 0.004 * bob + sx * 0.5 + (this.slideT > 0 ? 0.05 : 0) + (this.vault ? -0.04 * Math.sin((this.vault.t / this.vault.dur) * Math.PI) : 0);
     const aspect = this.camera.aspect;
     // settings FOV is horizontal at 16:9; convert to vertical
     const vfov = (2 * Math.atan(Math.tan((fovBase * Math.PI) / 360) / (16 / 9)) * 180) / Math.PI;
@@ -244,6 +433,19 @@ export class Player implements Combatant {
   raycastHitboxes(o: THREE.Vector3, d: THREE.Vector3, maxDist: number): { dist: number; zone: HitZone } | null {
     if (!this.alive) return null;
     const p = this.position;
+    if (this.prone > 0.5) {
+      // lying: horizontal body along the facing direction, head in front
+      const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+      _head.set(p.x + fx * 0.8, p.y + 0.3, p.z + fz * 0.8);
+      const hd2 = raySphere(o, d, _head, 0.16);
+      _a.set(p.x - fx * 0.85, p.y + 0.18, p.z - fz * 0.85);
+      _b.set(p.x + fx * 0.5, p.y + 0.22, p.z + fz * 0.5);
+      const bd2 = rayCapsule(o, d, _a, _b, 0.2);
+      let r: { dist: number; zone: HitZone } | null = null;
+      if (hd2 >= 0 && hd2 < maxDist) r = { dist: hd2, zone: 'head' };
+      if (bd2 >= 0 && bd2 < maxDist && (!r || bd2 < r.dist)) r = { dist: bd2, zone: 'chest' };
+      return r;
+    }
     _head.set(p.x, p.y + this.height - 0.15, p.z);
     const hd = raySphere(o, d, _head, 0.16);
     _a.set(p.x, p.y + 0.3, p.z);

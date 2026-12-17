@@ -189,6 +189,7 @@ export class Session {
         y: r2(p.yaw),
         pi: r2(p.pitch),
         c: r2(p.crouch),
+        pr: r2(p.prone),
         a: p.alive ? 1 : 0,
         hp: Math.round(p.health),
         ar: Math.round(p.armor),

@@ -61,6 +61,8 @@ export class SoldierModel {
   // animation state
   private phase = 0;
   crouch = 0;
+  /** 0..1 lying down. */
+  prone = 0;
   aimPitch = 0;
   private deathT = -1;
   private deathDir = 1;
@@ -238,6 +240,8 @@ export class SoldierModel {
    */
   die(fromDir: THREE.Vector3, force = 0.15) {
     this.deathT = 0;
+    this.prone = 0;
+    this.hips.rotation.x = 0;
     // yaw first, then fall around the body's own axes
     this.root.rotation.order = 'YXZ';
     const local = fromDir.clone().applyAxisAngle(_up, -this.root.rotation.y);
@@ -367,6 +371,33 @@ export class SoldierModel {
       const pistol = this.weaponId === 'pistol';
       this.weaponMount.position.set(pistol ? 0.05 : 0.12, pistol ? 0.22 : 0.2, pistol ? -0.42 : -0.28);
     }
+    // prone: body flat along the facing direction, head and rifle up, a slow crawl when moving
+    const pr = this.prone;
+    this.hips.rotation.x = (-Math.PI / 2) * pr;
+    if (pr > 0.001) {
+      const crawl = moving ? Math.sin(this.phase * 0.6) : 0;
+      this.hips.position.y = lerp(this.hips.position.y, 0.2, pr);
+      this.hips.rotation.y *= 1 - pr;
+      this.spine.rotation.x *= 1 - pr;
+      this.spine.rotation.y = lerp(this.spine.rotation.y, crawl * 0.12, pr);
+      this.chest.rotation.x = lerp(this.chest.rotation.x, clamp(this.aimPitch, -0.3, 0.5) * 0.35 + 0.12, pr);
+      this.head.rotation.x = lerp(0, Math.PI / 2 * 0.78 - clamp(this.aimPitch, -0.3, 0.5) * 0.3, pr);
+      this.legL.upper.rotation.x = lerp(this.legL.upper.rotation.x, 0.06 + crawl * 0.25, pr);
+      this.legR.upper.rotation.x = lerp(this.legR.upper.rotation.x, 0.06 - crawl * 0.25, pr);
+      this.legL.upper.rotation.z = -0.12 * pr;
+      this.legR.upper.rotation.z = 0.12 * pr;
+      this.legL.lower.rotation.x = lerp(this.legL.lower.rotation.x, -0.15 - Math.max(0, crawl) * 0.9, pr);
+      this.legR.lower.rotation.x = lerp(this.legR.lower.rotation.x, -0.15 - Math.max(0, -crawl) * 0.9, pr);
+      this.legL.end.rotation.x = lerp(this.legL.end.rotation.x, -1.2, pr);
+      this.legR.end.rotation.x = lerp(this.legR.end.rotation.x, -1.2, pr);
+      this.weaponMount.rotation.x = lerp(this.weaponMount.rotation.x, Math.PI / 2 - (moving ? 0.5 : 0.05), pr);
+      this.weaponMount.rotation.y *= 1 - pr;
+      this.weaponMount.rotation.z *= 1 - pr;
+      this.weaponMount.position.lerp(_proneMount.set(0.1, 0.46, -0.16), pr);
+    } else {
+      this.legL.upper.rotation.z = 0;
+      this.legR.upper.rotation.z = 0;
+    }
     // reload: tilt weapon, left hand goes to the magazine
     let leftTarget = this.weapon!.leftHand;
     if (this.reloadT >= 0) {
@@ -443,3 +474,4 @@ function lightGlow() {
   _glow.colorSpace = THREE.SRGBColorSpace;
   return _glow;
 }
+const _proneMount = new THREE.Vector3();

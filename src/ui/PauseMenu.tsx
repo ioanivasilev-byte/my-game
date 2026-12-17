@@ -72,6 +72,9 @@ export function PauseMenu() {
           <li><kbd>Q</kbd> Last weapon</li>
           <li><kbd>V</kbd> Knife</li>
           <li><kbd>H</kbd> Smoke grenade</li>
+          <li><kbd>C</kbd> while sprinting: slide</li>
+          <li><kbd>Z</kbd> Prone</li>
+          <li><kbd>SPACE</kbd> at a table, car or low wall: vault / climb</li>
           <li><kbd>T</kbd> Weapon light</li>
           <li><kbd>N</kbd> Night vision (night)</li>
           <li><kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd> Killstreaks</li>

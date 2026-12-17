@@ -2276,6 +2276,13 @@ html.touch body {
   height: 104px;
   font-size: 14px;
 }
+.tc-prone {
+  right: 350px;
+  bottom: 176px;
+  width: 84px;
+  height: 84px;
+  font-size: 13px;
+}
 .tc-reload {
   right: 350px;
   bottom: 60px;

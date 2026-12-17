@@ -21,6 +21,8 @@ export interface PlayerPacket {
   f: 0 | 1;
   rl: 0 | 1;
   l?: 0 | 1;
+  /** Prone amount 0..1. */
+  pr?: number;
 }
 
 /** Another human, simulated on their own machine and mirrored here. */
@@ -40,6 +42,7 @@ export class RemotePlayer implements Combatant {
   yaw = 0;
   pitch = 0;
   crouch = 0;
+  prone = 0;
   weapon: WeaponDef = WEAPONS.ak;
   /** Interact key held (plant / defuse / buy). */
   interact = false;
@@ -71,6 +74,7 @@ export class RemotePlayer implements Combatant {
   }
 
   eyePosition(out: THREE.Vector3) {
+    if (this.prone > 0.5) return this.model.head.getWorldPosition(out);
     return out.set(this.position.x, this.position.y + 1.62 - this.crouch * 0.55, this.position.z);
   }
 
@@ -81,6 +85,7 @@ export class RemotePlayer implements Combatant {
     this.targetYaw = pk.y;
     this.pitch = pk.pi;
     this.crouch = pk.c;
+    this.prone = pk.pr ?? 0;
     this.health = pk.hp;
     this.armor = pk.ar;
     this.sprinting = !!pk.sp;
@@ -133,6 +138,7 @@ export class RemotePlayer implements Combatant {
     }
     const hs = Math.hypot(this.velocity.x, this.velocity.z);
     this.model.crouch = damp(this.model.crouch, this.crouch, 12, dt);
+    this.model.prone = damp(this.model.prone, this.prone, 8, dt);
     this.model.aimPitch = this.pitch;
     this.model.reloadT = this.reloading ? 0.5 : -1;
     this.model.root.position.copy(this.position);
@@ -154,8 +160,9 @@ export class RemotePlayer implements Combatant {
     this.hbFrame = this.frame;
     this.model.root.updateMatrixWorld(true);
     this.model.head.getWorldPosition(this.headPos);
-    this.model.chest.getWorldPosition(this.chestTop);
-    this.chestTop.y += 0.3;
+    // top of the chest along the body (works standing and lying down)
+    this.chestTop.set(0, 0.3, 0);
+    this.model.chest.localToWorld(this.chestTop);
     this.model.hips.getWorldPosition(this.hipPos);
   }
 

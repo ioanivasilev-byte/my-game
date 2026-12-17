@@ -202,7 +202,11 @@ export function TouchControls() {
           </button>
           {tapBtn('tc-ads' + (ads ? ' on' : ''), 'AIM', () => setAds((a) => !a))}
           {tapBtn('tc-jump', 'JUMP', () => input.tap('Space'))}
-          {tapBtn('tc-crouch' + (crouch ? ' on' : ''), 'CROUCH', () => setCrouch((c) => !c))}
+          {tapBtn('tc-crouch' + (crouch ? ' on' : ''), 'CROUCH', () => setCrouch((c) => !c), 'Crouch (while sprinting: slide)')}
+          {tapBtn('tc-prone' + (g?.player.proneTarget ? ' on' : ''), 'PRONE', () => {
+            setCrouch(false);
+            input.tap('KeyZ');
+          })}
           {tapBtn('tc-reload', 'RELOAD', () => input.tap('KeyR'))}
           <div className="tc-row">
             {tapBtn('small', 'SWAP', () => input.tap('KeyQ'), 'Switch weapon')}

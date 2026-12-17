@@ -436,8 +436,9 @@ function nameTags(g: GameRef) {
     const friend = c.team === p.team;
     const aimed = g.aimTarget === c;
     if (!friend && !aimed) continue;
-    _m.copy(c.position);
-    _m.y += 2.05;
+    // just above the head, whatever the stance (standing, crouched, lying)
+    c.eyePosition(_m);
+    _m.y += 0.42;
     const dist = _m.distanceTo(g.camera.position);
     if (friend && dist > 140 && !aimed) continue;
     _m.project(g.camera);

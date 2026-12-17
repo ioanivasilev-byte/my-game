@@ -225,7 +225,7 @@ export class WeaponSystem {
     this.bloom = damp(this.bloom, 0, this.time - this.lastShotTime > 0.15 ? 6 : 1.5, dt);
     const moveK = clamp(move.speed / 4.6, 0, 1.5);
     const air = this.player.move.onGround ? 0 : 3;
-    const crouchK = this.player.crouch > 0.5 ? 0.75 : 1;
+    const crouchK = this.player.prone > 0.5 ? 0.55 : this.player.crouch > 0.5 ? 0.75 : 1;
     const hip = (w.hipSpread + w.moveSpread * moveK + air + this.bloom) * crouchK;
     const ads = (w.adsSpread + w.moveSpread * moveK * 0.25 + air * 0.5 + this.bloom * 0.35) * crouchK;
     this.spread = hip + (ads - hip) * this.ads;
@@ -277,7 +277,7 @@ export class WeaponSystem {
     this.bloom = Math.min(this.bloom + w.bloom, 6);
     // recoil: vertical climbs, horizontal drifts with some randomness
     const adsK = 1 - this.ads * 0.35;
-    const crouchK = this.player.crouch > 0.5 ? 0.8 : 1;
+    const crouchK = this.player.prone > 0.5 ? 0.6 : this.player.crouch > 0.5 ? 0.8 : 1;
     const climb = this.shotsInBurst < 4 ? 1 : 0.8;
     const v = ((w.recoilV * Math.PI) / 180) * adsK * crouchK * climb * rand(0.85, 1.15);
     const h = ((w.recoilH * Math.PI) / 180) * adsK * crouchK * rand(-1, 1) + (this.shotsInBurst > 6 ? (Math.sin(this.shotsInBurst * 0.7) * w.recoilH * Math.PI) / 360 : 0);
