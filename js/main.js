@@ -1548,15 +1548,28 @@ function openTemplates() {
       el('button', { class: 'btn', text: '🏗 Фермена конструкция…', onclick: openTrussBuilder })));
 }
 function openTrussBuilder() {
-  const o = openTrussBuilder.last || (openTrussBuilder.last = { type: 'roof', w: 10, d: 8, h: 6, tw: 0.29, profile: 'square', fit: true });
+  const o = openTrussBuilder.last || (openTrussBuilder.last = { type: 'roof', w: 6, d: 4, h: 5, tw: 0.29, profile: 'square', fit: true, measure: 'pieces' });
+  o.measure ||= 'pieces';
+  // въведеният размер → разстояние между центровете на кулите
+  const toCenter = (v) => (o.measure === 'pieces' ? v + o.tw : o.measure === 'outer' ? v - o.tw : v);
+  const spec = () => ({ ...o, w: toCenter(o.w), d: toCenter(o.d) });
   const summary = el('pre', { class: 'eqlist' });
   const upd = () => {
-    const items = trussStructure(o);
+    const sp = spec();
+    const items = trussStructure(sp);
     const c = new Map();
     for (const i of items) c.set(i.name, (c.get(i.name) || 0) + 1);
-    const f = o.fit ? fitDims(o) : o;
-    const dims = [o.type !== 'tower' ? `ширина ${fmt(f.w)} м` : null, ['roof', 'frame'].includes(o.type) ? `дълбочина ${fmt(f.d)} м` : null, `височина ${fmt(f.h)} м`].filter(Boolean).join(', ');
-    summary.textContent = `Реални размери (между центровете): ${dims}\n\n` + [...c.entries()].map(([n, k]) => `${k} × ${n}`).join('\n');
+    const f = o.fit ? fitDims(sp) : sp;
+    const two = ['roof', 'frame'].includes(o.type), tw = o.tw;
+    const xy = (a, b) => (two ? `${fmt(a)} × ${fmt(b)} м` : `${fmt(a)} м`);
+    const lines = o.type === 'tower' ? [`Височина: ${fmt(f.h)} м`] : [
+      `Ферми между кубовете: ${xy(f.w - tw, f.d - tw)}`,
+      `Между центровете на кулите: ${xy(f.w, f.d)}`,
+      `Отвън (по фермите): ${xy(f.w + tw, f.d + tw)}`,
+      o.type !== 'frame' ? `С основите 80×80: ${xy(f.w + 0.8, f.d + 0.8)}` : null,
+      o.type !== 'frame' ? `Свободно за подиум между кулите: ${xy(f.w - tw, f.d - tw)}` : null,
+      `Височина до горе: ${fmt(f.h)} м`];
+    summary.textContent = lines.filter(Boolean).join('\n') + '\n\n' + [...c.entries()].map(([n, k]) => `${k} × ${n}`).join('\n');
   };
   const sel = (label, key, opts, conv = (x) => x) => el('label', { class: 'field' }, el('span', { text: label }),
     el('select', { onchange: (e) => { o[key] = conv(e.target.value); render(); } }, opts.map(([v, l]) => el('option', { value: v, text: l, selected: String(o[key]) === String(v) }))));
@@ -1566,15 +1579,16 @@ function openTrussBuilder() {
       el('div', { class: 'grid2' },
         sel('Вид', 'type', [['roof', 'Покрив (4 кули + рамка)'], ['goalpost', 'Врата (2 кули + греда)'], ['tower', 'Една кула'], ['frame', 'Рамка (без кули)']]),
         sel('Ферма', 'tw', [[0.29, '29 см'], [0.39, '39 см'], [0.22, '22 см']], parseFloat)),
+      o.type !== 'tower' ? sel('Размерите са', 'measure', [['pieces', 'Дължина на фермите между кубовете (напр. 2×3 м = 6 м)'], ['center', 'Между центровете на кулите'], ['outer', 'Отвън до отвън']]) : null,
       el('div', { class: 'grid3' },
-        o.type !== 'tower' ? num('Ширина между кулите (м)', 'w') : null,
+        o.type !== 'tower' ? num('Ширина (м)', 'w') : null,
         ['roof', 'frame'].includes(o.type) ? num('Дълбочина (м)', 'd') : null,
         num('Височина до горе (м)', 'h')),
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.fit, onchange: (e) => { o.fit = e.target.checked; upd(); } }), ' Само стандартни парчета (размерите се нагласят)'),
-      el('p', { class: 'hint', text: 'Размерите са между центровете на кулите. Парчетата се избират автоматично (3, 2.5, 2, 1.5, 1, 0.5 м). Без отметката се пази точният размер и се добавя нестандартно парче.' }),
+      el('p', { class: 'hint', text: 'Пример: отгоре 2 ферми по 3 м и отстрани 2 по 2 м → ширина 6, дълбочина 4 („между кубовете“). Парчетата се избират автоматично (3, 2.5, 2, 1.5, 1, 0.5 м).' }),
       summary,
       el('div', { class: 'btnrow' },
-        el('button', { class: 'btn primary', text: 'Добави', onclick: () => { closeSheet(); addItems(trussStructure(o), { msg: 'Конструкцията е добавена' }); setView('3d'); } }),
+        el('button', { class: 'btn primary', text: 'Добави', onclick: () => { closeSheet(); addItems(trussStructure(spec()), { msg: 'Конструкцията е добавена' }); setView('3d'); } }),
         el('button', { class: 'btn', text: 'Назад', onclick: openTemplates })));
     upd();
   };
@@ -2413,7 +2427,7 @@ function trussFrame() {
   const xs = pts.map((i) => i.p[0]), zs = pts.map((i) => i.p[2]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
   const tw = (cubes[0] || bases[0]).params.width || 0.29;
-  const half = bases.length >= 2 ? Math.max(0.4, tw / 2) : tw / 2; // половин основа 80 см
+  const half = tw / 2; // до лицето на кулата (основите са плоски и минават под подиума)
   const goalpost = maxZ - minZ < 0.1;
   return {
     cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, goalpost,
@@ -2436,7 +2450,8 @@ function openDeckBuilder(init) {
     for (const i of items) c.set(i.name, (c.get(i.name) || 0) + 1);
     summary.textContent = [...c.entries()].map(([n, k]) => `${k} × ${n}`).join('\n');
     if (o.place === 'truss' && frame) {
-      const fx = frame.clearX - o.w, fz = frame.clearZ - o.d;
+      const gap = (c, v) => (c - v > -0.02 ? Math.max(0, c - v) : c - v); // 2 см толеранс
+      const fx = gap(frame.clearX, o.w), fz = frame.goalpost ? 1 : gap(frame.clearZ, o.d);
       info.textContent = fx < 0 || fz < 0
         ? `⚠ Не се побира между кулите: свободно е ${fmt(frame.clearX)}${frame.goalpost ? '' : ` × ${fmt(frame.clearZ)}`} м.`
         : `✓ Побира се. Остават по ${fmt(fx / 2)} м отляво и отдясно${frame.goalpost ? '' : `, по ${fmt(fz / 2)} м отпред и отзад`}.`;
@@ -2460,8 +2475,8 @@ function openDeckBuilder(init) {
     el('label', { class: 'check' + (frame ? '' : ' disabled') }, el('input', { type: 'radio', name: 'dplace', disabled: !frame, checked: o.place === 'truss', onchange: () => { o.place = 'truss'; openDeckBuilder.placeChosen = true; upd(); } }),
       frame ? ' Вътре във фермата (центрирано между кулите)' : ' Вътре във фермата (първо добави фермена конструкция)'),
     frame ? el('button', { class: 'btn', text: '📐 Нагласи размера по фермата', onclick: () => {
-      const w = Math.max(1, Math.floor(frame.clearX - 0.2));
-      const d = frame.goalpost ? o.d : Math.max(1, Math.floor(frame.clearZ - 0.2));
+      const w = Math.max(1, Math.floor(frame.clearX + 0.02));
+      const d = frame.goalpost ? o.d : Math.max(1, Math.floor(frame.clearZ + 0.02));
       openDeckBuilder({ w, d, place: 'truss' });
     } }) : null,
     info, summary,

@@ -26,6 +26,15 @@ export function splitLength(L, lengths = STD_LENGTHS) {
   return out;
 }
 
+// Равни парчета, ако може (4 м → 2+2, 6 м → 3+3), иначе най-дългите
+export function splitEven(L, lengths = STD_LENGTHS) {
+  for (let n = 1; n <= 8; n++) {
+    const part = L / n;
+    if (part <= Math.max(...lengths) + 0.005 && lengths.some((x) => Math.abs(x - part) < 0.005)) return Array(n).fill(r3(part));
+  }
+  return splitLength(L, lengths);
+}
+
 function trussPiece(len, tw, profile, p, r) {
   return item('truss', 'truss', trussName(tw, len, profile), { length: len, width: tw, profile, color: '' }, p, r);
 }
@@ -34,9 +43,9 @@ function cube(tw, p) {
 }
 
 // Хоризонтална линия ферми от a до b (по X или по Z) на височина y (център)
-function run(axis, from, to, fixed, y, tw, profile) {
+function run(axis, from, to, fixed, y, tw, profile, even = true) {
   const L = to - from;
-  const pieces = splitLength(L);
+  const pieces = even ? splitEven(L) : splitLength(L);
   const out = [];
   let pos = from;
   for (const len of pieces) {
