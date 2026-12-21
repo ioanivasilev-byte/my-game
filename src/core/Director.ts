@@ -1,3 +1,5 @@
+import { IS_TOUCH } from './Device';
+import { gyro } from '../player/Gyro';
 import { mapInfo } from '../world/Maps';
 import { Engine } from './Engine';
 import { Input } from './Input';
@@ -65,6 +67,7 @@ class DirectorImpl {
       let prevQuality = s.quality;
       let prevDyn = s.dynamicRes;
       let prevScale = s.renderScale;
+      let prevView = this.engine.width;
       settings.subscribe(() => {
         const ns = settings.get();
         if (ns.quality !== prevQuality) {
@@ -73,7 +76,8 @@ class DirectorImpl {
           this.game.applyQuality();
         }
         this.engine.updateSharpen();
-        if (ns.dynamicRes !== prevDyn || ns.renderScale !== prevScale) {
+        if (ns.dynamicRes !== prevDyn || ns.renderScale !== prevScale || this.engine.width !== prevView) {
+          prevView = this.engine.width;
           prevDyn = ns.dynamicRes;
           prevScale = ns.renderScale;
           this.engine.resize();
@@ -95,6 +99,8 @@ class DirectorImpl {
   enterMenu() {
     audio.init();
     audio.playMenuMusic();
+    // iPhones ask for motion access again on every visit, and only inside a tap
+    if (IS_TOUCH && settings.get().gyro) void gyro.enable();
     app.set({ phase: 'menu', page: invitedRoom ? 'play' : 'home' });
   }
 
@@ -222,6 +228,9 @@ class DirectorImpl {
 
   private frame = (now: number) => {
     requestAnimationFrame(this.frame);
+    const cap = settings.get().fpsCap;
+    // a little slack: display frames never land exactly on the interval
+    if (cap && now - this.last < 1000 / cap - 4) return;
     const dt = Math.min((now - this.last) / 1000, 0.1);
     this.last = now;
     const ph = app.get().phase;

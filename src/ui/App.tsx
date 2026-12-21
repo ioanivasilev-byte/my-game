@@ -10,7 +10,9 @@ import { ReplayOverlay } from './ReplayOverlay';
 import { replayUi } from '../systems/Replay';
 import { TouchControls, RotateHint, TouchLayoutEditor, layoutEditor } from './TouchControls';
 import { IS_TOUCH } from '../core/Device';
-import { useUiScale } from './hooks';
+import { useUiBox } from './hooks';
+import { settings } from '../core/Settings';
+import { ErrorBoundary } from './ErrorBoundary';
 
 export function App() {
   const viewport = useRef<HTMLDivElement>(null);
@@ -20,12 +22,23 @@ export function App() {
     if (viewport.current) director.boot(viewport.current);
   }, []);
   const inGame = st.phase === 'playing' || st.phase === 'paused' || st.phase === 'deploying' || st.phase === 'ended';
-  const scale = useUiScale();
+  const box = useUiBox();
+  const { teamColors } = useStore(settings);
+  useEffect(() => {
+    document.documentElement.classList.toggle('contrast', teamColors === 'contrast');
+  }, [teamColors]);
   const editing = useStore(layoutEditor).open;
   return (
     <>
-      <div ref={viewport} className="viewport" />
-      <div className="ui" style={scale}>
+      <div ref={viewport} className="viewport" style={{ left: box.frame, right: box.frame }} />
+      {box.frame > 0 && (
+        <>
+          <div className="edge-frame left" style={{ width: box.frame }} />
+          <div className="edge-frame right" style={{ width: box.frame }} />
+        </>
+      )}
+      <div className="ui" style={box.ui}>
+      <ErrorBoundary label="SOMETHING WENT WRONG ON THIS SCREEN" action="BACK TO MENU" onAction={() => (inGame ? director.quitToMenu() : app.set({ page: 'home' }))}>
       {(st.phase === 'loading' || st.phase === 'ready') && <LoadingScreen />}
       {st.phase === 'menu' && <MainMenu />}
       {inGame && !rp.open && <HUD />}
@@ -35,6 +48,7 @@ export function App() {
       {rp.open && <ReplayOverlay />}
       {IS_TOUCH && st.phase === 'playing' && !editing && <TouchControls />}
       {editing && <TouchLayoutEditor />}
+      </ErrorBoundary>
       </div>
       {IS_TOUCH && <RotateHint />}
     </>

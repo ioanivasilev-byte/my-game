@@ -265,7 +265,7 @@ class VoiceChat {
   }
 
   private applyVolume() {
-    const v = Math.min(1, Math.max(0, settings.get().masterVolume ?? 1));
+    const v = Math.min(1, Math.max(0, settings.get().masterVolume * settings.get().voiceVolume));
     for (const p of this.peers.values()) p.audio.volume = v;
   }
 

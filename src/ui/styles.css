@@ -1081,7 +1081,7 @@ input[type='range']::-moz-range-thumb {
 
 .crosshair i {
   position: absolute;
-  background: rgba(240, 248, 240, 0.92);
+  background: var(--ch, #f0f8f0);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
@@ -1177,12 +1177,12 @@ input[type='range']::-moz-range-thumb {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at center, transparent 0, transparent 40vh, rgba(0, 0, 0, 0.6) 41vh, #000 42vh);
+  background: radial-gradient(circle at center, transparent 0, transparent calc(var(--uh, 1vh) * 40), rgba(0, 0, 0, 0.6) calc(var(--uh, 1vh) * 41), #000 calc(var(--uh, 1vh) * 42));
 }
 
 .scope svg {
-  width: 84vh;
-  height: 84vh;
+  width: calc(var(--uh, 1vh) * 84);
+  height: calc(var(--uh, 1vh) * 84);
 }
 
 .dmg-ind {
@@ -2710,3 +2710,104 @@ html.touch .vc-hud { top: 30%; left: 12px; }
 .lobby-teams .vc-panel { grid-column: 1 / -1; margin: 0; }
 .vc-head .btn { white-space: nowrap; }
 .vc-head b { white-space: nowrap; }
+
+/* --- side margins: clear of the phone's camera and rounded corners */
+.edge-frame {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  background: linear-gradient(180deg, #0b0e11, #050607 45%, #0b0e11);
+  pointer-events: none;
+}
+.edge-frame.left { left: 0; border-right: 1px solid rgba(242, 169, 59, 0.28); }
+.edge-frame.right { right: 0; border-left: 1px solid rgba(242, 169, 59, 0.28); }
+/* full-screen backdrops reach over the margins; what is inside them does not */
+.loading, .pause, .end, .modal-backdrop, .deploy, .lb-modal, .closed-screen, .menu-vignette, .scope, .hud-world {
+  left: calc(var(--edge, 0px) * -1);
+  right: calc(var(--edge, 0px) * -1);
+}
+.pause { padding: 0 calc(7vw + var(--edge, 0px)); }
+.loading-bottom { padding: 0 calc(8vw + var(--edge, 0px)) 7vh; }
+.hud-world { position: absolute; top: 0; bottom: 0; }
+/* thumbs may start anywhere on the glass */
+.tc-stick-zone { left: calc(var(--reach, 0px) * -1); width: calc(42% + var(--reach, 0px)); }
+.tc-look-zone { right: calc(var(--reach, 0px) * -1); width: calc(58% + var(--reach, 0px)); }
+
+/* --- HUD preferences */
+.hud .minimap, .hud .hud-top, .hud .killfeed, .hud .vitals, .hud .weapon, .hud .streaks { zoom: var(--hud-scale, 1); opacity: var(--hud-opacity, 1); }
+.hud.dim .minimap, .hud.dim .hud-top, .hud.dim .killfeed, .hud.dim .vitals, .hud.dim .weapon, .hud.dim .streaks { opacity: 0.25; }
+.minimap.off canvas, .minimap.off .mm-north { display: none; }
+.minimap.off { height: 0; }
+.minimap.off .mm-kd { bottom: auto; top: 0; justify-content: flex-start; }
+html.contrast { --blue: #35d6ff; --red: #ff9d1e; }
+
+/* --- crosshair styles */
+.crosshair .ch-t, .crosshair .ch-b { height: calc(9px * var(--cs, 1)); }
+.crosshair .ch-l, .crosshair .ch-r { width: calc(9px * var(--cs, 1)); }
+.crosshair .ch-ring { display: none; }
+.crosshair.tee .ch-t { display: none; }
+.crosshair.dot .ch-t, .crosshair.dot .ch-b, .crosshair.dot .ch-l, .crosshair.dot .ch-r,
+.crosshair.circle .ch-t, .crosshair.circle .ch-b, .crosshair.circle .ch-l, .crosshair.circle .ch-r { display: none; }
+.crosshair.dot .ch-dot { --d: calc(6px * var(--cs, 1)); width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border-radius: 50%; }
+.crosshair.circle .ch-ring {
+  --d: calc((var(--gap) + 7px * var(--cs, 1)) * 2);
+  display: block;
+  position: absolute;
+  width: var(--d);
+  height: var(--d);
+  left: calc(var(--d) / -2);
+  top: calc(var(--d) / -2);
+  border: 2px solid var(--ch, #f0f8f0);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.crosshair.on-enemy .ch-ring { border-color: var(--red); }
+.crosshair.on-friend .ch-ring { border-color: var(--blue); }
+.cross-preview { position: relative; height: 92px; margin: 10px 0 4px; border: 1px solid var(--line); background: linear-gradient(90deg, #11161b, #59636b 55%, #b9b2a4); }
+
+/* --- damage numbers */
+.dmg-num { position: absolute; font-family: var(--display); font-weight: 600; font-size: 21px; color: #f4f6f8; text-shadow: 0 0 3px #000, 0 1px 3px #000; pointer-events: none; }
+.dmg-num.hs { color: var(--accent-2); font-size: 25px; }
+.dmg-num.kill { color: var(--red); font-size: 27px; }
+
+/* --- settings tabs */
+.settings-wrap { display: flex; flex-direction: column; }
+.set-tabs button { padding: 12px 6px; font-size: 14px; }
+.settings-wrap .settings { border-top: none; align-items: start; }
+.settings .row { min-height: 42px; }
+.settings .row > .btn { grid-column: span 2; justify-self: start; }
+.row.note.bad { color: #ff9a8f; }
+.set-colors { display: flex; gap: 10px; grid-column: span 2; }
+.set-colors button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(0, 0, 0, 0.6); padding: 0; }
+.set-colors button.on { outline: 2px solid var(--accent); outline-offset: 2px; }
+.set-reset { display: flex; align-items: center; gap: 16px; padding: 14px 0 4px; font-size: 13px; color: var(--fg-mute); }
+.pause.in-settings .pause-controls { display: none; }
+.pause.in-settings .pause-panel { width: 100%; max-width: 1000px; max-height: calc(var(--uh, 1vh) * 94); }
+.pause.in-settings .settings-wrap { overflow: auto; min-height: 0; }
+html.touch .settings .row { min-height: 54px; }
+html.touch .settings .seg button { padding: 13px 4px; }
+html.touch .settings input[type='range'] { height: 6px; }
+html.touch .settings input[type='range']::-webkit-slider-thumb { width: 26px; height: 26px; border-radius: 50%; }
+html.touch .settings .toggle { width: 58px; height: 30px; }
+html.touch .settings .toggle span { width: 24px; height: 24px; }
+html.touch .settings .toggle.on span { left: 30px; }
+
+.ui-fault { position: relative; margin: auto; padding: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; min-height: 60%; letter-spacing: 0.12em; pointer-events: auto; }
+
+/* --- phones: menu pages use the whole width, on a darker ground, with larger text */
+html.touch .menu-page, html.touch .menu-page.wide { left: 36px; right: 36px; top: 24px; bottom: 20px; width: auto; }
+html.touch .menu:has(.menu-page)::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--edge, 0px) * -1); right: calc(var(--edge, 0px) * -1); background: rgba(4, 5, 7, 0.72); }
+html.touch .menu:has(.menu-page) .menu-top { display: none; }
+html.touch .menu-top .menu-status { visibility: hidden; }
+html.touch .page-head { margin-bottom: 14px; }
+html.touch .page-head kbd { display: none; }
+html.touch .back { padding: 14px 22px; font-size: 17px; }
+html.touch .settings .row { grid-template-columns: 190px 1fr 64px; font-size: 17px; }
+html.touch .settings .row.note { font-size: 16px; line-height: 1.35; color: var(--fg-dim); min-height: 0; }
+html.touch .settings .row .val { font-size: 16px; }
+html.touch .settings .seg button { font-size: 16px; }
+html.touch .settings h3 { font-size: 15px; }
+html.touch .set-tabs button { padding: 16px 6px; font-size: 18px; }
+html.touch .set-reset { font-size: 16px; }
+html.touch .set-colors button { width: 40px; height: 40px; }

@@ -1,3 +1,5 @@
+import { TouchAim } from '../player/TouchAim';
+import { gyro } from '../player/Gyro';
 import * as THREE from 'three';
 import type { Engine } from './Engine';
 import type { Input } from './Input';
@@ -161,6 +163,11 @@ export class Game {
   nvg = false;
   /** Combatant under the crosshair with a clear line of sight (for the HUD name tag). */
   aimTarget: Combatant | null = null;
+  private readonly touchAim = new TouchAim();
+  private readonly tilt = { yaw: 0, pitch: 0 };
+  /** Floating damage numbers (local player's hits). */
+  damagePopups: { id: number; victim: Combatant; pos: THREE.Vector3; amount: number; headshot: boolean; kill: boolean; time: number }[] = [];
+  private popupId = 1;
   private aimTargetTime = -10;
   deathInfo: { killer: string; weapon: string; headshot: boolean; time: number } | null = null;
   respawnIn = 0;
@@ -819,6 +826,8 @@ export class Game {
     this.time = 0;
     this.killFeed = [];
     this.damageIndicators = [];
+    this.damagePopups = [];
+    this.touchAim.reset();
     this.deathInfo = null;
     this.killerRef = null;
     this.stats = { shots: 0, hits: 0, headshots: 0, damage: 0 };
@@ -838,7 +847,7 @@ export class Game {
     this.player.kills = this.player.deaths = 0;
     this.streaks.clear();
     this.crash.clear();
-    this.crashAt = ['tdm', 'dom', 'gungame'].includes(this.mode.info.id) && this.session?.role !== 'client' ? rand(75, 210) : -1;
+    this.crashAt = ['tdm', 'kc', 'dom', 'gungame'].includes(this.mode.info.id) && this.session?.role !== 'client' ? rand(75, 210) : -1;
     this.medals.reset();
     this.medalPopups = [];
     this.xp = 0;
@@ -968,7 +977,8 @@ export class Game {
     if (attacker && attacker.isPlayer && victim !== attacker) {
       this.stats.damage += info.amount;
       this.hitmarker = { time: this.time, kill: killed, headshot: info.headshot };
-      audio.hitmarker(killed, info.headshot);
+      if (settings.get().hitSounds) audio.hitmarker(killed, info.headshot);
+      if (settings.get().damageNumbers) this.popDamage(victim, info, killed);
       if (killed && info.headshot) this.stats.headshots++;
     }
     if (!killed) return;
@@ -982,6 +992,22 @@ export class Game {
       return;
     }
     this.processKill(attacker, victim, info);
+  }
+
+  private popDamage(victim: Combatant, info: DamageInfo, kill: boolean) {
+    // pellets of one shot, and quick bursts, add up in one number
+    const last = this.damagePopups.find((d) => d.victim === victim && this.time - d.time < 0.12);
+    if (last) {
+      last.amount += info.amount;
+      last.headshot ||= info.headshot;
+      last.kill ||= kill;
+      return;
+    }
+    const pos = victim.eyePosition(new THREE.Vector3());
+    pos.x += rand(-0.25, 0.25);
+    pos.y += rand(-0.1, 0.25);
+    this.damagePopups.push({ id: this.popupId++, victim, pos, amount: info.amount, headshot: info.headshot, kill, time: this.time });
+    if (this.damagePopups.length > 12) this.damagePopups.shift();
   }
 
   /** Authoritative kill handling (offline, or the online host). */
@@ -1355,9 +1381,17 @@ export class Game {
     const flying = this.drone.update(dt, p.alive && takeInput ? input : null, s.sensitivity, this.combatants.filter((c) => c.team !== p.team));
     if (p.alive && takeInput && !flying) {
       const zoomNow = this.zoom();
-      const adsSens = this.weapons.ads > 0.5 ? s.adsSensitivity / Math.pow(zoomNow, 0.6) : 1;
-      p.look(input.mouseDX, input.mouseDY, s.sensitivity * adsSens, s.invertY);
+      const aiming = this.weapons.ads > 0.5;
+      const adsSens = aiming ? s.adsSensitivity / Math.pow(zoomNow, 0.6) : 1;
+      const assist = IS_TOUCH ? s.touchSensitivity * this.touchAim.assist(this, input, dt, s.aimAssist, zoomNow) : 1;
+      p.look(input.mouseDX, input.mouseDY, (IS_TOUCH ? 1 : s.sensitivity) * adsSens * assist, s.invertY);
+      gyro.take(this.tilt);
+      if (IS_TOUCH && s.gyro && (aiming || !s.gyroAdsOnly)) {
+        const k = (s.gyroSensitivity * (aiming ? 1 / Math.pow(zoomNow, 0.6) : 1)) / 0.0022;
+        p.look(-this.tilt.yaw * k, -this.tilt.pitch * k, 1, false);
+      }
     }
+    input.autoFire = IS_TOUCH && s.autoFire && p.alive && takeInput && !flying && this.touchAim.trigger(this, dt, !!this.aimTarget && this.aimTarget.alive && this.aimTarget.team !== p.team && this.time - this.aimTargetTime < 0.1);
     const move = p.update(dt, p.alive && takeInput && !flying ? input : null);
     this.weapons.update(dt, p.alive && takeInput && !flying ? input : null, move);
     if (flying) this.vm.forceHide();
@@ -1467,6 +1501,7 @@ export class Game {
     }
     // stale HUD items
     while (this.damageIndicators.length && this.time - this.damageIndicators[0].time > 2.2) this.damageIndicators.shift();
+    while (this.damagePopups.length && this.time - this.damagePopups[0].time > 0.9) this.damagePopups.shift();
     while (this.killFeed.length && this.time - this.killFeed[0].time > 7) this.killFeed.shift();
     while (this.medalPopups.length && this.time - this.medalPopups[0].time > 2.6) this.medalPopups.shift();
   }

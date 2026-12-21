@@ -48,7 +48,7 @@ export function TouchControls() {
   const [ads, setAds] = useState(false);
   const [crouch, setCrouch] = useState(false);
   useFrame();
-  const { touchLayout: lay, touchOpacity } = useStore(settings);
+  const { touchLayout: lay, touchOpacity, aimMode, crouchMode } = useStore(settings);
   const place = (cls: string) => layoutStyle(lay, cls.split(' ')[0].replace(/^tc-/, ''));
   const stickScale = lay.stick?.s ?? 1;
   const home = useRef<HTMLDivElement>(null);
@@ -191,6 +191,26 @@ export function TouchControls() {
       {label}
     </button>
   );
+  /** Aim / crouch: one tap switches it, or it lasts while the finger stays, as chosen in the settings. */
+  const modeBtn = (cls: string, label: string, on: boolean, set: (v: boolean) => void, mode: 'hold' | 'toggle', title?: string) => (
+    <button
+      className={'tc-btn ' + cls + (on ? ' on' : '')}
+      aria-label={title ?? label}
+      style={place(cls)}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        if (mode === 'toggle') return set(!on);
+        lookDown(e);
+        set(true);
+      }}
+      onPointerMove={mode === 'hold' ? lookMove : undefined}
+      onPointerUp={mode === 'hold' ? (e) => (lookUp(e), set(false)) : undefined}
+      onPointerCancel={mode === 'hold' ? (e) => (lookUp(e), set(false)) : undefined}
+      onLostPointerCapture={mode === 'hold' ? (e) => (lookUp(e), set(false)) : undefined}
+    >
+      {label}
+    </button>
+  );
   /** A button that is held. */
   const holdBtn = (cls: string, label: string, code: string, key?: string) => (
     <button
@@ -241,9 +261,9 @@ export function TouchControls() {
           <button className="tc-btn tc-fire" style={place('tc-fire')} onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} onLostPointerCapture={fireUp} aria-label="Fire">
             FIRE
           </button>
-          {tapBtn('tc-ads' + (ads ? ' on' : ''), 'AIM', () => setAds((a) => !a))}
+          {modeBtn('tc-ads', 'AIM', ads, setAds, aimMode)}
           {tapBtn('tc-jump', 'JUMP', () => input.tap('Space'))}
-          {tapBtn('tc-crouch' + (crouch ? ' on' : ''), 'CROUCH', () => setCrouch((c) => !c), 'Crouch (while sprinting: slide)')}
+          {modeBtn('tc-crouch', 'CROUCH', crouch, setCrouch, crouchMode, 'Crouch (while sprinting: slide)')}
           {tapBtn('tc-prone' + (g?.player.proneTarget ? ' on' : ''), 'PRONE', () => {
             setCrouch(false);
             input.tap('KeyZ');

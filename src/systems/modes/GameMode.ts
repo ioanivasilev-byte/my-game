@@ -3,7 +3,7 @@ import type { Combatant, DamageInfo, Team } from '../../core/types';
 import type { Game } from '../../core/Game';
 import type { Bot } from '../../enemies/Bot';
 
-export type ModeId = 'tdm' | 'dom' | 'snd' | 'survival' | 'gungame';
+export type ModeId = 'tdm' | 'kc' | 'dom' | 'snd' | 'survival' | 'gungame';
 
 export interface MatchResult {
   winner: Team | 'draw';
@@ -50,6 +50,7 @@ export interface ModeInfo {
 
 export const MODES: ModeInfo[] = [
   { id: 'tdm', name: 'TEAM DEATHMATCH', short: 'TDM', desc: 'Two squads, one battlefield. First team to 30 eliminations wins.', rules: ['30 kills or 10:00', 'Instant redeploy', 'Killstreaks on'] },
+  { id: 'kc', name: 'KILL CONFIRMED', short: 'KC', desc: 'Every kill drops dog tags. Only collected tags score. Grab your own side\'s tags to deny the enemy.', rules: ['First to 20 tags', 'Deny with friendly tags', 'Killstreaks on'] },
   { id: 'dom', name: 'DOMINATION', short: 'DOM', desc: 'Capture and hold three zones. Every held zone keeps scoring for your team.', rules: ['3 capture zones', 'First to 150', 'Killstreaks on'] },
   { id: 'snd', name: 'SEARCH & DESTROY', short: 'S&D', desc: 'No respawns. Attackers plant the charge at A or B, defenders stop them.', rules: ['One life per round', 'First to 4 rounds', 'Sides swap at half'] },
   { id: 'survival', name: 'SURVIVAL', short: 'SURV', desc: 'Hold out against endless waves with two allies. Earn cash, buy guns from wall stations.', rules: ['Waves get harder', 'Buy with [F]', 'Survive as long as you can'] },

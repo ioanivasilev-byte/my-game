@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { settings, type GameSettings } from '../core/Settings';
+import { settings, resetSettings, type GameSettings } from '../core/Settings';
+import { autoInset, edgeInset } from '../core/ScreenEdge';
+import { gyro, gyroState, type GyroStatus } from '../player/Gyro';
 import type { QualityLevel } from '../core/types';
 import { director } from '../core/Director';
 import { audio } from '../audio/AudioEngine';
@@ -15,8 +17,30 @@ const Q_DESC: Record<QualityLevel, string> = {
   ultra: '4K shadow maps, supersampling, more lights & particles.',
 };
 
+type Tab = 'graphics' | 'screen' | 'controls' | 'audio';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'graphics', label: 'GRAPHICS' },
+  { id: 'screen', label: 'SCREEN & HUD' },
+  { id: 'controls', label: 'CONTROLS' },
+  { id: 'audio', label: 'AUDIO' },
+];
+/** Stays on the same tab when the settings are opened again. */
+let lastTab: Tab = 'graphics';
+
+const CROSS_COLORS = ['#f0f8f0', '#5dff7a', '#35e0ff', '#ffe14a', '#ff5bd1', '#ff5a4d'];
+const GYRO_NOTE: Record<GyroStatus, string> = {
+  off: '',
+  waiting: 'Waiting for the motion sensor…',
+  on: 'Motion sensor connected.',
+  denied: 'Motion access was refused. Allow "Motion & Orientation" for this site (or reopen it), then switch this on again.',
+  unsupported: 'No motion sensor is available here.',
+};
+
 export function SettingsPanel() {
   const s = useStore(settings);
+  const gy = useStore(gyroState);
+  const [tab, setTabState] = useState<Tab>(lastTab);
+  const [sure, setSure] = useState(false);
   const [fs, setFs] = useState(!!document.fullscreenElement);
   useEffect(() => {
     const f = () => setFs(!!document.fullscreenElement);
@@ -24,57 +48,201 @@ export function SettingsPanel() {
     return () => document.removeEventListener('fullscreenchange', f);
   }, []);
   const set = (p: Partial<GameSettings>) => settings.set(p);
+  const setTab = (t: Tab) => {
+    audio.ui('click');
+    lastTab = t;
+    setTabState(t);
+    setSure(false);
+  };
+  const setGyro = (v: boolean) => {
+    set({ gyro: v });
+    if (v) void gyro.enable();
+    else gyro.disable();
+  };
   return (
-    <div className="settings">
-      <section>
-        <h3>GRAPHICS</h3>
-        <div className="row">
-          <label>QUALITY PRESET</label>
-          <div className="seg">
-            {QUALITIES.map((q) => (
-              <button
-                key={q}
-                className={s.quality === q ? 'on' : ''}
-                onClick={() => {
-                  audio.ui('click');
-                  set({ quality: q });
-                }}
-              >
-                {q.toUpperCase()}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="row note">{Q_DESC[s.quality]}{IS_TOUCH && s.quality !== 'ultra' && s.quality !== 'low' ? ' Phones: full native screen resolution on Ultra.' : ''}{IS_TOUCH && s.quality === 'ultra' ? ' Phones: full native screen resolution (no ambient occlusion).' : ''}</div>
-        <Slider label="FIELD OF VIEW" value={s.fov} min={70} max={110} step={1} fmt={(v) => `${v}°`} onChange={(v) => set({ fov: v })} />
-        <Toggle label="FULLSCREEN" value={fs} onChange={() => director.toggleFullscreen()} />
-        <Toggle label="DYNAMIC RESOLUTION" value={s.dynamicRes} onChange={(v) => set({ dynamicRes: v })} />
-        {s.dynamicRes ? (
-          <div className="row note">Lowers the render resolution when the frame rate drops and raises it back when there is headroom.</div>
-        ) : (
-          <Slider label="RENDER SCALE" value={s.renderScale} min={0.5} max={1} step={0.05} fmt={pct} onChange={(v) => set({ renderScale: v })} />
+    <div className="settings-wrap">
+      <div className="seg set-tabs">
+        {TABS.map((t) => (
+          <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="settings">
+        {tab === 'graphics' && (
+          <>
+            <section>
+              <h3>QUALITY</h3>
+              <Choice label="PRESET" value={s.quality} options={QUALITIES.map((q) => [q, q.toUpperCase()])} onChange={(v) => set({ quality: v })} />
+              <div className="row note">{Q_DESC[s.quality]}{IS_TOUCH && s.quality !== 'ultra' && s.quality !== 'low' ? ' Phones: full native screen resolution on Ultra.' : ''}{IS_TOUCH && s.quality === 'ultra' ? ' Phones: full native screen resolution (no ambient occlusion).' : ''}</div>
+              <Toggle label="DYNAMIC RESOLUTION" value={s.dynamicRes} onChange={(v) => set({ dynamicRes: v })} />
+              {s.dynamicRes ? (
+                <div className="row note">Lowers the render resolution when the frame rate drops and raises it back when there is headroom.</div>
+              ) : (
+                <Slider label="RENDER SCALE" value={s.renderScale} min={0.5} max={1} step={0.05} fmt={pct} onChange={(v) => set({ renderScale: v })} />
+              )}
+              <Choice label="FRAME RATE" value={s.fpsCap} options={[[0, 'MAX'], [60, '60'], [30, '30 · SAVE BATTERY']]} onChange={(v) => set({ fpsCap: v, ...(v === 30 ? { dynamicRes: false } : {}) })} />
+              <Toggle label="SHOW FPS" value={s.showFps} onChange={(v) => set({ showFps: v })} />
+            </section>
+            <section>
+              <h3>PICTURE</h3>
+              <Slider label="FIELD OF VIEW" value={s.fov} min={70} max={110} step={1} fmt={(v) => `${v}°`} onChange={(v) => set({ fov: v })} />
+              <Slider label="BRIGHTNESS" value={s.brightness} min={0.6} max={1.6} step={0.05} fmt={pct} onChange={(v) => set({ brightness: v })} />
+              <Slider label="COLOUR" value={s.colour} min={0} max={1.5} step={0.05} fmt={pct} onChange={(v) => set({ colour: v })} />
+              <Slider label="SHARPNESS" value={s.sharpness} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => set({ sharpness: v })} />
+              <Slider label="FILM EFFECTS" value={s.filmEffects} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => set({ filmEffects: v })} />
+              <Slider label="HEAD BOB" value={s.headBob} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => set({ headBob: v })} />
+              <Slider label="CAMERA SHAKE" value={s.cameraShake} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => set({ cameraShake: v })} />
+              <div className="row note">Film effects: dark corners, grain and colour fringes. Turn head bob and shake down if the motion makes you uneasy.</div>
+            </section>
+          </>
         )}
-        <Slider label="SHARPNESS" value={s.sharpness} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => set({ sharpness: v })} />
-        <Toggle label="SHOW FPS" value={s.showFps} onChange={(v) => set({ showFps: v })} />
-      </section>
-      <section>
-        <h3>CONTROLS</h3>
-        <Slider label="MOUSE SENSITIVITY" value={s.sensitivity} min={0.1} max={4} step={0.05} fmt={(v) => v.toFixed(2)} onChange={(v) => set({ sensitivity: v })} />
-        <Slider label="ADS SENSITIVITY" value={s.adsSensitivity} min={0.2} max={1.5} step={0.05} fmt={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ adsSensitivity: v })} />
-        <Toggle label="INVERT Y AXIS" value={s.invertY} onChange={(v) => set({ invertY: v })} />
-        {IS_TOUCH && (
-          <div className="row">
-            <label>TOUCH BUTTONS</label>
-            <button className="btn" onClick={() => (audio.ui('click'), layoutEditor.set({ open: true }))}>
-              EDIT LAYOUT
-            </button>
-          </div>
+        {tab === 'screen' && (
+          <>
+            <section>
+              <h3>SCREEN EDGES</h3>
+              <Choice label="SIDE MARGIN" value={s.edgeSize < 0 ? 'auto' : 'manual'} options={[['auto', 'AUTO'], ['manual', 'MANUAL']]} onChange={(v) => set({ edgeSize: v === 'auto' ? -1 : edgeInset() })} />
+              {s.edgeSize >= 0 && <Slider label="MARGIN SIZE" value={s.edgeSize} min={0} max={110} step={1} fmt={(v) => `${v}px`} onChange={(v) => set({ edgeSize: v })} />}
+              <Choice label="MARGIN STYLE" value={s.edgeFrame ? 'frame' : 'full'} options={[['frame', 'DARK FRAMES'], ['full', 'FULL PICTURE']]} onChange={(v) => set({ edgeFrame: v === 'frame' })} />
+              <div className="row note">Keeps buttons and information away from the phone's camera and rounded corners{s.edgeSize < 0 ? ` (now ${autoInset()}px on each side)` : ''}. Full picture lets the game show behind the margins.</div>
+              <Toggle label="FULLSCREEN" value={fs} onChange={() => director.toggleFullscreen()} />
+              <h3>HUD</h3>
+              <Slider label="HUD SIZE" value={s.hudScale} min={0.7} max={1.3} step={0.05} fmt={pct} onChange={(v) => set({ hudScale: v })} />
+              <Slider label="HUD OPACITY" value={s.hudOpacity} min={0.3} max={1} step={0.05} fmt={pct} onChange={(v) => set({ hudOpacity: v })} />
+              <Toggle label="MINIMAP" value={s.minimap} onChange={(v) => set({ minimap: v })} />
+              {s.minimap && <Slider label="MINIMAP ZOOM" value={s.minimapZoom} min={0.6} max={1.8} step={0.1} fmt={pct} onChange={(v) => set({ minimapZoom: v })} />}
+            </section>
+            <section>
+              <h3>CROSSHAIR</h3>
+              <Choice label="STYLE" value={s.crosshairStyle} options={[['cross', 'CROSS'], ['tee', 'T'], ['dot', 'DOT'], ['circle', 'CIRCLE']]} onChange={(v) => set({ crosshairStyle: v })} />
+              <div className="row">
+                <label>COLOUR</label>
+                <div className="set-colors">
+                  {CROSS_COLORS.map((c) => (
+                    <button key={c} aria-label={'Crosshair colour ' + c} className={s.crosshairColor === c ? 'on' : ''} style={{ background: c }} onClick={() => (audio.ui('click'), set({ crosshairColor: c }))} />
+                  ))}
+                </div>
+              </div>
+              <Slider label="SIZE" value={s.crosshairSize} min={0.5} max={2} step={0.1} fmt={pct} onChange={(v) => set({ crosshairSize: v })} />
+              <div className="cross-preview">
+                <div className={'crosshair ' + s.crosshairStyle} style={{ ['--gap' as string]: '9px', ['--ch' as string]: s.crosshairColor, ['--cs' as string]: s.crosshairSize }}>
+                  <b className="ch-ring" />
+                  <i className="ch-t" />
+                  <i className="ch-b" />
+                  <i className="ch-l" />
+                  <i className="ch-r" />
+                  <i className="ch-dot" />
+                </div>
+              </div>
+              <h3>INFORMATION</h3>
+              <Toggle label="DAMAGE NUMBERS" value={s.damageNumbers} onChange={(v) => set({ damageNumbers: v })} />
+              <Toggle label="TEAMMATE NAMES" value={s.nameTags} onChange={(v) => set({ nameTags: v })} />
+              <Toggle label="KILL FEED" value={s.showKillfeed} onChange={(v) => set({ showKillfeed: v })} />
+              <Choice label="TEAM COLOURS" value={s.teamColors} options={[['classic', 'BLUE / RED'], ['contrast', 'CYAN / ORANGE']]} onChange={(v) => set({ teamColors: v })} />
+            </section>
+          </>
         )}
-        <h3>AUDIO</h3>
-        <Slider label="MASTER VOLUME" value={s.masterVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ masterVolume: v })} />
-        <Slider label="EFFECTS VOLUME" value={s.sfxVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ sfxVolume: v })} />
-        <Slider label="MUSIC VOLUME" value={s.musicVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ musicVolume: v })} />
-      </section>
+        {tab === 'controls' && (
+          <>
+            <section>
+              <h3>AIMING</h3>
+              {IS_TOUCH ? (
+                <Slider label="LOOK SENSITIVITY" value={s.touchSensitivity} min={0.4} max={2.5} step={0.05} fmt={(v) => v.toFixed(2)} onChange={(v) => set({ touchSensitivity: v })} />
+              ) : (
+                <Slider label="MOUSE SENSITIVITY" value={s.sensitivity} min={0.1} max={4} step={0.05} fmt={(v) => v.toFixed(2)} onChange={(v) => set({ sensitivity: v })} />
+              )}
+              <Slider label="ADS SENSITIVITY" value={s.adsSensitivity} min={0.2} max={1.5} step={0.05} fmt={pct} onChange={(v) => set({ adsSensitivity: v })} />
+              <Toggle label="INVERT Y AXIS" value={s.invertY} onChange={(v) => set({ invertY: v })} />
+              <Choice label="AIM BUTTON" value={s.aimMode} options={HOLD_TOGGLE} onChange={(v) => set({ aimMode: v })} />
+              <Choice label="CROUCH BUTTON" value={s.crouchMode} options={HOLD_TOGGLE} onChange={(v) => set({ crouchMode: v })} />
+              {!IS_TOUCH && <Choice label="SPRINT BUTTON" value={s.sprintMode} options={HOLD_TOGGLE} onChange={(v) => set({ sprintMode: v })} />}
+            </section>
+            {IS_TOUCH ? (
+              <section>
+                <h3>PHONE</h3>
+                <Slider label="AIM ASSIST" value={s.aimAssist} min={0} max={1} step={0.05} fmt={(v) => (v ? pct(v) : 'OFF')} onChange={(v) => set({ aimAssist: v })} />
+                <Toggle label="AUTO FIRE" value={s.autoFire} onChange={(v) => set({ autoFire: v })} />
+                <div className="row note">Auto fire shoots by itself while the crosshair is on an enemy. Scoped rifles only fire through the scope.</div>
+                <Toggle label="TILT TO AIM" value={s.gyro} onChange={setGyro} />
+                {s.gyro && (
+                  <>
+                    {GYRO_NOTE[gy.status] && <div className={'row note' + (gy.status === 'denied' || gy.status === 'unsupported' ? ' bad' : '')}>{GYRO_NOTE[gy.status]}</div>}
+                    <Slider label="TILT SENSITIVITY" value={s.gyroSensitivity} min={0.3} max={4} step={0.1} fmt={(v) => v.toFixed(1)} onChange={(v) => set({ gyroSensitivity: v })} />
+                    <Choice label="USE TILT" value={s.gyroAdsOnly ? 'ads' : 'always'} options={[['ads', 'WHEN AIMING'], ['always', 'ALWAYS']]} onChange={(v) => set({ gyroAdsOnly: v === 'ads' })} />
+                  </>
+                )}
+                <div className="row">
+                  <label>TOUCH BUTTONS</label>
+                  <button className="btn" onClick={() => (audio.ui('click'), layoutEditor.set({ open: true }))}>
+                    EDIT LAYOUT
+                  </button>
+                </div>
+              </section>
+            ) : (
+              <section>
+                <h3>ABOUT</h3>
+                <div className="row note">Hold: active while the button is down. Toggle: one press switches it on, the next one off. A toggled sprint ends when you let go of W.</div>
+              </section>
+            )}
+          </>
+        )}
+        {tab === 'audio' && (
+          <>
+            <section>
+              <h3>VOLUME</h3>
+              <Slider label="MASTER" value={s.masterVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ masterVolume: v })} />
+              <Slider label="EFFECTS" value={s.sfxVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ sfxVolume: v })} />
+              <Slider label="MUSIC" value={s.musicVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ musicVolume: v })} />
+              <Slider label="TEAM VOICE CHAT" value={s.voiceVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ voiceVolume: v })} />
+            </section>
+            <section>
+              <h3>FEEDBACK</h3>
+              <Toggle label="HIT SOUNDS" value={s.hitSounds} onChange={(v) => set({ hitSounds: v })} />
+              <div className="row note">The tick you hear when a bullet lands, and the heavier one for a kill.</div>
+            </section>
+          </>
+        )}
+      </div>
+      <div className="set-reset">
+        <button
+          className={'btn' + (sure ? ' danger' : '')}
+          onClick={() => {
+            audio.ui('click');
+            if (sure) {
+              gyro.disable();
+              resetSettings();
+            }
+            setSure(!sure);
+          }}
+        >
+          {sure ? 'TAP AGAIN TO RESET' : 'RESET SETTINGS'}
+        </button>
+        <span>Your loadout, name and button layout are kept.</span>
+      </div>
+    </div>
+  );
+}
+
+const HOLD_TOGGLE: ['hold' | 'toggle', string][] = [['hold', 'HOLD'], ['toggle', 'TOGGLE']];
+
+function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="row">
+      <label>{label}</label>
+      <div className="seg">
+        {options.map(([v, name]) => (
+          <button
+            key={v}
+            className={value === v ? 'on' : ''}
+            onClick={() => {
+              audio.ui('click');
+              onChange(v);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

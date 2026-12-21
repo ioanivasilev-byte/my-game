@@ -15,7 +15,7 @@ export function PauseMenu() {
     f();
   };
   return (
-    <div className="pause">
+    <div className={'pause' + (view === 'settings' ? ' in-settings' : '')}>
       <div className="pause-panel">
         <div className="pause-kicker">{director.online ? 'ONLINE MATCH · STILL RUNNING' : 'MATCH PAUSED'}</div>
         {view === 'main' && (

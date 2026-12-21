@@ -1,3 +1,4 @@
+import { settings } from '../core/Settings';
 import * as THREE from 'three';
 import type { Combatant, DamageInfo, HitZone, Surface, Team } from '../core/types';
 import type { CollisionWorld, MoveState } from '../world/CollisionWorld';
@@ -153,7 +154,7 @@ export class Player implements Combatant {
         if (stick > 0.94 && input.stickY > 0.8) wantSprint = true;
       }
       // firing or aiming always wins over sprinting: shoot and aim on the move
-      if (input.buttons[0] || input.buttons[2]) wantSprint = false;
+      if (input.buttons[0] || input.buttons[2] || input.autoFire) wantSprint = false;
       wantJump = input.justPressed('Space');
       const crouchKey = input.down('ControlLeft') || input.down('ControlRight') || input.down('KeyC');
       crouchPressed = input.justPressed('ControlLeft') || input.justPressed('ControlRight') || input.justPressed('KeyC');
@@ -406,11 +407,12 @@ export class Player implements Combatant {
   /** Update the camera transform from the player state. */
   applyCamera(fovBase: number, zoom: number) {
     const ads = this.adsAmount;
-    const bob = this.bobAmp * (1 - ads * 0.85);
+    const pref = settings.get();
+    const bob = this.bobAmp * (1 - ads * 0.85) * pref.headBob;
     const bx = Math.sin(this.bobPhase) * 0.035 * bob;
     const by = -Math.abs(Math.cos(this.bobPhase)) * 0.045 * bob;
     const t = this.time;
-    const sh = this.shake * this.shake;
+    const sh = this.shake * this.shake * pref.cameraShake;
     const sx = (Math.sin(t * 47) + Math.sin(t * 31)) * 0.012 * sh;
     const syy = (Math.sin(t * 53) + Math.cos(t * 37)) * 0.012 * sh;
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);

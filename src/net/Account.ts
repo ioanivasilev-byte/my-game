@@ -340,5 +340,9 @@ export interface Cup {
   winners: { week: string; tag: string; name: string; points: number }[];
   top: { name: string; points: number; matches: number }[];
 }
-export const fetchCup = () => rpc<Cup>('lb_cup', { p_token: account.get().token || null });
+/** The server sends null instead of an empty list (e.g. no clan: no top players). */
+export const fetchCup = async (): Promise<Cup> => {
+  const c = await rpc<Cup>('lb_cup', { p_token: account.get().token || null });
+  return { ...c, standings: c.standings ?? [], winners: c.winners ?? [], top: c.top ?? [] };
+};
 export const fetchCupWins = () => rpc<Record<string, number>>('lb_cup_wins', {});

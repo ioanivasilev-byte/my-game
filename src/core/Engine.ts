@@ -7,6 +7,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { IS_TOUCH } from './Device';
+import { viewHeight, viewWidth } from './ScreenEdge';
 import { MAX_DPR, MIN_DYN_SCALE, qualityFor, settings, type QualityProfile } from './Settings';
 
 /** Cinematic grade: vignette, film grain, chromatic aberration, damage pulse, flash-bang white-out. */
@@ -14,12 +15,14 @@ const GradeShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     uTime: { value: 0 },
-    uVignette: { value: 0.32 },
+    uVignette: { value: 0.9 },
     uGrain: { value: 0.012 },
     uDamage: { value: 0 },
     uFlash: { value: 0 },
     uAberration: { value: 0.0012 },
     uSaturation: { value: 0.88 },
+    uBrightness: { value: 1 },
+    uColour: { value: 1 },
     uLowHealth: { value: 0 },
     uNvg: { value: 0 },
     uSharpen: { value: 0.5 },
@@ -30,7 +33,7 @@ const GradeShader = {
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
-    uniform float uTime, uVignette, uGrain, uDamage, uFlash, uAberration, uSaturation, uLowHealth, uNvg, uSharpen;
+    uniform float uTime, uVignette, uGrain, uDamage, uFlash, uAberration, uSaturation, uBrightness, uColour, uLowHealth, uNvg, uSharpen;
     uniform vec2 uTexel;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -57,7 +60,7 @@ const GradeShader = {
         col = max(col + (col * 4.0 - (n + s + e + w)) * k, vec3(0.0));
       }
       float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      float sat = uSaturation * (1.0 - uLowHealth * 0.7);
+      float sat = uSaturation * uColour * (1.0 - uLowHealth * 0.7);
       col = mix(vec3(lum), col, sat);
       // cool shadows, warm highlights
       col *= mix(vec3(0.93, 0.97, 1.06), vec3(1.05, 1.0, 0.94), smoothstep(0.0, 0.6, lum));
@@ -71,8 +74,10 @@ const GradeShader = {
         vec3 nv = vec3(0.32, 1.0, 0.42) * max(l, 0.0) * mix(0.25, 1.0, tube) + vec3(0.0, 0.012, 0.004);
         col = mix(col, nv, uNvg);
       }
-      float vig = smoothstep(0.85, 0.2, d * (1.0 + uVignette));
-      col *= mix(1.0, vig, 0.9);
+      // lifts the shadows more than the highlights, so dark corners open up without washing out the sky
+      col = pow(max(col, vec3(0.0)), vec3(mix(1.0, 1.0 / uBrightness, 0.45))) * mix(1.0, uBrightness, 0.55);
+      float vig = smoothstep(0.85, 0.2, d * (1.0 + 0.32));
+      col *= mix(1.0, vig, uVignette);
       float pulse = uDamage + uLowHealth * (0.35 + 0.25 * sin(uTime * 4.0));
       col = mix(col, col * vec3(1.4, 0.35, 0.3), clamp(pulse * smoothstep(0.25, 0.75, d), 0.0, 0.85));
       col += (hash(vUv * 1000.0 + uTime) - 0.5) * uGrain;
@@ -118,8 +123,12 @@ export class Engine {
     const base = settings.get().sharpness;
     this.grade.uniforms.uSharpen.value = Math.min(1.6, base + (1 - this.renderScale) * 1.4 * (base > 0 ? 1 : 0));
     // phones: small screens make chromatic fringes and grain read as blur
-    this.grade.uniforms.uAberration.value = IS_TOUCH ? 0.0003 : 0.0012;
-    this.grade.uniforms.uGrain.value = IS_TOUCH ? 0.006 : 0.012;
+    const { filmEffects: film, brightness, colour } = settings.get();
+    this.grade.uniforms.uAberration.value = (IS_TOUCH ? 0.0003 : 0.0012) * film;
+    this.grade.uniforms.uGrain.value = (IS_TOUCH ? 0.006 : 0.012) * film;
+    this.grade.uniforms.uVignette.value = 0.9 * film;
+    this.grade.uniforms.uBrightness.value = brightness;
+    this.grade.uniforms.uColour.value = colour;
   }
 
   /** Dynamic resolution scale (0.5..1) chosen from the frame rate. */
@@ -137,14 +146,14 @@ export class Engine {
   }
 
   get width() {
-    return window.innerWidth;
+    return viewWidth();
   }
   get height() {
-    return window.innerHeight;
+    return viewHeight();
   }
 
   resize() {
-    const w = window.innerWidth, h = window.innerHeight;
+    const w = viewWidth(), h = viewHeight();
     const pr = Math.min(window.devicePixelRatio || 1, this.quality.dprCap ?? MAX_DPR) * this.quality.pixelRatio * this.renderScale;
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h);
@@ -176,7 +185,7 @@ export class Engine {
     this.composer?.dispose();
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: q.smaa ? 0 : 0 });
     const composer = new EffectComposer(this.renderer, rt);
-    const w = window.innerWidth, h = window.innerHeight;
+    const w = viewWidth(), h = viewHeight();
     composer.setPixelRatio(this.renderer.getPixelRatio());
     composer.setSize(w, h);
     this.worldPass = new RenderPass(this.sceneRef!, this.cameraRef!);

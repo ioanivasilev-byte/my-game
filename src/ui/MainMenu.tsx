@@ -4,6 +4,7 @@ import { app, director, type MenuPage } from '../core/Director';
 import { settings } from '../core/Settings';
 import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
+import { ErrorBoundary } from './ErrorBoundary';
 import { SettingsPanel } from './SettingsPanel';
 import { OperatorsPage } from './OperatorsPage';
 import { ArmoryPage } from './ArmoryPage';
@@ -166,7 +167,11 @@ function Page({ title, children, onBack, wide }: { title: string; children: Reac
         </button>
         <h1>{title}</h1>
       </div>
-      <div className="page-body">{children}</div>
+      <div className="page-body">
+        <ErrorBoundary label="THIS PAGE COULD NOT BE SHOWN" action="‹ BACK" onAction={onBack}>
+          {children}
+        </ErrorBoundary>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { IS_TOUCH } from './Device';
+import { settings } from './Settings';
 
 /** Keyboard + mouse input with pointer lock, plus the on-screen controls of touch devices. */
 export class Input {
@@ -8,6 +9,10 @@ export class Input {
   stickX = 0;
   stickY = 0;
   stickActive = false;
+  /** Trigger pulled by the automatic fire of the touch controls. */
+  autoFire = false;
+  /** Keys latched by a press instead of being held (crouch / sprint in toggle mode). */
+  private latched = new Set<string>();
   readonly keys = new Set<string>();
   private pressed = new Set<string>();
   mouseDX = 0;
@@ -98,6 +103,8 @@ export class Input {
   /** Let go of every key, button and the stick (e.g. when a text field takes the keyboard). */
   releaseAll() {
     this.keys.clear();
+    this.latched.clear();
+    this.autoFire = false;
     this.pressed.clear();
     for (let i = 0; i < this.buttons.length; i++) this.buttons[i] = false;
     this.setStick(0, 0, false);
@@ -108,12 +115,33 @@ export class Input {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     if (['Space', 'Tab', 'ControlLeft', 'KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+    if (e.repeat && this.toggles(e.code)) return;
+    if (this.toggles(e.code)) {
+      if (this.latched.has(e.code)) {
+        this.latched.delete(e.code);
+        this.keys.delete(e.code);
+        return;
+      }
+      this.latched.add(e.code);
+    } else if (e.code === 'Space') this.unlatch('KeyC', 'ControlLeft', 'ControlRight');
     if (!this.keys.has(e.code)) this.pressed.add(e.code);
     this.keys.add(e.code);
   };
   private onKeyUp = (e: KeyboardEvent) => {
+    // letting go of forward ends a latched sprint
+    if (e.code === 'KeyW') this.unlatch('ShiftLeft', 'ShiftRight');
+    if (this.latched.has(e.code)) return;
     this.keys.delete(e.code);
   };
+  private toggles(code: string) {
+    const s = settings.get();
+    if (code === 'KeyC' || code === 'ControlLeft' || code === 'ControlRight') return s.crouchMode === 'toggle';
+    if (code === 'ShiftLeft' || code === 'ShiftRight') return s.sprintMode === 'toggle';
+    return false;
+  }
+  private unlatch(...codes: string[]) {
+    for (const c of codes) if (this.latched.delete(c)) this.keys.delete(c);
+  }
   private onMouseMove = (e: MouseEvent) => {
     if (!this.locked || this.emulated()) return;
     this.mouseDX += e.movementX;
@@ -130,12 +158,13 @@ export class Input {
   private onMouseDown = (e: MouseEvent) => {
     if (!this.locked || this.emulated()) return;
     if (e.button < 3) {
-      this.buttons[e.button] = true;
+      this.buttons[e.button] = e.button === 2 && settings.get().aimMode === 'toggle' ? !this.buttons[2] : true;
       this.clicked[e.button] = true;
     }
   };
   private onMouseUp = (e: MouseEvent) => {
     if (this.emulated()) return;
+    if (e.button === 2 && settings.get().aimMode === 'toggle') return;
     if (e.button < 3) this.buttons[e.button] = false;
   };
   private onWheel = (e: WheelEvent) => {
@@ -143,6 +172,8 @@ export class Input {
   };
   reset = () => {
     this.keys.clear();
+    this.latched.clear();
+    this.autoFire = false;
     this.pressed.clear();
     this.buttons = [false, false, false];
     this.clicked = [false, false, false];

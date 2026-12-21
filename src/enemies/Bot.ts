@@ -117,6 +117,8 @@ export class Bot implements Combatant {
   private crouch = 0;
   private path: THREE.Vector3[] = [];
   private pathIdx = 0;
+  /** On the way to pick something up: reports from the squad do not turn the bot around. */
+  private fetchUntil = -1;
   private goal: THREE.Vector3 | null = null;
   private repathTimer = 0;
   private stateTimer = 0;
@@ -327,6 +329,15 @@ export class Bot implements Combatant {
     this.pathIdx = 0;
     this.repathTimer = 4;
     return true;
+  }
+
+  /** Something worth picking up: go there now unless there is a fight going on. */
+  fetch(p: THREE.Vector3) {
+    if (!this.alive || this.targetVisible || (this.state !== 'patrol' && this.state !== 'investigate' && this.state !== 'flank')) return;
+    this.fetchUntil = this.time + 2;
+    if (this.goal && this.path.length && this.pathIdx < this.path.length && this.goal.distanceToSquared(p) < 0.01) return;
+    if (this.state !== 'patrol') this.setState('patrol');
+    this.goTo(p);
   }
 
   private pickPatrolGoal() {
@@ -626,8 +637,9 @@ export class Bot implements Combatant {
           this.setState('engage');
           break;
         }
-        if (this.joinBreach(now)) break;
-        const intel = this.w.brains[this.team].freshest(this.position, now, 10, 75);
+        const fetching = this.time < this.fetchUntil;
+        if (!fetching && this.joinBreach(now)) break;
+        const intel = fetching ? null : this.w.brains[this.team].freshest(this.position, now, 10, 75);
         if (intel && Math.random() < dt * 0.8) {
           this.setState('investigate');
           this.goTo(intel.pos);

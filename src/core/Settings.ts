@@ -43,6 +43,46 @@ export interface GameSettings {
   touchLayout: Record<string, { x: number; y: number; s: number }>;
   /** Phone controls opacity 0.3..1. */
   touchOpacity: number;
+  // ---- screen edges
+  /** Side margin in CSS pixels, or -1 to follow the phone's camera cut-out. */
+  edgeSize: number;
+  /** Fill the margins with a dark frame (the picture stays between them) instead of letting the picture run under the camera. */
+  edgeFrame: boolean;
+  // ---- picture
+  brightness: number; // 0.6..1.6
+  colour: number; // saturation 0..1.5
+  /** Vignette, grain and colour fringes, 0..1. */
+  filmEffects: number;
+  /** Frame rate cap, 0 = none. */
+  fpsCap: 0 | 30 | 60;
+  headBob: number; // 0..1
+  cameraShake: number; // 0..1
+  // ---- interface
+  hudScale: number; // 0.7..1.3
+  hudOpacity: number; // 0.3..1
+  crosshairStyle: 'cross' | 'tee' | 'dot' | 'circle';
+  crosshairColor: string;
+  crosshairSize: number; // 0.5..2
+  minimap: boolean;
+  minimapZoom: number; // 0.6..1.8
+  nameTags: boolean;
+  showKillfeed: boolean;
+  damageNumbers: boolean;
+  /** Team colours: the usual blue / red, or cyan / orange that colour-blind players can tell apart. */
+  teamColors: 'classic' | 'contrast';
+  // ---- controls
+  touchSensitivity: number; // 0.4..2.5
+  aimMode: 'hold' | 'toggle';
+  crouchMode: 'hold' | 'toggle';
+  sprintMode: 'hold' | 'toggle';
+  aimAssist: number; // 0..1, touch only
+  autoFire: boolean; // touch only
+  gyro: boolean; // touch only
+  gyroSensitivity: number; // 0.3..4
+  gyroAdsOnly: boolean;
+  // ---- sound
+  hitSounds: boolean;
+  voiceVolume: number;
 }
 
 const DEFAULTS: GameSettings = {
@@ -70,14 +110,57 @@ const DEFAULTS: GameSettings = {
   playerName: '',
   touchLayout: {},
   touchOpacity: 1,
+  edgeSize: -1,
+  edgeFrame: true,
+  brightness: 1,
+  colour: 1,
+  filmEffects: 1,
+  fpsCap: 0,
+  headBob: 1,
+  cameraShake: 1,
+  hudScale: 1,
+  hudOpacity: 1,
+  crosshairStyle: 'cross',
+  crosshairColor: '#f0f8f0',
+  crosshairSize: 1,
+  minimap: true,
+  minimapZoom: 1,
+  nameTags: true,
+  showKillfeed: true,
+  damageNumbers: true,
+  teamColors: 'classic',
+  touchSensitivity: 1,
+  aimMode: IS_TOUCH ? 'toggle' : 'hold',
+  crouchMode: IS_TOUCH ? 'toggle' : 'hold',
+  sprintMode: 'hold',
+  aimAssist: 0.5,
+  autoFire: false,
+  gyro: false,
+  gyroSensitivity: 1.5,
+  gyroAdsOnly: true,
+  hitSounds: true,
+  voiceVolume: 1,
 };
+
+/** Choices that are not preferences: "reset settings" leaves them alone. */
+const KEEP: (keyof GameSettings)[] = ['operator', 'primary', 'secondary', 'lethal', 'tactical', 'mode', 'difficulty', 'weather', 'map', 'playerName', 'touchLayout', 'touchOpacity'];
+export function resetSettings() {
+  const next: Partial<GameSettings> = { ...DEFAULTS };
+  for (const k of KEEP) delete next[k];
+  settings.set(next);
+}
 
 const KEY = 'blackout.settings.v1';
 
 function load(): GameSettings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<GameSettings>;
+      // phones used the mouse sensitivity before they had their own
+      if (IS_TOUCH && saved.touchSensitivity === undefined && saved.sensitivity) saved.touchSensitivity = Math.min(2.5, Math.max(0.4, saved.sensitivity));
+      return { ...DEFAULTS, ...saved };
+    }
   } catch {
     /* ignore */
   }

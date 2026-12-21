@@ -166,3 +166,64 @@ export function buildBuyStation(name: string, price: number) {
   g.add(crate, lid, stripe, tag, glow);
   return g;
 }
+
+/** Kill Confirmed: a pair of steel dog tags on a chain, floating and turning over a team-coloured glow. */
+const tagShape = () => {
+  const s = new THREE.Shape();
+  const w = 0.13, h = 0.23, r = 0.11;
+  s.moveTo(-w + r, -h);
+  s.lineTo(w - r, -h);
+  s.quadraticCurveTo(w, -h, w, -h + r);
+  s.lineTo(w, h - r);
+  s.quadraticCurveTo(w, h, w - r, h);
+  s.lineTo(-w + r, h);
+  s.quadraticCurveTo(-w, h, -w, h - r);
+  s.lineTo(-w, -h + r);
+  s.quadraticCurveTo(-w, -h, -w + r, -h);
+  const hole = new THREE.Path();
+  hole.absarc(0, h - 0.055, 0.022, 0, Math.PI * 2, true);
+  s.holes.push(hole);
+  return s;
+};
+let tagGeo: { plate: THREE.BufferGeometry; chain: THREE.BufferGeometry; ring: THREE.BufferGeometry } | null = null;
+const tagMats: Partial<Record<Team, { plate: THREE.Material; ring: THREE.Material }>> = {};
+
+export class DogTagProp {
+  readonly root = new THREE.Group();
+  private spin = new THREE.Group();
+  private t = Math.random() * 6;
+
+  constructor(team: Team) {
+    tagGeo ??= {
+      plate: new THREE.ExtrudeGeometry(tagShape(), { depth: 0.012, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.006, bevelSegments: 2, curveSegments: 8 }),
+      chain: new THREE.TorusGeometry(0.13, 0.008, 6, 28),
+      ring: new THREE.RingGeometry(0.42, 0.52, 36).rotateX(-Math.PI / 2),
+    };
+    const m = (tagMats[team] ??= {
+      plate: new THREE.MeshStandardMaterial({ color: TEAM_HEX[team], metalness: 0.55, roughness: 0.35, emissive: TEAM_HEX[team], emissiveIntensity: 0.4 }),
+      ring: new THREE.MeshBasicMaterial({ color: TEAM_HEX[team], transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }),
+    });
+    const a = new THREE.Mesh(tagGeo.plate, m.plate);
+    a.position.set(-0.03, 0, 0.02);
+    a.rotation.z = 0.14;
+    const b = new THREE.Mesh(tagGeo.plate, m.plate);
+    b.position.set(0.05, -0.03, -0.03);
+    b.rotation.z = -0.2;
+    const chain = new THREE.Mesh(tagGeo.chain, m.plate);
+    chain.position.y = 0.3;
+    chain.scale.y = 1.35;
+    this.spin.add(a, b, chain);
+    this.spin.position.y = 0.95;
+    const ring = new THREE.Mesh(tagGeo.ring, m.ring);
+    ring.position.y = 0.04;
+    this.root.add(this.spin, ring);
+  }
+
+  /** `left`: seconds until it disappears (blinks at the end). */
+  update(dt: number, left: number) {
+    this.t += dt;
+    this.spin.rotation.y = this.t * 1.8;
+    this.spin.position.y = 0.95 + Math.sin(this.t * 2.2) * 0.07;
+    this.root.visible = left > 5 || Math.sin(this.t * 14) > -0.3;
+  }
+}

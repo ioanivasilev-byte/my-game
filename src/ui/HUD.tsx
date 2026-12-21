@@ -11,7 +11,8 @@ import * as THREE from 'three';
 
 const _m = new THREE.Vector3();
 import { IS_TOUCH as IS_TOUCH_UI } from '../core/Device';
-import { useFrame, useStore } from './hooks';
+import { useFrame, useStore, uiZoom } from './hooks';
+import { edgeInset, frameInset } from '../core/ScreenEdge';
 
 const blips: MinimapBlip[] = [];
 
@@ -35,7 +36,7 @@ export function HUD() {
   const showBoard = director.input.keys.has('Tab') && st.phase === 'playing';
   // crosshair gap from spread (degrees) projected to pixels
   const vfov = (g.camera.fov * Math.PI) / 180;
-  const gap = Math.max(3, (Math.tan((ws.spread * Math.PI) / 180) / Math.tan(vfov / 2)) * (window.innerHeight / 2));
+  const gap = Math.max(3, (Math.tan((ws.spread * Math.PI) / 180) / Math.tan(vfov / 2)) * (window.innerHeight / 2 / uiZoom()));
   const hideCross = ws.ads > 0.6 || !p.alive || p.sprinting;
   const hm = t - g.hitmarker.time;
   const lowAmmo = slot.mag <= Math.ceil(w.magSize * 0.25);
@@ -44,6 +45,8 @@ export function HUD() {
   const bar = g.mode.topBar();
   const mode = g.mode;
   const markers = mode.markers();
+  // in the edge-to-edge picture the HUD box is narrower than the screen: keep markers out of the margins too
+  const side = 4 + ((edgeInset() - frameInset()) / director.engine.width) * 100;
   const tgt = g.aimTarget ? (g.aimTarget.team === p.team ? 'on-friend' : 'on-enemy') : '';
   return (
     <div className={'hud' + (st.phase === 'paused' ? ' dim' : '')}>
@@ -66,7 +69,7 @@ export function HUD() {
       </div>
 
       {/* minimap */}
-      <div className="minimap">
+      <div className={'minimap' + (s.minimap ? '' : ' off')}>
         <canvas ref={mm} width={220} height={220} />
         <div className="mm-north" style={{ transform: `rotate(${(-yaw * 180) / Math.PI}deg)` }}>
           <span>N</span>
@@ -81,7 +84,7 @@ export function HUD() {
       <VoiceHud />
 
       {/* kill feed */}
-      <div className="killfeed">
+      <div className="killfeed" style={{ display: s.showKillfeed ? undefined : 'none' }}>
         {g.killFeed.map((k) => (
           <div key={k.id} className={'kf' + (k.killerIsPlayer || k.victimIsPlayer ? ' me' : '')} style={{ opacity: Math.min(1, (7 - (t - k.time)) * 1.5) }}>
             {k.killer && <span className={'kf-name ' + (k.killerTeam ?? '')}>{k.killer}</span>}
@@ -103,7 +106,8 @@ export function HUD() {
 
       {/* crosshair */}
       {!hideCross && (
-        <div className={'crosshair ' + tgt} style={{ ['--gap' as string]: `${gap}px` }}>
+        <div className={'crosshair ' + s.crosshairStyle + ' ' + tgt} style={{ ['--gap' as string]: `${gap}px`, ['--ch' as string]: s.crosshairColor, ['--cs' as string]: s.crosshairSize }}>
+          <b className="ch-ring" />
           <i className="ch-t" />
           <i className="ch-b" />
           <i className="ch-l" />
@@ -137,7 +141,10 @@ export function HUD() {
       )}
 
       {/* name tags: teammates always (through walls), enemies only under the crosshair */}
-      {!g.finalKill && p.alive && nameTags(g)}
+      <div className="hud-world">
+        {!g.finalKill && p.alive && nameTags(g, s.nameTags)}
+        {!g.finalKill && damageNumbers(g)}
+      </div>
       {g.drone.active && (
         <div className="drone-hud">
           <div className="dr-corner tl" /><div className="dr-corner tr" /><div className="dr-corner bl" /><div className="dr-corner br" />
@@ -152,6 +159,7 @@ export function HUD() {
       )}
 
       {/* objective markers */}
+      <div className="hud-world">
       {!g.finalKill &&
         markers.map((m, i) => {
           _m.copy(m.pos);
@@ -164,7 +172,7 @@ export function HUD() {
             x = 100 - x;
             y = 92;
           }
-          x = Math.min(96, Math.max(4, x));
+          x = Math.min(100 - side, Math.max(side, x));
           y = Math.min(92, Math.max(8, y));
           return (
             <div key={i} className={'obj-marker ' + (m.team ?? 'neutral') + (m.alert ? ' alert' : '')} style={{ left: `${x}%`, top: `${y}%` }}>
@@ -177,6 +185,7 @@ export function HUD() {
             </div>
           );
         })}
+      </div>
 
       {/* interaction prompt */}
       {mode.prompt && p.alive && (
@@ -368,7 +377,8 @@ function drawMinimap(c: HTMLCanvasElement | null) {
   const ctx = c.getContext('2d')!;
   const W = c.width, H = c.height;
   const sc = g.minimapScale;
-  const zoom = 0.9; // canvas px per map px
+  const zoom = 0.9 * settings.get().minimapZoom; // canvas px per map px
+  const col = settings.get().teamColors === 'contrast' ? { blue: '#35d6ff', red: '#ff9d1e' } : { blue: '#4c9bff', red: '#ff4a3d' };
   const p = g.player.alive ? g.player.position : g.camera.position;
   const yaw = g.player.yaw;
   ctx.save();
@@ -390,7 +400,7 @@ function drawMinimap(c: HTMLCanvasElement | null) {
   g.blips(blips);
   for (const b of blips) {
     const x = (b.x - p.x) * sc, y = (b.z - p.z) * sc;
-    ctx.fillStyle = b.team === 'blue' ? '#4c9bff' : '#ff4a3d';
+    ctx.fillStyle = col[b.team];
     ctx.beginPath();
     ctx.arc(x, y, b.firing ? 5 : 4, 0, Math.PI * 2);
     ctx.fill();
@@ -408,7 +418,7 @@ function drawMinimap(c: HTMLCanvasElement | null) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(-yaw);
-    ctx.fillStyle = m.team === 'blue' ? '#4c9bff' : m.team === 'red' ? '#ff4a3d' : '#f2a93b';
+    ctx.fillStyle = m.team ? col[m.team] : '#f2a93b';
     ctx.globalAlpha = 0.9;
     ctx.fillRect(-8, -8, 16, 16);
     ctx.globalAlpha = 1;
@@ -464,16 +474,16 @@ type GameRef = NonNullable<typeof director.game>;
 const EQUIP_NAME: Record<string, string> = { frag: 'FRAG', c4: 'C4', claymore: 'CLAYMORE', smoke: 'SMOKE', flash: 'FLASH' };
 
 /** Team-coloured tags over soldiers' heads, projected from the world. */
-function nameTags(g: GameRef) {
+function nameTags(g: GameRef, mates: boolean) {
   const p = g.player;
   const out: ReactElement[] = [];
-  const W = window.innerWidth, H = window.innerHeight;
   for (const c of g.combatants) {
     if (c === p || !c.alive) continue;
     const friend = c.team === p.team;
     const aimed = g.aimTarget === c;
     const marked = !friend && (g.spotted.get(c) ?? 0) > g.time;
     if (!friend && !aimed && !marked) continue;
+    if (friend && !mates && !aimed) continue;
     // just above the head, whatever the stance (standing, crouched, lying)
     c.eyePosition(_m);
     _m.y += 0.42;
@@ -481,12 +491,29 @@ function nameTags(g: GameRef) {
     if (friend && dist > 140 && !aimed) continue;
     _m.project(g.camera);
     if (_m.z > 1 || Math.abs(_m.x) > 1.05 || Math.abs(_m.y) > 1.05) continue;
-    const x = (_m.x * 0.5 + 0.5) * W, y = (-_m.y * 0.5 + 0.5) * H;
+    const x = `${(_m.x * 0.5 + 0.5) * 100}%`, y = `${(-_m.y * 0.5 + 0.5) * 100}%`;
     const fade = aimed ? 1 : Math.max(0.35, 1 - Math.max(0, dist - 25) / 115);
     out.push(
       <div key={c.id} className={'name-tag ' + c.team + (friend ? ' friend' : ' enemy') + (aimed ? ' aimed' : '') + (marked && !aimed ? ' marked' : '')} style={{ left: x, top: y, opacity: fade }}>
         {(aimed || dist < 45) && <span className="nt-name">{c.name}</span>}
         <svg viewBox="0 0 16 10" className="nt-chev"><path d="M1 1 L8 8 L15 1" /></svg>
+      </div>,
+    );
+  }
+  return out;
+}
+
+/** Damage dealt, floating up from where the hit landed. */
+function damageNumbers(g: GameRef) {
+  const out: ReactElement[] = [];
+  for (const d of g.damagePopups) {
+    _m.copy(d.pos).project(g.camera);
+    if (_m.z > 1 || Math.abs(_m.x) > 1 || Math.abs(_m.y) > 1) continue;
+    const a = (g.time - d.time) / 0.9;
+    if (a >= 1) continue;
+    out.push(
+      <div key={d.id} className={'dmg-num' + (d.headshot ? ' hs' : '') + (d.kill ? ' kill' : '')} style={{ left: `${(_m.x * 0.5 + 0.5) * 100}%`, top: `${(-_m.y * 0.5 + 0.5) * 100}%`, opacity: Math.min(1, (1 - a) * 2.2), transform: `translate(20px, ${-18 - a * 34}px) scale(${a < 0.12 ? 1.35 - a * 2.9 : 1})` }}>
+        {Math.round(d.amount)}
       </div>,
     );
   }
