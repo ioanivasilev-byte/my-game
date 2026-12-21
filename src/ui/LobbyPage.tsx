@@ -10,6 +10,7 @@ import type { Team } from '../core/types';
 import { WEATHERS } from '../world/Weather';
 import { useEffect, useState } from 'react';
 import { LobbyChat } from './ChatBox';
+import { VoicePanel } from './VoiceUI';
 import { inviteLink } from '../net/Chat';
 
 /** Room screen: roster, teams and match settings. */
@@ -141,6 +142,7 @@ export function LobbyPage() {
               ))}
             </div>
           ))}
+          <VoicePanel />
           <LobbyChat />
         </div>
       </div>

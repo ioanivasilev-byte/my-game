@@ -283,3 +283,62 @@ export async function matchFinished(r: MatchResultForBoard) {
     else account.set({ submit: code === 'REJECTED' ? 'rejected' : 'error', submitNote: code });
   }
 }
+
+// ------------------------------------------------------------------ profiles
+export interface ProfileStats {
+  matches: number;
+  wins: number;
+  kills: number;
+  deaths: number;
+  headshots: number;
+  xp: number;
+  wave: number;
+  favMap: string | null;
+  favMode: string | null;
+}
+export interface ProfileMatch {
+  mode: string;
+  map: string;
+  kills: number;
+  deaths: number;
+  won: boolean;
+  at: string;
+}
+export interface PlayerProfile {
+  name: string;
+  tag: string | null;
+  avatar: string;
+  color: string;
+  motto: string;
+  since: string;
+  /** Stats are only sent to the player themself and to friends. */
+  full: boolean;
+  self: boolean;
+  stats: ProfileStats | null;
+  recent: ProfileMatch[] | null;
+  awards: number;
+}
+export const fetchProfile = (name: string) => rpc<PlayerProfile>('lb_profile', { p_token: account.get().token || null, p_name: name });
+export const saveProfile = (avatar: string, color: string, motto: string) =>
+  rpc('lb_profile_set', { p_token: account.get().token, p_avatar: avatar, p_color: color, p_motto: motto });
+
+// ------------------------------------------------------------------ weekly clan cup
+export interface CupRow {
+  rank: number;
+  tag: string;
+  name: string;
+  points: number;
+  matches: number;
+  players: number;
+  mine: boolean;
+}
+export interface Cup {
+  week: string;
+  ends: string;
+  now: string;
+  standings: CupRow[];
+  winners: { week: string; tag: string; name: string; points: number }[];
+  top: { name: string; points: number; matches: number }[];
+}
+export const fetchCup = () => rpc<Cup>('lb_cup', { p_token: account.get().token || null });
+export const fetchCupWins = () => rpc<Record<string, number>>('lb_cup_wins', {});

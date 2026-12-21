@@ -1,3 +1,4 @@
+import { TouchMic } from './VoiceUI';
 import { useEffect, useRef, useState } from 'react';
 import { director } from '../core/Director';
 import { STREAKS } from '../combat/Killstreaks';
@@ -278,6 +279,7 @@ export function TouchControls() {
       <div className="tc-top">
         {holdBtn('small', 'SCORE', 'Tab')}
         {net.inRoom && tapBtn('small', 'CHAT', () => openChat(), 'Chat')}
+        <TouchMic />
         {tapBtn('small', 'II', () => director.pause(), 'Pause')}
       </div>
     </div>

@@ -2657,3 +2657,56 @@ html.touch .rp-hint { display: none; }
 .rp-scrub { -webkit-appearance: none; appearance: none; height: 6px; background: rgba(255, 255, 255, 0.18); border-radius: 3px; outline: none; }
 .rp-scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #e8b84a; border: 2px solid #fff; cursor: pointer; }
 .rp-scrub::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #e8b84a; border: 2px solid #fff; cursor: pointer; }
+
+/* --- profiles and the weekly clan cup */
+.avatar { flex: none; display: block; }
+.avatar.click { cursor: pointer; }
+.avatar.click:hover { filter: brightness(1.25); }
+.lb-link { cursor: pointer; }
+.lb-link:hover { text-decoration: underline; color: #ffd28a; }
+.lb-motto { display: block; font-size: 12px; font-weight: 400; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.6); font-style: italic; margin-top: 2px; overflow-wrap: anywhere; }
+.lb-cupwins { font-size: 12px; margin-left: 4px; letter-spacing: 0; }
+.lb-editor { display: flex; flex-direction: column; gap: 8px; }
+.lb-avatars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.lb-av { display: flex; justify-content: center; padding: 3px; border: 1px solid transparent; }
+.lb-av.on { border-color: #ffb648; background: rgba(255, 182, 72, 0.12); }
+.lb-colors { display: flex; flex-wrap: wrap; gap: 6px; }
+.lb-color { width: 26px; height: 26px; border: 2px solid rgba(0, 0, 0, 0.6); cursor: pointer; padding: 0; }
+.lb-color.on { outline: 2px solid #fff; outline-offset: 1px; }
+.lb-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(4px); padding: 16px; }
+.lb-profile { width: min(520px, 100%); max-height: 92vh; overflow-y: auto; background: rgba(12, 16, 22, 0.97); border-color: rgba(255, 182, 72, 0.35); }
+.lb-profile .lb-stats { grid-template-columns: repeat(4, 1fr); row-gap: 12px; }
+.lb-recent { display: flex; flex-direction: column; }
+.lb-recent-row { display: grid; grid-template-columns: 46px 1fr 56px 64px; gap: 8px; padding: 5px 4px; font-size: 12px; letter-spacing: 0.06em; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.lb-recent-row span:first-child { font-weight: 700; }
+.lb-recent-row.won span:first-child { color: #6fd08c; }
+.lb-recent-row.lost span:first-child { color: #ff7a6a; }
+.lb-recent-row span:nth-child(n + 3) { text-align: right; color: rgba(255, 255, 255, 0.6); }
+.lb-locked { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; font-size: 13px; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.04); }
+.lb-cup { display: flex; flex-direction: column; gap: 10px; }
+.lb-season.cup { border-left-color: #ffd24a; background: rgba(255, 210, 74, 0.1); }
+@media (max-width: 700px), (max-height: 500px) {
+  .lb-avatars { grid-template-columns: repeat(8, 1fr); }
+  .lb-recent-row { grid-template-columns: 40px 1fr 48px 56px; font-size: 11px; }
+}
+.lb-av { min-width: 0; padding: 2px; }
+.lb-av svg { width: 100%; height: auto; max-width: 38px; }
+
+/* --- team voice */
+.vc-panel { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin: 10px 0; background: rgba(10, 14, 20, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); }
+.vc-head { display: flex; align-items: center; gap: 10px; }
+.vc-head b { flex: 1; font-size: 12px; letter-spacing: 0.18em; }
+.vc-dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); }
+.vc-dot.on { background: #4fd17a; box-shadow: 0 0 8px #4fd17a; }
+.vc-peers { display: flex; flex-wrap: wrap; gap: 6px; }
+.vc-peer { padding: 3px 8px; font-size: 12px; letter-spacing: 0.08em; background: rgba(255, 255, 255, 0.07); }
+.vc-peer.talk { background: rgba(79, 209, 122, 0.25); color: #9ff0b8; }
+.vc-err { color: #ffb37a; }
+.vc-hud { position: absolute; left: 20px; top: 46%; display: flex; flex-direction: column; gap: 4px; pointer-events: none; z-index: 5; }
+.vc-me { align-self: flex-start; padding: 3px 9px; font-size: 11px; letter-spacing: 0.14em; color: rgba(255, 255, 255, 0.6); background: rgba(0, 0, 0, 0.45); }
+.vc-me.live { color: #0b0d10; background: #4fd17a; }
+.vc-talker { align-self: flex-start; padding: 3px 9px; font-size: 13px; letter-spacing: 0.1em; color: #9ff0b8; background: rgba(0, 0, 0, 0.55); border-left: 3px solid #4fd17a; }
+html.touch .vc-hud { top: 30%; left: 12px; }
+.lobby-teams .vc-panel { grid-column: 1 / -1; margin: 0; }
+.vc-head .btn { white-space: nowrap; }
+.vc-head b { white-space: nowrap; }

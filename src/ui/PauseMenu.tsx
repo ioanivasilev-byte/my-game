@@ -1,3 +1,4 @@
+import { VoicePanel } from './VoiceUI';
 import { useState } from 'react';
 import { app, director } from '../core/Director';
 import { audio } from '../audio/AudioEngine';
@@ -35,6 +36,7 @@ export function PauseMenu() {
             </button>
           </nav>
         )}
+        {view === 'main' && director.online && <VoicePanel />}
         {view === 'settings' && (
           <>
             <SettingsPanel />
@@ -82,6 +84,7 @@ export function PauseMenu() {
           <li><kbd>F</kbd> Interact (plant, defuse, buy)</li>
           <li><kbd>TAB</kbd> Scoreboard</li>
           <li><kbd>ENTER</kbd> Chat (online)</li>
+          <li><kbd>B</kbd> Hold to talk (team voice)</li>
           <li><kbd>ESC</kbd> Pause</li>
         </ul>
       </div>
