@@ -8,6 +8,7 @@ import { assets } from '../assets/AssetManager';
 import { initMaterials } from '../world/Materials';
 import { CollisionWorld } from '../world/CollisionWorld';
 import { Damage, resetSurfaces } from '../world/Damage';
+import { Collapsibles, placeCoverWalls } from '../world/Collapse';
 import { Sparks } from '../world/Sparks';
 import { MeshBuilder, WorldBuilder } from '../world/MeshBuilder';
 import { mergeStatic } from '../world/MergeStatic';
@@ -124,6 +125,7 @@ export class Game {
   readonly world = new CollisionWorld();
   readonly brk: Breakables;
   readonly damage: Damage;
+  readonly collapse: Collapsibles;
   readonly sparks: Sparks;
   readonly nav: NavGraph;
   readonly fx = new Effects();
@@ -228,6 +230,21 @@ export class Game {
     this.damage = new Damage(this.world);
     this.scene.add(this.damage.group);
     this.ballistics.wallDamage = this.damage;
+    this.collapse = new Collapsibles(this.world);
+    this.scene.add(this.collapse.group);
+    this.ballistics.collapse = this.collapse;
+    this.collapse.fx = {
+      dust: (pos, dir) => {
+        const n = Math.max(1, Math.round(3 * this.fx.particleScale));
+        for (let i = 0; i < n; i++)
+          this.fx.smoke.spawn({
+            x: pos.x + (Math.random() - 0.5) * 0.5, y: pos.y, z: pos.z + (Math.random() - 0.5) * 0.5,
+            vx: dir.x * 0.3 + (Math.random() - 0.5) * 1.5, vy: Math.random() * 0.8, vz: dir.z * 0.3 + (Math.random() - 0.5) * 1.5,
+            life: 2.5 + Math.random() * 3, size0: 0.5, size1: 2.2 + Math.random() * 2, r: 0.62, g: 0.58, b: 0.52, alpha: 0.5, drag: 1.4,
+          });
+      },
+      crumble: (pos, amount) => audio.crumble(pos, amount),
+    };
     this.sparks = new Sparks(this.fx);
     this.sparks.onArc = (pos, reach) => {
       // a shock for anyone standing under a live end
@@ -339,6 +356,7 @@ export class Game {
     }
     this.world.clear();
     this.brk.clear();
+    this.collapse.clear();
     this.atmosphere?.dispose();
     const mb = new MeshBuilder();
     const wb = new WorldBuilder(mb, this.world);
@@ -369,6 +387,8 @@ export class Game {
     });
     statics.updateMatrixWorld(true);
     this.statics = statics;
+    // freestanding walls that explosives tear apart (before the nav mesh, so bots walk around them)
+    placeCoverWalls(this.world, this.info, this.collapse, 9100 + def.id.charCodeAt(0) * 31 + def.id.length, 9);
     progress(0.55, 'Generating navigation mesh');
     await tick();
     this.nav.build(this.info.bounds);
@@ -810,6 +830,7 @@ export class Game {
     this.flashHold = 0;
     this.brk.reset();
     this.damage.reset();
+    this.collapse.reset();
     this.fx.clear();
     this.grenades.clear();
     this.rockets.clear();
@@ -1402,6 +1423,7 @@ export class Game {
     // --- world systems
     this.ballistics.updateBarrels(dt);
     this.sparks.update(dt, this.camera.position);
+    this.collapse.update(dt, (x, z, y) => this.world.floorHeight(x, z, 0.05, y));
     this.grenades.update(dt);
     this.rockets.update(dt);
     this.streaks.update(dt);

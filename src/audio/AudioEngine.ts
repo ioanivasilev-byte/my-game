@@ -506,6 +506,35 @@ export class AudioEngine {
   }
 
   /** A live cable arcing: a sharp crackle over a mains buzz. */
+  /** Masonry giving way: a low rumble and a scatter of falling blocks. */
+  crumble(pos: THREE.Vector3, amount: number) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const o = this.out(pos, 0.5, 140);
+    if (!o) return;
+    const t = ctx.currentTime + 0.05;
+    const dst = o[0];
+    const rumble = this.noiseSrc(t, 1.6);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 260;
+    const rg = ctx.createGain();
+    this.env(rg, t, 0.5 + amount * 0.5, 0.02, 1.4);
+    rumble.connect(lp).connect(rg).connect(dst);
+    const n = 5 + Math.round(amount * 10);
+    for (let i = 0; i < n; i++) {
+      const tt = t + 0.1 + Math.random() * (0.6 + amount * 0.9);
+      const s = this.noiseSrc(tt, 0.08);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = rand(300, 1400);
+      bp.Q.value = 1.2;
+      const g = ctx.createGain();
+      this.env(g, tt, rand(0.15, 0.4), 0.002, rand(0.05, 0.12));
+      s.connect(bp).connect(g).connect(dst);
+    }
+  }
+
   electricArc(pos: THREE.Vector3) {
     if (!this.ctx) return;
     const ctx = this.ctx;

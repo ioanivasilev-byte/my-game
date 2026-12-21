@@ -1,3 +1,4 @@
+import type { Collapsibles } from '../world/Collapse';
 import type { Damage } from '../world/Damage';
 import * as THREE from 'three';
 import type { Combatant, DamageInfo, HitZone, Surface } from '../core/types';
@@ -43,6 +44,7 @@ export class Ballistics {
     private readonly hooks: CombatHooks,
   ) {}
   /** Wall soot and thrown rubble from explosions. */
+  collapse: Collapsibles | null = null;
   wallDamage: Damage | null = null;
 
   /**
@@ -177,6 +179,7 @@ export class Ballistics {
     this.fx.explosion(pos);
     this.fx.scorchMark(pos.clone().setY(this.world.floorHeight(pos.x, pos.z, 0.3, pos.y + 0.5)));
     this.wallDamage?.explosion(pos);
+    this.collapse?.blast(pos, maxDamage);
     audio.explosion(pos);
     this.hooks.onNoise(pos, 120, attacker);
     this.hooks.onExplosion(pos);
