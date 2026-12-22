@@ -6,6 +6,7 @@ import * as L from './layout.js';
 import * as Market from './market.js';
 import * as Mine from './event.js';
 import './film.js';
+import { remember, lastPage, dropToPage, back as pop } from './back.js';
 
 const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const eur = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '\u00a0') + '\u00a0€';
@@ -25,14 +26,21 @@ function show(h, back) {
   } else { if (p === 'catalog') pickInit(); scrollTo({ top: back ? ys[h] || 0 : 0, behavior: calm || from !== p || p !== 'home' ? 'auto' : 'smooth' }); }
 }
 // Плавно преливане при смяна на страницата
-const go = (h, back) => { const p = (x) => PAGES.includes(x?.split('/')[0]) ? x : 'home'; if (calm || !document.startViewTransition || p(h) === p(now)) show(h, back); else document.startViewTransition(() => show(h, back)); };
-addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h !== now) go(h, true); });
+let aim; // накъде сме тръгнали; now се сменя чак след преливането
+const go = (h, back) => { aim = h; const p = (x) => PAGES.includes(x?.split('/')[0]) ? x : 'home'; if (calm || !document.startViewTransition || p(h) === p(now)) show(h, back); else document.startViewTransition(() => show(h, back)); };
+const same = (a, b) => (a || 'home') === (b || 'home');
+// Бутонът на браузъра и нашата стрелка вървят по една и съща следа
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (same(h, aim)) return; if (lastPage() != null && same(lastPage(), h)) dropToPage(); else remember({ h: aim }); go(h, true); });
+function goBack() {
+  const e = pop(); if (e?.f) return e.f(); const h = e ? e.h || 'home' : 'home'; go(h, true);
+  try { history.replaceState(null, '', '#' + h); } catch { location.hash = h; }
+}
 document.addEventListener('click', (e) => {
-  if (e.target.closest('[data-menu]')) return $('menu').showModal(); if (e.target.id === 'menu' || e.target.closest('[data-mclose]')) return $('menu').close();
+  if (e.target.closest('[data-back]')) return goBack(); if (e.target.closest('[data-menu]')) return $('menu').showModal(); if (e.target.id === 'menu' || e.target.closest('[data-mclose]')) return $('menu').close();
   const a = e.target.closest('a[href^="#"]'); if (!a) return;
   const d = a.dataset; if (d.tpl || d.venue) wish = { tpl: d.tpl, venue: d.venue, guests: +d.guests || 0 };
   if (a.id === 'pgo') { wish = { adds: [...picked] }; picked.clear(); }
-  const h = a.getAttribute('href').slice(1); if (location.hash.slice(1) === h) e.preventDefault(); go(h);
+  const h = a.getAttribute('href').slice(1); if (location.hash.slice(1) === h) e.preventDefault(); if (!same(h, aim)) remember({ h: aim }); go(h);
 });
 
 /* ---- сравнение ---- */
@@ -81,4 +89,4 @@ function pickPaint() {
 $('cg').addEventListener('input', (e) => { guests = +e.target.value; pickPaint(); });
 $('catalog').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.pick) { if (!picked.delete(d.pick)) picked.add(d.pick); pickPaint(); } else if (b.id === 'pclr') { picked.clear(); pickPaint(); } });
-calc(); show(location.hash.slice(1));
+calc(); aim = location.hash.slice(1); show(aim);

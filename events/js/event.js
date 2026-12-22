@@ -4,6 +4,7 @@ import * as D from './data.js';
 import * as L from './layout.js';
 import { store, watch, changed, plan, patch, planTotal, setGuests, today, nice } from './store.js';
 import { CATS, VENDORS, byId } from './vendors.js';
+import { remember } from './back.js';
 import { PROGRAMS, TASKS, ROLES } from './eventdata.js';
 
 const $ = (id) => document.getElementById(id), EV_KEY = 'venchilo-event';
@@ -65,7 +66,7 @@ function guestsPage() {
   const q = key(query), f = { all: () => true, free: (g) => g.st !== 'n' && !r.at.has(key(g.n)), y: (g) => g.st === 'y', w: (g) => g.st === 'w', n: (g) => g.st === 'n' };
   const list = ev.guests.filter((g) => f[filter](g) && (!q || key(g.n + ' ' + g.m).includes(q)));
   document.querySelectorAll('#g-f button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.do === 'f:' + filter));
-  $('g-list').innerHTML = list.map((g) => { const i = r.at.get(key(g.n)); return `<li class="${i === active ? 'here' : ''}${g.st === 'n' ? ' no' : ''}"><button class="who" data-do="sit:${g.id}"${g.st === 'n' ? ' disabled' : ''}><b>${esc(g.n)}</b><small>${i == null ? (g.st === 'n' ? STATUS.n : 'без маса') : esc(r.titles[i] || 'Маса ' + (i + 1))}${g.m ? ', ' + esc(g.m) : ''}</small></button><button class="sts ${g.st}" data-do="st:${g.id}" aria-label="Отговор на ${esc(g.n)}: ${STATUS[g.st]}. Смени">${g.st === 'n' ? 'Не' : STATUS[g.st]}</button><button class="ed" data-do="edit:${g.id}" aria-label="Редактирай ${esc(g.n)}"><svg viewBox="0 0 24 24"><path d="m5 19 1-4L16 5l3 3L9 18z"/></svg></button></li>`; }).join('') || `<li class="none">${ev.guests.length ? (filter === 'free' && !q ? 'Всички имат място.' : 'Няма такива гости.') : 'Списъкът е празен. Напишете първите имена горе.'}</li>`;
+  $('g-list').innerHTML = list.map((g) => { const i = r.at.get(key(g.n)); return `<li class="${i === active ? 'here' : ''}${g.st === 'n' ? ' no' : ''}"><button class="who" data-do="sit:${g.id}"${g.st === 'n' ? ' disabled' : ''}><b>${esc(g.n)}</b><small>${i == null ? (g.st === 'n' ? STATUS.n : 'без маса') : esc(r.titles[i] || 'Маса ' + (i + 1))}${g.m ? ', ' + esc(g.m) : ''}</small></button><button class="sts ${g.st}" data-do="st:${g.id}" aria-label="Отговор на ${esc(g.n)}: ${STATUS[g.st]}. Смени">${g.st === 'n' ? 'Не' : STATUS[g.st]}</button><button class="ed" data-do="edit:${g.id}" aria-label="Редактирай ${esc(g.n)}"><svg viewBox="0 0 24 24"><path d="m5 19 1-4L16 5l3 3L9 18z"/></svg></button></li>`; }).join('') || `<li class="none">${ev.guests.length ? (filter === 'free' && !q ? 'Всички имат място.' : 'Няма такива гости.') : gview === 'seat' ? 'Списъкът е празен. Първо напишете имената в „1. Списък“.' : 'Списъкът е празен. Напишете първите имена горе.'}</li>`;
   $('g-tools').hidden = !ev.guests.length; $('g-back').disabled = !undo.length; $('g-fill').disabled = come <= seated;
   const want = Math.max(50, Math.min(240, come)), m = $('g-match'); m.hidden = gview === 'list' || come < 50 || want === r.S.guests;
   m.innerHTML = `Планерът е за ${r.S.guests} гости, а в списъка очаквате ${come}. <button class="ghost" data-do="match:${want}">Направи планера за ${want}</button>`;
@@ -151,9 +152,10 @@ $('pc-r').innerHTML = Object.entries(ROLES).map(([k, n]) => `<option value="${k}
 
 let armed = '', at; // второ докосване за потвърждение, когато нещо ще се изгуби
 const sure = (k, t) => { if (armed === k) { armed = ''; return true; } armed = k; clearTimeout(at); at = setTimeout(() => { armed = ''; }, 4200); say(t); return false; };
+const setG = (v) => { gview = v; query = $('g-q').value = ''; filter = v === 'seat' ? 'free' : 'all'; guestsPage(); scrollTo(0, 0); }, setP = (v) => { pview = v; programPage(); scrollTo(0, 0); };
 const DO = {
   table: (i) => { active = +i; guestsPage(); document.querySelector(`#g-tabs [aria-pressed=true]`)?.focus({ preventScroll: true }); },
-  gview: (v) => { gview = v; query = $('g-q').value = ''; filter = v === 'seat' ? 'free' : 'all'; guestsPage(); scrollTo(0, 0); }, pview: (v) => { pview = v; programPage(); scrollTo(0, 0); },
+  gview: (v) => { const was = gview; if (v !== was) remember({ f: () => setG(was) }); setG(v); }, pview: (v) => { const was = pview; if (v !== was) remember({ f: () => setP(was) }); setP(v); },
   sit: (id) => { if (gview === 'list') return editGuest(id); const g = ev.guests.find((x) => x.id === id), r = room(), i = r.at.get(key(g.n)); if (i === active) return seat(g.n, null); if ((r.names[active] || []).length >= r.caps[active]) return say(`Маса ${active + 1} е пълна. Изберете друга маса.`); seat(g.n, active); if ((r.names[active] || []).length + 1 >= r.caps[active]) say(`Маса ${active + 1} се напълни.`); },
   up: (...n) => seat(n.join(':'), null), pick: () => { filter = 'free'; guestsPage(); $('g-list').scrollIntoView({ block: 'center' }); say('Докоснете име и гостът сяда на тази маса.'); },
   st: (id) => { const g = ev.guests.find((x) => x.id === id); g.st = { w: 'y', y: 'n', n: 'w' }[g.st]; save(); if (g.st === 'n' && room().at.has(key(g.n))) seat(g.n, null); else draw(); },

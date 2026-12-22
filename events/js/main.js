@@ -4,6 +4,7 @@ import * as L from './layout.js';
 import { createScene } from './scene.js';
 import { store, watch, drop, picks, changed, today, nice } from './store.js';
 import { CATS, PLACES, byId } from './vendors.js';
+import { remember } from './back.js';
 import { ev, unseated, programText } from './event.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'venchilo-v1';
@@ -171,14 +172,15 @@ $('oform').addEventListener('submit', async (e) => {
 
 /* ---- действия ---- */
 const STEPS = ['Място', 'Гости', 'Стил', 'Меню', 'Добавки', 'Край']; let step = 0;
-function goStep(i, focus) {
+function goStep(i, focus, track) {
+  if (track && i !== step) { const was = step; remember({ f: () => goStep(was, true) }); }
   step = i; document.querySelectorAll('.stp').forEach((s) => { s.hidden = +s.dataset.step !== i; }); document.querySelector('.scrollin').scrollTop = 0;
   $('stn').innerHTML = STEPS.map((n, k) => `<button data-go="${k}"${k === i ? ' aria-current="step"' : ''}>${n}</button>`).join(''); const on = $('stn').children[i]; $('stn').scrollLeft = on.offsetLeft - $('stn').offsetLeft - 60;
-  $('prev').disabled = !i; $('next').textContent = i < 5 ? `Напред: ${STEPS[i + 1].toLowerCase()}` : 'Виж офертата'; if (focus) document.querySelector(`.stp[data-step="${i}"] h2`).focus({ preventScroll: true });
+  $('next').textContent = i < 5 ? `Напред: ${STEPS[i + 1].toLowerCase()}` : 'Виж офертата'; if (focus) document.querySelector(`.stp[data-step="${i}"] h2`).focus({ preventScroll: true });
 }
 goStep(0);
 const ACT = {
-  next: () => step < 5 ? goStep(step + 1, true) : offer(), prev: () => step && goStep(step - 1, true),
+  next: () => step < 5 ? goStep(step + 1, true, true) : offer(),
   undo: () => travel(past, future), redo: () => travel(future, past),
   'g-': () => setGuests(S.guests - 1), 'g+': () => setGuests(S.guests + 1),
   photo: () => { $('simg').src = scene.snapshot(1600, 1000, false); $('shot').showModal(); },
@@ -188,7 +190,7 @@ const ACT = {
   reset: () => { scene.select(null); commit(D.initialState(), { pop: true }); scene.cam.home(); toast('Започвате отначало. С „Отмени“ се връщате.'); },
 };
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('button,a'); if (b?.closest('.page,#menu')) return; if (b?.dataset.go) return goStep(+b.dataset.go); if (b?.id === 'prev' || (b?.id === 'next' && step < 5)) return ACT[b.id](); if (!b || !scene) { if (e.target.tagName === 'DIALOG') e.target.close(); return; } const d = b.dataset;
+  const b = e.target.closest('button,a'); if (b?.closest('.page,#menu')) return; if (b?.dataset.go) return goStep(+b.dataset.go, false, true); if (b?.id === 'next' && step < 5) return ACT.next(); if (!b || !scene) { if (e.target.tagName === 'DIALOG') e.target.close(); return; } const d = b.dataset;
   if (b.id === 'tourBtn') { document.body.classList.add('touring'); scene.startTour(); }
   else if ('close' in d) b.closest('dialog').close();
   else if (d.act) ACT[d.act]();

@@ -47,3 +47,4 @@ ol.ego{list-style:none;counter-reset:s;display:block;margin:22px 0;padding:0}.eg
 #m-invite .lead{max-width:44ch}
 @media(max-width:860px){#m-guests[data-view=list] .gcols{grid-template-areas:"add" "list"}#m-guests[data-view=seat] .gcols{grid-template-areas:"tab" "ring" "list"}.ego a{grid-template-columns:46px minmax(0,1fr)}.ego a::before{grid-row:span 3}.ego em{grid-column:2;grid-row:3}.gring{padding:12px 16px}.ring{width:min(100%,330px)}}
 #p-crew .none a{display:inline;text-decoration:underline}
+.gring{top:82px}@media(max-width:860px){.gtab{top:66px}}
