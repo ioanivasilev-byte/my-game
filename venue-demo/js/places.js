@@ -45,7 +45,7 @@ function copsa() {
     const s = 58; for (let j = 0; j * s / 2 < h - 260; j++) for (let i = 0; i * s < w - 260; i++) { const cx = 144 + i * s + (j % 2) * s / 2, cy = 144 + j * s / 2; for (const [c, k] of [['#8f7a62', 25], ['#4d2527', 20], ['#a8916f', 11], ['#26333f', 6]]) { x.fillStyle = c; x.beginPath(); x.moveTo(cx, cy - k); x.lineTo(cx + k, cy); x.lineTo(cx, cy + k); x.lineTo(cx - k, cy); x.fill(); } }
     for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(${q() < .5 ? '0,0,0' : '255,240,220'},.09)`; x.fillRect(q() * w, q() * h, 3, 3); } });
   const rg = (w, d, x, z) => { const m = p.mesh(new T.BoxGeometry(w, .016, d), [0, 0, 1, 0, 0, 0].map((k) => k ? std({ map: rug, roughness: 1 }) : std({ color: '#4a3a34' })), false); m.position.set(x, .009, z); };
-  rg(2.1, 2.85, 0, -4.55); rg(2.4, 1.7, 0, -9.2); rg(2.3, 2.6, -3.35, -5.6); rg(2.3, 2.6, 3.35, 2);
+  rg(2.1, 2.85, 0, -4.55); rg(2.4, 1.7, 0, -9.2); rg(2.3, 2.6, -3.35, -5.6); rg(2.3, 2.6, 3.35, -5.6);
   // кадифени кресла
   const ch = (() => { const q = new P.Builder(), v = '#5a6a6c', d = '#414f52'; q.box(.54, .14, .5, 0, .43, .02, v); q.add(surf((u, t) => { const a = PI * (1.02 * (u - .5) * 1.25), R = .3 + .02 * t; return [sin(a) * R * 1.02, .36 + t * (.34 + .12 * cos(a)), -cos(a) * R + .06]; }, 24, 6), v); q.add(surf((u, t) => { const a = PI * (1.02 * (u - .5) * 1.25), R = .245; return [sin(a) * R, .46 + t * (.24 + .12 * cos(a)), -cos(a) * R + .06]; }, 24, 5), d);
     q.tube(Array.from({ length: 13 }, (_, i) => { const a = PI * (i / 12 - .5) * 1.275; return [sin(a) * .285, .705 + .12 * cos(a), -cos(a) * .285 + .06]; }), .036, v, 26, 7); for (const [x, z] of [[-.22, .21], [.22, .21], [-.2, -.2], [.2, -.2]]) q.rod([x * 1.08, 0, z * 1.1], [x, .37, z], .016, '#6b3a20', 7, .026);
@@ -53,11 +53,12 @@ function copsa() {
   const seat = (x, z, ry) => { chairs.push([x, 0, z, ry]); p.blob(x, z, .95); };
   seat(-1.24, -5.35, 1.25); seat(1.2, -5.35, -1.25);
   const table = P.cloth('long', 4, 1.75, '#f3f1ee'), set = P.setting('#f7f5f0'), gl = P.glasses(), sets = [], T4 = [];
-  for (const s of [-1, 1]) for (const z of [-5.5, -9.9, -.9, 2.5]) { T4.push([s * 3.3, 0, z, PI / 2]); p.blob(s * 3.3, z, 3);
+  for (const s of [-1, 1]) for (const z of [-5.5, -9.9, -.9]) { T4.push([s * 3.3, 0, z, PI / 2]); p.blob(s * 3.3, z, 3);
     for (const x of [-.45, .45]) for (const k of [-1, 1]) { sets.push([s * 3.3 + x, 0, z + k * .55, k > 0 ? PI : 0]); seat(s * 3.3 + x * 1.1, z + k * .92, k > 0 ? PI : 0); }
     bunch(b, { c: ['#f2cf3c', '#ffffff', '#f7e68c'], leaf: '#58783a' }, s * 3.3, .9, z, .1); b.cyl(.04, .05, .12, s * 3.3, .84, z, '#f4f4f0', 12); }
   seat(-1.0, -10.6, 2.6); seat(1, -10.6, -2.6);
   p.inst(table, solid, T4); p.inst(ch, satin, chairs); p.inst(set, solid, sets.map((a) => [a[0], 0, a[2], a[3]]), false); p.inst(gl, glass, sets, false);
+  b.box(1.7, 1.05, .6, 0, .52, 4.7, '#4a2f1d'); b.box(1.8, .05, .7, 0, 1.07, 4.7, '#6b4529'); b.box(1.1, .07, .4, 0, 1.13, 4.7, '#1b1b20'); for (const k of [-1, 1]) { b.rod([k * 1.25, 0, 4.8], [k * 1.25, 1.4, 4.8], .02, '#26262b'); b.box(.3, .5, .28, k * 1.25, 1.6, 4.8, '#1a1a1f'); }
   // двете тъмни маси пред фотографа
   const dk = std({ map: rep(planks(['#3a2416', '#2f1c11', '#452b1a'], 4, .5, 8), 1, .6), roughness: .8 }); for (const s of [-1, 1]) { p.box(1.6, .06, 1, s * 1.85, .73, -1.42, dk); for (const x of [-.7, .7]) p.box(.09, .7, .7, s * 1.85 + x, .35, -1.42, dk); }
   // полилей от стъклени халки
@@ -97,21 +98,33 @@ function tent() {
   // лампички
   const pts = []; for (const ze of [Z0, Z1]) for (let x = X0 + .4; x < X1; x += 1.15) for (let t = .02; t < 1; t += .034) pts.push([x + sin(t * 5 + x) * .5, R - .3 + (E - R + .12) * t - .22 * sin(t * PI), ZR + (ze - ZR) * t]); p.points(pts, '#ffe6b8', .13, p.roof);
   const bars = new P.Builder(); for (const x of hubs) for (const s of [-1, 1]) bars.box(1.2, .03, .05, x + 2, E + 1.3, ZR + s * 7.3, '#ffffff'); p.mesh(bars.geo(), lit('#ffffff', 1.4), false, p.roof);
-  // маси: [вдясно, напред]; втората група зад фотографа е предположение
-  const near = at(.05, 3.75), tabs = [near, at(-3.45, 6.4), at(-7.6, 8.4), at(-6.2, 12.6), at(-1.1, 15.8), at(1.9, 17), at(4.6, 17.6), at(6.6, 13.6), at(9.2, 11.2), at(.6, 20.3), at(3.6, 21.4)], back = [[-11, 1.2], [-14.8, -2.6], [-15.2, -8], [-15.4, -13.6], [-11.6, -15.6], [-7, 1.2]].map((a) => a);
-  const all = tabs.concat(back), chairs = [], sets = [], tall = [], N = 10, rad = 1.06;
-  all.forEach(([x, z], i) => { p.blob(x, z, 3.7); for (let k = 0; k < N; k++) { const a = k / N * TAU + (i ? i * .37 : .07 + PI / 6 + PI / N * 1.0), dx = sin(a), dz = cos(a); chairs.push([x + dx * (rad + .3), 0, z + dz * (rad + .3), a + PI]); p.blob(x + dx * (rad + .3), z + dz * (rad + .3), .8); sets.push([x + dx * (rad - .02), 0, z + dz * (rad - .02), a + PI]); }
-    if (i % 3 !== 1) tall.push([x, z]); else { bunch(b, PAL.pink, x, .86, z, .22); b.cyl(.07, .09, .12, x, .83, z, '#e8dcc8', 14); } });
-  p.inst(P.cloth('round', 11, 0, '#f6efe4'), solid, all.map(([x, z]) => [x, 0, z])); p.inst(whiteChair(), solid, chairs);
-  p.inst(P.glasses(), glass, sets, false);
+  // подредба по ос x = AX: младоженци, дансинг, маси от трите страни; предната дясна маса е тази от снимката
+  const AX = -2, C = [0, 3.92, 7.84, 11.76], tabs = [[1.92, -3.22]];
+  for (const c of C) for (const k of c ? [-1, 1] : [1]) if (c !== 3.92 || k < 0) tabs.push([AX + k * c, -3.22]);
+  for (const z of [-7.3, -11.3, -15.3]) for (const c of C.slice(2)) for (const k of [-1, 1]) tabs.push([AX + k * c, z]);
+  const all = tabs, chairs = [], sets = [], tall = [], N = 10, rad = 1.06;
+  all.forEach(([x, z], i) => { p.blob(x, z, 3.7); for (let k = 0; k < N; k++) { const a = k / N * TAU + .07 + PI / 6 + PI / N, dx = sin(a), dz = cos(a); chairs.push([x + dx * (rad + .3), 0, z + dz * (rad + .3), a + PI]); p.blob(x + dx * (rad + .3), z + dz * (rad + .3), .8); sets.push([x + dx * (rad - .02), 0, z + dz * (rad - .02), a + PI]); }
+    if ((Math.round((x - AX) / 3.92) + Math.round((z + 3.22) / 4)) % 2) tall.push([x, z]); else { bunch(b, PAL.pink, x, .86, z, .22); b.cyl(.07, .09, .12, x, .83, z, '#e8dcc8', 14); } });
+  p.inst(P.cloth('round', 11, 0, '#f6efe4'), solid, all.map(([x, z]) => [x, 0, z])); p.inst(P.glasses(), glass, sets, false);
   const s1 = new P.Builder(); s1.lathe([[0, .784], [.1, .784], [.135, .797], [.138, .79]], '#fbf8f4', M(0, 0, .28), 22); s1.add(surf((u, v) => { const t = v * .52 - .2; const y = t < 0 ? .77 - Math.min(.3, -t * 1.6) + .035 : .81; return [(u - .5) * .15, y, t < 0 ? -.035 + t * .1 : t]; }, 2, 14), '#cf8f97'); for (const x of [-.18, -.2, .18]) s1.box(.012, .004, .18, x, .779, .27, '#bfc1c4'); p.inst(s1.geo(), solid, sets, false);
   const cd = new P.Builder(); // високи букети на златна стойка
   cd.box(.24, .014, .24, 0, .782, 0, '#cfa552'); for (const [x, z] of [[-.08, -.08], [.08, .08]]) cd.rod([x, .78, z], [x, 1.55, z], .008, '#cfa552', 6); cd.box(.2, .012, .2, 0, 1.55, 0, '#cfa552');
   roses(cd, PAL.pink, 0, 1.7, 0, .31, true); bunch(cd, PAL.pink, -.21, 1.66, .06, .15, true, 2); bunch(cd, PAL.pink, .22, 1.72, -.03, .14, true, 4);
   for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .6; cd.cyl(.012, .012, .24, sin(a) * .28, .94, cos(a) * .28, '#d99aa6', 7); cd.cyl(.035, .03, .08, sin(a) * .28, .81, cos(a) * .28, '#f1ece6', 9); } p.inst(cd.geo(), solid, tall.map(([x, z], i) => [x, 0, z, i * 1.3]));
-  // младоженска маса с цветна каскада и озвучаване
-  const [hx, hz] = at(-3.6, 14.6); merge(b, P.cloth('long', 6, 2.8, '#f6efe4'), M(hx, 0, hz, PI / 2)); p.blob(hx, hz, 3.6); for (let i = 0; i < 11; i++) bunch(b, PAL.pink, hx - 1 + i * .23, .86 - Math.max(0, i - 7) * .2, hz + .52 + Math.max(0, i - 7) * .06, .22 + r() * .06, i > 6, i);
-  for (const [x, d] of [[-6.1, 13.4], [-5.5, 13.6]]) { const [a, c] = at(x, d); b.box(.42, .3, .34, a, 1.12, c, '#17171b'); b.cyl(.13, .15, .2, a, 1.35, c, '#1d1d22', 14); b.box(.5, .95, .4, a, .48, c, '#e4ddd4'); }
+  // младоженска маса, а зад нея шестима души с лице към дансинга
+  const hz = -16.9; merge(b, P.cloth('long', 6, 4.6, '#f6efe4'), M(AX, 0, hz, PI / 2)); p.blob(AX - 1.2, hz, 3.6); p.blob(AX + 1.2, hz, 3.6);
+  for (let i = 0; i < 6; i++) { chairs.push([AX - 1.9 + i * .76, 0, hz - .85, 0]); p.blob(AX - 1.9 + i * .76, hz - .85, .8); }
+  for (let i = -5; i <= 5; i++) bunch(b, PAL.pink, AX + i * .4, .86, hz + .4, .19 + r() * .05, false, i); for (const k of [-1, 1]) for (let i = 0; i < 4; i++) bunch(b, PAL.pink, AX + k * (2.25 + i * .05), .74 - i * .2, hz + .5 + i * .05, .2 + r() * .05, true, i);
+  // дансинг 8 на 7,6 м
+  const DZ = -10.2, df = canvasTex(256, 256, (x, w) => { x.fillStyle = '#f7f3ee'; x.fillRect(0, 0, w, w); x.fillStyle = '#ece4dc'; x.fillRect(0, 0, w / 2, w / 2); x.fillRect(w / 2, w / 2, w / 2, w / 2); });
+  p.floor(8, 7.6, AX, DZ, std({ map: rep(df, .5), roughness: .2 }), .02); for (const k of [-1, 1]) { b.box(8.16, .03, .08, AX, .015, DZ + k * 3.84, '#c9a45c'); b.box(.08, .03, 7.76, AX + k * 4.04, .015, DZ, '#c9a45c'); }
+  // DJ вляво от младоженците, торта вдясно, колони в двата ъгъла на дансинга
+  b.box(1.6, 1.05, .6, AX - 4.6, .52, hz, '#f3ece6'); b.box(1.7, .05, .7, AX - 4.6, 1.07, hz, '#e4dad2'); b.box(1.1, .07, .4, AX - 4.6, 1.13, hz, '#1b1b20'); for (const k of [-.36, .36]) b.cyl(.14, .14, .02, AX - 4.6 + k, 1.18, hz, '#3a3a42', 20);
+  for (const k of [-1, 1]) { b.rod([AX + k * 3.35, 0, hz - .3], [AX + k * 3.35, 1.5, hz - .3], .025, '#26262b'); b.box(.36, .62, .34, AX + k * 3.35, 1.75, hz - .3, '#1a1a1f'); }
+  merge(b, P.cloth('round', 5, 0, '#f6efe4'), M(AX + 4.6, 0, hz)); p.blob(AX + 4.6, hz, 2.4); [[.27, .2], [.2, .19], [.13, .17]].reduce((y, [q, h], i) => { b.cyl(q, q, h, AX + 4.6, y + h / 2, hz, '#fffaf5', 32); bunch(b, PAL.pink, AX + 4.6 + q * .7, y + h, hz + q * .6, .07, false, i); return y + h; }, .79); bunch(b, PAL.pink, AX + 4.6, 1.36, hz, .1);
+  // коктейлни маси при входа
+  for (const k of [-1, 1]) for (const c of [6, 10]) { const x = AX + k * c, z = 1.6; b.lathe([[0, 1.1], [.36, 1.1], [.37, 1.07], [.2, .66], [.17, .5], [.24, .2], [.34, 0]], '#f6efe4', M(x, 0, z), 28); bunch(b, PAL.pink, x, 1.14, z, .12); p.blob(x, z, 1.3); }
+  p.inst(whiteChair(), solid, chairs);
   for (const x of [-5, 2.4]) { b.box(.3, .55, .3, x, 3.3, Z0 + .8, '#1a1a1f'); }
   return p.done();
 }
@@ -202,7 +215,7 @@ function salla(touch) {
   const w = P.wires([[[-9, 5.1, -4.6], [10.5, 4.35, -17], .55], [[-9.4, 5.35, -5.6], [10.7, 4.7, -17], .7], [[-9, 5.1, -4.6], [9, 4.8, 3], .6]]); p.mesh(w.geo, solid, false); p.inst(new T.SphereGeometry(.045, 10, 8).translate(0, -.03, 0), std({ color: '#f5f2e8', roughness: .2, emissive: '#fff0cc', emissiveIntensity: .25 }), w.bulbs, false); p.inst(new T.CylinderGeometry(.025, .025, .07, 8).translate(0, .04, 0), std({ color: '#1d1b1a' }), w.bulbs, false);
   for (const [x, z, h] of [[-9, -4.6, 5.2], [10.6, -17, 4.75], [9, 3, 4.9], [-9.4, -5.6, 5.4]]) b.rod([x, 0, z], [x, h, z], .05, '#3a3632', 8);
   // сгъваеми столове
-  const ch = []; for (let j = 0; j < 2; j++) for (let i = 0; i < 7; i++) for (const s of [-1, 1]) { const x = (s < 0 ? -1.25 - i * .62 : 2.95 + i * .62) + j * s * .1, z = -6.95 + j * 1.2; ch.push([x + (r() - .5) * .06, 0, z, PI + (r() - .5) * .08]); p.blob(x, z, .75); } p.inst(P.chair('white'), solid, ch);
+  const ch = []; for (let j = 0; j < 2; j++) for (let i = 0; i < 7; i++) for (const s of [-1, 1]) { const x = (s < 0 ? -1 - i * .62 : 3.66 + i * .62) + j * s * .1, z = -6.95 + j * 1.2; ch.push([x + (r() - .5) * .06, 0, z, PI + (r() - .5) * .08]); p.blob(x, z, .75); } p.inst(P.chair('white'), solid, ch);
   return p.done();
 }
 
@@ -210,11 +223,11 @@ export const PLACES = {
   copsa: { make: copsa, name: 'Шато Копса', what: 'Зала с огнище', where: 'край Карлово', url: 'https://copsa.bg/svatbi/', asp: 1107 / 739, vfov: 53.4, cam: [0, 1.5, 0], look: [-.12, 1.5, -10], pivot: 5.4,
     box: [-4.4, .35, -11.6, 4.4, 2.6, 4.7], cut: 2.62, top: [[0, 15.5, 1.8], [0, 0, -4.4]], walk: [[0, 1.6, 4.2, 0, 1.4, -7], [0, 1.55, -1, 0, 1.3, -7.1], [-.9, 1.5, -4, -3.4, .9, -6.3], [-1.1, 1.5, -7.6, 1.4, 1.1, -7.4], [.9, 1.5, -9.8, .2, 1.2, -3], [1.3, 1.6, -7, 3.4, 1, -4.5], [0, 1.5, 0, 0, 1.5, -10]],
     light: { exp: .95, sun: [-4, 9, 3], sunI: .9, sunC: '#fff2df', hemi: [.75, '#f3efe8', '#7a5233'], env: ['#b7a894', 2.6], bg: '#1b1410', pts: [[0, 2.6, -4.4, '#ffd9a4', 9], [-4, 1.7, -5.6, '#eaf2ff', 9], [4, 1.7, -5.6, '#eaf2ff', 9], [0, 2, -11, '#eaf2ff', 7], [0, 2.4, 1.6, '#ffd9a4', 7], [0, .7, -7.1, '#ff8b3d', 3]], span: 12 },
-    seen: 'Каменното огнище, белите колони, дъбовите греди, тухлените стени, килимът, кадифените столове.', guess: 'Всичко зад фотографа, броят на масите и точните размери.' },
+    seen: 'Каменното огнище, белите колони, дъбовите греди, тухлените стени, килимът, кадифените столове.', guess: 'Всичко зад фотографа, също мястото за танци и DJ там, броят на масите и точните размери.' },
   tent: { make: tent, name: 'Хотел Ястребец', what: 'Шатра', where: 'Боровец', url: 'https://hotelyastrebets.bg/events/weddings', asp: 1300 / 866, vfov: 50, cam: [0, 1.55, 0], look: [5, 1.68, -8.66], pivot: 5,
-    box: [-18, .35, -18.3, 14.2, 3.1, 3.4], top: [[-2, 30, 6], [-2, 0, -7.6]], walk: [[-13, 1.7, -7.5, 0, 1.8, -7.5], [-5, 1.7, -6.5, 6, 1.8, -10], [3, 1.7, -7, 12, 1.6, -10], [8, 1.7, -11.5, 0, 1.8, -12], [1, 1.9, -13, -6, 1.6, -4], [-3, 1.7, -4, 2, 1.7, -4], [0, 1.55, 0, 5, 1.68, -8.66]],
+    box: [-18, .35, -18.3, 14.2, 3.1, 3.4], top: [[-2, 30, 5], [-2, 0, -8]], walk: [[-2, 1.75, 3.6, -2, 1.5, -10], [-.04, 1.75, .4, -2, 1.5, -12], [-.04, 1.75, -3.4, -2, 1.3, -15], [-1.2, 1.7, -7.5, -2, 1.1, -17], [.6, 1.7, -12.2, 7, 1.1, -8.5], [-2, 1.75, -14, -2, 1, -4], [-4.6, 1.7, -12, -11, 1.1, -8], [-2, 1.75, -7, 4, 1.4, -13], [0, 1.55, 0, 5, 1.68, -8.66]],
     light: { exp: 1.06, sun: [4, 14, 5], sunI: 1, sunC: '#fff2e8', hemi: [.8, '#fff8f3', '#b39a80'], env: ['#d9cfc8', 1.3], bg: '#efe6de', pts: [[-8, 4, -8, '#ffdcb8', 14], [3, 4, -8, '#ffdcb8', 14], [11, 4, -8, '#ffdcb8', 14]], span: 22 },
-    seen: 'Платовете по тавана, лампичките, тюлът, дъсченият под, белите столове, високите букети.', guess: 'Дължината на шатрата, другите две страни и подредбата на далечните маси.' },
+    seen: 'Платовете по тавана, лампичките, тюлът, дъсченият под, белите столове, високите букети.', guess: 'Подредбата е наша: 19 маси по 10 места, младоженска маса, дансинг 8 на 7,6 м, DJ и торта. Размерите на шатрата са на око.' },
   forest: { make: forest, name: 'Хотел Ястребец', what: 'Церемония в гората', where: 'Боровец', url: 'https://hotelyastrebets.bg/events/weddings', asp: 1300 / 978, vfov: 53.8, cam: [1.16, 1.69, 0], look: [.12, -.42, -10], pivot: 5.6,
     box: [-9, .4, -9.6, 9, 5, 6], cut: 2.75, top: [[0, 15, 6], [0, 0, -5.4]], walk: [[0, 1.7, 5.5, 0, 1.3, -6], [0, 1.65, -1, 0, 1.4, -10], [-.2, 1.6, -5.6, 0, 1.35, -10.4], [.5, 1.5, -8.2, -.1, 1.3, -10.4], [-2.6, 2, -8.8, 1, .9, -4], [-3.6, 2.2, -2, .6, .8, -7], [1.16, 1.69, 0, .12, -.42, -10]],
     light: { exp: 1.05, sun: [8, 21, -7], sunI: 6.2, sunC: '#ffe9c8', hemi: [1.05, '#f1f3e6', '#8a6a4c'], env: ['#a9a894', 1.8], bg: '#3d5228', fog: ['#4d6232', 14, 56], pts: [], span: 17 },
