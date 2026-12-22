@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Сватбен 3D планер</title>
-<meta name="claude:search" content="Сайт за планиране на сватби на български с начална страница и интерактивен 3D планер. Началната страница показва готови стилове, места, сметка по брой гости и въпроси. В планера се избират място, гости, маси, цветя, меню и техника, масите се местят с влачене и цената се смята веднага. Тъмен интерфейс с топло злато и големи 3D сцени. Wedding website, 3D event planner, seating layout, cost estimate.">
+<meta name="claude:search" content="Сайт за планиране на сватби на български с начална страница и интерактивен 3D планер. Началната страница показва готови стилове, места, сметка по брой гости и въпроси, а ценоразписът изброява над деветдесет добавки с цени. В планера се избират място, гости, маси, цветя, меню и техника, масите се местят с влачене и цената се смята веднага. Тъмен интерфейс с топло злато и големи 3D сцени. Wedding planner, seating layout, cost estimate.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1a1613">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,10 +12,10 @@
 <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-<div id="home">
+<div id="home" class="page">
 <header class="nav">
   <a class="brand" href="#home"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M9 38V19a15 15 0 0 1 30 0v19M14 38V20a10 10 0 0 1 20 0v18M4 38h40"/><path d="M9 21c-4-1-5-4-4-7 3 0 5 3 4 7Zm3-9c-3-2-3-6-1-8 3 1 4 5 1 8Zm8-6c-1-3 1-6 4-6 1 3-1 6-4 6Zm19 15c4-1 5-4 4-7-3 0-5 3-4 7Zm-3-9c3-2 3-6 1-8-3 1-4 5-1 8Z"/></svg><span>Венчило</span></a>
-  <nav aria-label="Основна"><a href="#styles">Стилове</a><a href="#places">Места</a><a href="#prices">Цени</a><a href="#questions">Въпроси</a></nav>
+  <nav aria-label="Основна"><a href="#styles">Стилове</a><a href="#places">Места</a><a href="#extras">Добавки</a><a href="#prices">Цени</a><a href="#catalog">Ценоразпис</a><a href="#questions">Въпроси</a></nav>
   <a class="gold" href="#planner">Отвори планера</a>
 </header>
 
@@ -58,6 +58,13 @@
   <div class="places" id="places"></div>
 </section>
 
+<section class="more" id="s-extras"><img src="img/h-extra.jpg" alt="Прием сред лозята с жива група, студен фойерверк и арка от балони" loading="lazy"><div class="wrap">
+  <h2><span id="cnt"></span> добавки, всяка с цена</h2>
+  <p>Слагате, махате и виждате разликата веднага. Едрите неща застават направо в 3D сцената.</p>
+  <ul id="groups"></ul>
+  <a class="gold big" href="#catalog">Виж целия ценоразпис</a>
+</div></section>
+
 <section class="price" id="s-prices"><div class="wrap">
   <div>
     <h2>Колко би струвало?</h2>
@@ -86,9 +93,20 @@
 
 <section class="end"><img src="img/h-table.jpg" alt="Подредена маса с висок букет, златни чинии и свещи" loading="lazy"><div class="wrap"><h2>Първата маса е ваша</h2><p>Отворете планера и я сложете, където искате.</p><a class="gold big" href="#planner">Отвори планера</a></div></section>
 
-<footer class="foot wrap"><span class="brand">Венчило</span><nav aria-label="Долна"><a href="#styles">Стилове</a><a href="#places">Места</a><a href="#prices">Цени</a><a href="#questions">Въпроси</a><a href="#planner">Планер</a></nav><p>Всички изображения са от 3D планера.</p></footer>
+<footer class="foot wrap"><span class="brand">Венчило</span><nav aria-label="Долна"><a href="#styles">Стилове</a><a href="#places">Места</a><a href="#extras">Добавки</a><a href="#prices">Цени</a><a href="#catalog">Ценоразпис</a><a href="#questions">Въпроси</a><a href="#planner">Планер</a></nav><p>Всички изображения са от 3D планера.</p></footer>
 </div>
 
+<div id="catalog" class="page" hidden>
+<header class="nav"><a class="brand" href="#home"><span>Венчило</span></a><nav aria-label="Каталог"><a href="#home">Начална страница</a></nav><a class="gold" href="#planner">Отвори планера</a></header>
+<div class="wrap cat">
+  <h1>Ценоразпис</h1>
+  <p>Отбележете каквото ви харесва и го пренесете в планера. Цените са примерни.</p>
+  <div class="gs"><label for="cg">Сметнато за <b id="cgn"></b> гости</label><input type="range" id="cg" min="50" max="240"></div>
+  <div class="scroll jump" id="jump"></div>
+  <div id="clist"></div>
+</div>
+<div class="pickbar" id="pickbar" hidden><p><b id="pn"></b><span id="ps"></span></p><button class="clr" id="pclr">Изчисти</button><a class="gold" href="#planner" id="pgo">Добави в планера</a></div>
+</div>
 <div id="planner" hidden>
 <header class="top">
   <a class="brand" href="#home">
@@ -140,6 +158,8 @@
         <input type="range" id="guests" min="50" max="240">
         <div class="row small"><span id="seatinfo"></span><span>от 50 до 240</span></div>
         <div class="warn" id="warn" hidden></div>
+        <div class="row bl"><label for="budget">Бюджет</label><div class="eur"><input id="budget" inputmode="numeric" placeholder="по желание" autocomplete="off"><span>€</span></div></div>
+        <div id="bud" hidden><div><i></i></div><span></span></div>
       </section>
       <section>
         <div class="seg" id="mode" role="radiogroup" aria-label="Част от деня"></div>
@@ -150,8 +170,11 @@
       </section>
       <details open><summary>Маси и столове</summary><div class="in" id="d-tables"></div></details>
       <details><summary>Цветя и украса</summary><div class="in" id="d-style"></div></details>
-      <details><summary>Меню и услуги</summary><div class="in" id="d-menu"></div></details>
-      <details><summary>Техника и кътове</summary><div class="in" id="d-items"></div></details>
+      <details><summary>Меню и напитки</summary><div class="in" id="d-menu"></div></details>
+      <section class="addh"><h2>Добавки</h2><input type="search" id="find" placeholder="Търсете: торта, дрон, огнище" aria-label="Търсене в добавките" autocomplete="off"></section>
+      <p id="nofind" class="small" hidden>Няма такава добавка. Можете да я впишете най-долу като своя.</p>
+      <div id="extras"></div>
+      <details open><summary>Нещо свое</summary><div class="in"><ul id="own"></ul><form id="ownf"><input id="own-n" placeholder="Какво е" aria-label="Име на позицията" maxlength="60" autocomplete="off"><input id="own-p" inputmode="decimal" placeholder="Цена €" aria-label="Цена в евро" maxlength="8" autocomplete="off"><button class="gold">Добави</button></form></div></details>
       <p class="fine">Цените са примерни и се сменят в каталога. <button data-act="reset" class="link">Започни отначало</button></p>
     </div>
     <footer>
@@ -169,7 +192,7 @@
   <div class="obody">
     <h2 id="oh">Вашата оферта</h2>
     <p id="osub"></p>
-    <table><tbody id="orows"></tbody><tfoot><tr><th>Общо</th><td id="osum"></td></tr></tfoot></table>
+    <table><tbody id="orows"></tbody><tfoot><tr><th>Общо</th><td id="osum"></td><td></td></tr></tfoot></table>
     <p class="per" id="oper"></p>
     <form id="oform">
       <h3>За кого е празникът</h3>
@@ -181,6 +204,7 @@
     </form>
   </div>
 </dialog>
+<dialog id="seat" aria-labelledby="seath"><button class="x" data-close aria-label="Затвори">×</button><div class="obody"><h2 id="seath"></h2><p id="osub2" class="small">Напишете по едно име на ред.</p><textarea id="f-seat" rows="10" aria-label="Имена на гостите на масата"></textarea><p id="seatn" class="small" role="status"></p><button class="gold" data-close>Готово</button></div></dialog>
 <dialog id="shot" aria-label="Снимка"><button class="x" data-close aria-label="Затвори">×</button><img id="simg" alt="Снимка на текущия изглед"><p>Задръжте върху снимката (или десен бутон), за да я запазите.</p></dialog>
 <dialog id="help" aria-labelledby="hh"><button class="x" data-close aria-label="Затвори">×</button><div class="obody"><h2 id="hh">Как се ползва</h2>
   <dl><dt>Въртене</dt><dd>Плъзнете по сцената с един пръст или с мишката.</dd><dt>Приближаване</dt><dd>Щипнете с два пръста или използвайте колелцето.</dd><dt>Местене на маса</dt><dd>На телефон докоснете масата и после я влачете. С мишка влачете направо. Столовете се местят с нея.</dd><dt>Завъртане и махане</dt><dd>Изберете маса, бар или друг елемент и използвайте лентата под сцената.</dd><dt>Ръчна подредба</dt><dd>След първото преместване останалите маси си стоят на местата, дори да смените броя гости. „Подреди наново“ връща автоматичната подредба.</dd></dl></div></dialog>

@@ -28,20 +28,102 @@ export const DRINKS = {
   open: { name: 'Отворен бар',       note: 'Коктейли през цялата вечер', price: 38 },
 };
 
-// per: 'guest' се умножава по броя гости
+// Добавки без 3D модел. per: 'guest' се умножава по гостите, 'table' по масите; max > 1 = брой по избор
+export const GROUPS = {
+  food:   'Хапване и напитки',
+  ritual: 'Ритуал и традиции',
+  music:  'Музика и програма',
+  media:  'Снимки и видео',
+  beauty: 'Букети и красота',
+  paper:  'Покани и подаръци',
+  dress:  'Детайли по масите',
+  care:   'Организация и транспорт',
+};
+const s = (g, name, price, per, max) => ({ g, name, price, per, max: max || 1 });
 export const SERVICES = {
-  canape: { name: 'Хапки за посрещане', price: 8,  per: 'guest' },
-  sweets: { name: 'Сладък бюфет',       price: 7,  per: 'guest' },
-  photo:  { name: 'Фотограф',           price: 1400 },
-  video:  { name: 'Видеозаснемане',     price: 1600 },
-  host:   { name: 'Водещ',              price: 900 },
-  plan:   { name: 'Координатор на деня', price: 800 },
-  bus:    { name: 'Транспорт за гостите', price: 650 },
+  prosecco: s('food', 'Просеко за добре дошли', 5, 'guest'),
+  canape:   s('food', 'Хапки за посрещане', 8, 'guest'),
+  cheese:   s('food', 'Щанд със сирена и мезета', 6, 'guest'),
+  sweets:   s('food', 'Сладък бюфет', 7, 'guest'),
+  banitsa:  s('food', 'Баница с късмети', 3, 'guest'),
+  hot:      s('food', 'Кафе и чай след вечерята', 3, 'guest'),
+  late:     s('food', 'Среднощна закуска', 6, 'guest'),
+  fountain: s('food', 'Шоколадов фонтан', 290),
+  kidmenu:  s('food', 'Детско меню', 26, 0, 60),
+  vegan:    s('food', 'Доплащане за веган меню', 6, 0, 60),
+
+  officiant: s('ritual', 'Изнесен ритуал с водещ', 350),
+  bread:     s('ritual', 'Посрещане с питка и мед', 120),
+  sand:      s('ritual', 'Пясъчна церемония', 60),
+  confetti:  s('ritual', 'Конфети и сапунени балони', 2, 'guest'),
+  lanterns:  s('ritual', 'Общо запалване на свещи', 2, 'guest'),
+  rings:     s('ritual', 'Кутийка за халките с гравиране', 45),
+
+  host:      s('music', 'Водещ', 900),
+  violin:    s('music', 'Цигулка за церемонията', 380),
+  sax:       s('music', 'Саксофонист', 450),
+  folk:      s('music', 'Народен оркестър', 1800),
+  gaida:     s('music', 'Гайдар за посрещането', 250),
+  dancers:   s('music', 'Фолклорен ансамбъл', 900),
+  lesson:    s('music', 'Уроци за първия танц', 220),
+  smoke:     s('music', 'Нисък дим за първия танц', 220),
+  stagelight: s('music', 'Сценично осветление', 550),
+  firework:  s('music', 'Заря', 1500),
+
+  photo:    s('media', 'Фотограф', 1400),
+  photo2:   s('media', 'Втори фотограф', 600),
+  video:    s('media', 'Видеозаснемане', 1600),
+  drone:    s('media', 'Кадри с дрон', 350),
+  sameday:  s('media', 'Клип, готов същата вечер', 500),
+  story:    s('media', 'Предсватбена фотосесия', 320),
+  album:    s('media', 'Печатен албум', 280),
+  instant:  s('media', 'Моментни снимки за гостите', 240),
+  stream:   s('media', 'Предаване на живо', 450),
+
+  bouquet:  s('beauty', 'Булчински букет', 110),
+  toss:     s('beauty', 'Букет за хвърляне', 45),
+  boutonn:  s('beauty', 'Бутониера', 12, 0, 30),
+  wrist:    s('beauty', 'Гривна за шаферка', 16, 0, 12),
+  petals:   s('beauty', 'Розови листа по пътеката', 90),
+  makeup:   s('beauty', 'Грим за булката', 180),
+  hair:     s('beauty', 'Прическа за булката', 130),
+  glam:     s('beauty', 'Грим и прическа за гостенка', 95, 0, 12),
+
+  invite:   s('paper', 'Печатни покани', 4, 'guest'),
+  site:     s('paper', 'Онлайн покана с потвърждение', 120),
+  favor:    s('paper', 'Подарък за всеки гост', 5, 'guest'),
+  book:     s('paper', 'Книга за пожелания', 60),
+  fans:     s('paper', 'Ветрила за церемонията', 2, 'guest'),
+  slippers: s('paper', 'Кошница с пантофки за танци', 140),
+
+  charger:  s('dress', 'Златни подложни чинии', 2, 'guest'),
+  linen:    s('dress', 'Ленени салфетки', 2, 'guest'),
+  sash:     s('dress', 'Панделки на столовете', 3, 'guest'),
+  namecard: s('dress', 'Картички с имена', 1, 'guest'),
+  menucard: s('dress', 'Печатно меню', 1, 'guest'),
+  number:   s('dress', 'Номера на масите', 5, 'table'),
+  runner:   s('dress', 'Тишлайфер', 9, 'table'),
+  morecandle: s('dress', 'Още свещи на масите', 12, 'table'),
+
+  plan:     s('care', 'Координатор на деня', 800),
+  fullplan: s('care', 'Пълна организация до деня', 2400),
+  bus:      s('care', 'Автобус за гостите', 650, 0, 4),
+  retro:    s('care', 'Ретро автомобил', 320),
+  cardecor: s('care', 'Украса на автомобила', 90),
+  suite:    s('care', 'Апартамент за младоженците', 220),
+  sitter:   s('care', 'Детегледачка', 180, 0, 4),
+  valet:    s('care', 'Паркиране на колите', 480),
+  guard:    s('care', 'Охрана', 260, 0, 4),
+  medic:    s('care', 'Медицинско лице', 240),
+  rain:     s('care', 'Резервна шатра при дъжд', 1900),
+  toilets:  s('care', 'Луксозни мобилни тоалетни', 600),
+  power:    s('care', 'Генератор', 280),
+  clean:    s('care', 'Почистване след събитието', 350),
 };
 
 export const TABLES = {
-  round: { name: 'Кръгли', price: 28 },
-  long:  { name: 'Дълги',  price: 34 },
+  round: { name: 'Кръгли', price: { 8: 24, 10: 28, 12: 34 } },
+  long:  { name: 'Дълги',  price: { 8: 28, 10: 34, 12: 40 } },
 };
 export const SIZES = [8, 10, 12];
 
@@ -52,21 +134,21 @@ export const CHAIRS = {
 };
 
 export const LINENS = {
-  ivory: { name: 'Слонова кост', hex: '#f3ebdc' },
-  white: { name: 'Бяло',         hex: '#fbfaf7' },
-  sage:  { name: 'Градински чай', hex: '#a9b49a' },
-  rose:  { name: 'Пудра',        hex: '#e2bdb4' },
-  wine:  { name: 'Бордо',        hex: '#6d2433' },
+  ivory: { name: 'Слонова кост', hex: '#f3ebdc', price: 12 },
+  white: { name: 'Бяло',         hex: '#fbfaf7', price: 10 },
+  sage:  { name: 'Градински чай', hex: '#a9b49a', price: 15 },
+  rose:  { name: 'Пудра',        hex: '#e2bdb4', price: 15 },
+  wine:  { name: 'Бордо',        hex: '#6d2433', price: 16 },
 };
 
 // Три тона цвят и един за листата
 export const PALETTES = {
-  blush:  { name: 'Пудра и крем',      c: ['#f1c4c0', '#fbeee2', '#d98f92'], leaf: '#6f8558' },
-  ivory:  { name: 'Бяло и зелено',     c: ['#fffaf0', '#f6efdc', '#ffffff'], leaf: '#5d7a4b' },
-  wine:   { name: 'Бордо и праскова',  c: ['#8c1f35', '#eaa27e', '#c4485a'], leaf: '#56683f' },
-  lilac:  { name: 'Лавандула',         c: ['#b9a2d6', '#e8def2', '#8768ad'], leaf: '#74876a' },
-  sunset: { name: 'Теракота',          c: ['#d9703f', '#f2bd72', '#f6dfc0'], leaf: '#7d8350' },
-  sea:    { name: 'Синьо и бяло',      c: ['#7f9fcb', '#ffffff', '#c9d9ee'], leaf: '#6b8a6c' },
+  blush:  { name: 'Пудра и крем',      c: ['#f1c4c0', '#fbeee2', '#d98f92'], leaf: '#6f8558', price: 420 },
+  ivory:  { name: 'Бяло и зелено',     c: ['#fffaf0', '#f6efdc', '#ffffff'], leaf: '#5d7a4b', price: 380 },
+  wine:   { name: 'Бордо и праскова',  c: ['#8c1f35', '#eaa27e', '#c4485a'], leaf: '#56683f', price: 460 },
+  lilac:  { name: 'Лавандула',         c: ['#b9a2d6', '#e8def2', '#8768ad'], leaf: '#74876a', price: 390 },
+  sunset: { name: 'Теракота',          c: ['#d9703f', '#f2bd72', '#f6dfc0'], leaf: '#7d8350', price: 410 },
+  sea:    { name: 'Синьо и бяло',      c: ['#7f9fcb', '#ffffff', '#c9d9ee'], leaf: '#6b8a6c', price: 520 },
 };
 
 export const CENTERS = {
@@ -81,15 +163,33 @@ export const ALTARS = {
   boho:     { name: 'Дървена арка',     price: 700 },
 };
 
+// Елементи с 3D модел: виждат се в сцената и се местят
+export const ITEM_GROUPS = { tech: 'Сцена, звук и светлина', spots: 'Кътове и щандове', comfort: 'Уют на открито' };
+const i = (g, name, price, max) => ({ g, name, price, max: max || 1 });
 export const ITEMS = {
-  dance:   { name: 'Дансинг',          price: 900, max: 1 },
-  dj:      { name: 'DJ пулт',          price: 850, max: 1 },
-  speaker: { name: 'Озвучителна колона', price: 120, max: 4 },
-  bar:     { name: 'Бар',              price: 600, max: 2 },
-  cake:    { name: 'Сватбена торта',   price: 480, max: 1 },
-  tower:   { name: 'Кула от шампанско', price: 260, max: 1 },
-  photo:   { name: 'Фотокът',          price: 380, max: 1 },
-  lounge:  { name: 'Лаундж',           price: 420, max: 2 },
+  dance:    i('tech', 'Дансинг', 900),
+  dj:       i('tech', 'DJ пулт', 850),
+  band:     i('tech', 'Сцена с жива група', 2600),
+  speaker:  i('tech', 'Озвучителна колона', 120, 4),
+  letters:  i('tech', 'Светещи букви ОБИЧ', 390),
+  sparks:   i('tech', 'Студен фойерверк', 95, 4),
+  bar:      i('spots', 'Бар', 600, 2),
+  cake:     i('spots', 'Сватбена торта', 480),
+  tower:    i('spots', 'Кула от шампанско', 260),
+  coffee:   i('spots', 'Количка за кафе', 420),
+  icecream: i('spots', 'Количка за сладолед', 380),
+  grill:    i('spots', 'Барбекю на живо', 750),
+  photo:    i('spots', 'Фотокът', 380),
+  booth:    i('spots', 'Видео платформа 360°', 520),
+  balloons: i('spots', 'Арка от балони', 340),
+  welcome:  i('spots', 'Табела за посрещане', 85),
+  gifts:    i('spots', 'Маса за подаръци', 90),
+  kids:     i('spots', 'Детски кът', 360),
+  lounge:   i('comfort', 'Лаундж', 420, 2),
+  swing:    i('comfort', 'Люлка с цветя', 290),
+  firepit:  i('comfort', 'Огнище', 210),
+  heater:   i('comfort', 'Газов отоплител', 70, 6),
+  parasol:  i('comfort', 'Чадър за сянка', 45, 4),
 };
 
 export const TEMPLATES = [
@@ -103,13 +203,17 @@ export const TEMPLATES = [
   { id: 'ball',     name: 'Бал на свещи',       venue: 'hall',     light: 'night',  palette: 'wine',   altar: 'pavilion', table: 'round', size: 12, chair: 'chiavari', linen: 'rose',  center: 'tall' },
 ];
 
+const zero = (o) => Object.fromEntries(Object.keys(o).map((k) => [k, 0]));
 export function initialState() {
   const t = TEMPLATES[0];
   return {
     ...pick(t), tpl: t.id, mode: 'reception', guests: 160,
     menu: 'garden', drinks: 'wine',
-    services: { canape: 1, sweets: 1, photo: 1, video: 0, host: 1, plan: 0, bus: 0 },
-    items: { dance: 1, dj: 1, speaker: 2, bar: 1, cake: 1, tower: 1, photo: 0, lounge: 0 },
+    services: { ...zero(SERVICES), canape: 1, sweets: 1, photo: 1, host: 1 },
+    items: { ...zero(ITEMS), dance: 1, dj: 1, speaker: 2, bar: 1, cake: 1, tower: 1 },
+    custom: [],     // свои позиции: [{n, p}]
+    names: {},      // имена по маси: { 0: ['Мария', …] }
+    budget: 0,
     tables: null,   // null = автоматична подредба, иначе [{x,z,r}]
     moved: {},      // преместена техника: { dj0: {x,z,r} }
   };
@@ -118,20 +222,29 @@ export function initialState() {
 export const pick = ({ venue, light, palette, altar, table, size, chair, linen, center }) =>
   ({ venue, light, palette, altar, table, size, chair, linen, center });
 
+// Колко струва една добавка при текущия брой гости и маси
+export const cost = (v, n, guests, tables) => v.price * n * (v.per === 'guest' ? guests : v.per === 'table' ? tables : 1);
+
 export function estimate(s, tableCount) {
   const g = s.guests, rows = [];
-  const add = (label, sum) => rows.push({ label, sum });
-  add('Наем: ' + VENUES[s.venue].name, VENUES[s.venue].price);
-  add(`${MENUS[s.menu].name} × ${g}`, MENUS[s.menu].price * g);
-  add(`${DRINKS[s.drinks].name} × ${g}`, DRINKS[s.drinks].price * g);
-  for (const [k, v] of Object.entries(SERVICES)) if (s.services[k])
-    add(v.per ? `${v.name} × ${g}` : v.name, v.per ? v.price * g : v.price);
-  add(`${TABLES[s.table].name} маси с покривки × ${tableCount}`, TABLES[s.table].price * tableCount);
-  add(`Столове „${CHAIRS[s.chair].name}“ × ${g}`, CHAIRS[s.chair].price * g);
-  add(`${CENTERS[s.center].name} × ${tableCount}`, CENTERS[s.center].price * tableCount);
-  add(`${ALTARS[s.altar].name} и цветя по пътеката`, ALTARS[s.altar].price);
-  if (LIGHTS[s.light].price) add('Осветление: ' + LIGHTS[s.light].name, LIGHTS[s.light].price);
-  for (const [k, v] of Object.entries(ITEMS)) if (s.items[k])
-    add(v.max > 1 ? `${v.name} × ${s.items[k]}` : v.name, v.price * s.items[k]);
+  const add = (group, label, sum, rm) => rows.push({ group, label, sum, rm });
+  add('Място и светлина', 'Наем: ' + VENUES[s.venue].name, VENUES[s.venue].price);
+  if (LIGHTS[s.light].price) add('Място и светлина', 'Осветление: ' + LIGHTS[s.light].name, LIGHTS[s.light].price, 'light');
+  add('Маси и столове', `${TABLES[s.table].name} маси за ${s.size} × ${tableCount}`, TABLES[s.table].price[s.size] * tableCount);
+  add('Маси и столове', `Покривки „${LINENS[s.linen].name}“ × ${tableCount}`, LINENS[s.linen].price * tableCount);
+  add('Маси и столове', `Столове „${CHAIRS[s.chair].name}“ × ${g}`, CHAIRS[s.chair].price * g);
+  add('Цветя и украса', `${CENTERS[s.center].name} × ${tableCount}`, CENTERS[s.center].price * tableCount);
+  add('Цветя и украса', 'Олтар: ' + ALTARS[s.altar].name, ALTARS[s.altar].price);
+  add('Цветя и украса', `Цветя по пътеката, ${PALETTES[s.palette].name.toLowerCase()}`, PALETTES[s.palette].price);
+  add(GROUPS.food, `${MENUS[s.menu].name} × ${g}`, MENUS[s.menu].price * g);
+  add(GROUPS.food, `${DRINKS[s.drinks].name} × ${g}`, DRINKS[s.drinks].price * g);
+  const list = (groups, cat, st, kind) => { for (const gr in groups) for (const [k, v] of Object.entries(cat)) if (v.g === gr && st[k]) {
+    const q = v.per === 'guest' ? g : v.per === 'table' ? tableCount : st[k];
+    add(groups[gr], q > 1 ? `${v.name} × ${q}` : v.name, cost(v, st[k], g, tableCount), kind + k);
+  } };
+  list({ food: GROUPS.food }, SERVICES, s.services, 'svc:');
+  list(ITEM_GROUPS, ITEMS, s.items, 'item:');
+  const { food, ...rest } = GROUPS; list(rest, SERVICES, s.services, 'svc:');
+  (s.custom || []).forEach((c, n) => add('Свои позиции', c.n, c.p, 'own:' + n));
   return { rows, total: rows.reduce((a, r) => a + r.sum, 0) };
 }

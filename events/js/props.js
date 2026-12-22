@@ -344,6 +344,86 @@ export const items = {
     return { solid: b.geo() };
   },
 };
+const glowing = (k) => () => k;
+function parasolTop(b, x, z, H, R, c1, c2) { b.rod([x, 0, z], [x, H + .3, z], .03, '#8a6a4a', 8); for (let i = 0; i < 8; i++) b.add(surf((u, v) => { const a = (i + u) / 8 * TAU; return [x + sin(a) * R * v, H + .3 - .55 * v * v - .05 * sin(u * PI) * v, z + cos(a) * R * v]; }, 4, 5), i % 2 ? c1 : c2); }
+function cart(pal, top) {
+  const b = new Builder(), c = pal.c[0]; b.box(1.5, .7, .75, 0, .72, 0, '#f7f0e3'); b.box(1.52, .16, .77, 0, .9, 0, c); b.box(1.62, .05, .87, 0, 1.09, 0, '#8a5f3c');
+  for (const z of [-.42, .42]) { b.add(new T.TorusGeometry(.33, .025, 6, 26), '#cfae69', M(-.42, .35, z)); for (let i = 0; i < 5; i++) { const a = i / 5 * PI; b.rod([-.42 - cos(a) * .32, .35 - sin(a) * .32, z], [-.42 + cos(a) * .32, .35 + sin(a) * .32, z], .01, '#cfae69', 4); } }
+  b.rod([.6, 0, .3], [.6, .4, .3], .025, '#cfae69'); b.rod([.6, 0, -.3], [.6, .4, -.3], .025, '#cfae69');
+  for (const x of [-.7, .7]) for (const z of [-.34, .34]) b.rod([x, 1.1, z], [x, 2.15, z], .02, '#cfae69');
+  for (let i = 0; i < 8; i++) b.add(surf((u, v) => [-.88 + (i + u) * .22, 2.32 - .22 * Math.abs(v * 2 - 1) ** 2 - (Math.abs(v - .5) > .44 ? .1 : 0), -.55 + v * 1.1], 2, 12), i % 2 ? '#fbf5e9' : c); top(b); return { solid: b.geo() };
+}
+Object.assign(items, {
+  band(pal) {
+    const b = new Builder(), k = '#1d1b20', m = '#c9ccd2'; b.box(5.2, .3, 3.2, 0, .15, 0, '#3a2d25'); b.box(5.1, .02, 3.1, 0, .31, 0, '#6d4f39'); const y = .32;
+    for (const s of [-1, 1]) { b.rod([s * 2.5, 0, -1.5], [s * 2.5, 3, -1.5], .05, k); for (let i = 0; i < 3; i++) { b.cyl(.09, .12, .22, s * 2.5 - s * (i + 1) * .55, 2.85, -1.4, k, 10); b.cyl(.085, .085, .02, s * 2.5 - s * (i + 1) * .55, 2.73, -1.4, '#ffdc9a', 10); } } b.rod([-2.5, 3, -1.5], [2.5, 3, -1.5], .05, k);
+    drape(b, [-2.45, -1.52], [2.45, -1.52], 2.95, y, '#5b2230', 30, 0);
+    b.add(new T.CylinderGeometry(.29, .29, .38, 24), '#8c1f2e', M(0, y + .3, -.55, 0, 1, PI / 2)); b.add(new T.CylinderGeometry(.27, .27, .39, 24), '#f6efe2', M(0, y + .3, -.55, 0, 1, PI / 2));
+    for (const [x, z, h, R] of [[-.3, -.75, .72, .15], [.3, -.75, .72, .15], [-.62, -.95, .55, .17], [.62, -1, .4, .21]]) { b.cyl(R, R, .2, x, y + h - .1, z, '#8c1f2e', 18); b.cyl(R * .97, R * .97, .21, x, y + h - .1, z, '#f6efe2', 18); b.rod([x, y, z], [x, y + h - .2, z], .012, m); }
+    for (const [x, z, h] of [[-.85, -.6, 1.05], [.85, -.65, 1.15]]) { b.rod([x, y, z], [x, y + h, z], .012, m); b.cyl(.01, .22, .03, x, y + h, z, '#d9b257', 22); }
+    for (const x of [-1.5, 0, 1.5]) { b.cyl(.14, .15, .02, x, y + .01, 1, k, 16); b.rod([x, y, 1], [x, y + 1.35, 1], .012, m); b.rod([x, y + 1.35, 1], [x, y + 1.45, 1.18], .01, m); b.add(new T.SphereGeometry(.035, 10, 8), k, M(x, y + 1.46, 1.21)); }
+    for (const [x, c] of [[-1.75, '#c98a3b'], [1.75, '#7c2b24']]) { b.box(.6, .55, .32, x, y + .28, -.7, k); b.box(.54, .4, .02, x, y + .26, -.53, '#4a464d'); b.cyl(.17, .17, .06, x, y + .35, -.2, c, 20); const q = M(x, y + .42, -.15, 0, 1, PI / 2 - .2); b.add(new T.CylinderGeometry(.19, .19, .06, 22), c, q); b.add(new T.CylinderGeometry(.14, .14, .06, 22), c, M(x, y + .64, -.19, 0, 1, PI / 2 - .2)); b.rod([x, y + .7, -.18], [x, y + 1.3, -.32], .025, '#3f2a1b'); }
+    return { solid: b.geo() };
+  },
+  letters() {
+    const b = new Builder(), H = 1.35, w = .72, c = '#fbf6ea', t = .17, bulbs = [];
+    const st = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0); b.add(new T.BoxGeometry(L + t * .9, t, .22), c, M((x0 + x1) / 2, (y0 + y1) / 2, 0, 0, 1, 0, a)); const n = Math.max(2, Math.round(L / .17)); for (let i = 0; i <= n; i++) bulbs.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]); };
+    const a = t / 2, z = H; let x = -1.93;
+    b.add(new T.TorusGeometry(.5, a, 4, 40).scale(.78, 1.2, 1.3), c, M(x + .4, H / 2 + .02, 0)); for (let i = 0; i < 18; i++) bulbs.push([x + .4 + sin(i / 18 * TAU) * .39, H / 2 + .02 + cos(i / 18 * TAU) * .6]);
+    x += 1.05; st(x, a, x, z - a); st(x, z - a, x + w, z - a); st(x, z * .56, x + w * .75, z * .56); st(x + w * .92, z * .46, x + w * .92, z * .16); st(x, a, x + w * .75, a);
+    x += 1.05; st(x, a, x, z - a); st(x + w, a, x + w, z - a); st(x, a + .1, x + w, z - a - .1);
+    x += 1.05; st(x + w, a, x + w, z - a); st(x, z * .5, x, z - a); st(x, z * .46, x + w, z * .46);
+    for (const [px, py] of bulbs) b.add(new T.SphereGeometry(.032, 7, 5), '#ffe3a6', M(px, py, .13), glowing(2.6)); b.box(4.2, .03, .5, 0, .015, 0, '#cbb48a'); return { solid: b.geo() };
+  },
+  sparks() {
+    const b = new Builder(), r = rng(12); b.box(.26, .3, .22, 0, .15, 0, '#1c1b1f'); b.cyl(.05, .05, .03, 0, .31, 0, '#c9a55d', 12);
+    for (let i = 0; i < 240; i++) { const t = r(), a = r() * TAU, sp = .06 + r() * .42, h = 2.3 * (1 - (1 - t) ** 2) * (.6 + r() * .4), q = .32 + h; b.add(new T.OctahedronGeometry(.011 + r() * .01), r() < .5 ? '#ffd98a' : '#fff4d2', M(sin(a) * sp * t * t, q, cos(a) * sp * t * t, 0, [1, 3, 1]), glowing(3)); }
+    return { solid: b.geo() };
+  },
+  coffee: (pal) => cart(pal, (b) => { b.box(.55, .36, .4, -.3, 1.3, 0, '#c4c6c9'); b.box(.57, .06, .42, -.3, 1.5, 0, '#8c1f2e'); b.box(.4, .1, .06, -.3, 1.22, .22, '#26252b'); for (let i = 0; i < 6; i++) b.cyl(.035, .025, .06, .2 + (i % 3) * .1, 1.15 + (i > 2 ? .06 : 0), .15, '#ffffff', 10); b.cyl(.08, .08, .24, .5, 1.24, -.1, '#5a3b26', 14); }),
+  icecream: (pal) => cart(pal, (b) => { ['#f7d9dc', '#fff3d6', '#9a6b4a', '#cfe3c0', '#f2b36b', '#e88f9d'].forEach((c, i) => { const x = -.5 + (i % 3) * .34, z = i < 3 ? .16 : -.18; b.cyl(.13, .13, .08, x, 1.15, z, '#d5d7da', 18); b.add(new T.SphereGeometry(.115, 14, 8), c, M(x, 1.18, z, 0, [1, .6, 1])); }); for (let i = 0; i < 5; i++) b.cyl(.05, .008, .16, .55, 1.2 + i * .04, .1, '#d9a45e', 10); }),
+  grill() {
+    const b = new Builder(), k = '#29282c'; b.box(2.4, .8, .7, 0, .45, 0, '#a87b52'); for (let i = 0; i < 12; i++) b.box(.17, .74, .02, -1.1 + i * .2, .45, .36, i % 2 ? '#9b6f49' : '#b0835a'); b.box(2.5, .06, .8, 0, .88, 0, '#e4dccd');
+    b.box(1.2, .2, .62, -.5, .98, 0, k); b.box(1.1, .02, .52, -.5, 1.07, 0, '#ff7a2f'); for (let i = 0; i < 14; i++) b.box(.015, .015, .56, -1.03 + i * .082, 1.1, 0, '#6b6a70');
+    for (let i = 0; i < 9; i++) { const x = -.95 + i * .11; if (i % 3) b.rod([x, 1.13, -.2], [x, 1.13, .2], .028, i % 2 ? '#8a4424' : '#a3582c', 7); else b.box(.09, .05, .16, x, 1.13, 0, '#6d3a22'); }
+    for (const [x, c] of [[.4, '#c5442f'], [.65, '#6f9140'], [.9, '#e6b04a']]) { b.lathe([[0, 0], [.08, .01], [.11, .09]], '#ffffff', M(x, .91, .1), 14); b.add(new T.SphereGeometry(.09, 10, 6), c, M(x, .97, .1, 0, [1, .4, 1])); }
+    for (const x of [-1.2, 1.2]) b.rod([x, 0, -.38], [x, 2.35, -.38], .035, k); b.add(surf((u, v) => [-1.4 + u * 2.8, 2.45 - .3 * v - .04 * Math.abs(sin(u * PI * 7)) * v, -.55 + v * 1.3], 60, 5), '#f6efe2'); for (const x of [-1.2, 1.2]) b.rod([x, 2.3, -.38], [x, 2.22, .6], .02, k); return { solid: b.geo() };
+  },
+  booth() {
+    const b = new Builder(), k = '#201f24'; b.cyl(.62, .66, .14, 0, .07, 0, k, 40); b.cyl(.56, .56, .02, 0, .15, 0, '#f3ebdc', 40); for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; b.add(new T.SphereGeometry(.018, 6, 4), '#ffe3a6', M(sin(a) * .64, .11, cos(a) * .64), glowing(2.6)); }
+    b.rod([0, .05, 0], [1, .05, 0], .03, k); b.tube([[1, .05, 0], [1.12, .5, 0], [1.1, 1.1, 0], [.98, 1.45, 0]], .022, k, 12, 6); b.box(.03, .17, .1, .96, 1.5, 0, '#4a4850'); b.add(new T.TorusGeometry(.14, .014, 6, 26), '#fff6e0', M(.94, 1.5, 0, PI / 2), glowing(2)); return { solid: b.geo() };
+  },
+  balloons(pal) {
+    const b = new Builder(), r = rng(31), cs = [...pal.c, '#d9b56c']; for (let i = 0; i < 130; i++) { const t = i / 129 * PI, R = .11 + r() * .13, x = -cos(t) * 1.65 + (r() - .5) * .34, y = Math.max(R, .15 + sin(t) * 2.5 + (r() - .5) * .34); b.add(new T.SphereGeometry(R, 12, 9), cs[Math.floor(r() * 4)], M(x, y, (r() - .5) * .42, 0, [1, 1.12, 1])); }
+    flowers(b, dome(-1.65, .05, .35, .26, 20, r), pal, .1, r); flowers(b, dome(1.65, .05, .35, .26, 20, r), pal, .1, r); return { solid: b.geo() };
+  },
+  welcome(pal) {
+    const b = new Builder(), r = rng(41), w = '#8a5f3c'; for (const s of [-1, 1]) b.rod([s * .38, 0, .22], [s * .06, 1.85, -.08], .022, w); b.rod([0, 0, -.42], [0, 1.75, -.08], .022, w); b.box(.8, .035, .06, 0, .56, .16, w);
+    const q = (px, py, W, h, c, d) => b.add(new T.BoxGeometry(W, h, .02), c, M(0, 1.12, .07 + d, 0, 1, -.17).multiply(M(px, py, 0))); q(0, 0, .8, 1.08, '#fbf6ec', 0); q(0, 0, .74, 1.02, '#efe3cd', .003); q(0, .26, .44, .05, w, .012); q(0, .14, .3, .025, w, .012); for (let i = 0; i < 4; i++) q(0, -.05 - i * .09, .5 - (i % 2) * .12, .012, '#b89a74', .012);
+    flowers(b, garland((t) => V(-.42 + t * .5, 1.66 - .05 * t, .06), 16, .08, r), pal, .075, r, 2); flowers(b, dome(.36, .02, .3, .17, 14, r), pal, .08, r, 2); return { solid: b.geo() };
+  },
+  gifts(pal, linen) {
+    const b = new Builder(), r = rng(43); b.add(cloth('long', 8, 1.6, linen), '#ffffff', M(0, 0, 0, PI / 2)); recolor(b, linen); const y = .775;
+    for (const [x, z, w, h, c] of [[-.5, -.12, .34, .26, 0], [-.46, -.12, .24, .2, 1], [-.1, .05, .28, .2, 2], [.18, -.2, .22, .34, 0]]) { const Y = y + (c === 1 ? .26 : 0); b.box(w, h, w * .85, x, Y + h / 2, z, pal.c[c]); b.box(w * 1.01, h * 1.01, .035, x, Y + h / 2, z, '#d9b56c'); b.box(.035, h * 1.01, w * .86, x, Y + h / 2, z, '#d9b56c'); b.add(LEAF, '#d9b56c', M(x, Y + h, z, .6, .12)); b.add(LEAF, '#d9b56c', M(x, Y + h, z, 3.7, .12)); }
+    b.box(.3, .02, .22, .5, y + .02, .15, '#7a2f3b', .2); b.box(.28, .025, .2, .5, y + .03, .15, '#fbf6ec', .2); flowers(b, dome(.6, y + .06, -.18, .12, 16, r), pal, .06, r, 2); return { solid: b.geo() };
+  },
+  kids(pal) {
+    const b = new Builder(), w = '#a47b55'; b.box(3.2, .012, 2.6, 0, .008, 0, '#e9d9bd'); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .78, c = a + TAU / 4; b.rod([-.7 + sin(a) * .75, 0, -.35 + cos(a) * .75], [-.7 - sin(a) * .12, 2, -.35 - cos(a) * .12], .02, w); if (i !== 3) b.add(surf((u, v) => { const k = 1 - v * .97; return [-.7 + (sin(a) * (1 - u) + sin(c) * u) * .74 * k, v * 1.75, -.35 + (cos(a) * (1 - u) + cos(c) * u) * .74 * k]; }, 6, 6), i % 2 ? '#fbf5e9' : pal.c[0]); }
+    b.cyl(.36, .36, .03, .85, .45, .3, '#fffaf0', 26); b.cyl(.04, .14, .44, .85, .22, .3, w, 10); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; b.cyl(.13, .12, .26, .85 + sin(a) * .58, .13, .3 + cos(a) * .58, [pal.c[0], '#e8c06f', '#9cb98a', pal.c[2]][i], 14); }
+    ['#d8675a', '#e8c06f', '#7fa7c4', '#9cb98a'].forEach((c, i) => b.box(.13, .13, .13, .72 + (i % 3) * .13, .53 + (i === 3 ? .13 : 0), .3 + (i % 2) * .05, c, i)); b.add(new T.SphereGeometry(.17, 16, 12), '#d8675a', M(-.2, .17, .85)); return { solid: b.geo() };
+  },
+  swing(pal) {
+    const b = new Builder(), r = rng(51), w = '#8a6242'; for (const s of [-1, 1]) for (const z of [-.6, .6]) b.rod([s * 1.25, 0, z], [s * 1.12, 2.35, 0], .045, w); b.rod([-1.3, 2.35, 0], [1.3, 2.35, 0], .05, w); for (const s of [-1, 1]) b.rod([s * .58, 2.35, 0], [s * .58, .52, 0], .012, '#d8c7a4', 5);
+    b.box(1.3, .05, .42, 0, .5, 0, '#a47b55'); b.box(1.22, .07, .38, 0, .56, 0, '#f6efe2'); flowers(b, garland((t) => V(-1.2 + t * 2.1, 2.4, .05), 56, .15, r), pal, .11, r, 2); flowers(b, garland((t) => V(-.58, 2.3 - t * 1.3, 0), 22, .06, r), pal, .075, r, 2); return { solid: b.geo() };
+  },
+  firepit() {
+    const b = new Builder(), r = rng(61); for (let l = 0; l < 2; l++) for (let i = 0; i < 12; i++) { const a = (i + l * .5) / 12 * TAU; b.box(.27, .17, .16, sin(a) * .5, .09 + l * .175, cos(a) * .5, i % 3 ? '#9c9184' : '#85796c', a); } b.cyl(.44, .44, .1, 0, .06, 0, '#2b2320', 20);
+    for (let i = 0; i < 5; i++) { const a = i * 1.26; b.rod([sin(a) * .33, .15, cos(a) * .33], [0, .42, 0], .04, '#4a3323', 7); } for (let i = 0; i < 16; i++) { const a = r() * TAU, d = r() * .2, h = .35 + r() * .4; b.add(new T.ConeGeometry(.055, h, 6), i % 2 ? '#ffb347' : '#ff7a2f', M(sin(a) * d, .25 + h / 2, cos(a) * d, 0, 1, (r() - .5) * .3, (r() - .5) * .3), glowing(2.4)); }
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .78; b.add(new T.CylinderGeometry(.17, .17, .8, 14), '#7d5d42', M(sin(a) * 1.05, .19, cos(a) * 1.05, a, 1, 0, PI / 2)); b.box(.7, .04, .28, sin(a) * 1.05, .37, cos(a) * 1.05, '#efe3cd', a); } return { solid: b.geo() };
+  },
+  heater() { const b = new Builder(), m = '#b9bcc1'; b.cyl(.2, .23, .5, 0, .25, 0, '#3a393e', 20); b.rod([0, .5, 0], [0, 1.9, 0], .032, m); b.cyl(.13, .1, .24, 0, 2, 0, '#ff9a4d', 16); b.cyl(.04, .42, .16, 0, 2.2, 0, m, 26); return { solid: b.geo() }; },
+  parasol(pal) { const b = new Builder(); b.cyl(.28, .32, .09, 0, .045, 0, '#d8cdbb', 20); parasolTop(b, 0, 0, 2.35, 1.45, '#fbf5e9', pal.c[0]); return { solid: b.geo() }; },
+});
 function recolor(b, hex) { const c = new T.Color(hex), n = b.p.length / 3; for (let i = 0; i < n; i++) { const s = Math.min(1, .72 + .28 * b.p[i * 3 + 1] / .76); b.c[i * 3] = c.r * s; b.c[i * 3 + 1] = c.g * s; b.c[i * 3 + 2] = c.b * s; } }
 function tint(g) { return g; }
 

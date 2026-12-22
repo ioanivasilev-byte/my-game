@@ -303,7 +303,7 @@ export function createScene(canvas, cb) {
   const find = (id) => id?.startsWith('table:') ? tables[+id.slice(6)] : things.find((t) => t.id === id);
   const footOf = (id) => id.startsWith('table:') ? L.tableFoot(S) : L.ITEM_FOOT[id.replace(/\d+$/, '')];
   const inside = (t, f, x, z, pad = 0) => { const dx = x - t.x, dz = z - t.z, c = Math.cos(t.r), s = Math.sin(t.r), lx = dx * c - dz * s, lz = dx * s + dz * c; return f.round ? Math.hypot(lx, lz) < f.hx + pad : Math.abs(lx) < f.hx + pad && Math.abs(lz) < f.hz + pad; };
-  const HGT = { dj: 1.4, speaker: 2.1, bar: 2.6, cake: 1.5, tower: 1.4, photo: 2.5, lounge: .9, couple: 1, dance: .08 };
+  const HGT = { dj: 1.4, speaker: 2.1, bar: 2.6, cake: 1.5, tower: 1.4, photo: 2.5, lounge: .9, couple: 1, dance: .08, band: 2.4, letters: 1.4, sparks: 1.2, coffee: 2.2, icecream: 2.2, grill: 2.3, booth: 1.5, balloons: 2.6, welcome: 1.8, gifts: 1.2, kids: 1.6, swing: 2.4, firepit: .7, heater: 2.2, parasol: 2.5 };
   const rc = new T.Raycaster(), nd = new T.Vector2();
   const ray = (e) => { const r = canvas.getBoundingClientRect(); nd.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); rc.setFromCamera(nd, camera); return rc.ray; };
   const atY = (r, y) => { const t = (y - r.origin.y) / r.direction.y; return t > 0 ? r.at(t, V()) : null; };
@@ -394,8 +394,9 @@ export function createScene(canvas, cb) {
   }
   requestAnimationFrame(frame);
 
+  const seen = (id) => { const t = find(id); if (!t) return true; const v = V(t.x, .8, t.z).project(camera); return Math.abs(v.x) < .92 && v.y > -.72 && v.y < .8 && v.z < 1; };
   return {
-    apply, select, cam, startTour, stopTour, nextShot, bad, get sel() { return sel; }, get touring() { return !!tour; },
+    seen, apply, select, cam, startTour, stopTour, nextShot, bad, get sel() { return sel; }, get touring() { return !!tour; },
     start() { size(); const h = HOME(); camera.position.copy(h[0]); controls.target.copy(h[1]); controls.update(); },
     snapshot(w = 1280, h = 800, home = true) {
       const p = camera.position.clone(), t = controls.target.clone(), a = camera.aspect, r = ring.visible, q = camera.quaternion.clone(); ring.visible = false; if (pop < 1) { pop = 1; popStart = 0; place(); }

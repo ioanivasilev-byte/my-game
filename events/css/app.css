@@ -96,12 +96,22 @@ dialog img{width:100%;display:block}#oimg{aspect-ratio:2/1;object-fit:cover}
 dialog h2{font:600 38px/1.05 Cormorant,Georgia,serif;padding-right:44px}#osub{color:var(--dim);margin:6px 0 14px}
 table{width:100%;border-collapse:collapse}td,th{padding:9px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:400}td:last-child{text-align:right;font-weight:650;white-space:nowrap;padding-left:14px;font-variant-numeric:tabular-nums}tfoot th,tfoot td{border:0;font-size:22px;font-weight:700!important;color:var(--gold);padding-top:14px}
 .per{color:var(--dim);text-align:right}
-form{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:24px}form h3,.w{grid-column:1/-1}form h3{font-size:17px}
+#oform{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:24px}#oform h3,.w{grid-column:1/-1}#oform h3{font-size:17px}
 label{color:var(--dim);font-size:14px}h2 label{color:inherit;font-size:inherit}
-form input,textarea{display:block;width:100%;min-height:46px;margin-top:5px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;color:var(--ink);resize:vertical}
-form .fine{padding:0}#shot{width:min(1100px,calc(100% - 24px))}#shot p{padding:14px 18px}
+#oform input,textarea{display:block;width:100%;min-height:46px;margin-top:5px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;color:var(--ink);resize:vertical}
+#oform .fine{padding:0}#shot{width:min(1100px,calc(100% - 24px))}#shot p{padding:14px 18px}
 dl{margin:16px 0 0;display:grid;gap:4px}dt{font-weight:650;color:var(--gold);margin-top:8px}dd{margin:0}
 
+small{font-weight:400}.pic small,.seg small,.chips small,.tog small{display:block;font-size:13px;opacity:.85;line-height:1.3}.chips button{text-align:left;padding-block:6px;line-height:1.25}.seg button{padding-block:6px;line-height:1.25}
+.tog{min-height:56px;padding-block:5px}.tog small{color:var(--dim);opacity:1}.tog small b{color:var(--gold);font-weight:600}.tog[hidden]{display:none}
+summary em{display:block;font-style:normal;font-weight:500;font-size:13px;color:var(--gold)}
+.bl{margin-top:10px}.bl label{font-size:15px;font-weight:650;color:var(--ink)}.eur{display:flex;align-items:center;gap:8px;background:var(--lift);border:1px solid var(--line);border-radius:11px;padding:0 13px}.eur input{width:104px;height:44px;border:0;background:none;text-align:right;font-size:16px}.eur:focus-within,.addh input:focus,#ownf input:focus{outline:2px solid var(--gold)}.eur input:focus{outline:0}
+#bud{margin-top:10px;font-size:14px}#bud>div{height:7px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:5px}#bud i{display:block;height:100%;background:#8fb47c}#bud.over i{background:#e0705c}#bud.over span{color:var(--warn)}
+.scrollin .addh{border-top:1px solid var(--line);padding-top:20px}.addh input,#ownf input{width:100%;height:46px;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:0 13px;font-size:16px;margin:10px 0 6px}
+#ownf{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:8px}#ownf input{margin:0}#ownf button{grid-column:1/-1}#own{list-style:none;margin:0;padding:0}#own li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}#own span{flex:1;overflow-wrap:anywhere}.in:has(#own:empty){gap:0}
+[data-rm]{width:40px;height:40px;font-size:21px;color:var(--dim);border-radius:9px}[data-rm]:hover{background:#fff1;color:var(--warn)}
+#orows td{padding-block:4px;height:44px}#offer td:nth-child(2){text-align:right;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}#offer td:last-child{width:42px;padding:0}#offer .g th,#offer .g td{padding-top:20px;color:var(--gold);font-weight:650}
+#seat .gold{margin-top:14px}#seat textarea{margin:12px 0 8px}
 @media(max-width:860px){
  .work{grid-template:minmax(0,46%) minmax(0,1fr)/minmax(0,1fr)}
  aside{border-left:0;border-top:1px solid var(--line)}
@@ -112,5 +122,5 @@ dl{margin:16px 0 0;display:grid;gap:4px}dt{font-weight:650;color:var(--gold);mar
 }
 @media(max-width:400px){.tools button{min-width:37px!important}.gold{padding-inline:14px}}
 @media(max-width:860px) and (max-height:480px) and (orientation:landscape){.work{grid-template:minmax(0,1fr)/minmax(0,1fr) 330px}.top{display:none}}
-@media(max-width:480px){.back{font-size:0}.back::before{content:"Начало";font-size:14px}form{grid-template-columns:1fr}}
+@media(max-width:480px){.back{font-size:0}.back::before{content:"Начало";font-size:14px}#oform{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
