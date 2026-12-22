@@ -376,10 +376,10 @@ export function createScene(canvas, cb) {
 
   /* ---- цикъл ---- */
   function size() { const r = canvas.parentElement.getBoundingClientRect(), w = Math.max(2, r.width), h = Math.max(2, r.height); renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); const a = camera.aspect; camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true; return a; }
-  const canvasRO = new ResizeObserver(() => { const a = size(); if (S && Math.abs(a - camera.aspect) > .25 && !tour) { const h = HOME(); camera.position.copy(h[0]); controls.target.copy(h[1]); } }); canvasRO.observe(canvas.parentElement);
+  const canvasRO = new ResizeObserver(() => { if (!canvas.offsetParent) return; const a = size(); if (S && Math.abs(a - camera.aspect) > .25 && !tour) { const h = HOME(); camera.position.copy(h[0]); controls.target.copy(h[1]); } }); canvasRO.observe(canvas.parentElement);
   let last = 0, slow = 0, popStart = 0, wt = 0;
   function frame(now) {
-    requestAnimationFrame(frame); if (!S || document.hidden) { last = now; return; }
+    requestAnimationFrame(frame); if (!S || document.hidden || !canvas.offsetParent) { last = now; return; }
     const dt = now - last; const active = dirty || fly || tour || auto || drag || pop < 1; const waves = venues[S.venue].userData.water && !calm;
     if (!active && !(waves && dt > 32)) { if (!waves) last = now; controls.update(); return; }
     last = now;

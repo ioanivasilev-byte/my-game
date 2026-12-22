@@ -129,8 +129,8 @@ const ACT = {
   reset: () => { scene.select(null); commit(D.initialState(), { pop: true }); scene.cam.home(); toast('Започвате отначало. С „Отмени“ се връщате.'); },
 };
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('button,a'); if (!b || !scene) { if (e.target.tagName === 'DIALOG') e.target.close(); return; } const d = b.dataset;
-  if (b.id === 'brand') { e.preventDefault(); scene.cam.home(); } else if (b.id === 'tourBtn') { document.body.classList.add('touring'); scene.startTour(); }
+  const b = e.target.closest('button,a'); if (b?.closest('#home')) return; if (!b || !scene) { if (e.target.tagName === 'DIALOG') e.target.close(); return; } const d = b.dataset;
+  if (b.id === 'tourBtn') { document.body.classList.add('touring'); scene.startTour(); }
   else if ('close' in d) b.closest('dialog').close();
   else if (d.act) ACT[d.act]();
   else if (d.cam) ({ in: () => scene.cam.zoom(.75), out: () => scene.cam.zoom(1.33), left: () => scene.cam.turn(-Math.PI / 6), right: () => scene.cam.turn(Math.PI / 6), top: scene.cam.top, home: scene.cam.home })[d.cam]();
@@ -160,13 +160,21 @@ let before; $('guests').addEventListener('input', (e) => { before ??= JSON.strin
 $('guests').addEventListener('change', () => { if (before && before !== JSON.stringify(S)) { past.push(before); future = []; paint(); } before = null; });
 $('gnum').addEventListener('change', (e) => { setGuests(parseInt(e.target.value, 10)); e.target.value = S.guests; });
 addEventListener('keydown', (e) => {
-  if (document.querySelector('dialog[open]')) return; if (scene?.touring) { if (e.key === 'Escape') endTour(); if (e.key === 'ArrowRight') scene.nextShot(1); if (e.key === 'ArrowLeft') scene.nextShot(-1); return; }
+  if (!document.body.classList.contains('plan') || document.querySelector('dialog[open]')) return; if (scene?.touring) { if (e.key === 'Escape') endTour(); if (e.key === 'ArrowRight') scene.nextShot(1); if (e.key === 'ArrowLeft') scene.nextShot(-1); return; }
   if (/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return;
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); e.shiftKey ? ACT.redo() : ACT.undo(); }
   else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') { e.preventDefault(); ACT.redo(); }
   else if (e.key === 'Escape') scene?.select(null); else if ((e.key === 'Delete' || e.key === 'Backspace') && scene?.sel && !scene.sel.startsWith('couple')) selAct('del');
   else if (e.target.id === 'c') { const f = { ArrowLeft: () => scene.cam.turn(-.26), ArrowRight: () => scene.cam.turn(.26), '+': () => scene.cam.zoom(.8), '=': () => scene.cam.zoom(.8), '-': () => scene.cam.zoom(1.25) }[e.key]; if (f) { e.preventDefault(); f(); } }
 });
+
+// Извиква се от началната страница: отваря планера с избрания стил, място или брой гости
+export function preset({ tpl, venue, guests }) {
+  const t = D.TEMPLATES.find((x) => x.id === (tpl || D.TEMPLATES.find((q) => q.venue === venue)?.id)); if (!t) return;
+  const go = () => { scene?.select(null); commit({ ...D.pick(t), tpl: t.id, mode: 'reception', tables: null, guests: guests || S.guests }, { pop: true }); scene?.cam.home(); };
+  if (scene) busy(t.venue, go); else go();
+}
+export function leave() { if (scene?.touring) endTour(); }
 
 /* ---- старт ---- */
 paint();
