@@ -49,7 +49,7 @@
 </section>
 
 <section class="wrap mhome">
-  <div class="mhh"><div><h2>Фирмите за вашия ден</h2><p>Изберете дата и вижте кой е свободен. Цената на всяка избрана фирма влиза в сметката на планера.</p></div>
+  <div class="mhh"><div><h2>Фирмите за вашия ден</h2><p>Разгледайте пакетите им и изберете. Цената на всяка избрана фирма влиза в сметката на планера.</p></div>
   <form id="hq" role="search"><input type="search" id="hq-i" placeholder="Фотограф, торта, Варна…" aria-label="Търсене на фирми" autocomplete="off"><button class="gold">Търси</button></form></div>
   <div class="hcats" id="homecats"></div>
 </section>
@@ -92,7 +92,7 @@
     <details open><summary>Трябва ли да инсталирам нещо?</summary><p>Не. Планерът се отваря в браузъра на телефон, таблет или компютър.</p></details>
     <details><summary>Ще се запази ли подредбата ми?</summary><p>Да, в браузъра, с който сте я направили. На друго устройство ще започнете отначало.</p></details>
     <details><summary>Мога ли да сложа точно моите маси?</summary><p>Избирате кръгли или дълги маси с 8, 10 или 12 места и ги местите, въртите, добавяте и махате една по една.</p></details>
-    <details><summary>Истински ли са фирмите?</summary><p>Част от тях. Истинските са с данни от собствените им сайтове и с връзка към тях, но още не са потвърдили профила си. Другите носят знак „Пример“ и са измислени.</p></details>
+    <details><summary>Истински ли са фирмите?</summary><p>Да. Пакетите и цените са от собствените им сайтове, с връзка към всеки. Фирмите още не са потвърдили профилите си, затова питайте тях за точната цена и свободните дати.</p></details>
     <details><summary>Окончателна ли е цената?</summary><p>Не, тя е ориентир. Помага да сравните варианти, преди да поискате точна оферта.</p></details>
     <details><summary>Само за сватби ли е?</summary><p>Не. В планера избирате повода: сватба, кръщене, рожден ден, бал или фирмено събитие. Фирмите също се търсят по повод.</p></details>
   </div>
@@ -119,17 +119,16 @@
 <header class="nav"><a class="brand" href="#home"><span>Венчило</span></a><nav aria-label="Сайт"><a href="#home">Начална страница</a><a href="#market">Фирми</a><a href="#catalog">Ценоразпис</a></nav><a class="mk" href="#market">Фирми</a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a></header>
 <div class="wrap mk-w">
   <h1 id="mh"></h1>
-  <p class="demo"><span id="nreal"></span> от фирмите са истински, с данни от собствените им сайтове. Другите са отбелязани с „Пример“ и са измислени.</p>
+  <p class="demo"><span id="nreal"></span> истински фирми. Пакетите и цените са от собствените им сайтове.</p>
   <form id="mform" role="search">
     <label class="q">Търсене<input type="search" id="f-q" placeholder="Име, услуга или град" autocomplete="off"></label>
-    <label>Дата<input type="date" id="f-date"></label>
     <label>Повод<select id="f-event"></select></label>
     <label>Град<select id="f-city"></select></label>
     <label>Цена<select id="f-max"></select></label>
-    <label>Подреди<select id="f-sort"><option value="top">Препоръчани</option><option value="rate">Най-висока оценка</option><option value="cheap">Първо евтините</option><option value="rich">Първо скъпите</option></select></label>
+    <label>Подреди<select id="f-sort"><option value="top">Препоръчани</option><option value="cheap">Първо евтините</option><option value="rich">Първо скъпите</option></select></label>
   </form>
   <div class="mcols"><nav id="mcats" aria-label="Категории"></nav><div>
-    <div class="row mres"><p id="mn" role="status"></p><div class="tgs"><label><input type="checkbox" id="f-free" form="mform"> Само свободни</label><label><input type="checkbox" id="f-real" form="mform"> Истински</label><label><input type="checkbox" id="f-fav" form="mform"> Любими</label></div></div>
+    <div class="row mres"><p id="mn" role="status"></p><div class="tgs"><label><input type="checkbox" id="f-fav" form="mform"> Любими</label></div></div>
     <div class="vgrid" id="mlist"></div>
   </div></div>
 </div>
@@ -148,7 +147,6 @@
   <div class="fcols"><div><ul id="clines"></ul><div id="cmiss"></div></div>
   <div id="cartgo">
     <div class="cset"><label>Гости<input type="number" id="c-g" min="50" max="240" inputmode="numeric"></label><label>Дата<input type="date" id="c-date"></label></div>
-    <p class="warn" id="cwarn" hidden></p>
     <dl class="tots"><div><dt>Избраните фирми</dt><dd id="csum"></dd></div><div><dt>Цялото събитие по планера</dt><dd id="call"></dd></div></dl>
     <a class="ghost" href="#planner">Отвори в планера</a>
     <form id="askf"><h2>Запитване</h2><p class="dimp">Повод: <span id="c-ev"></span></p><label>Бележка към фирмите<textarea id="c-note" rows="3"></textarea></label><button class="gold">Копирай запитването</button><p class="fine" id="askst">Изпращането до фирмите още не е свързано. Засега текстът се копира.</p></form>
