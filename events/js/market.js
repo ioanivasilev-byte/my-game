@@ -3,6 +3,8 @@ import { pin, isPinned } from './event.js';
 import { EVENTS, VENUES, TABLES, PALETTES } from './data.js';
 import { ART, CATS, CHECKED, CITIES, COVER, VENDORS, byId, sceneOf, packSum } from './vendors.js';
 import { store, changed, watch, choose, drop, inCart, plan, planTotal, setGuests, today, iso, nice } from './store.js';
+// места, които могат да се разгледат отвътре
+const IN3D = { copsa: [['copsa', 'Разгледайте залата в 3D']], yastrebets: [['tent', 'Шатрата в 3D'], ['forest', 'Гората в 3D']], salla: [['salla', 'Разгледайте двора в 3D']] };
 
 const $ = (id) => document.getElementById(id);
 const eur = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '\u00a0') + '\u00a0€';
@@ -63,7 +65,8 @@ function firmPage() {
     <div class="row fh"><h1>${v.name}</h1>${favBtn(v)}</div>
     <p class="meta"><span>${where(v)}</span></p><p class="lead">${v.about}</p>
     <p class="meta">Работи за: ${v.events.map((e) => EVENTS[e].name.toLowerCase()).join(', ')}</p>
-    ${sceneOf(v.id) ? `<p class="after"><a class="ghost" href="#planner" data-venue="${sceneOf(v.id)}">Подредете подобно място в 3D</a></p>` : ''}
+    ${IN3D[v.id] ? `<div class="r-go">${IN3D[v.id].map(([k, n]) => `<a class="dark" href="#rooms/${k}">${n}</a>`).join('')}</div>` : ''}
+    ${sceneOf(v.id) ? `<p class="after"><a class="ghost" href="#planner" data-venue="${sceneOf(v.id)}">Подредете подобно място в планера</a></p>` : ''}
     <h2>Пакети</h2>${v.packs.map((p, i) => { const on = c?.p === i; return `<div class="pack${on ? ' on' : ''}"><div><h3>${p.n}</h3><ul>${p.inc.map((x) => `<li>${x}</li>`).join('')}</ul></div><div><strong>${price(p)}</strong>${p.per && p.price != null ? `<small>${eur(packSum(p, G))} за ${G} гости</small>` : ''}<button class="${on ? 'ghost' : 'gold'}" data-pack="${i}">${on ? 'Махни' : c ? 'Смени с този' : 'Избери'}</button></div></div>`; }).join('')}
     ${v.notes.length ? `<h2>Добре е да знаете</h2><ul class="notes">${v.notes.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
     ${c ? '<p class="after"><a class="gold" href="#cart">Към избраните фирми</a><a class="ghost" href="#planner">Виж в планера</a></p>' : ''}

@@ -12,17 +12,20 @@ const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduc
 const eur = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '\u00a0') + '\u00a0€';
 
 /* ---- страници ---- */
-const INFO = ['places', 'styles', 'prices', 'questions'], MINE = Object.keys(Mine.TABS), PAGES = ['planner', 'catalog', 'market', 'firm', 'cart', ...INFO, ...MINE], ys = {};
-let plan, wish = null, now, page = 'home';
+const INFO = ['places', 'styles', 'prices', 'questions'], MINE = Object.keys(Mine.TABS), PAGES = ['planner', 'rooms', 'catalog', 'market', 'firm', 'cart', ...INFO, ...MINE], ys = {};
+let plan, rooms, wish = null, now, page = 'home';
 function show(h, back) {
   let [p, arg] = h.split('/'); if (!PAGES.includes(p) || (['market', 'firm', 'cart'].includes(p) && !Market.open(p, arg))) p = 'home'; else if (p !== 'market') Market.open(p, arg);
   if (p === 'home') Market.open('home'); Mine.open(p);
-  const from = page; ys[now] = scrollY; if (from === 'planner' && p !== 'planner') plan?.then((m) => m.leave()); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
-  for (const n of ['home', 'planner', 'catalog', 'market', 'firm', 'cart']) $(n).hidden = n !== p; for (const n of INFO) $('pg-' + n).hidden = n !== p; $('mine').hidden = !MINE.includes(p);
-  const top = { catalog: 'prices', firm: 'market' }[p] || (MINE.includes(p) ? 'event' : p); document.querySelectorAll('.nav nav a, #menu a').forEach((a) => { if (a.getAttribute('href') === '#' + top) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); document.body.classList.toggle('plan', p === 'planner'); page = p; now = h;
+  const from = page; ys[now] = scrollY; if (from === 'planner' && p !== 'planner') plan?.then((m) => m.leave()); if (from === 'rooms' && p !== 'rooms') rooms?.then((m) => m.leave()); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  for (const n of ['home', 'planner', 'rooms', 'catalog', 'market', 'firm', 'cart']) $(n).hidden = n !== p; for (const n of INFO) $('pg-' + n).hidden = n !== p; $('mine').hidden = !MINE.includes(p);
+  const top = { catalog: 'prices', firm: 'market', rooms: 'rooms' }[p] || (MINE.includes(p) ? 'event' : p); document.querySelectorAll('.nav nav a, #menu a').forEach((a) => { if (a.getAttribute('href') === '#' + top) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); document.body.classList.toggle('plan', p === 'planner'); document.body.classList.toggle('in3d', p === 'rooms'); page = p; now = h;
   if (p === 'planner') {
     scrollTo(0, 0); plan ||= import('./main.js'); const w = wish; wish = null;
     plan.then((m) => { if (w) m.preset(w); m.sync(); }).catch((e) => { console.error(e); plan = null; $('load').innerHTML = '<p>Планерът не се зареди. Опреснете страницата.</p>'; });
+  } else if (p === 'rooms') {
+    scrollTo(0, 0); rooms ||= import('./rooms.js');
+    rooms.then((m) => { if (page === 'rooms') m.open(arg || now.split('/')[1]); }).catch((e) => { console.error(e); rooms = null; $('r-load').textContent = 'Местата не се заредиха. Опреснете страницата.'; });
   } else { if (p === 'catalog') pickInit(); scrollTo({ top: back ? ys[h] || 0 : 0, behavior: calm || from !== p || p !== 'home' ? 'auto' : 'smooth' }); }
 }
 // Плавно преливане при смяна на страницата

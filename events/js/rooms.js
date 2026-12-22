@@ -1,9 +1,9 @@
 // Прегледът: камера, светлина, сравнение със снимката и разходка.
-import { T, V } from './kit.js';
+import { T, V } from './rooms-kit.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { PLACES } from './places.js';
+import { ROOMS as PLACES } from './rooms-places.js';
 
-const $ = (id) => document.getElementById(id), stage = $('stage'), canvas = $('c'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = (id) => document.getElementById('r-' + id), root = document.getElementById('rooms'), stage = $('stage'), canvas = $('c'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = Math.min(innerWidth, innerHeight) < 700;
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -31,6 +31,7 @@ function build(k) {
 }
 
 function size() {
+  if (!stage.clientWidth) return; // страницата е скрита
   const W = stage.clientWidth, H = stage.clientHeight, A = cur?.P.asp || 1; let w = W, h = H;
   if (mode === 'compare') { w = Math.min(W, H * A); h = w / A; }
   const f = $('frame'); f.style.width = w + 'px'; f.style.height = h + 'px';
@@ -41,9 +42,9 @@ function size() {
 }
 const photoView = () => { const P = cur.P, c = V(...P.cam), t = V(...P.look).sub(c).normalize().multiplyScalar(P.pivot).add(c); return [c, t]; };
 function fly([c, t], ms = 1100) { if (calm || !ms) { camera.position.copy(c); ctl.target.copy(t); camera.lookAt(t); touch(); return; } move = { a: camera.position.clone(), b: ctl.target.clone(), c, t, s: performance.now(), ms }; }
-const press = (m) => document.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === m));
+const press = (m) => root.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === m));
 function setMode(m) {
-  const was = mode; mode = m; document.body.dataset.mode = m; ctl.enabled = m !== 'compare' && m !== 'walk'; cur.place.roof.visible = m !== 'top'; renderer.clippingPlanes = m === 'top' && cur.P.cut ? [new T.Plane(V(0, -1, 0), cur.P.cut)] : []; ctl.maxPolarAngle = m === 'top' ? 1.3 : 1.75; ctl.maxDistance = m === 'top' ? 60 : 26; if (m === 'walk') ctl.enabled = true;
+  const was = mode; mode = m; root.dataset.mode = m; ctl.enabled = m !== 'compare' && m !== 'walk'; cur.place.roof.visible = m !== 'top'; renderer.clippingPlanes = m === 'top' && cur.P.cut ? [new T.Plane(V(0, -1, 0), cur.P.cut)] : []; ctl.maxPolarAngle = m === 'top' ? 1.3 : 1.75; ctl.maxDistance = m === 'top' ? 60 : 26; if (m === 'walk') ctl.enabled = true;
   move = null; press(m === 'free' ? null : m); size(); $('hint').hidden = m !== 'free' && m !== 'top';
   if (m === 'photo' || m === 'compare') { fly(photoView(), m === 'compare' || was === 'top' ? 0 : 900); if (m === 'photo') mode = 'free'; }
   if (m === 'top') { const [c, t] = cur.P.top; const k = camera.aspect < 1 ? 1.25 : 1; fly([V(...c).multiplyScalar(k), V(...t)], 0); }
@@ -53,30 +54,35 @@ function setMode(m) {
 }
 function split(v) { v = Math.max(0, Math.min(100, v)); $('frame').style.setProperty('--s', v + '%'); $('split').value = v; }
 
-async function open(k) {
-  if (k === id) return; id = k; const P = PLACES[k];
-  document.querySelectorAll('[data-p]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === k));
-  $('name').textContent = P.name; $('what').textContent = `${P.what}, ${P.where}`; $('seen').textContent = P.seen; $('guess').textContent = P.guess; $('link').href = P.url; $('photo').src = `img/${k}.jpg`; $('photo').alt = `Снимка: ${P.name}, ${P.what.toLowerCase()}`;
+let on = false; const order = [];
+export const leave = () => { on = false; if (mode === 'walk') setMode('photo'); };
+// пазим най-много две места в паметта, за да не тежи на телефона
+function keep(k) { const i = order.indexOf(k); if (i >= 0) order.splice(i, 1); order.push(k); while (order.length > 2) { const old = order.shift(), b = built[old]; delete built[old]; b.scene.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight && o.shadow) o.shadow.dispose(); }); b.scene.environment.dispose(); } }
+export async function open(k) {
+  on = true; if (!PLACES[k]) k = id || 'copsa'; if (k === id) { size(); return; } id = k; const P = PLACES[k];
+  root.querySelectorAll('[data-p]').forEach((b) => { if (b.dataset.p === k) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  $('name').textContent = P.name; $('what').textContent = `${P.what}, ${P.where}`; $('seen').textContent = P.seen; $('guess').textContent = P.guess; $('link').href = P.url; $('photo').src = `img/${P.photo}`; $('photo').alt = `Снимка: ${P.name}, ${P.what.toLowerCase()}`;
   $('load').hidden = false; await new Promise((r) => setTimeout(r, 40)); if (id !== k) return;
-  cur = build(k); renderer.toneMappingExposure = P.light.exp; setMode('free'); fly(photoView(), 0); press('photo'); renderer.shadowMap.needsUpdate = true; renderer.render(cur.scene, camera); $('load').hidden = true; touch();
+  cur = build(k); keep(k); renderer.toneMappingExposure = P.light.exp; setMode('free'); fly(photoView(), 0); press('photo'); renderer.shadowMap.needsUpdate = true; renderer.render(cur.scene, camera); $('load').hidden = true; touch();
 }
 
 const curve = {}; const tmp = V(0, 0, 0);
 let last = performance.now();
 function tick(now) {
-  requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!cur || document.hidden) return;
+  requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!cur || !on || document.hidden) return;
   if (move) { const u = Math.min(1, (now - move.s) / move.ms), e = u * u * (3 - 2 * u); camera.position.lerpVectors(move.a, move.c, e); ctl.target.lerpVectors(move.b, move.t, e); if (u === 1) move = null; touch(); }
   if (mode === 'walk') { const w = curve[id] ||= [0, 3].map((o) => new T.CatmullRomCurve3(cur.P.walk.map((a) => V(a[o], a[o + 1], a[o + 2])), false, 'centripetal')); walkT += dt / 26; const u = Math.min(1, walkT), e = u * u * (3 - 2 * u) * .5 + u * .5; w[0].getPoint(e, camera.position); w[1].getPoint(e, ctl.target); camera.lookAt(ctl.target); if (u === 1) { setMode('free'); fly(photoView(), 0); press('photo'); } touch(); }
   else if (mode !== 'compare') { ctl.update();
     if (mode === 'free') { const b = cur.P.box, p = camera.position; tmp.copy(p); p.set(Math.max(b[0], Math.min(b[3], p.x)), Math.max(b[1], Math.min(b[4], p.y)), Math.max(b[2], Math.min(b[5], p.z))); if (!tmp.equals(p)) { camera.lookAt(ctl.target); touch(); } const t = ctl.target; t.set(Math.max(b[0], Math.min(b[3], t.x)), Math.max(0, Math.min(b[4], t.y)), Math.max(b[2] - 2, Math.min(b[5], t.z))); } }
   if (dirty) { dirty--; renderer.render(cur.scene, camera); }
 }
-document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p) open(b.dataset.p); if (b.dataset.m && cur) setMode(b.dataset.m === mode && (mode === 'walk' || mode === 'compare' || mode === 'top') ? 'photo' : b.dataset.m); });
+root.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m && cur) setMode(b.dataset.m === mode && (mode === 'walk' || mode === 'compare' || mode === 'top') ? 'photo' : b.dataset.m); });
 $('split').addEventListener('input', (e) => split(+e.target.value));
 let drag = false; const at = (e) => { const r = $('frame').getBoundingClientRect(); split((e.clientX - r.left) / r.width * 100); };
 $('photo').parentElement.addEventListener('pointerdown', (e) => { if (mode !== 'compare') return; drag = true; e.currentTarget.setPointerCapture(e.pointerId); at(e); });
 $('photo').parentElement.addEventListener('pointermove', (e) => drag && at(e)); for (const n of ['pointerup', 'pointercancel']) $('photo').parentElement.addEventListener(n, () => { drag = false; });
 new ResizeObserver(size).observe(stage);
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); $('load').hidden = false; $('load').textContent = 'Сцената спря. Презаредете страницата.'; });
-window.__d = { open, setMode, camera, ctl, renderer, get cur() { return cur; }, at: (u) => { setMode('walk'); walkT = u; } };
-requestAnimationFrame(tick); open('copsa');
+window.__d = { open, built, setMode, camera, ctl, renderer, get cur() { return cur; }, at: (u) => { setMode('walk'); walkT = u; } };
+$('photo').addEventListener('error', () => { root.querySelector('[data-m=compare]').hidden = true; });
+requestAnimationFrame(tick);
