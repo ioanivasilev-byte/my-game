@@ -422,6 +422,53 @@ Object.assign(items, {
     for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .78; b.add(new T.CylinderGeometry(.17, .17, .8, 14), '#7d5d42', M(sin(a) * 1.05, .19, cos(a) * 1.05, a, 1, 0, PI / 2)); b.box(.7, .04, .28, sin(a) * 1.05, .37, cos(a) * 1.05, '#efe3cd', a); } return { solid: b.geo() };
   },
   heater() { const b = new Builder(), m = '#b9bcc1'; b.cyl(.2, .23, .5, 0, .25, 0, '#3a393e', 20); b.rod([0, .5, 0], [0, 1.9, 0], .032, m); b.cyl(.13, .1, .24, 0, 2, 0, '#ff9a4d', 16); b.cyl(.04, .42, .16, 0, 2.2, 0, m, 26); return { solid: b.geo() }; },
+  car(pal) {
+    const b = new Builder(), r = rng(71), c = '#efe3c8', d = '#2a2626', ch = '#d4d7dc';
+    const ext = (pts, w, col, y = 0, bev = .1) => { const s = new T.Shape(); s.moveTo(...pts[0]); s.splineThru(pts.slice(1).map((p) => new T.Vector2(...p))); s.closePath(); b.add(new T.ExtrudeGeometry(s, { depth: w - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev * .8, bevelSegments: 4, curveSegments: 26 }), col, M(0, y, -(w - bev * 2) / 2)); };
+    ext([[-2, .42], [-2.02, .7], [-1.75, .95], [-1, 1.02], [0, 1.02], [.9, 1.02], [1.6, .95], [1.95, .72], [1.95, .42]], 1.42, c); ext([[-1.35, .98], [-1.05, 1.36], [-.5, 1.56], [.15, 1.55], [.6, 1.32], [.85, .98]], 1.2, '#6b2432'); ext([[-1.12, 1.03], [-.9, 1.32], [-.45, 1.46], [.1, 1.45], [.45, 1.27], [.66, 1.03]], 1.245, '#2f3a45', 0, .03);
+    for (const x of [-.3]) b.box(.06, .5, 1.27, x, 1.25, 0, '#6b2432');
+    for (const x of [-1.28, 1.22]) for (const s of [-1, 1]) { b.add(new T.SphereGeometry(.5, 20, 12, 0, TAU, 0, PI / 2), '#6b2432', M(x, .4, s * .66, 0, [1.12, .95, .42])); const q = (R, w, k, o = 0) => b.add(new T.CylinderGeometry(R, R, w, 24), k, M(x, .33, s * (.74 + o), 0, 1, PI / 2)); q(.33, .2, d); q(.23, .21, '#f6f1e6'); q(.16, .22, ch); q(.05, .24, '#6b2432'); }
+    for (const s of [-1, 1]) { b.box(1.6, .06, .16, -.03, .34, s * .74, d); b.add(new T.SphereGeometry(.13, 16, 12), '#fff6dc', M(1.93, .74, s * .48, 0, [.6, 1, 1]), glowing(1.4)); b.add(new T.TorusGeometry(.135, .02, 6, 22), ch, M(1.95, .74, s * .48, PI / 2)); b.box(.16, .025, .02, -.55, .88, s * .74, ch); }
+    for (const x of [2.1, -2.12]) b.rod([x, .42, -.72], [x, .42, .72], .045, ch, 8); for (let i = 0; i < 7; i++) b.box(.02, .3, .025, 2.0, .68, -.18 + i * .06, ch);
+    for (const s of [-1, 1]) b.rod([1.98, .86, 0], [.8, 1.1, s * .6], .014, '#fff8ea', 5); flowers(b, dome(1.72, .98, 0, .17, 18, r), pal, .08, r, 2); return { solid: b.geo() };
+  },
+  castle() {
+    const b = new Builder(), C = ['#e4695e', '#f0c04f', '#5b9fd0', '#7fb86a']; const roll = (x0, z0, x1, z1, y, R, c) => { b.rod([x0, y, z0], [x1, y, z1], R, c, 14); };
+    b.box(4, .4, 3.4, 0, .2, 0, '#5b9fd0'); for (let i = 0; i < 9; i++) roll(-1.7, -1.35 + i * .32, 1.7, -1.35 + i * .32, .42, .16, i % 2 ? '#f0c04f' : '#f7ead0');
+    for (let l = 0; l < 4; l++) { const y = .65 + l * .3, c = C[l % 4]; roll(-1.75, -1.5, 1.75, -1.5, y, .17, c); for (const s of [-1, 1]) if (l < 3) roll(s * 1.8, -1.4, s * 1.8, 1.3, y, .17, c); }
+    for (const [x, z, h, c] of [[-1.8, -1.5, 2.5, 0], [1.8, -1.5, 2.5, 0], [-1.8, 1.45, 2, 1], [1.8, 1.45, 2, 1]]) { for (let i = 0; i < 6; i++) b.add(new T.TorusGeometry(.2, .19, 10, 20), C[(c + i) % 2 ? 1 : 0], M(x, .3 + i * (h - .3) / 5.4, z, 0, 1, PI / 2)); b.add(new T.ConeGeometry(.45, .85, 18), C[2 + c], M(x, h + .5, z)); b.rod([x, h + .9, z], [x, h + 1.25, z], .015, '#fff'); b.add(LEAF, '#e4695e', M(x, h + 1.15, z, PI / 2, .3)); }
+    b.add(new T.CylinderGeometry(.18, .18, 1.6, 14), '#7fb86a', M(0, .22, 1.8, 0, 1, 0, PI / 2)); return { solid: b.geo() };
+  },
+  screen() {
+    const b = new Builder(), k = '#1c1b1f'; for (const s of [-1, 1]) { b.rod([s * 1.9, 0, 0], [s * 1.9, 2.95, 0], .04, k); b.rod([s * 1.9, 0, -.5], [s * 1.9, .02, .5], .035, k); b.rod([s * 1.9, 1.1, 0], [s * 1.9, 0, -.5], .022, k); } b.box(3.86, 2.2, .05, 0, 1.85, 0, k);
+    b.add(surf((u, v) => [(u - .5) * 3.66, .85 + v * 2, .032], 1, 1), '#f7dcc0', null, (p) => .55 + p.y * .32); b.add(new T.CircleGeometry(.36, 30), '#fff0c4', M(.7, 2.05, .04), glowing(1.7)); b.add(surf((u, v) => [(u - .5) * 3.66, .85 + v * (.55 + .3 * sin(u * 5 + 1)), .046], 40, 1), '#7a4b62'); b.add(surf((u, v) => [(u - .5) * 3.66, .85 + v * (.32 + .16 * sin(u * 8)), .052], 40, 1), '#4a3350'); return { solid: b.geo() };
+  },
+  popcorn: (pal) => cart({ c: ['#d8574b'] }, (b) => { const r = rng(75); for (const x of [-.42, .42]) for (const z of [-.26, .26]) b.rod([x, 1.1, z], [x, 1.8, z], .018, '#d8574b'); b.box(.92, .09, .6, 0, 1.82, 0, '#d8574b'); for (let i = 0; i < 260; i++) { const a = r() * TAU, d = Math.sqrt(r()); b.add(new T.IcosahedronGeometry(.032, 0), r() < .4 ? '#f6d98a' : '#fff7de', M(sin(a) * d * .38, 1.13 + (1 - d) * .28 * r() + .02, cos(a) * d * .23, a)); } b.cyl(.09, .07, .12, 0, 1.68, 0, '#c4c6c9', 14); }),
+  hightop(pal, linen) {
+    const b = new Builder(), r = rng(77); b.add(surf((u, v) => { const a = u * TAU, R = v < .5 ? .36 - .22 * Math.sin(v * PI) : .14 + .2 * Math.pow((v - .5) * 2, 1.4), f = 1 + .05 * sin(a * 8); return [sin(a) * R * f, 1.08 * (1 - v) + .01, cos(a) * R * f]; }, 48, 14), linen); b.cyl(.37, .37, .025, 0, 1.09, 0, linen, 34);
+    flowers(b, dome(0, 1.14, 0, .09, 14, r), pal, .055, r, 2); for (const [x, z] of [[.22, .08], [-.2, .13], [.02, -.24]]) { b.lathe([[.032, 0], [.004, .008], [.004, .09], [.028, .1], [.026, .22]], '#eef2f0', M(x, 1.1, z), 10); b.cyl(.022, .02, .07, x, 1.24, z, '#eecb7c', 8); } return { solid: b.geo() };
+  },
+  olive() {
+    const b = new Builder(); b.lathe([[0, 0], [.27, 0], [.34, .42], [.37, .5], [.33, .52], [.31, .46], [0, .46]], '#c9825a', null, 24); b.rod([0, .45, 0], [.05, 1.25, .02], .05, '#7b6a56', 8, .035); b.rod([.05, 1.2, .02], [-.16, 1.65, 0], .025, '#7b6a56'); b.rod([.05, 1.2, .02], [.24, 1.6, .05], .025, '#7b6a56');
+    return { solid: withLeaves(b, foliage([{ c: [-.12, 1.75, 0], r: [.42, .36, .4], n: 420 }, { c: [.22, 1.7, .06], r: [.38, .32, .38], n: 360 }, { c: [.03, 2.05, 0], r: [.34, .3, .34], n: 300 }], .06, ['#7f9168', '#93a57c', '#6c7f58'], 5)).geo() };
+  },
+  buffet(pal, linen) {
+    const b = new Builder(), r = rng(79), y = .775, m = '#c7cace'; b.add(cloth('long', 8, 3.2, linen), '#ffffff', M(0, 0, 0, PI / 2)); recolor(b, linen);
+    for (const x of [-1.2, -.55]) { b.box(.52, .12, .36, x, y + .13, .05, m); b.add(new T.CylinderGeometry(.18, .18, .5, 20, 1, false, 0, PI), m, M(x, y + .2, .05, 0, 1, 0, PI / 2)); b.box(.14, .025, .03, x, y + .37, .1, '#c9a55d'); for (const s of [-.2, .2]) b.box(.03, .1, .3, x + s, y + .04, .05, '#9b9ea3'); }
+    for (const [h, R] of [[.04, .24], [.22, .18], [.38, .12]]) { b.cyl(R, R, .015, .12, y + h, 0, '#fffaf0', 26); for (let i = 0; i < R * 60; i++) { const a = i / (R * 60) * TAU; b.add(new T.SphereGeometry(.028, 8, 6), ['#d8574b', '#f0c98a', '#8fae6b', '#8a5a3c'][i % 4], M(.12 + sin(a) * R * .8, y + h + .03, cos(a) * R * .8)); } } b.rod([.12, y, 0], [.12, y + .5, 0], .012, '#c9a55d');
+    b.box(.62, .03, .4, .75, y + .02, .08, '#9a6b45'); for (let i = 0; i < 40; i++) b.box(.07, .035, .05, .5 + (i % 8) * .07, y + .06, -.06 + Math.floor(i / 8) * .07, ['#f0d58a', '#b5483c', '#f7efd8', '#7a2f3b'][Math.floor(i / 2) % 4], r() * 2);
+    b.lathe([[0, 0], [.17, .02], [.24, .13]], '#fff', M(1.3, y, .05), 20); for (let i = 0; i < 40; i++) { const a = r() * TAU, d = r() * .17; b.add(LEAF, r() < .7 ? '#7ba24c' : '#d8574b', M(1.3 + sin(a) * d, y + .1 + r() * .06, .05 + cos(a) * d, a, .11, -.4)); } flowers(b, dome(-.2, y + .05, -.25, .15, 18, r), pal, .08, r, 2); return { solid: b.geo() };
+  },
+  piano() {
+    const b = new Builder(), k = '#141316', s = new T.Shape(); s.moveTo(-.75, 0); s.lineTo(.75, 0); s.lineTo(.75, -.55); s.bezierCurveTo(.72, -1.05, .2, -.95, .1, -1.5); s.bezierCurveTo(0, -1.95, -.72, -1.95, -.75, -1.45); s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: .28, bevelEnabled: false, curveSegments: 24 });
+    b.add(g, k, M(0, .66 + .28, 0, 0, 1, PI / 2).multiply(M(0, 0, 0, 0, [1, -1, 1])).multiply(M(0, 0, 0, 0, [1, -1, 1]))); const lid = new T.ExtrudeGeometry(s, { depth: .025, bevelEnabled: false, curveSegments: 24 }); b.add(lid, '#1d1b20', new T.Matrix4().makeTranslation(-.75, .97, 0).multiply(new T.Matrix4().makeRotationZ(.62)).multiply(M(.75, 0, 0, 0, 1, PI / 2)));
+    const G = new T.ExtrudeGeometry(s, { depth: .01, bevelEnabled: false }); b.add(G, '#c79a4e', M(0, .955, 0, 0, .94, PI / 2)); b.rod([.6, .95, -.4], [.42, 1.8, -.4], .012, '#c9a55d');
+    b.box(1.5, .1, .34, 0, .7, .15, k); b.box(1.36, .03, .17, 0, .765, .2, '#fbf8f0'); for (let i = 0; i < 35; i++) if (![2, 6].includes(i % 7)) b.box(.018, .025, .1, -.65 + i * .039, .785, .16, '#111'); b.box(.8, .26, .02, 0, 1.08, -.05, k);
+    for (const [x, z] of [[-.62, 0], [.62, 0], [-.35, -1.4]]) b.cyl(.05, .035, .68, x, .34, z, k, 12); b.box(.75, .08, .34, 0, .48, .75, '#2b1c1c'); for (const x of [-.32, .32]) for (const z of [.62, .88]) b.rod([x, 0, z], [x, .46, z], .02, k); return { solid: b.geo() };
+  },
+  lectern(pal) {
+    const b = new Builder(), r = rng(81); b.box(.62, 1.02, .42, 0, .53, 0, '#7d5638'); b.box(.5, .8, .02, 0, .54, .22, '#94694a'); b.box(.7, .05, .5, 0, .03, 0, '#5a3d28'); b.add(new T.BoxGeometry(.7, .04, .52), '#5a3d28', M(0, 1.09, -.01, 0, 1, .25)); b.box(.3, .012, .22, 0, 1.13, 0, '#fbf8f0'); b.tube([[.2, 1.05, .14], [.2, 1.25, .13], [.12, 1.38, .02]], .008, '#222', 8, 5); b.add(new T.SphereGeometry(.028, 10, 8), '#222', M(.11, 1.39, 0)); flowers(b, garland((t) => V(-.3 + t * .6, 1.0, .25), 18, .08, r), pal, .07, r, 2); return { solid: b.geo() };
+  },
   parasol(pal) { const b = new Builder(); b.cyl(.28, .32, .09, 0, .045, 0, '#d8cdbb', 20); parasolTop(b, 0, 0, 2.35, 1.45, '#fbf5e9', pal.c[0]); return { solid: b.geo() }; },
 });
 function recolor(b, hex) { const c = new T.Color(hex), n = b.p.length / 3; for (let i = 0; i < n; i++) { const s = Math.min(1, .72 + .28 * b.p[i * 3 + 1] / .76); b.c[i * 3] = c.r * s; b.c[i * 3 + 1] = c.g * s; b.c[i * 3 + 2] = c.b * s; } }

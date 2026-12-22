@@ -1,33 +1,27 @@
-// Начална страница и преминаване между нея и планера.
+// Начална страница, ценоразпис и преминаване между страниците.
 // Планерът (и 3D библиотеката) се зарежда чак когато някой го отвори.
 import * as D from './data.js';
 import * as L from './layout.js';
+import * as Market from './market.js';
 
 const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const eur = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '\u00a0') + '\u00a0€';
 
 /* ---- страници ---- */
-const SPOTS = ['styles', 'places', 'extras', 'prices', 'questions'];
-let plan, wish = null, homeY = 0, now;
-const off = (n) => n === 'planner' || n === 'catalog';
-function show(h) {
-  const p = h === 'planner', c = h === 'catalog'; $('catalog').hidden = !c;
-  if (p) {
-    if (now !== 'planner' && now !== 'catalog') homeY = scrollY;
-    $('home').hidden = true; $('planner').hidden = false; document.body.classList.add('plan'); scrollTo(0, 0);
-    plan ||= import('./main.js'); const w = wish; wish = null;
-    plan.then((m) => { if (w) m.preset(w); }).catch(() => { plan = null; $('load').innerHTML = '<p>Планерът не се зареди. Опреснете страницата.</p>'; });
-  } else {
-    plan?.then((m) => m.leave()); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
-    if (c && now !== 'planner') homeY = scrollY; $('planner').hidden = true; $('home').hidden = c; document.body.classList.remove('plan');
-    if (c) { now = h; pickInit(); return scrollTo(0, 0); }
-    if (SPOTS.includes(h)) $('s-' + h).scrollIntoView({ behavior: calm || off(now) ? 'auto' : 'smooth' });
-    else scrollTo({ top: off(now) ? homeY : 0, behavior: calm || off(now) ? 'auto' : 'smooth' });
-  }
-  now = h;
+const SPOTS = ['styles', 'places', 'extras', 'prices', 'questions'], PAGES = ['planner', 'catalog', 'market', 'firm', 'cart'], ys = {};
+let plan, wish = null, now, page = 'home';
+function show(h, back) {
+  let [p, arg] = h.split('/'); if (!PAGES.includes(p) || (['market', 'firm', 'cart'].includes(p) && !Market.open(p, arg))) p = 'home'; else if (p !== 'market') Market.open(p, arg);
+  if (p === 'home') Market.open('home');
+  const from = page; ys[now] = scrollY; if (from === 'planner' && p !== 'planner') plan?.then((m) => m.leave()); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  for (const n of ['home', ...PAGES]) $(n).hidden = n !== p; document.body.classList.toggle('plan', p === 'planner'); page = p; now = h;
+  if (p === 'planner') {
+    scrollTo(0, 0); plan ||= import('./main.js'); const w = wish; wish = null;
+    plan.then((m) => { if (w) m.preset(w); m.sync(); }).catch((e) => { console.error(e); plan = null; $('load').innerHTML = '<p>Планерът не се зареди. Опреснете страницата.</p>'; });
+  } else if (p === 'home' && SPOTS.includes(h) && !back) $('s-' + h).scrollIntoView({ behavior: calm || from !== 'home' ? 'auto' : 'smooth' });
+  else { if (p === 'catalog') pickInit(); scrollTo({ top: back ? ys[h] || 0 : 0, behavior: calm || from !== p || p !== 'home' ? 'auto' : 'smooth' }); }
 }
-const route = () => show(location.hash.slice(1));
-addEventListener('hashchange', () => { if (location.hash.slice(1) !== now) route(); });
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h !== now) show(h, true); });
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="#"]'); if (!a) return;
   const d = a.dataset; if (d.tpl || d.venue) wish = { tpl: d.tpl, venue: d.venue, guests: +d.guests || 0 };
@@ -92,4 +86,4 @@ function pickPaint() {
 $('cg').addEventListener('input', (e) => { guests = +e.target.value; pickPaint(); });
 $('catalog').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.pick) { if (!picked.delete(d.pick)) picked.add(d.pick); pickPaint(); } else if (b.id === 'pclr') { picked.clear(); pickPaint(); } else if (d.jump) $('c-' + d.jump).scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); });
-calc(); route();
+calc(); show(location.hash.slice(1));

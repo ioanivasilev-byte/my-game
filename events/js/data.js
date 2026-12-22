@@ -10,6 +10,15 @@ export const VENUES = {
   hall:     { name: 'Бална зала',       note: 'Високи прозорци и полилеи', price: 5200 },
 };
 
+// Поводът сменя думите в планера и в офертата
+export const EVENTS = {
+  wedding: { name: 'Сватба',       of: 'СВАТБА',              seats: 'Церемония', main: 'Прием',   head: 'Младоженци',    who: 'Имена на двойката' },
+  baptism: { name: 'Кръщене',      of: 'КРЪЩЕНЕ',             seats: 'Ритуал',    main: 'Обяд',    head: 'Почетна маса',  who: 'Име на детето' },
+  birthday:{ name: 'Рожден ден',   of: 'РОЖДЕН ДЕН',          seats: 'Програма',  main: 'Празник', head: 'Рожденик',      who: 'Кой празнува' },
+  prom:    { name: 'Бал',          of: 'АБИТУРИЕНТСКИ БАЛ',   seats: 'Изпращане', main: 'Вечеря',  head: 'Абитуриенти',   who: 'Име или клас' },
+  company: { name: 'Фирмено',      of: 'ФИРМЕНО СЪБИТИЕ',     seats: 'Презентация', main: 'Вечеря', head: 'Почетна маса', who: 'Фирма' },
+};
+
 export const LIGHTS = {
   day:    { name: 'Дневна светлина', short: 'Ден',    price: 0 },
   golden: { name: 'Златен час',      short: 'Залез',  price: 900 },
@@ -38,6 +47,7 @@ export const GROUPS = {
   paper:  'Покани и подаръци',
   dress:  'Детайли по масите',
   care:   'Организация и транспорт',
+  other:  'За други поводи',
 };
 const s = (g, name, price, per, max) => ({ g, name, price, per, max: max || 1 });
 export const SERVICES = {
@@ -105,10 +115,25 @@ export const SERVICES = {
   runner:   s('dress', 'Тишлайфер', 9, 'table'),
   morecandle: s('dress', 'Още свещи на масите', 12, 'table'),
 
+  candleset: s('other', 'Свещ и кърпа за кръщене', 65),
+  handprint: s('other', 'Рамка с отпечатък на детето', 40),
+  animator: s('other', 'Аниматор за деца', 160, 0, 3),
+  magic:    s('other', 'Фокусник', 280),
+  pinata:   s('other', 'Пинята с лакомства', 45),
+  facepaint: s('other', 'Рисуване на лица', 120),
+  numbers:  s('other', 'Светещи цифри за годишнина', 90),
+  crown:    s('other', 'Корона и лента за абитуриент', 35),
+  redcarpet: s('other', 'Червен килим и колчета', 140),
+  branding: s('other', 'Брандиране с фирмено лого', 420),
+  badges:   s('other', 'Бадж за всеки гост', 2, 'guest'),
+  pause:    s('other', 'Кафе пауза', 7, 'guest'),
+  translate: s('other', 'Симултанен превод', 680),
+  quiz:     s('other', 'Отборна игра с водещ', 390),
+
   plan:     s('care', 'Координатор на деня', 800),
   fullplan: s('care', 'Пълна организация до деня', 2400),
   bus:      s('care', 'Автобус за гостите', 650, 0, 4),
-  retro:    s('care', 'Ретро автомобил', 320),
+  retro:    s('care', 'Лимузина с шофьор', 380),
   cardecor: s('care', 'Украса на автомобила', 90),
   suite:    s('care', 'Апартамент за младоженците', 220),
   sitter:   s('care', 'Детегледачка', 180, 0, 4),
@@ -171,6 +196,9 @@ export const ITEMS = {
   dj:       i('tech', 'DJ пулт', 850),
   band:     i('tech', 'Сцена с жива група', 2600),
   speaker:  i('tech', 'Озвучителна колона', 120, 4),
+  piano:    i('tech', 'Роял', 480),
+  screen:   i('tech', 'Екран с прожекция', 260),
+  lectern:  i('tech', 'Катедра с микрофон', 75),
   letters:  i('tech', 'Светещи букви ОБИЧ', 390),
   sparks:   i('tech', 'Студен фойерверк', 95, 4),
   bar:      i('spots', 'Бар', 600, 2),
@@ -178,6 +206,10 @@ export const ITEMS = {
   tower:    i('spots', 'Кула от шампанско', 260),
   coffee:   i('spots', 'Количка за кафе', 420),
   icecream: i('spots', 'Количка за сладолед', 380),
+  popcorn:  i('spots', 'Количка за пуканки', 220),
+  buffet:   i('spots', 'Блок маса', 180, 3),
+  car:      i('spots', 'Ретро автомобил за снимки', 320),
+  castle:   i('spots', 'Надуваем замък', 240),
   grill:    i('spots', 'Барбекю на живо', 750),
   photo:    i('spots', 'Фотокът', 380),
   booth:    i('spots', 'Видео платформа 360°', 520),
@@ -185,6 +217,8 @@ export const ITEMS = {
   welcome:  i('spots', 'Табела за посрещане', 85),
   gifts:    i('spots', 'Маса за подаръци', 90),
   kids:     i('spots', 'Детски кът', 360),
+  hightop:  i('comfort', 'Коктейлна маса', 28, 8),
+  olive:    i('comfort', 'Маслиново дърво в саксия', 35, 6),
   lounge:   i('comfort', 'Лаундж', 420, 2),
   swing:    i('comfort', 'Люлка с цветя', 290),
   firepit:  i('comfort', 'Огнище', 210),
@@ -207,7 +241,7 @@ const zero = (o) => Object.fromEntries(Object.keys(o).map((k) => [k, 0]));
 export function initialState() {
   const t = TEMPLATES[0];
   return {
-    ...pick(t), tpl: t.id, mode: 'reception', guests: 160,
+    event: 'wedding', ...pick(t), tpl: t.id, mode: 'reception', guests: 160,
     menu: 'garden', drinks: 'wine',
     services: { ...zero(SERVICES), canape: 1, sweets: 1, photo: 1, host: 1 },
     items: { ...zero(ITEMS), dance: 1, dj: 1, speaker: 2, bar: 1, cake: 1, tower: 1 },
@@ -225,19 +259,20 @@ export const pick = ({ venue, light, palette, altar, table, size, chair, linen, 
 // Колко струва една добавка при текущия брой гости и маси
 export const cost = (v, n, guests, tables) => v.price * n * (v.per === 'guest' ? guests : v.per === 'table' ? tables : 1);
 
-export function estimate(s, tableCount) {
-  const g = s.guests, rows = [];
-  const add = (group, label, sum, rm) => rows.push({ group, label, sum, rm });
-  add('Място и светлина', 'Наем: ' + VENUES[s.venue].name, VENUES[s.venue].price);
+// picks: избрани пакети от фирми [{label, sum, covers, i}]; заместват нашата примерна цена за същото нещо
+export function estimate(s, tableCount, picks = []) {
+  const g = s.guests, rows = [], covered = new Set(picks.flatMap((p) => p.covers)), FIXED = new Set(['venue', 'menu', 'drinks', 'flowers', 'center', 'altar']);
+  const add = (group, label, sum, rm) => { if (rm && covered.has(rm)) return; rows.push({ group, label, sum, rm: FIXED.has(rm) ? '' : rm }); };
+  add('Място и светлина', 'Наем: ' + VENUES[s.venue].name, VENUES[s.venue].price, 'venue');
   if (LIGHTS[s.light].price) add('Място и светлина', 'Осветление: ' + LIGHTS[s.light].name, LIGHTS[s.light].price, 'light');
   add('Маси и столове', `${TABLES[s.table].name} маси за ${s.size} × ${tableCount}`, TABLES[s.table].price[s.size] * tableCount);
   add('Маси и столове', `Покривки „${LINENS[s.linen].name}“ × ${tableCount}`, LINENS[s.linen].price * tableCount);
   add('Маси и столове', `Столове „${CHAIRS[s.chair].name}“ × ${g}`, CHAIRS[s.chair].price * g);
-  add('Цветя и украса', `${CENTERS[s.center].name} × ${tableCount}`, CENTERS[s.center].price * tableCount);
-  add('Цветя и украса', 'Олтар: ' + ALTARS[s.altar].name, ALTARS[s.altar].price);
-  add('Цветя и украса', `Цветя по пътеката, ${PALETTES[s.palette].name.toLowerCase()}`, PALETTES[s.palette].price);
-  add(GROUPS.food, `${MENUS[s.menu].name} × ${g}`, MENUS[s.menu].price * g);
-  add(GROUPS.food, `${DRINKS[s.drinks].name} × ${g}`, DRINKS[s.drinks].price * g);
+  add('Цветя и украса', `${CENTERS[s.center].name} × ${tableCount}`, CENTERS[s.center].price * tableCount, 'center');
+  add('Цветя и украса', 'Олтар: ' + ALTARS[s.altar].name, ALTARS[s.altar].price, 'altar');
+  add('Цветя и украса', `Цветя по пътеката, ${PALETTES[s.palette].name.toLowerCase()}`, PALETTES[s.palette].price, 'flowers');
+  add(GROUPS.food, `${MENUS[s.menu].name} × ${g}`, MENUS[s.menu].price * g, 'menu');
+  add(GROUPS.food, `${DRINKS[s.drinks].name} × ${g}`, DRINKS[s.drinks].price * g, 'drinks');
   const list = (groups, cat, st, kind) => { for (const gr in groups) for (const [k, v] of Object.entries(cat)) if (v.g === gr && st[k]) {
     const q = v.per === 'guest' ? g : v.per === 'table' ? tableCount : st[k];
     add(groups[gr], q > 1 ? `${v.name} × ${q}` : v.name, cost(v, st[k], g, tableCount), kind + k);
@@ -245,6 +280,7 @@ export function estimate(s, tableCount) {
   list({ food: GROUPS.food }, SERVICES, s.services, 'svc:');
   list(ITEM_GROUPS, ITEMS, s.items, 'item:');
   const { food, ...rest } = GROUPS; list(rest, SERVICES, s.services, 'svc:');
+  picks.forEach((p) => rows.push({ group: 'Избрани фирми', label: p.label, sum: p.sum, rm: 'cart:' + p.i }));
   (s.custom || []).forEach((c, n) => add('Свои позиции', c.n, c.p, 'own:' + n));
   return { rows, total: rows.reduce((a, r) => a + r.sum, 0) };
 }
