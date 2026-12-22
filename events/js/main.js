@@ -3,7 +3,7 @@ import * as D from './data.js';
 import * as L from './layout.js';
 import { createScene } from './scene.js';
 import { store, watch, drop, picks, changed, today, nice } from './store.js';
-import { CATS } from './vendors.js';
+import { CATS, PLACES, byId } from './vendors.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'venchilo-v1';
 const eur = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '\u00a0') + '\u00a0€';
@@ -75,6 +75,7 @@ function paint() {
   document.querySelectorAll('[data-shape]').forEach((b) => { b.textContent = eur(D.TABLES[b.dataset.shape].price[S.size]) + ' / маса'; });
   document.querySelectorAll('[data-tp]').forEach((b) => { const q = { ...S, ...D.pick(D.TEMPLATES.find((t) => t.id === b.dataset.tp)) }; b.textContent = eur(D.estimate(q, L.tablesNeeded(q), picks(S.guests)).total); });
   $('mode').children[0].textContent = EV().seats; $('mode').children[1].textContent = EV().main;
+  $('alike').innerHTML = 'Подобни истински места: ' + PLACES[S.venue].map((id) => `<a href="#firm/${id}">${byId(id).name}</a>`).join(' ');
   $('firms').innerHTML = picks(S.guests).map((p) => `<li><span>${p.label}</span><b>${eur(p.sum)}</b><button data-rm="cart:${p.i}" aria-label="Махни ${p.label}">×</button></li>`).join('');
   $('own').innerHTML = S.custom.map((c, i) => `<li><span>${esc(c.n)}</span><b>${eur(c.p)}</b><button data-rm="own:${i}" aria-label="Махни ${esc(c.n)}">×</button></li>`).join('');
   $('guests').value = S.guests; $('guests').style.setProperty('--p', (S.guests - 50) / 190 * 100 + '%'); if (document.activeElement !== $('gnum')) $('gnum').value = S.guests;

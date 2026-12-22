@@ -1,6 +1,7 @@
 // Начална страница, ценоразпис и преминаване между страниците.
 // Планерът (и 3D библиотеката) се зарежда чак когато някой го отвори.
 import * as D from './data.js';
+import { PLACES, byId } from './vendors.js';
 import * as L from './layout.js';
 import * as Market from './market.js';
 
@@ -46,7 +47,9 @@ $('roll').innerHTML = D.TEMPLATES.map((t) => `<a href="#planner" data-tpl="${t.i
 const roll = (d) => $('roll').scrollBy({ left: d * $('roll').firstChild.offsetWidth * 1.05, behavior: calm ? 'auto' : 'smooth' });
 document.querySelectorAll('[data-roll]').forEach((b) => b.addEventListener('click', () => roll(+b.dataset.roll)));
 const PIC = { beach: 'h-pbeach', vineyard: 'h-pvine', mountain: 'h-pmount', hall: 'h-phall' };
-$('places').innerHTML = Object.entries(D.VENUES).map(([k, v]) => `<a href="#planner" data-venue="${k}"><img src="img/${PIC[k]}.jpg" alt="" loading="lazy"><b>${v.name}</b><span>${v.note}</span><em>наем ${eur(v.price)}</em></a>`).join('');
+const PV = Object.values(PLACES)[0].flatMap((_, n) => Object.entries(PLACES).filter(([, l]) => l[n]).map(([k, l]) => [k, byId(l[n])]));
+const from = (v) => { const p = v.packs[0]; return p.price == null ? 'цена по запитване' : `от ${String(p.price.toFixed(p.price % 1 ? 2 : 0)).replace('.', ',')} € / гост`; };
+$('places').innerHTML = PV.map(([k, v]) => `<a href="#firm/${v.id}"><img src="img/${v.photos[0]}" data-art="${PIC[k]}" alt="${v.name}" loading="lazy"><b>${v.name}</b><span>${D.VENUES[k].name}, ${v.city}</span><em>${from(v)}</em></a>`).join('');
 
 /* ---- сметка ---- */
 let tpl = 'seaset';

@@ -1,5 +1,5 @@
 // Каталог и цени. Всичко, което клиентът може да избира, се редактира тук.
-// Цените са примерни, в евро.
+// Цените са примерни, в евро, освен където е посочен източник.
 
 export const LIMITS = { min: 50, max: 240 };
 
@@ -146,24 +146,26 @@ export const SERVICES = {
   clean:    s('care', 'Почистване след събитието', 350),
 };
 
+// Наемите са по публикуваните цени на Classic Catering Company и Той и Тя към 22.12.2026.
+// Масите са с бяла покривка; дългата е от две маси по 180 см. Кросбек е примерна цена.
 export const TABLES = {
-  round: { name: 'Кръгли', price: { 8: 24, 10: 28, 12: 34 } },
-  long:  { name: 'Дълги',  price: { 8: 28, 10: 34, 12: 40 } },
+  round: { name: 'Кръгли', price: { 8: 25, 10: 25, 12: 25 } },
+  long:  { name: 'Дълги',  price: { 8: 28, 10: 28, 12: 28 } },
 };
 export const SIZES = [8, 10, 12];
 
 export const CHAIRS = {
   cross:   { name: 'Кросбек',    price: 6,  swatch: '#8a5f3c' },
-  chiavari:{ name: 'Киавари',    price: 7,  swatch: '#cfa75a' },
-  white:   { name: 'Бял сгъваем', price: 4, swatch: '#f2efe8' },
+  chiavari:{ name: 'Шивари',     price: 4,  swatch: '#cfa75a' },
+  white:   { name: 'Бял сгъваем', price: 2, swatch: '#f2efe8' },
 };
 
 export const LINENS = {
-  ivory: { name: 'Слонова кост', hex: '#f3ebdc', price: 12 },
-  white: { name: 'Бяло',         hex: '#fbfaf7', price: 10 },
+  ivory: { name: 'Слонова кост', hex: '#f3ebdc', price: 15 },
+  white: { name: 'Бяло',         hex: '#fbfaf7', price: 0 },
   sage:  { name: 'Градински чай', hex: '#a9b49a', price: 15 },
   rose:  { name: 'Пудра',        hex: '#e2bdb4', price: 15 },
-  wine:  { name: 'Бордо',        hex: '#6d2433', price: 16 },
+  wine:  { name: 'Бордо',        hex: '#6d2433', price: 15 },
 };
 
 // Три тона цвят и един за листата
@@ -261,13 +263,13 @@ export const cost = (v, n, guests, tables) => v.price * n * (v.per === 'guest' ?
 
 // picks: избрани пакети от фирми [{label, sum, covers, i}]; заместват нашата примерна цена за същото нещо
 export function estimate(s, tableCount, picks = []) {
-  const g = s.guests, rows = [], covered = new Set(picks.flatMap((p) => p.covers)), FIXED = new Set(['venue', 'menu', 'drinks', 'flowers', 'center', 'altar']);
+  const g = s.guests, rows = [], covered = new Set(picks.flatMap((p) => p.covers)), FIXED = new Set(['venue', 'menu', 'drinks', 'flowers', 'center', 'altar', 'tables', 'linen', 'chair']);
   const add = (group, label, sum, rm) => { if (rm && covered.has(rm)) return; rows.push({ group, label, sum, rm: FIXED.has(rm) ? '' : rm }); };
   add('Място и светлина', 'Наем: ' + VENUES[s.venue].name, VENUES[s.venue].price, 'venue');
   if (LIGHTS[s.light].price) add('Място и светлина', 'Осветление: ' + LIGHTS[s.light].name, LIGHTS[s.light].price, 'light');
-  add('Маси и столове', `${TABLES[s.table].name} маси за ${s.size} × ${tableCount}`, TABLES[s.table].price[s.size] * tableCount);
-  add('Маси и столове', `Покривки „${LINENS[s.linen].name}“ × ${tableCount}`, LINENS[s.linen].price * tableCount);
-  add('Маси и столове', `Столове „${CHAIRS[s.chair].name}“ × ${g}`, CHAIRS[s.chair].price * g);
+  add('Маси и столове', `${TABLES[s.table].name} маси за ${s.size} × ${tableCount}`, TABLES[s.table].price[s.size] * tableCount, 'tables');
+  add('Маси и столове', `Покривки „${LINENS[s.linen].name}“ × ${tableCount}`, LINENS[s.linen].price * tableCount, 'linen');
+  add('Маси и столове', `Столове „${CHAIRS[s.chair].name}“ × ${g}`, CHAIRS[s.chair].price * g, 'chair');
   add('Цветя и украса', `${CENTERS[s.center].name} × ${tableCount}`, CENTERS[s.center].price * tableCount, 'center');
   add('Цветя и украса', 'Олтар: ' + ALTARS[s.altar].name, ALTARS[s.altar].price, 'altar');
   add('Цветя и украса', `Цветя по пътеката, ${PALETTES[s.palette].name.toLowerCase()}`, PALETTES[s.palette].price, 'flowers');

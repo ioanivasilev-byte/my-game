@@ -24,12 +24,12 @@ export const CATS = {
   rent:     { name: 'Техника и мебели',    covers: [], planner: ['comfort', 'tech', 'spots'] },
   plan:     { name: 'Организатори',        covers: ['svc:plan'], planner: ['care', 'other'] },
 };
-export const CITIES = ['София', 'Пловдив', 'Варна', 'Бургас', 'Стара Загора', 'Русе', 'Велико Търново', 'Сливен', 'Банско'];
+export const CITIES = ['София', 'Пловдив', 'Варна', 'Бургас', 'Стара Загора', 'Русе', 'Велико Търново', 'Сливен', 'Созопол', 'Боровец', 'Карлово'];
 
 const EV = { w: 'wedding', b: 'baptism', d: 'birthday', p: 'prom', c: 'company' };
 export const CHECKED = '2026-12-22';
 // Брой снимки в img/firms: <id>.jpg, <id>-2.jpg
-const PHOTOS = { 'mypretty-buketi': 1, 'kadife-ritual': 1, 'cinematic4': 1, 'cinematic4-foto': 1, 'bonibonev': 2, 'loparski': 1, 'weddenis': 1, 'photostories': 1, 'enframe': 1, 'nikolov': 1, 'djfire': 1, 'djstevie': 1, 'djmbonev': 1, 'bettycakes': 2, 'gavrosh': 1, 'salla': 1, 'albena': 1, 'tamara': 1, 'kadife': 1, 'ccc': 1, 'ccc-naem': 1, 'toiitia': 1, 'mypretty': 1, 'paradise': 1, 'svatbae': 1, 'laviemini': 1, 'portabar': 1, 'bobi': 1, 'rentfashion': 1, 'limousines': 1, 'svatbite': 1, 'jumping': 1, 'weddingteam-foto': 1 };
+const PHOTOS = { 'copsa': 4, 'yastrebets': 4, 'amaya': 3, 'santamarina': 3, 'millennium': 2, 'grandsofia': 2, 'mypretty-buketi': 1, 'kadife-ritual': 1, 'cinematic4': 1, 'cinematic4-foto': 1, 'bonibonev': 2, 'loparski': 1, 'weddenis': 1, 'photostories': 1, 'enframe': 1, 'nikolov': 1, 'djfire': 1, 'djstevie': 1, 'djmbonev': 1, 'bettycakes': 2, 'gavrosh': 1, 'salla': 1, 'albena': 1, 'tamara': 1, 'kadife': 1, 'ccc': 1, 'ccc-naem': 1, 'toiitia': 1, 'mypretty': 1, 'paradise': 1, 'svatbae': 1, 'laviemini': 1, 'portabar': 1, 'bobi': 1, 'rentfashion': 1, 'limousines': 1, 'svatbite': 1, 'jumping': 1, 'weddingteam-foto': 1 };
 export const ART = { venue: 'm-v-lozite', catering: 'm-c-trapeza', photo: 'm-p-tih', video: 'm-f-lenta', decor: 'm-d-nishka', flowers: 'm-l-bozhur', music: 'm-m-ritam', host: 'm-h-dumi', cake: 'm-t-maslo', bar: 'm-b-ledche', beauty: 'm-g-ruzh', dress: 'm-r-shlef', car: 'm-a-retro', paper: 'm-i-pismo', kids: 'm-k-skok', show: 'm-s-iskra', rent: 'm-n-pod', plan: 'm-o-spisak' };
 // пакет: [име, цена, 'guest' или 0, какво включва…]; последният елемент може да смени covers
 const r = (id, cat, name, city, travels, ev, web, links, about, notes, ...packs) => ({
@@ -42,6 +42,8 @@ const WT = { Instagram: 'https://www.instagram.com/wedding.team.bg/', Facebook: 
 const CCC = { Instagram: 'https://www.instagram.com/classic_catering_company/', Facebook: 'https://www.facebook.com/classiccatering2008/', tel: '0878147046' };
 const MPW = { Facebook: 'https://www.facebook.com/MyPrettyWedding', tel: '+359878378200' };
 const PAR = 'https://www.svatbenaagenciq.com/сватбена-декорация/';
+// Кувертът включва мястото, менюто и подредените маси
+const SEATED = ['venue', 'menu', 'tables', 'linen', 'chair'];
 export const VENDORS = [
   r('cinematic4', 'video', 'Cinematic4', 'София', 1, 'w', 'https://www.cinematic4.com/prices', { Instagram: 'http://instagram.com/cinematic4', Facebook: 'https://www.facebook.com/cinematic4' },
     'Екип за сватбено видео и фотография от 2017 г. Снимат в цялата страна.', ['5% отстъпка, ако вземете и фото, и видео', 'Готово до 120 работни дни', 'Извън София се плащат транспорт и нощувка'],
@@ -101,6 +103,24 @@ export const VENDORS = [
   r('gavrosh', 'cake', 'Gavrosh Gourmet', 'София', 0, 'wdc', 'https://gavrosh.com/produkt/svatbena-torta-wt-009/', { Instagram: 'https://www.instagram.com/gavrosh_gourmet/', Facebook: 'https://www.facebook.com/SladkishnicaGavrosh/', tel: '+359890560065' },
     'Дизайнерски торти и сладки за сватби, юбилеи и фирми.', ['Цената зависи от украсата и сложността'],
     ['Сватбена торта', 7.5, 'guest', ['От 7,50 € на парче', 'Вкусове: японска, трюфел, шампанско с ягоди, лимончело']]),
+  r('copsa', 'venue', 'Шато Копса', 'Карлово', 0, 'wbdc', 'https://copsa.bg/svatbi/', { tel: '+359882645452' },
+    'Винарна и малък замък сред лозя в Московец, край Карлово. Има шатра до басейн и два ресторанта.', ['През уикенда и на празници: Зеланос 92 €, Ла Кав 97 €, Шатра и басейн 123 €', 'Наемат се и всичките 31 помещения за настаняване: 2 нощувки в уикенд, 1 в делник', 'Поне 60 гости за ресторантите и 100 за шатрата', 'Изнесен ритуал и коктейл се заплащат отделно'],
+    ['Ресторант Зеланос', 76.5, 'guest', ['Цена за делник', 'Залата за 5 часа, до 80 гости', 'Покривки', '4-степенно меню, вода и безалкохолно'], SEATED],
+    ['Ресторант Ла Кав', 86.5, 'guest', ['Цена за делник', 'Залата за 5 часа, до 60 гости', 'Покривки', '4-степенно меню, вода и безалкохолно'], SEATED],
+    ['Шатра и басейн', 97, 'guest', ['Цена за делник', 'Терасата или шатрата за 5 часа, до 150 гости', 'Кръгли маси за 10, ленени покривки и дървени столове', '4-степенно меню, вода и безалкохолно'], SEATED]),
+  r('yastrebets', 'venue', 'Хотел Ястребец', 'Боровец', 0, 'wbdc', 'https://hotelyastrebets.bg/events/weddings', { Instagram: 'https://www.instagram.com/hotelyastrebets/', Facebook: 'https://www.facebook.com/HotelYastrebets/', tel: '+35975032900' },
+    'Хотел в боровата гора над Боровец. Ритуалът е между дърветата, а вечерята в закрита шатра.', ['Шатрата е за 200 гости, с разширение до 300', 'Спа центърът е безплатен за гостите', 'Има 34 стаи, 8 апартамента и 15 вили'],
+    ['Горска сватба', 140, 'guest', ['От 140 € на човек', 'Настаняване', 'Празнична вечеря и напитки'], [...SEATED, 'drinks']]),
+  r('millennium', 'venue', 'Гранд хотел Милениум', 'София', 0, 'w', 'https://grandhotelmillenniumsofia.bg/bg/offer/vashata-mechtana-svatba/', { tel: '+35924457595' },
+    'Хотел с пет звезди и две бални зали: за 360 и за 260 гости.', ['Поне 90 гости, за по-малко се пита', 'Цената е с ДДС'],
+    ['Пакет „Лале“', 73, 'guest', ['Бална зала за 5 часа', 'Сватбена торта', 'Калъфи за столовете и дансинг', 'Дегустация за двама'], [...SEATED, 'item:cake', 'item:dance']]),
+  r('grandsofia', 'venue', 'Гранд хотел София', 'София', 0, 'w', 'https://www.grandhotelsofia.bg/bg/offer/svatben-paket-grand-wedding/', { Facebook: 'https://www.facebook.com/grandhotelsofiabulgaria', tel: '+35928110898' },
+    'Хотел с пет звезди в центъра на София.', ['Поне 60 гости', 'Цената е валидна до 31.12.2027'],
+    ['Grand Wedding', 76, 'guest', ['4-степенно меню', 'Сватбена торта', 'Калъфи за столовете и дансинг', 'Апартамент за първата нощ'], [...SEATED, 'item:cake', 'item:dance']]),
+  r('amaya', 'venue', 'Амая Бийч', 'Бургас', 0, 'wbdc', 'https://amayabeach.bg/svatbi/', { Instagram: 'https://www.instagram.com/amayabeachburgas/', Facebook: 'https://www.facebook.com/AmayaBeachBurgas', tel: '+359893027114' },
+    'Комплекс на самия плаж в Крайморие, на 10 км от Бургас, с басейн и ресторант.', ['Не публикува цени на сайта си'], ['Сватба на морето', null, 0, ['Церемония на плажа', '4-степенно меню', 'Ресторант и басейн'], []]),
+  r('santamarina', 'venue', 'Санта Марина', 'Созопол', 0, 'w', 'https://www.santamarina.bg/bg/weddings-services/svatba-na-moreto-v-sozopol', { Facebook: 'https://www.facebook.com/SantaMarinaHolidayVillage', tel: '+359889707871' },
+    'Ваканционно селище край Созопол с церемонии на плажа. Организирали са над 250 сватби.', ['Ресторантите са до 80 гости', 'Не публикува цени за сватби'], ['Сватба на плажа', null, 0, ['Церемония и посрещане на плажа', 'Избор от два ресторанта', 'По-ниски цени за нощувките на гостите'], []]),
   r('salla', 'venue', 'Салла Естейт', 'Варна', 0, 'w', 'https://salla.bg/svatbi/', { Instagram: 'https://www.instagram.com/salla_estate/', Facebook: 'https://www.facebook.com/sallaestate/', tel: '+359894387571' },
     'Винарско имение сред лозя на 40 минути от Варна, с площадка на открито и закрит ресторант със 120 места.', ['Има настаняване за гостите', 'Не публикува цени'],
     ['Сватба в имението', null, 0, ['Изнесен ритуал на открито', 'Ресторант със 120 места', 'Фотосесия с конете или в лозята'], []]),
@@ -175,8 +195,13 @@ export const VENDORS = [
     'Надуваеми замъци и батути под наем.', ['Доставката, монтажът и демонтажът в София са включени', 'Поне 2 часа'],
     ['Замък с пързалка', 119, 0, ['Цял ден', 'На час: 25 €'], ['item:castle']], ['Къща замък', 139, 0, ['Цял ден', 'Пързалка и бебешки кът', 'На час: 30 €'], ['item:castle']], ['Балонена къща', 120, 0, ['2 часа с оператор', '50 цветни балона'], []]),
   r('ccc-naem', 'rent', 'Classic Catering: под наем', 'Варна', 0, 'wbdc', 'https://ccc.bg/ketaring-oborudvane/', CCC,
-    'Маси, столове, шатри и прибори под наем.', ['Кръгла маса 180 см с покривка: 25 €', 'Шатра 3 × 3 м: 50 €'], ['Стол „Шивари“', 4, 'guest', ['4 € на брой', 'Бял или златен, с възглавничка']], ['Дървен сгъваем стол', 2, 'guest', ['2 € на брой']]),
+    'Маси, столове, шатри и прибори под наем.', ['Коктейлна маса: 8,90 €', 'Бар стол: 6 €', 'Шатра 3 × 3 м: 50 €'], ['Маси и столове „Шивари“', 6.5, 'guest', ['Стол с възглавничка: 4 €', 'Кръгла маса 180 см с покривка: 25 €, сметната за 10 гости'], ['tables', 'linen', 'chair']], ['Маси и дървени столове', 4.5, 'guest', ['Сгъваем стол: 2 €', 'Кръгла маса 180 см с покривка: 25 €, сметната за 10 гости'], ['tables', 'linen', 'chair']]),
 ];
+// Истински места, подобни на сцените в планера
+export const PLACES = { beach: ['amaya', 'santamarina', 'albena'], vineyard: ['copsa', 'salla'], mountain: ['yastrebets'], hall: ['millennium', 'grandsofia'] };
+export const sceneOf = (id) => Object.keys(PLACES).find((k) => PLACES[k].includes(id));
+// Чия снимка стои на категорията в началната страница: [фирма, номер на снимката]
+export const COVER = { venue: ['copsa', 0], catering: ['ccc', 0], photo: ['bonibonev', 0], video: ['cinematic4', 0], decor: ['toiitia', 0], flowers: ['mypretty', 0], music: ['djfire', 0], host: ['kadife-ritual', 0], cake: ['bettycakes', 0], bar: ['laviemini', 0], beauty: ['bobi', 0], dress: ['rentfashion', 0], car: ['limousines', 0], paper: ['svatbite', 0], kids: ['jumping', 0], show: ['copsa', 2], rent: ['ccc-naem', 0], plan: ['kadife', 0] };
 const IX = new Map(VENDORS.map((v) => [v.id, v]));
 export const byId = (id) => IX.get(id);
 export const packSum = (p, guests) => p.price == null ? 0 : p.per ? p.price * guests : p.price;

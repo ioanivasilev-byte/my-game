@@ -1,6 +1,6 @@
 // Пазарът: списък с филтри, страница на фирма, сравнение и избраните фирми.
 import { EVENTS } from './data.js';
-import { ART, CATS, CHECKED, CITIES, VENDORS, byId, packSum } from './vendors.js';
+import { ART, CATS, CHECKED, CITIES, COVER, VENDORS, byId, sceneOf, packSum } from './vendors.js';
 import { store, changed, watch, choose, drop, inCart, plan, planTotal, setGuests, today, iso, nice } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,7 +28,7 @@ const opt = (o, first) => `<option value="">${first}</option>` + o.map(([k, n]) 
 $('f-event').innerHTML = opt(Object.entries(EVENTS).map(([k, e]) => [k, e.name]), 'Всякакъв');
 $('f-city').innerHTML = opt(CITIES.map((c) => [c, c]), 'Цялата страна');
 $('f-max').innerHTML = opt([300, 600, 1000, 2500, 5000].map((n) => [n, `до ${eur(n)}`]), 'Без значение');
-$('homecats').innerHTML = Object.entries(CATS).map(([k, c]) => `<a href="#market/${k}">${art(k)}<b>${c.name}</b></a>`).join('');
+$('homecats').innerHTML = Object.entries(CATS).map(([k, c]) => { const [id, n] = COVER[k], v = byId(id); return `<a href="#market/${k}">${pic({ ...v, cat: k }, n)}<b>${c.name}</b><small>Снимка: ${v.name}</small></a>`; }).join('');
 function found(skipCat) {
   const q = F.q.toLowerCase().split(/\s+/).filter(Boolean);
   return VENDORS.filter((v) => (skipCat || !F.cat || v.cat === F.cat) && (!F.event || v.events.includes(F.event)) && (!F.city || v.city === F.city || v.travels)
@@ -55,11 +55,12 @@ function contact(v) {
 function firmPage() {
   const v = firm, c = inCart(v.id);
   $('firmbox').innerHTML = `<p class="crumb"><a href="#market">Фирми</a><a href="#market/${v.cat}">${CATS[v.cat].name}</a></p>
-  <div class="gal${v.photos.length === 1 ? ' one' : ''}">${pic(v, 0, false)}${v.photos.length === 1 ? '' : pic(v, 1, false)}</div><p class="dimp cred">${v.photos.length ? 'Снимки: ' : 'Илюстрации от нашия планер. Истинските снимки са при '}<a href="${v.web}" target="_blank" rel="noopener">${v.name}</a></p>
+  <div class="gal${v.photos.length === 1 ? ' one' : ''}">${pic(v, 0, false)}${v.photos.length === 1 ? '' : v.photos.length ? v.photos.slice(1).map((_, i) => pic(v, i + 1, false)).join('') : pic(v, 1, false)}</div><p class="dimp cred">${v.photos.length ? 'Снимки: ' : 'Илюстрации от нашия планер. Истинските снимки са при '}<a href="${v.web}" target="_blank" rel="noopener">${v.name}</a></p>
   <div class="fcols"><div>
     <div class="row fh"><h1>${v.name}</h1>${favBtn(v)}</div>
     <p class="meta"><span>${where(v)}</span></p><p class="lead">${v.about}</p>
     <p class="meta">Работи за: ${v.events.map((e) => EVENTS[e].name.toLowerCase()).join(', ')}</p>
+    ${sceneOf(v.id) ? `<p class="after"><a class="ghost" href="#planner" data-venue="${sceneOf(v.id)}">Подредете подобно място в 3D</a></p>` : ''}
     <h2>Пакети</h2>${v.packs.map((p, i) => { const on = c?.p === i; return `<div class="pack${on ? ' on' : ''}"><div><h3>${p.n}</h3><ul>${p.inc.map((x) => `<li>${x}</li>`).join('')}</ul></div><div><strong>${price(p)}</strong>${p.per && p.price != null ? `<small>${eur(packSum(p, G))} за ${G} гости</small>` : ''}<button class="${on ? 'ghost' : 'gold'}" data-pack="${i}">${on ? 'Махни' : c ? 'Смени с този' : 'Избери'}</button></div></div>`; }).join('')}
     ${v.notes.length ? `<h2>Добре е да знаете</h2><ul class="notes">${v.notes.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
     ${c ? '<p class="after"><a class="gold" href="#cart">Към избраните фирми</a><a class="ghost" href="#planner">Виж в планера</a></p>' : ''}
