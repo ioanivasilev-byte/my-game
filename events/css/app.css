@@ -136,3 +136,12 @@ summary em{display:block;font-style:normal;font-weight:500;font-size:13px;color:
 aside footer .sum{flex:1;min-width:0}#prev{min-width:46px;padding:0;font-size:26px}#prev:disabled{opacity:.3}#next{white-space:nowrap}.venues .pic{width:auto}
 @media(max-width:860px){.venues{display:grid;grid-template-columns:1fr 1fr;overflow:visible;margin-inline:0;padding:0}.work{grid-template-rows:minmax(0,42%) minmax(0,1fr)}}
 @media(max-width:400px){aside footer{gap:8px;padding-inline:12px}#next{padding-inline:12px}}
+
+/* ---- опростяване ---- */
+.tools{justify-content:flex-start}#undo{pointer-events:auto;background:#fffffff2;box-shadow:0 4px 18px #0b11242e;font-weight:600;padding:0 14px 0 10px}#undo:disabled{display:none}
+.cams{font-weight:600}.cams button,.cams summary{padding:0 14px!important;white-space:nowrap}.cams summary{min-height:44px;display:flex;align-items:center;border-radius:2px;font-weight:600;font-size:inherit}.cams summary::after{display:none}
+#vmore{position:relative}#vmore>div{position:absolute;right:-3px;bottom:52px;background:#fff;box-shadow:0 6px 28px #0b112440;border-radius:2px;padding:4px;display:grid;width:max-content}#vmore>div button{justify-content:flex-start;font-weight:500}
+details.mo{border-top:1px solid var(--line);margin-top:20px}.mo+.mo{margin-top:0}#allx .ex{padding-left:12px}.tpls{margin-top:16px}#pop{margin-bottom:8px}
+@media(max-width:480px){.cams button,.cams summary{padding:0 11px!important;font-size:15px}}
+.seg button[aria-checked=true],.seg button[aria-checked=true]:hover,.seg button[aria-checked=true] small{color:#fff}
+@media(max-width:860px){#vmore{position:static}#vmore>div{inset:auto 0 54px;width:auto;grid-template-columns:1fr 1fr}#vmore>div button:last-child{grid-column:1/-1}}

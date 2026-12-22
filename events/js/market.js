@@ -11,7 +11,7 @@ const eur = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '\u00a0'
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20Z"/></svg>';
 const F = { q: '', cat: '', event: '', city: '', max: 0, sort: 'top', fav: false };
-let land = true, page = '', firm = null, G = 160;
+let cmpOn = false, land = true, page = '', firm = null, G = 160;
 
 const price = (p) => p.price == null ? '<small>Цена по запитване</small>' : `${p.price % 1 ? p.price.toFixed(2).replace('.', ',') + '\u00a0€' : eur(p.price)}${p.per ? '<small> / гост</small>' : ''}`;
 const none = (v) => v.packs.every((p) => p.price == null), sumOf = (p) => p.price == null ? 'по запитване' : eur(packSum(p, G));
@@ -31,22 +31,25 @@ const opt = (o, first) => `<option value="">${first}</option>` + o.map(([k, n]) 
 $('f-event').innerHTML = opt(Object.entries(EVENTS).map(([k, e]) => [k, e.name]), 'Всякакъв');
 $('f-city').innerHTML = opt(CITIES.map((c) => [c, c]), 'Цялата страна');
 $('f-max').innerHTML = opt([300, 600, 1000, 2500, 5000].map((n) => [n, `до ${eur(n)}`]), 'Без значение');
-$('homecats').innerHTML = Object.entries(CATS).map(([k, c]) => { const [id, n] = COVER[k], v = byId(id); return `<a href="#market/${k}">${pic({ ...v, cat: k }, n)}<b>${c.name}</b><small>${v.name}</small></a>`; }).join('');
-function found(skipCat) {
+// първо шестте най-търсени вида, другите се отварят с бутон
+const TOP = ['venue', 'photo', 'video', 'music', 'decor', 'cake'];
+$('homecats').innerHTML = [...TOP, ...Object.keys(CATS).filter((k) => !TOP.includes(k))].map((k) => { const c = CATS[k]; const [id, n] = COVER[k], v = byId(id); return `<a href="#market/${k}">${pic({ ...v, cat: k }, n)}<b>${c.name}</b><small>${v.name}</small></a>`; }).join('');
+function found() {
   const q = F.q.toLowerCase().split(/\s+/).filter(Boolean);
-  return VENDORS.filter((v) => (skipCat || !F.cat || v.cat === F.cat) && (!F.event || v.events.includes(F.event)) && (!F.city || v.city === F.city || v.travels)
+  return VENDORS.filter((v) => (!F.cat || v.cat === F.cat) && (!F.event || v.events.includes(F.event)) && (!F.city || v.city === F.city || v.travels)
     && (!F.max || (!none(v) && packSum(least(v), G) <= F.max)) && (!F.fav || store.favs.includes(v.id))
     && (!q.length || q.every((w) => `${v.name} ${CATS[v.cat].name} ${v.city} ${v.about} ${v.packs.map((p) => p.n + ' ' + p.inc.join(' ')).join(' ')}`.toLowerCase().includes(w))));
 }
 function list() {
   $('mland').hidden = !land; $('mfull').hidden = land;
-  const all = found(true), s = F.sort, near = (v) => F.city && v.city === F.city ? 1 : 0;
+  const s = F.sort, near = (v) => F.city && v.city === F.city ? 1 : 0;
   const l = found().sort((a, b) => s === 'cheap' ? none(a) - none(b) || packSum(least(a), G) - packSum(least(b), G) : s === 'rich' ? packSum(least(b), G) - packSum(least(a), G) : near(b) - near(a));
-  $('mcats').innerHTML = [['', { name: 'Всички фирми' }], ...Object.entries(CATS)].map(([k, c]) => `<a href="#market/${k || 'all'}"${k === F.cat ? ' aria-current="page"' : ''}>${c.name}<small>${all.filter((v) => !k || v.cat === k).length}</small></a>`).join('');
   $('mh').textContent = land ? 'Фирми' : F.cat ? CATS[F.cat].name : F.q ? 'Резултати' : 'Всички фирми';
   $('mn').textContent = `${l.length} ${l.length === 1 ? 'фирма' : 'фирми'}`;
   $('mlist').innerHTML = l.map(card).join('') || `<div class="none"><p>${F.fav && !store.favs.length ? 'Още нямате любими фирми. Докоснете сърцето върху снимката на някоя.' : 'Няма фирма, която да отговаря на всичко това.'}</p><button class="ghost" data-clear>Изчисти филтрите</button></div>`;
   $('f-q').value !== F.q && ($('f-q').value = F.q); for (const k of ['event', 'city', 'max']) $('f-' + k).value = F[k] || ''; $('f-sort').value = F.sort; $('f-fav').checked = F.fav;
+  const n = ['event', 'city', 'max', 'fav'].filter((k) => F[k]).length + (F.sort !== 'top'); $('f-n').textContent = n ? ` (${n})` : '';
+  const on = cmpOn || store.cmp.length > 0; $('mlist').classList.toggle('cmpon', on); $('cmpon').setAttribute('aria-pressed', on); $('cmpon').textContent = on ? 'Спри сравнението' : 'Сравни фирми'; $('cmpon').hidden = l.length < 2;
 }
 
 /* ---- фирма ---- */
@@ -127,7 +130,9 @@ document.addEventListener('click', (e) => {
   else if (d.ask) { const o = $('askst'), x = askText(store.cart[+d.ask]); copyAsk(x, o); }
   else if (d.drop) drop(+d.drop);
   else if ('clear' in d) { Object.assign(F, { q: '', event: '', city: '', max: 0, fav: false }); list(); }
-  else if (b.id === 'cmpgo') cmpOpen(); else if (b.id === 'cmpclr') { store.cmp = []; changed(); } else if (b.closest('#cmpd') && 'close' in d) $('cmpd').close();
+  else if (b.id === 'morecats') { $('homecats').classList.remove('few'); b.hidden = true; }
+  else if (b.id === 'cmpon') { cmpOn = b.getAttribute('aria-pressed') !== 'true'; if (!cmpOn) store.cmp = []; changed(); }
+  else if (b.id === 'cmpgo') cmpOpen(); else if (b.id === 'cmpclr') { cmpOn = false; store.cmp = []; changed(); } else if (b.closest('#cmpd') && 'close' in d) $('cmpd').close();
 });
 async function copyAsk(x, o) {
   try { await navigator.clipboard.writeText(x); o.textContent = 'Копирано. Поставете текста в съобщение или имейл до фирмата.'; }

@@ -42,16 +42,15 @@ const radios = (key, obj, inner, cls = '') => Object.entries(obj).map(([k, v]) =
 const chips = (title, key, obj, sw = () => '', unit = '') => `<div><h3>${title}</h3><div class="chips" role="radiogroup" aria-label="${title}">${radios(key, obj, (v, k) => `${sw(v, k)}<span>${v.name}<small>${eur(v.price)}${unit}</small></span>`)}</div></div>`;
 const dots = (...c) => `<span class="sw">${c.map((x) => `<i style="background:${x}"></i>`).join('')}</span>`;
 const opts = (title, key, obj, unit) => `<div><h3>${title}</h3><div class="opts" role="radiogroup" aria-label="${title}">${radios(key, obj, (v) => `<span>${v.name}</span>${v.note ? `<small>${v.note}</small>` : ''}<em>${eur(v.price)}${unit}</em>`, 'opt')}</div></div>`;
-const ICON = { day: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.400M5.6 18.4 7 17M17 7l1.4-1.4"/>', golden: '<path d="M3 17h18M6 20.500h12M7.5 17a4.5 4.5 0 0 1 9 0M12 5v3M4.5 10l2 1.500m13-1.5-2 1.5"/>', night: '<path d="M19.5 14.500A8 8 0 1 1 10 4.600a6.5 6.5 0 0 0 9.5 9.900Z"/>' };
 
 $('venues').innerHTML = Object.entries(D.VENUES).map(([k, v]) => `<button class="pic" role="radio" data-set="venue" data-v="${k}" title="${v.note}"><img src="img/v-${k}.jpg" alt=""><span>${v.name}<small>${eur(v.price)}</small></span></button>`).join('');
 $('tpls').innerHTML = D.TEMPLATES.map((t) => `<button class="pic" role="radio" data-tpl="${t.id}"><img src="img/t-${t.id}.jpg" alt="" loading="lazy"><span>${t.name}<small data-tp="${t.id}"></small></span></button>`).join('');
-$('lights').innerHTML = Object.entries(D.LIGHTS).map(([k, v]) => `<button role="radio" data-set="light" data-v="${k}" title="${v.name}" aria-label="${v.name}"><svg viewBox="0 0 24 24">${ICON[k]}</svg><span>${v.short}</span></button>`).join('');
+$('lights').innerHTML = radios('light', D.LIGHTS, (v) => `${v.short}<small>${eur(v.price)}</small>`);
 $('mode').innerHTML = radios('mode', { ceremony: {}, reception: {} }, () => '');
 $('event').innerHTML = radios('event', D.EVENTS, (v) => `<span>${v.name}</span>`);
 $('d-tables').innerHTML = `<div><h3>Форма</h3><div class="seg" role="radiogroup" aria-label="Форма">${radios('table', D.TABLES, (v, k) => `${v.name}<small data-shape="${k}"></small>`)}</div></div>
- <div><h3>Места на маса</h3><div class="seg" role="radiogroup" aria-label="Места на маса">${D.SIZES.map((n) => `<button role="radio" data-set="size" data-v="${n}">${n} места<small data-size="${n}"></small></button>`).join('')}</div></div>
- ${chips('Столове', 'chair', D.CHAIRS, (v) => dots(v.swatch), ' / гост')}${chips('Покривки', 'linen', D.LINENS, (v) => dots(v.hex), ' / маса')}
+ <div><h3>Места на маса</h3><div class="seg" role="radiogroup" aria-label="Места на маса">${D.SIZES.map((n) => `<button role="radio" data-set="size" data-v="${n}">${n} места<small data-size="${n}"></small></button>`).join('')}</div></div>`;
+$('d-tables2').innerHTML = `${chips('Столове', 'chair', D.CHAIRS, (v) => dots(v.swatch), ' / гост')}${chips('Покривки', 'linen', D.LINENS, (v) => dots(v.hex), ' / маса')}
  <div class="chips"><button data-act="addtable">Добави маса</button><button data-act="auto" id="autoBtn">Подреди наново</button></div>`;
 $('d-style').innerHTML = chips('Цветова гама', 'palette', D.PALETTES, (v) => dots(...v.c, v.leaf)) + opts('Украса на масите', 'center', D.CENTERS, ' / маса') + opts('Олтар', 'altar', D.ALTARS, '');
 $('d-menu').innerHTML = opts('Меню', 'menu', D.MENUS, ' / гост') + opts('Напитки', 'drinks', D.DRINKS, ' / гост');
@@ -63,6 +62,10 @@ const tog = (kind, k, v) => { const pr = `<span>${v.name}<small>${eur(v.price)}$
 const box = (kind, g, name, cat) => `<details class="ex" data-grp="${kind}:${g}"><summary><span>${name}<em></em></span></summary><div class="in"><div>${Object.entries(cat).filter(([, v]) => v.g === g).map(([k, v]) => tog(kind, k, v)).join('')}</div>${firmsFor(g)}</div></details>`;
 const firmsFor = (g) => { const c = Object.entries(CATS).filter(([, c]) => c.planner.includes(g)); return c.length ? `<p class="ff">Намерете фирма: ${c.map(([k, x]) => `<a href="#market/${k}">${x.name}</a>`).join('')}</p>` : ''; };
 $('extras').innerHTML = Object.entries(D.ITEM_GROUPS).map(([g, n]) => box('item', g, n, D.ITEMS)).join('') + Object.entries(D.GROUPS).map(([g, n]) => box('svc', g, n, D.SERVICES)).join('');
+// Шестте най-чести отпред, всичко останало е в „Всички добавки“
+const POP = ['svc:photo', 'svc:video', 'svc:host', 'item:dj', 'item:cake', 'item:photo'];
+$('pop').innerHTML = POP.map((x) => { const [t, k] = x.split(':'); return tog(t, k, t === 'item' ? D.ITEMS[k] : D.SERVICES[k]); }).join('');
+$('alln').textContent = `${Object.keys(D.ITEMS).length + Object.keys(D.SERVICES).length} неща по групи`;
 const CAT = { item: D.ITEMS, svc: D.SERVICES }, bag = (kind) => kind === 'item' ? S.items : S.services;
 
 const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
@@ -171,7 +174,7 @@ $('oform').addEventListener('submit', async (e) => {
 });
 
 /* ---- действия ---- */
-const STEPS = ['Място', 'Гости', 'Стил', 'Меню', 'Добавки', 'Край']; let step = 0;
+const STEPS = ['Място', 'Гости', 'Стил', 'Храна', 'Добавки', 'Край']; let step = 0;
 function goStep(i, focus, track) {
   if (track && i !== step) { const was = step; remember({ f: () => goStep(was, true) }); }
   step = i; document.querySelectorAll('.stp').forEach((s) => { s.hidden = +s.dataset.step !== i; }); document.querySelector('.scrollin').scrollTop = 0;
@@ -190,7 +193,8 @@ const ACT = {
   reset: () => { scene.select(null); commit(D.initialState(), { pop: true }); scene.cam.home(); toast('Започвате отначало. С „Отмени“ се връщате.'); },
 };
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('button,a'); if (b?.closest('.page,#menu')) return; if (b?.dataset.go) return goStep(+b.dataset.go, false, true); if (b?.id === 'next' && step < 5) return ACT.next(); if (!b || !scene) { if (e.target.tagName === 'DIALOG') e.target.close(); return; } const d = b.dataset;
+  if (!e.target.closest('#vmore summary')) $('vmore').open = false;
+  const b = e.target.closest('button,a'); if (b?.closest('.page,#menu,#bar')) return; if (b?.dataset.go) return goStep(+b.dataset.go, false, true); if (b?.id === 'next' && step < 5) return ACT.next(); if (!b || !scene) { if (e.target.tagName === 'DIALOG') e.target.close(); return; } const d = b.dataset;
   if (b.id === 'tourBtn') { document.body.classList.add('touring'); scene.startTour(); }
   else if ('close' in d) b.closest('dialog').close();
   else if (d.act) ACT[d.act]();
@@ -230,7 +234,7 @@ let opened = null;
 $('find').addEventListener('input', (e) => {
   const q = e.target.value.trim().toLowerCase(), ds = [...document.querySelectorAll('.ex')]; if (q && !opened) opened = ds.map((d) => d.open);
   let hit = 0; ds.forEach((d, i) => { let any = false; d.querySelectorAll('.tog').forEach((t) => { const ok = !q || t.querySelector('span').firstChild.textContent.toLowerCase().includes(q); t.hidden = !ok; any ||= ok; }); d.hidden = !any; hit += any; d.open = q ? any : opened ? opened[i] : d.open; });
-  if (!q) opened = null; $('nofind').hidden = !!hit;
+  $('pop').hidden = !!q; if (q) $('allx').open = true; if (!q) opened = null; $('nofind').hidden = !!hit;
 });
 const seen = new Set();
 function busy(v, f) { if (seen.has(v)) return f(); seen.add(v); $('load').classList.remove('off'); setTimeout(() => { f(); requestAnimationFrame(() => requestAnimationFrame(() => $('load').classList.add('off'))); }, 60); }

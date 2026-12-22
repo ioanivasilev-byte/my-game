@@ -57,7 +57,7 @@ export function ring(list, cap, long, center, live = true) {
 const mark = (k) => document.querySelectorAll(`[data-do^="${k.split(':')[0]}:"]`).forEach((b) => b.setAttribute('aria-pressed', b.dataset.do === k));
 function guestsPage() {
   pull(); const r = room(), y = ev.guests.filter((g) => g.st === 'y').length, no = ev.guests.filter((g) => g.st === 'n').length, come = ev.guests.length - no, seated = ev.guests.filter((g) => r.at.has(key(g.n))).length;
-  $('m-guests').dataset.view = gview; mark('gview:' + gview); $('g-ex').textContent = gview === 'list' ? 'Напишете всички, които ще поканите. Докоснете име, за да добавите бележка, и отбелязвайте кой идва.' : 'Изберете маса и докосвайте имената отдолу. Всеки сяда на избраната маса. Докоснете човек на масата, за да стане.';
+  $('m-guests').dataset.view = gview; mark('gview:' + gview); $('g-ex').textContent = gview === 'list' ? 'Напишете всички, които ще поканите. Масите са на следващата стъпка.' : 'Изберете маса и докоснете име. Гостът сяда на нея.';
   if (active >= r.n) active = 0; const on = r.names[active] || [], cap = r.caps[active], over = on.length > cap;
   $('g-sum').innerHTML = [[ev.guests.length, 'в списъка'], [seated, 'с място'], [come - seated, 'без маса'], [y, 'потвърдили']].map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('');
   $('g-tabs').innerHTML = Array.from({ length: r.n }, (_, i) => { const k = (r.names[i] || []).length; return `<button data-do="table:${i}" aria-pressed="${i === active}" class="${k >= r.caps[i] ? 'full' : ''}"><b>${esc(r.titles[i] || 'Маса ' + (i + 1))}</b><small>${k} от ${r.caps[i]}</small></button>`; }).join('');
@@ -67,7 +67,7 @@ function guestsPage() {
   const list = ev.guests.filter((g) => f[filter](g) && (!q || key(g.n + ' ' + g.m).includes(q)));
   document.querySelectorAll('#g-f button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.do === 'f:' + filter));
   $('g-list').innerHTML = list.map((g) => { const i = r.at.get(key(g.n)); return `<li class="${i === active ? 'here' : ''}${g.st === 'n' ? ' no' : ''}"><button class="who" data-do="sit:${g.id}"${g.st === 'n' ? ' disabled' : ''}><b>${esc(g.n)}</b><small>${i == null ? (g.st === 'n' ? STATUS.n : 'без маса') : esc(r.titles[i] || 'Маса ' + (i + 1))}${g.m ? ', ' + esc(g.m) : ''}</small></button><button class="sts ${g.st}" data-do="st:${g.id}" aria-label="Отговор на ${esc(g.n)}: ${STATUS[g.st]}. Смени">${g.st === 'n' ? 'Не' : STATUS[g.st]}</button><button class="ed" data-do="edit:${g.id}" aria-label="Редактирай ${esc(g.n)}"><svg viewBox="0 0 24 24"><path d="m5 19 1-4L16 5l3 3L9 18z"/></svg></button></li>`; }).join('') || `<li class="none">${ev.guests.length ? (filter === 'free' && !q ? 'Всички имат място.' : 'Няма такива гости.') : gview === 'seat' ? 'Списъкът е празен. Първо напишете имената в „1. Списък“.' : 'Списъкът е празен. Напишете първите имена горе.'}</li>`;
-  $('g-tools').hidden = !ev.guests.length; $('g-back').disabled = !undo.length; $('g-fill').disabled = come <= seated;
+  $('m-guests').classList.toggle('zero', !ev.guests.length); $('g-tools').hidden = !ev.guests.length; $('g-back').disabled = !undo.length; $('g-fill').disabled = come <= seated;
   const want = Math.max(50, Math.min(240, come)), m = $('g-match'); m.hidden = gview === 'list' || come < 50 || want === r.S.guests;
   m.innerHTML = `Планерът е за ${r.S.guests} гости, а в списъка очаквате ${come}. <button class="ghost" data-do="match:${want}">Направи планера за ${want}</button>`;
   if (document.activeElement !== $('g-new')) $('g-new').value = ev.draft;
@@ -99,7 +99,7 @@ function programPage() {
 function crewList() {
   const c = crew(); $('p-crew').innerHTML = c.map((x) => `<li><div><b>${esc(x.n)}</b><small>${esc(ROLES[x.cat] || '')}${x.tel ? `, <a href="tel:${esc(x.tel)}">${esc(x.tel)}</a>` : ''}</small></div><button class="ghost" data-do="pcopy:${esc(x.id)}">Копирай лично</button>${x.own ? `<button class="rm" data-do="cdel:${esc(x.id)}" aria-label="Махни ${esc(x.n)}">×</button>` : ''}<input type="email" data-mail="${esc(x.id)}" value="${esc(x.mail)}" placeholder="Имейл на екипа" aria-label="Имейл на ${esc(x.n)}"></li>`).join('') || '<li class="none">Още няма екипи. Изберете <a href="#market">фирми</a> или добавете контакт отдолу.</li>'; mailBtn();
 }
-function mailBtn() { const m = crew().map((x) => x.mail).filter((x) => /^[^\s@?&,]+@[^\s@?&,]+\.[^\s@?&,]+$/.test(x)), a = $('p-mail'); a.href = `mailto:?bcc=${m.map(encodeURIComponent).join(',')}&subject=${encodeURIComponent('Програма за деня' + (ev.names ? ': ' + ev.names : ''))}&body=${encodeURIComponent(programText()).replace(/%0A/g, '%0D%0A')}`; a.hidden = !m.length; a.textContent = `Изпрати имейл до ${m.length === 1 ? 'един екип' : `всички ${m.length} екипа`}`; $('p-need').hidden = !!m.length; }
+function mailBtn() { const m = crew().map((x) => x.mail).filter((x) => /^[^\s@?&,]+@[^\s@?&,]+\.[^\s@?&,]+$/.test(x)), a = $('p-mail'); a.href = `mailto:?bcc=${m.map(encodeURIComponent).join(',')}&subject=${encodeURIComponent('Програма за деня' + (ev.names ? ': ' + ev.names : ''))}&body=${encodeURIComponent(programText()).replace(/%0A/g, '%0D%0A')}`; a.hidden = !m.length; a.textContent = `Изпрати имейл до ${m.length === 1 ? 'един екип' : `всички ${m.length} екипа`}`; }
 
 /* ---- задачи ---- */
 function dueOf(m) { if (!store.date) return null; const [y, mo, d] = store.date.split('-').map(Number), x = new Date(y, mo - 1 - Math.floor(m), 1), last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); x.setDate(Math.min(d, last)); x.setDate(x.getDate() - Math.round(m % 1 * 30)); return x; }
@@ -130,11 +130,12 @@ function eventPage() {
   const r = room(), l = taskList(), left = store.date ? Math.round((new Date(store.date + 'T00:00') - new Date(today() + 'T00:00')) / 864e5) : null, seated = ev.guests.filter((g) => r.at.has(key(g.n))).length, next = l.filter((t) => !done(t)).sort((a, b) => b.m - a.m)[0];
   $('e-names').textContent = ev.names || (evType() === 'wedding' ? 'Вашата сватба' : D.EVENTS[evType()].name); $('e-left').textContent = left == null ? 'Изберете дата и броенето започва' : left === 0 ? 'Днес е денят' : `${left === 1 ? 'Остава' : 'Остават'} ${pl(left, 'ден', 'дни')}`;
   for (const [i, v] of [['e-n', ev.names], ['e-d', store.date], ['e-p', ev.place], ['e-t', evType()]]) if (document.activeElement !== $(i)) $(i).value = v; $('e-d').min = today(); $('e-nl').textContent = D.EVENTS[evType()].who;
-  $('e-go').innerHTML = [['tasks', 'Вижте какво е за вършене', 'Списък със задачи и срокове според датата.', next ? `Следва: ${next.t.toLocaleLowerCase('bg')}` : 'Всичко е готово'],
-    ['guests', 'Направете списък с гостите', 'Пишете имената на едно място и ги настанявате по маси.', ev.guests.length ? `${ev.guests.length} в списъка, ${seated} с място` : 'Още е празен'],
+  const rows = [    ['guests', 'Направете списък с гостите', 'Пишете имената на едно място и ги настанявате по маси.', ev.guests.length ? `${ev.guests.length} в списъка, ${seated} с място` : 'Още е празен'],
     ['program', 'Напишете програмата', 'Тръгвате от примерна и я пращате на екипите.', ev.program ? `${pl(ev.program.length, 'момент', 'момента')}, от ${order()[0]?.t || ''}` : 'Още няма'],
+    ['tasks', 'Вижте какво е за вършене', 'Списък със задачи и срокове според датата.', next ? `Следва: ${next.t.toLocaleLowerCase('bg')}` : 'Всичко е готово'],
     ['invite', 'Поканете гостите', 'Готов текст с датата, мястото и програмата.', ev.names && store.date ? 'Готова за копиране' : 'Попълнете имена и дата горе'],
-    ['board', 'Съберете идеи', 'Снимки, които да покажете на декоратора.', ev.board.length ? pl(ev.board.length, 'снимка', 'снимки') : 'Още няма']].map(([h, n, t, s]) => `<li><a href="#${h}"><b>${n}</b><span>${t}</span><em>${esc(s)}</em></a></li>`).join('');
+    ['board', 'Съберете идеи', 'Снимки, които да покажете на декоратора.', ev.board.length ? pl(ev.board.length, 'снимка', 'снимки') : 'Още няма']], li = ([h, n, t, s]) => `<li><a href="#${h}"><b>${n}</b><span>${t}</span><em>${esc(s)}</em></a></li>`;
+  $('e-go').innerHTML = rows.slice(0, 3).map(li).join(''); $('e-go2').innerHTML = rows.slice(3).map(li).join('');
 }
 function invitePage() {
   $('e-inv').textContent = inviteText();
@@ -145,7 +146,7 @@ let st; function say(t) { const o = $('m-say'); o.textContent = t; o.hidden = fa
 async function copy(t, ok = 'Копирано. Поставете текста във Viber, Messenger или имейл.') { try { await navigator.clipboard.writeText(t); say(ok); } catch { $('m-txt').value = t; $('m-copy').showModal(); $('m-txt').select(); } }
 let quiet = false; // без прерисуване, докато пръстът е върху друг бутон
 export function draw() { if (tab && !quiet) ({ event: eventPage, invite: invitePage, guests: guestsPage, program: programPage, tasks: tasksPage, board: boardPage })[tab](); }
-export function open(p) { tab = TABS[p] ? p : ''; $('m-say').hidden = true; if (!tab) return; for (const k in TABS) { $('m-' + k).hidden = k !== tab; } document.querySelectorAll('#m-tabs a').forEach((a) => { const on = a.getAttribute('href') === '#' + tab; if (on) { a.setAttribute('aria-current', 'page'); a.parentNode.scrollLeft = a.offsetLeft - 40; } else a.removeAttribute('aria-current'); }); draw(); }
+export function open(p) { tab = TABS[p] ? p : ''; $('m-say').hidden = true; if (!tab) return; for (const k in TABS) { $('m-' + k).hidden = k !== tab; } draw(); }
 watch(draw);
 $('e-t').innerHTML = Object.entries(D.EVENTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
 $('pc-r').innerHTML = Object.entries(ROLES).map(([k, n]) => `<option value="${k}">${n}</option>`).join('');

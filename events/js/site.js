@@ -19,7 +19,7 @@ function show(h, back) {
   if (p === 'home') Market.open('home'); Mine.open(p);
   const from = page; ys[now] = scrollY; if (from === 'planner' && p !== 'planner') plan?.then((m) => m.leave()); if (from === 'rooms' && p !== 'rooms') rooms?.then((m) => m.leave()); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   for (const n of ['home', 'planner', 'rooms', 'catalog', 'market', 'firm', 'cart']) $(n).hidden = n !== p; for (const n of INFO) $('pg-' + n).hidden = n !== p; $('mine').hidden = !MINE.includes(p);
-  const top = { catalog: 'prices', firm: 'market', rooms: 'rooms' }[p] || (MINE.includes(p) ? 'event' : p); document.querySelectorAll('.nav nav a, #menu a').forEach((a) => { if (a.getAttribute('href') === '#' + top) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); document.body.classList.toggle('plan', p === 'planner'); document.body.classList.toggle('in3d', p === 'rooms'); page = p; now = h;
+  const top = { catalog: 'prices', firm: 'market', rooms: 'places', cart: 'market' }[p] || (MINE.includes(p) ? 'event' : p); document.querySelectorAll('.nav nav a, #menu a, #bar a').forEach((a) => { if (a.getAttribute('href') === '#' + top) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); document.body.classList.toggle('plan', p === 'planner'); document.body.classList.toggle('in3d', p === 'rooms'); page = p; now = h;
   if (p === 'planner') {
     scrollTo(0, 0); plan ||= import('./main.js'); const w = wish; wish = null;
     plan.then((m) => { if (w) m.preset(w); m.sync(); }).catch((e) => { console.error(e); plan = null; $('load').innerHTML = '<p>Планерът не се зареди. Опреснете страницата.</p>'; });
