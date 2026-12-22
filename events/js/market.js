@@ -9,7 +9,7 @@ const eur = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '\u00a0'
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20Z"/></svg>';
 const F = { q: '', cat: '', event: '', city: '', max: 0, sort: 'top', fav: false };
-let page = '', firm = null, G = 160;
+let land = true, page = '', firm = null, G = 160;
 
 const price = (p) => p.price == null ? '<small>Цена по запитване</small>' : `${p.price % 1 ? p.price.toFixed(2).replace('.', ',') + '\u00a0€' : eur(p.price)}${p.per ? '<small> / гост</small>' : ''}`;
 const none = (v) => v.packs.every((p) => p.price == null), sumOf = (p) => p.price == null ? 'по запитване' : eur(packSum(p, G));
@@ -37,10 +37,11 @@ function found(skipCat) {
     && (!q.length || q.every((w) => `${v.name} ${CATS[v.cat].name} ${v.city} ${v.about} ${v.packs.map((p) => p.n + ' ' + p.inc.join(' ')).join(' ')}`.toLowerCase().includes(w))));
 }
 function list() {
+  $('mland').hidden = !land; $('mfull').hidden = land;
   const all = found(true), s = F.sort, near = (v) => F.city && v.city === F.city ? 1 : 0;
   const l = found().sort((a, b) => s === 'cheap' ? none(a) - none(b) || packSum(least(a), G) - packSum(least(b), G) : s === 'rich' ? packSum(least(b), G) - packSum(least(a), G) : near(b) - near(a));
-  $('mcats').innerHTML = [['', { name: 'Всички фирми' }], ...Object.entries(CATS)].map(([k, c]) => `<a href="#market${k ? '/' + k : ''}"${k === F.cat ? ' aria-current="page"' : ''}>${c.name}<small>${all.filter((v) => !k || v.cat === k).length}</small></a>`).join('');
-  $('mh').textContent = F.cat ? CATS[F.cat].name : 'Фирми за вашето събитие';
+  $('mcats').innerHTML = [['', { name: 'Всички фирми' }], ...Object.entries(CATS)].map(([k, c]) => `<a href="#market/${k || 'all'}"${k === F.cat ? ' aria-current="page"' : ''}>${c.name}<small>${all.filter((v) => !k || v.cat === k).length}</small></a>`).join('');
+  $('mh').textContent = land ? 'Фирми' : F.cat ? CATS[F.cat].name : F.q ? 'Резултати' : 'Всички фирми';
   $('mn').textContent = `${l.length} ${l.length === 1 ? 'фирма' : 'фирми'}`;
   $('mlist').innerHTML = l.map(card).join('') || `<div class="none"><p>${F.fav && !store.favs.length ? 'Още нямате любими фирми. Докоснете сърцето върху снимката на някоя.' : 'Няма фирма, която да отговаря на всичко това.'}</p><button class="ghost" data-clear>Изчисти филтрите</button></div>`;
   $('f-q').value !== F.q && ($('f-q').value = F.q); for (const k of ['event', 'city', 'max']) $('f-' + k).value = F[k] || ''; $('f-sort').value = F.sort; $('f-fav').checked = F.fav;
@@ -99,15 +100,15 @@ function cmpOpen() {
 export function draw() { G = plan().guests; const n = store.cart.length; document.querySelectorAll('.cartn').forEach((b) => { b.textContent = n; b.hidden = !n; }); if (page === 'market') list(); if (page === 'firm') firmPage(); if (page === 'cart') cartPage(); cmpBar(); }
 // Връща false, ако няма такава фирма или категория
 export function open(p, arg) {
-  if (p === 'market') { if (arg && !CATS[arg]) return false; F.cat = arg || ''; }
+  if (p === 'market') { if (arg && arg !== 'all' && !CATS[arg]) return false; F.cat = arg === 'all' ? '' : arg || ''; land = !arg; if (land) Object.assign(F, { q: '', event: '', city: '', max: 0, fav: false }); }
   if (p === 'firm') { const v = byId(arg); if (!v) return false; firm = v; }
-  page = p; draw(); return true;
+  if (p === 'market' && F.pre != null) { F.q = F.pre; F.pre = null; } page = p; draw(); return true;
 }
 watch(draw);
 
 let t; $('f-q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { F.q = e.target.value; list(); }, 120); });
 $('mform').addEventListener('submit', (e) => { e.preventDefault(); F.q = $('f-q').value; list(); });
-$('hq').addEventListener('submit', (e) => { e.preventDefault(); Object.assign(F, { q: $('hq-i').value.trim() }); location.hash = 'market'; });
+$('hq').addEventListener('submit', (e) => { e.preventDefault(); const q = $('hq-i').value.trim(); location.hash = 'market/all'; F.pre = q; });
 document.addEventListener('change', (e) => {
   const el = e.target, k = el.id.slice(2);
   if (el.dataset.cmp) { const id = el.dataset.cmp; if (store.cmp.includes(id)) store.cmp = store.cmp.filter((x) => x !== id); else if (store.cmp.length > 2) { store.cmp = [...store.cmp.slice(1), id]; } else store.cmp.push(id); changed(); document.querySelector(`[data-cmp="${id}"]`)?.focus({ preventScroll: true }); }

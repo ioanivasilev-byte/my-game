@@ -52,7 +52,7 @@ $('d-tables').innerHTML = `<div><h3>Форма</h3><div class="seg" role="radiog
  <div><h3>Места на маса</h3><div class="seg" role="radiogroup" aria-label="Места на маса">${D.SIZES.map((n) => `<button role="radio" data-set="size" data-v="${n}">${n} места<small data-size="${n}"></small></button>`).join('')}</div></div>
  ${chips('Столове', 'chair', D.CHAIRS, (v) => dots(v.swatch), ' / гост')}${chips('Покривки', 'linen', D.LINENS, (v) => dots(v.hex), ' / маса')}
  <div class="chips"><button data-act="addtable">Добави маса</button><button data-act="auto" id="autoBtn">Подреди наново</button></div>`;
-$('d-style').innerHTML = opts('Осветление', 'light', D.LIGHTS, '') + chips('Цветова гама', 'palette', D.PALETTES, (v) => dots(...v.c, v.leaf)) + opts('Украса на масите', 'center', D.CENTERS, ' / маса') + opts('Олтар', 'altar', D.ALTARS, '');
+$('d-style').innerHTML = chips('Цветова гама', 'palette', D.PALETTES, (v) => dots(...v.c, v.leaf)) + opts('Украса на масите', 'center', D.CENTERS, ' / маса') + opts('Олтар', 'altar', D.ALTARS, '');
 $('d-menu').innerHTML = opts('Меню', 'menu', D.MENUS, ' / гост') + opts('Напитки', 'drinks', D.DRINKS, ' / гост');
 const UNIT = { guest: ' / гост', table: ' / маса' };
 // Ред за добавка: ключ или брояч, единична цена и колко прави при текущите гости
@@ -77,7 +77,7 @@ function paint() {
   document.querySelectorAll('[data-tp]').forEach((b) => { const q = { ...S, ...D.pick(D.TEMPLATES.find((t) => t.id === b.dataset.tp)) }; b.textContent = eur(D.estimate(q, L.tablesNeeded(q), picks(S.guests)).total); });
   $('mode').children[0].textContent = EV().seats; $('mode').children[1].textContent = EV().main;
   $('alike').innerHTML = 'Подобни истински места: ' + PLACES[S.venue].map((id) => `<a href="#firm/${id}">${byId(id).name}</a>`).join(' ');
-  $('firms').innerHTML = picks(S.guests).map((p) => `<li><span>${p.label}</span><b>${eur(p.sum)}</b><button data-rm="cart:${p.i}" aria-label="Махни ${p.label}">×</button></li>`).join('');
+  $('nofirm').hidden = !!store.cart.length; $('firms').innerHTML = picks(S.guests).map((p) => `<li><span>${p.label}</span><b>${eur(p.sum)}</b><button data-rm="cart:${p.i}" aria-label="Махни ${p.label}">×</button></li>`).join('');
   $('own').innerHTML = S.custom.map((c, i) => `<li><span>${esc(c.n)}</span><b>${eur(c.p)}</b><button data-rm="own:${i}" aria-label="Махни ${esc(c.n)}">×</button></li>`).join('');
   $('guests').value = S.guests; $('guests').style.setProperty('--p', (S.guests - 50) / 190 * 100 + '%'); if (document.activeElement !== $('gnum')) $('gnum').value = S.guests;
   const c = L.seatCounts(S, tables.length), hi = Math.max(...c), lo = Math.min(...c);
@@ -170,7 +170,15 @@ $('oform').addEventListener('submit', async (e) => {
 });
 
 /* ---- действия ---- */
+const STEPS = ['Място', 'Гости', 'Стил', 'Меню', 'Добавки', 'Край']; let step = 0;
+function goStep(i, focus) {
+  step = i; document.querySelectorAll('.stp').forEach((s) => { s.hidden = +s.dataset.step !== i; }); document.querySelector('.scrollin').scrollTop = 0;
+  $('stn').innerHTML = STEPS.map((n, k) => `<button data-go="${k}"${k === i ? ' aria-current="step"' : ''}>${n}</button>`).join(''); const on = $('stn').children[i]; $('stn').scrollLeft = on.offsetLeft - $('stn').offsetLeft - 60;
+  $('prev').disabled = !i; $('next').textContent = i < 5 ? `Напред: ${STEPS[i + 1].toLowerCase()}` : 'Виж офертата'; if (focus) document.querySelector(`.stp[data-step="${i}"] h2`).focus({ preventScroll: true });
+}
+goStep(0);
 const ACT = {
+  next: () => step < 5 ? goStep(step + 1, true) : offer(), prev: () => step && goStep(step - 1, true),
   undo: () => travel(past, future), redo: () => travel(future, past),
   'g-': () => setGuests(S.guests - 1), 'g+': () => setGuests(S.guests + 1),
   photo: () => { $('simg').src = scene.snapshot(1600, 1000, false); $('shot').showModal(); },
@@ -180,7 +188,7 @@ const ACT = {
   reset: () => { scene.select(null); commit(D.initialState(), { pop: true }); scene.cam.home(); toast('Започвате отначало. С „Отмени“ се връщате.'); },
 };
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('button,a'); if (b?.closest('.page')) return; if (!b || !scene) { if (e.target.tagName === 'DIALOG') e.target.close(); return; } const d = b.dataset;
+  const b = e.target.closest('button,a'); if (b?.closest('.page,#menu')) return; if (b?.dataset.go) return goStep(+b.dataset.go); if (b?.id === 'prev' || (b?.id === 'next' && step < 5)) return ACT[b.id](); if (!b || !scene) { if (e.target.tagName === 'DIALOG') e.target.close(); return; } const d = b.dataset;
   if (b.id === 'tourBtn') { document.body.classList.add('touring'); scene.startTour(); }
   else if ('close' in d) b.closest('dialog').close();
   else if (d.act) ACT[d.act]();
@@ -195,7 +203,7 @@ document.addEventListener('click', (e) => {
     if (k === 'mode') { scene.select(null); commit({ mode: v }, { pop: true }); scene.cam.home(); }
     else if (k === 'size' || k === 'table') { scene.select(null); commit(resize({ [k]: v })); }
     else if (k === 'venue') busy(v, () => { commit({ venue: v }); scene.cam.home(); });
-    else commit({ [k]: v });
+    else { commit({ [k]: v }); if (k === 'light') toast(`${D.LIGHTS[v].name}: ${eur(D.LIGHTS[v].price)}`); }
   }
 });
 const diff = (v, d) => { const m = eur(Math.abs(D.cost(v, d, S.guests, tables.length))); return `${v.name}: ${d > 0 ? '+' : '−'}${m}`; };

@@ -14,8 +14,8 @@ export const ev = { names: '', place: '', guests: [], program: null, mail: {}, c
 try { const j = JSON.parse(localStorage.getItem(EV_KEY)); if (j) for (const k in ev) if (j[k] != null) ev[k] = j[k]; } catch { /* без запазване */ }
 function save() { try { localStorage.setItem(EV_KEY, JSON.stringify(ev)); return true; } catch { return false; } }
 
-export const TABS = { event: 'Общо', guests: 'Гости и маси', program: 'Програма', tasks: 'Задачи', board: 'Табло' };
-let tab = '', active = 0, filter = 'all', query = '', undo = [];
+export const TABS = { event: 1, tasks: 1, guests: 1, program: 1, invite: 1, board: 1 };
+let tab = '', active = 0, filter = 'all', query = '', undo = [], gview = 'list', pview = 'edit';
 
 /* ---- гости и маси ---- */
 const key = (n) => n.trim().replace(/\s+/g, ' ').toLocaleLowerCase('bg'), clean = (n) => n.trim().replace(/^\s*(\d+[.)]|[-•*])\s*/, '').replace(/\s+/g, ' ').slice(0, 60);
@@ -53,8 +53,10 @@ export function ring(list, cap, long, center, live = true) {
   }).join('');
   return `<div class="ring${long ? ' long' : ''}"><div class="top">${center}</div>${all}</div>`;
 }
+const mark = (k) => document.querySelectorAll(`[data-do^="${k.split(':')[0]}:"]`).forEach((b) => b.setAttribute('aria-pressed', b.dataset.do === k));
 function guestsPage() {
   pull(); const r = room(), y = ev.guests.filter((g) => g.st === 'y').length, no = ev.guests.filter((g) => g.st === 'n').length, come = ev.guests.length - no, seated = ev.guests.filter((g) => r.at.has(key(g.n))).length;
+  $('m-guests').dataset.view = gview; mark('gview:' + gview); $('g-ex').textContent = gview === 'list' ? 'Напишете всички, които ще поканите. Докоснете име, за да добавите бележка, и отбелязвайте кой идва.' : 'Изберете маса и докосвайте имената отдолу. Всеки сяда на избраната маса. Докоснете човек на масата, за да стане.';
   if (active >= r.n) active = 0; const on = r.names[active] || [], cap = r.caps[active], over = on.length > cap;
   $('g-sum').innerHTML = [[ev.guests.length, 'в списъка'], [seated, 'с място'], [come - seated, 'без маса'], [y, 'потвърдили']].map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('');
   $('g-tabs').innerHTML = Array.from({ length: r.n }, (_, i) => { const k = (r.names[i] || []).length; return `<button data-do="table:${i}" aria-pressed="${i === active}" class="${k >= r.caps[i] ? 'full' : ''}"><b>${esc(r.titles[i] || 'Маса ' + (i + 1))}</b><small>${k} от ${r.caps[i]}</small></button>`; }).join('');
@@ -63,9 +65,9 @@ function guestsPage() {
   const q = key(query), f = { all: () => true, free: (g) => g.st !== 'n' && !r.at.has(key(g.n)), y: (g) => g.st === 'y', w: (g) => g.st === 'w', n: (g) => g.st === 'n' };
   const list = ev.guests.filter((g) => f[filter](g) && (!q || key(g.n + ' ' + g.m).includes(q)));
   document.querySelectorAll('#g-f button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.do === 'f:' + filter));
-  $('g-list').innerHTML = list.map((g) => { const i = r.at.get(key(g.n)); return `<li class="${i === active ? 'here' : ''}${g.st === 'n' ? ' no' : ''}"><button class="who" data-do="sit:${g.id}"${g.st === 'n' ? ' disabled' : ''}><b>${esc(g.n)}</b><small>${i == null ? (g.st === 'n' ? STATUS.n : 'без маса') : esc(r.titles[i] || 'Маса ' + (i + 1))}${g.m ? ', ' + esc(g.m) : ''}</small></button><button class="sts ${g.st}" data-do="st:${g.id}" aria-label="Отговор на ${esc(g.n)}: ${STATUS[g.st]}. Смени">${g.st === 'n' ? 'Не' : STATUS[g.st]}</button><button class="ed" data-do="edit:${g.id}" aria-label="Редактирай ${esc(g.n)}"><svg viewBox="0 0 24 24"><path d="m5 19 1-4L16 5l3 3L9 18z"/></svg></button></li>`; }).join('') || `<li class="none">${ev.guests.length ? 'Няма такива гости.' : 'Списъкът е празен. Напишете първите имена горе.'}</li>`;
+  $('g-list').innerHTML = list.map((g) => { const i = r.at.get(key(g.n)); return `<li class="${i === active ? 'here' : ''}${g.st === 'n' ? ' no' : ''}"><button class="who" data-do="sit:${g.id}"${g.st === 'n' ? ' disabled' : ''}><b>${esc(g.n)}</b><small>${i == null ? (g.st === 'n' ? STATUS.n : 'без маса') : esc(r.titles[i] || 'Маса ' + (i + 1))}${g.m ? ', ' + esc(g.m) : ''}</small></button><button class="sts ${g.st}" data-do="st:${g.id}" aria-label="Отговор на ${esc(g.n)}: ${STATUS[g.st]}. Смени">${g.st === 'n' ? 'Не' : STATUS[g.st]}</button><button class="ed" data-do="edit:${g.id}" aria-label="Редактирай ${esc(g.n)}"><svg viewBox="0 0 24 24"><path d="m5 19 1-4L16 5l3 3L9 18z"/></svg></button></li>`; }).join('') || `<li class="none">${ev.guests.length ? (filter === 'free' && !q ? 'Всички имат място.' : 'Няма такива гости.') : 'Списъкът е празен. Напишете първите имена горе.'}</li>`;
   $('g-tools').hidden = !ev.guests.length; $('g-back').disabled = !undo.length; $('g-fill').disabled = come <= seated;
-  const want = Math.max(50, Math.min(240, come)), m = $('g-match'); m.hidden = !ev.guests.length || want === r.S.guests;
+  const want = Math.max(50, Math.min(240, come)), m = $('g-match'); m.hidden = gview === 'list' || come < 50 || want === r.S.guests;
   m.innerHTML = `Планерът е за ${r.S.guests} гости, а в списъка очаквате ${come}. <button class="ghost" data-do="match:${want}">Направи планера за ${want}</button>`;
   if (document.activeElement !== $('g-new')) $('g-new').value = ev.draft;
 }
@@ -89,7 +91,7 @@ export function programText(who) {
 function inviteText() { return [ev.names ? `${ev.names} ви канят на ${{ wedding: 'своята сватба', baptism: 'кръщене', birthday: 'рожден ден', prom: 'бал', company: 'фирмено събитие' }[evType()]}` : 'Каним ви на нашия празник', '', ...head().slice(1, -1), ...(ev.program?.some((x) => x.pub) ? ['', ...order().filter((x) => x.pub).map((x) => `${x.t}  ${x.n}${x.p ? ` (${x.p})` : ''}`)] : []), '', 'Моля, отговорете дали ще дойдете и дали имате изисквания към менюто.'].join('\n'); }
 function programPage() {
   const T = PROGRAMS[evType()] || PROGRAMS.wedding; $('p-tpl').innerHTML = T.map((p, i) => `<button data-do="tpl:${i}"><b>${p.name}</b><span>${p.rows[0][0]} до ${p.rows.at(-1)[0]}, ${p.rows.length} момента</span></button>`).join('');
-  $('p-start').querySelector('h2').textContent = ev.program ? 'Сменете с друга примерна програма' : 'Тръгнете от примерна програма'; $('p-body').hidden = !ev.program; if (!ev.program) return; order();
+  $('p-start').querySelector('summary').textContent = ev.program ? 'Сменете с друга примерна програма' : 'Тръгнете от примерна програма'; $('p-start').open = !ev.program; $('p-start').hidden = !!ev.program && pview === 'send'; $('p-vw').hidden = $('p-body').hidden = !ev.program; if (!ev.program) return; order(); mark('pview:' + pview); $('p-body').dataset.view = pview;
   $('p-list').innerHTML = ev.program.map((x) => `<li data-id="${x.id}"><input type="time" data-f="t" value="${esc(x.t)}" aria-label="Час"><div><input class="ti" data-f="n" value="${esc(x.n)}" placeholder="Какво се случва" aria-label="Какво се случва"><input data-f="p" value="${esc(x.p)}" placeholder="Място или бележка" aria-label="Място или бележка"><details><summary>${x.w.length ? esc(roles(x.w)) : 'Кой участва'}${x.pub ? '' : ' (скрито от гостите)'}</summary><div class="rl">${Object.entries(ROLES).map(([k, n]) => `<label><input type="checkbox" data-r="${k}"${x.w.includes(k) ? ' checked' : ''}>${n}</label>`).join('')}<label class="pb"><input type="checkbox" data-r="pub"${x.pub ? ' checked' : ''}>Вижда се в поканата за гостите</label></div></details></div><button class="rm" data-do="pdel:${x.id}" aria-label="Махни ${esc(x.n)}">×</button></li>`).join('');
   crewList();
 }
@@ -105,7 +107,7 @@ const auto = (t) => t.cat && store.cart.find((c) => byId(c.v).cat === t.cat), do
 const WHEN = (m) => m >= 1 ? `${pl(m, 'месец', 'месеца')} по-рано` : m >= .4 ? 'Две седмици по-рано' : m >= .2 ? 'Последната седмица' : 'В самия ден';
 function tasksPage() {
   const l = taskList(), n = l.filter(done).length, now = new Date(); $('t-n').textContent = `${n} от ${l.length} готови`; $('t-bar').style.width = n / l.length * 100 + '%'; $('t-date').hidden = !!store.date;
-  $('t-list').innerHTML = [...new Set(l.map((t) => t.m))].sort((a, b) => b - a).map((m) => { const d = dueOf(m), late = d && d < now && l.some((t) => t.m === m && !done(t)); return `<section><h2>${WHEN(m)}${d ? `<small class="${late ? 'late' : ''}">${late ? 'Срокът мина: ' : 'до '}${d.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long', year: 'numeric' })}</small>` : ''}</h2><ul>${l.filter((t) => t.m === m).map((t) => { const a = auto(t); return `<li class="${done(t) ? 'ok' : ''}"><label><input type="checkbox" data-t="${esc(t.id)}"${done(t) ? ' checked' : ''}><span>${esc(t.t)}${a ? `<small>${esc(byId(a.v).name)}</small>` : ''}</span></label>${t.own ? `<button class="rm" data-do="tdel:${esc(t.id)}" aria-label="Махни">×</button>` : t.cat ? `<a href="#market/${t.cat}">Фирми</a>` : t.to ? `<a href="#${t.to}">Отвори</a>` : ''}</li>`; }).join('')}</ul></section>`; }).join('');
+  const was = [...document.querySelectorAll('#t-list details')].filter((d) => d.open).map((d) => d.dataset.m), first = Math.max(...l.filter((t) => !done(t)).map((t) => t.m)); $('t-list').innerHTML = [...new Set(l.map((t) => t.m))].sort((a, b) => b - a).map((m) => { const d = dueOf(m), late = d && d < now && l.some((t) => t.m === m && !done(t)); const k = l.filter((t) => t.m === m); return `<details data-m="${m}"${(was.length ? was.includes(String(m)) : m === first) ? ' open' : ''}><summary><h2>${WHEN(m)}<em>${k.filter(done).length} от ${k.length}</em>${d ? `<small class="${late ? 'late' : ''}">${late ? 'Срокът мина: ' : 'до '}${d.toLocaleDateString('bg-BG', { day: 'numeric', month: 'long', year: 'numeric' })}</small>` : ''}</h2></summary><ul>${l.filter((t) => t.m === m).map((t) => { const a = auto(t); return `<li class="${done(t) ? 'ok' : ''}"><label><input type="checkbox" data-t="${esc(t.id)}"${done(t) ? ' checked' : ''}><span>${esc(t.t)}${a ? `<small>${esc(byId(a.v).name)}</small>` : ''}</span></label>${t.own ? `<button class="rm" data-do="tdel:${esc(t.id)}" aria-label="Махни">×</button>` : t.cat ? `<a href="#market/${t.cat}">Фирми</a>` : t.to ? `<a href="#${t.to}">Отвори</a>` : ''}</li>`; }).join('')}</ul></details>`; }).join('');
 }
 
 /* ---- табло ---- */
@@ -124,10 +126,16 @@ async function upload(files) {
 
 /* ---- общо ---- */
 function eventPage() {
-  const S = plan(), r = room(), l = taskList(), left = store.date ? Math.round((new Date(store.date + 'T00:00') - new Date(today() + 'T00:00')) / 864e5) : null, seated = ev.guests.filter((g) => r.at.has(key(g.n))).length, next = l.filter((t) => !done(t)).sort((a, b) => b.m - a.m)[0];
+  const r = room(), l = taskList(), left = store.date ? Math.round((new Date(store.date + 'T00:00') - new Date(today() + 'T00:00')) / 864e5) : null, seated = ev.guests.filter((g) => r.at.has(key(g.n))).length, next = l.filter((t) => !done(t)).sort((a, b) => b.m - a.m)[0];
   $('e-names').textContent = ev.names || (evType() === 'wedding' ? 'Вашата сватба' : D.EVENTS[evType()].name); $('e-left').textContent = left == null ? 'Изберете дата и броенето започва' : left === 0 ? 'Днес е денят' : `${left === 1 ? 'Остава' : 'Остават'} ${pl(left, 'ден', 'дни')}`;
   for (const [i, v] of [['e-n', ev.names], ['e-d', store.date], ['e-p', ev.place], ['e-t', evType()]]) if (document.activeElement !== $(i)) $(i).value = v; $('e-d').min = today(); $('e-nl').textContent = D.EVENTS[evType()].who;
-  $('e-go').innerHTML = [['guests', 'Гости и маси', ev.guests.length ? `${seated} от ${ev.guests.filter((g) => g.st !== 'n').length} имат място` : 'Направете общия списък'], ['program', 'Програма', ev.program ? `${pl(ev.program.length, 'момент', 'момента')}, от ${order()[0]?.t || ''}` : 'Тръгнете от примерна'], ['tasks', 'Задачи', next ? `Следва: ${next.t.toLocaleLowerCase('bg')}` : 'Всичко е готово'], ['board', 'Табло', ev.board.length ? pl(ev.board.length, 'снимка', 'снимки') : 'Съберете какво ви харесва'], ['cart', 'Избрани фирми', store.cart.length ? pl(store.cart.length, 'фирма', 'фирми') : 'Още няма избрани'], ['planner', '3D планер', `${S.guests} гости, ${eur(planTotal())}`]].map(([h, n, t]) => `<a href="#${h}"><b>${n}</b><span>${esc(t)}</span></a>`).join('');
+  $('e-go').innerHTML = [['tasks', 'Вижте какво е за вършене', 'Списък със задачи и срокове според датата.', next ? `Следва: ${next.t.toLocaleLowerCase('bg')}` : 'Всичко е готово'],
+    ['guests', 'Направете списък с гостите', 'Пишете имената на едно място и ги настанявате по маси.', ev.guests.length ? `${ev.guests.length} в списъка, ${seated} с място` : 'Още е празен'],
+    ['program', 'Напишете програмата', 'Тръгвате от примерна и я пращате на екипите.', ev.program ? `${pl(ev.program.length, 'момент', 'момента')}, от ${order()[0]?.t || ''}` : 'Още няма'],
+    ['invite', 'Поканете гостите', 'Готов текст с датата, мястото и програмата.', ev.names && store.date ? 'Готова за копиране' : 'Попълнете имена и дата горе'],
+    ['board', 'Съберете идеи', 'Снимки, които да покажете на декоратора.', ev.board.length ? pl(ev.board.length, 'снимка', 'снимки') : 'Още няма']].map(([h, n, t, s]) => `<li><a href="#${h}"><b>${n}</b><span>${t}</span><em>${esc(s)}</em></a></li>`).join('');
+}
+function invitePage() {
   $('e-inv').textContent = inviteText();
 }
 
@@ -135,7 +143,7 @@ function eventPage() {
 let st; function say(t) { const o = $('m-say'); o.textContent = t; o.hidden = false; clearTimeout(st); st = setTimeout(() => { o.hidden = true; }, 4200); }
 async function copy(t, ok = 'Копирано. Поставете текста във Viber, Messenger или имейл.') { try { await navigator.clipboard.writeText(t); say(ok); } catch { $('m-txt').value = t; $('m-copy').showModal(); $('m-txt').select(); } }
 let quiet = false; // без прерисуване, докато пръстът е върху друг бутон
-export function draw() { if (tab && !quiet) ({ event: eventPage, guests: guestsPage, program: programPage, tasks: tasksPage, board: boardPage })[tab](); }
+export function draw() { if (tab && !quiet) ({ event: eventPage, invite: invitePage, guests: guestsPage, program: programPage, tasks: tasksPage, board: boardPage })[tab](); }
 export function open(p) { tab = TABS[p] ? p : ''; $('m-say').hidden = true; if (!tab) return; for (const k in TABS) { $('m-' + k).hidden = k !== tab; } document.querySelectorAll('#m-tabs a').forEach((a) => { const on = a.getAttribute('href') === '#' + tab; if (on) { a.setAttribute('aria-current', 'page'); a.parentNode.scrollLeft = a.offsetLeft - 40; } else a.removeAttribute('aria-current'); }); draw(); }
 watch(draw);
 $('e-t').innerHTML = Object.entries(D.EVENTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
@@ -145,12 +153,13 @@ let armed = '', at; // второ докосване за потвърждени
 const sure = (k, t) => { if (armed === k) { armed = ''; return true; } armed = k; clearTimeout(at); at = setTimeout(() => { armed = ''; }, 4200); say(t); return false; };
 const DO = {
   table: (i) => { active = +i; guestsPage(); document.querySelector(`#g-tabs [aria-pressed=true]`)?.focus({ preventScroll: true }); },
-  sit: (id) => { const g = ev.guests.find((x) => x.id === id), r = room(), i = r.at.get(key(g.n)); if (i === active) return seat(g.n, null); if ((r.names[active] || []).length >= r.caps[active]) return say(`Маса ${active + 1} е пълна. Изберете друга маса.`); seat(g.n, active); if ((r.names[active] || []).length + 1 >= r.caps[active]) say(`Маса ${active + 1} се напълни.`); },
+  gview: (v) => { gview = v; query = $('g-q').value = ''; filter = v === 'seat' ? 'free' : 'all'; guestsPage(); scrollTo(0, 0); }, pview: (v) => { pview = v; programPage(); scrollTo(0, 0); },
+  sit: (id) => { if (gview === 'list') return editGuest(id); const g = ev.guests.find((x) => x.id === id), r = room(), i = r.at.get(key(g.n)); if (i === active) return seat(g.n, null); if ((r.names[active] || []).length >= r.caps[active]) return say(`Маса ${active + 1} е пълна. Изберете друга маса.`); seat(g.n, active); if ((r.names[active] || []).length + 1 >= r.caps[active]) say(`Маса ${active + 1} се напълни.`); },
   up: (...n) => seat(n.join(':'), null), pick: () => { filter = 'free'; guestsPage(); $('g-list').scrollIntoView({ block: 'center' }); say('Докоснете име и гостът сяда на тази маса.'); },
   st: (id) => { const g = ev.guests.find((x) => x.id === id); g.st = { w: 'y', y: 'n', n: 'w' }[g.st]; save(); if (g.st === 'n' && room().at.has(key(g.n))) seat(g.n, null); else draw(); },
   edit: editGuest, f: (k) => { filter = k; guestsPage(); }, fill, back: () => { if (undo.length) setNames(JSON.parse(undo.pop()), false); }, seats: () => copy(seatText()), match: (n) => { setGuests(+n); say(`Планерът вече е за ${n} гости.`); },
   gdel: () => { const id = $('g-dlg').dataset.id, g = ev.guests.find((x) => x.id === id); if (!sure('g' + id, `Натиснете пак, за да изтриете ${g.n}.`)) { $('gd-e').textContent = 'Натиснете пак, за да го изтриете от списъка.'; return; } $('g-dlg').close(); ev.guests = ev.guests.filter((x) => x !== g); save(); setNames(strip(room().names, g.n), false); undo = []; draw(); },
-  tpl: (i) => { if (ev.program && !sure('tpl' + i, 'Това ще замени сегашната програма. Натиснете пак, за да продължите.')) return; load((PROGRAMS[evType()] || PROGRAMS.wedding)[i]); programPage(); $('p-body').scrollIntoView(); },
+  tpl: (i) => { if (ev.program && !sure('tpl' + i, 'Това ще замени сегашната програма. Натиснете пак, за да продължите.')) return; load((PROGRAMS[evType()] || PROGRAMS.wedding)[i]); pview = 'edit'; programPage(); scrollTo(0, 0); },
   padd: () => { const l = ev.program.at(-1), id = uid(); ev.program.push({ id, t: l?.t || '18:00', n: '', p: '', w: [], pub: true }); save(); programPage(); document.querySelector(`[data-id="${id}"] .ti`).focus(); },
   pdel: (id) => { ev.program = ev.program.filter((x) => x.id !== id); save(); programPage(); }, shift: (m) => { for (const x of ev.program) { const v = (mins(x.t) + +m + 1440) % 1440; x.t = `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; } save(); programPage(); },
   pcopy: (id) => copy(programText(crew().find((x) => x.id === id))), pall: () => copy(programText()), cdel: (id) => { ev.crew = ev.crew.filter((x) => x.id !== id); save(); crewList(); },
@@ -184,4 +193,3 @@ $('mine').addEventListener('change', (e) => {
   else if (el.id === 'b-file') { upload([...el.files]); el.value = ''; }
 });
 $('mine').addEventListener('focusout', (e) => { if (e.target.dataset.f !== 't') return; const ids = () => [...$('p-list').children].map((x) => x.dataset.id).join(); const was = ids(); order(); if (was !== ev.program.map((x) => x.id).join()) setTimeout(() => { const l = $('p-list'); ev.program.forEach((x) => l.append(l.querySelector(`[data-id="${x.id}"]`) || '')); }, 400); save(); });
-$('h-ring').innerHTML = ring(['Мария', 'Иван', 'Елена', 'Георги', 'Деси', 'Петър', 'Ани'], 10, false, '<b>4</b><span>Приятели</span>', false);

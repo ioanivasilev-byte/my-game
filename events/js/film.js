@@ -47,10 +47,5 @@ function kick() { if (!run && box.offsetParent && box.getBoundingClientRect().bo
 new IntersectionObserver(([e]) => { if (e.isIntersecting) { size(); kick(); } else run = false; }).observe(box);
 new ResizeObserver(() => { size(); kick(); }).observe(scr);
 
-/* изречението, което светва дума по дума */
-const say = $('say'); say.innerHTML = say.textContent.split(' ').map((w) => `<span>${w}</span>`).join(' '); const ws = [...say.children];
-function scroll() {
-  if (!box.offsetParent) return; nav.classList.toggle('on', box.getBoundingClientRect().bottom < 90);
-  if (calm) return; const r = say.getBoundingClientRect(), p = (innerHeight * .86 - r.top) / (r.height + innerHeight * .3); if (p > -.3 && p < 1.6) ws.forEach((s, i) => s.style.setProperty('--o', .2 + .8 * clamp(p * (ws.length + 4) - i)));
-}
+function scroll() { if (box.offsetParent) nav.classList.toggle('on', box.getBoundingClientRect().bottom < 90); }
 addEventListener('scroll', scroll, { passive: true }); scroll();
