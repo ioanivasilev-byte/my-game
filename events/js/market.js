@@ -28,7 +28,7 @@ const opt = (o, first) => `<option value="">${first}</option>` + o.map(([k, n]) 
 $('f-event').innerHTML = opt(Object.entries(EVENTS).map(([k, e]) => [k, e.name]), 'Всякакъв');
 $('f-city').innerHTML = opt(CITIES.map((c) => [c, c]), 'Цялата страна');
 $('f-max').innerHTML = opt([300, 600, 1000, 2500, 5000].map((n) => [n, `до ${eur(n)}`]), 'Без значение');
-$('homecats').innerHTML = Object.entries(CATS).map(([k, c]) => { const [id, n] = COVER[k], v = byId(id); return `<a href="#market/${k}">${pic({ ...v, cat: k }, n)}<b>${c.name}</b><small>Снимка: ${v.name}</small></a>`; }).join('');
+$('homecats').innerHTML = Object.entries(CATS).map(([k, c]) => { const [id, n] = COVER[k], v = byId(id); return `<a href="#market/${k}">${pic({ ...v, cat: k }, n)}<b>${c.name}</b><small>${v.name}</small></a>`; }).join('');
 function found(skipCat) {
   const q = F.q.toLowerCase().split(/\s+/).filter(Boolean);
   return VENDORS.filter((v) => (skipCat || !F.cat || v.cat === F.cat) && (!F.event || v.events.includes(F.event)) && (!F.city || v.city === F.city || v.travels)

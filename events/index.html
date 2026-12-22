@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Венчило: 3D планер и фирми за събития</title>
-<meta name="claude:search" content="Сайт за планиране на сватби, кръщенета, рождени дни, балове и фирмени събития на български. Интерактивен 3D планер с маси, украса, меню и сметка, ценоразпис с над сто добавки и пазар с фирми: фотографи, видеографи, украса, ресторанти, музика, торти. Ярък празничен вид в розово, лилаво и жълто. Филтри по град и цена, страници на фирмите, сравнение и избрани. Wedding and event planner, vendor marketplace.">
+<meta name="claude:search" content="Сайт за планиране на сватби, кръщенета, рождени дни, балове и фирмени събития на български. Интерактивен 3D планер с маси, украса, меню и сметка, ценоразпис с над сто добавки и пазар с фирми: фотографи, видеографи, украса, ресторанти, музика, торти. Начален филм, който лети през 3D сватба от залез до нощ, докато се скролва. Филтри по град и цена, страници на фирмите, сравнение и избрани. Wedding and event planner, vendor marketplace.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#d4005f">
+<meta name="theme-color" content="#0b1124">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600..800&family=Manrope:wght@400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair:ital,opsz,wght@0,5..1200,300..500;1,5..1200,300..400&family=Manrope:wght@400..700&display=swap">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/site.css">
 </head>
@@ -19,83 +19,76 @@
   <a class="mk" href="#market">Фирми</a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a>
 </header>
 
-<section class="hero" id="hero">
-  <svg class="conf" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="translate(60 150) rotate(60)" fill="#ffe04a"><path d="M-14 9a14 14 0 0 1 28 0z"/></g><g transform="translate(640 120) rotate(77)" fill="#cdb4ff"><rect x="-14" y="-4" width="28" height="8" rx="4"/></g><g transform="translate(700 560) rotate(26)" fill="#ffe04a"><circle r="7"/></g><g transform="translate(40 640) rotate(101)" fill="#cdb4ff"><rect x="-14" y="-4" width="28" height="8" rx="4"/></g><g transform="translate(560 690) rotate(122)" fill="#fff"><path d="M-14 9a14 14 0 0 1 28 0z"/></g><g transform="translate(1370 170) rotate(39)" fill="#cdb4ff"><path d="M-14 9a14 14 0 0 1 28 0z"/></g><g transform="translate(1400 520) rotate(23)" fill="#fff"><rect x="-14" y="-4" width="28" height="8" rx="4"/></g><g transform="translate(1330 700) rotate(17)" fill="#cdb4ff"><circle r="7"/></g><g transform="translate(330 110) rotate(5)" fill="#fff"><circle r="7"/></g><g transform="translate(760 300) rotate(102)" fill="#cdb4ff"><path d="M-14 9a14 14 0 0 1 28 0z"/></g></svg>
-  <div class="wrap">
-    <div class="txt">
-      <h1>Влезте в празника си, преди да е дошъл</h1>
-      <p>Подредете мястото в 3D, намерете фирмите за него и вижте веднага колко струва.</p>
-      <a class="gold big" href="#planner">Започнете да подреждате</a>
-    </div>
-    <div class="art3">
-      <div class="pics"><img class="on" data-l="golden" src="img/h-golden.jpg" alt="Прием на плажа по залез: кръгли маси, дансинг и олтар с воали пред морето"></div>
-      <img class="o" src="img/firms/copsa-3.jpg" data-art="m-s-iskra" alt="Първи танц под гирлянди в Шато Копса">
-      <img class="f" src="img/firms/bettycakes.jpg" data-art="m-t-maslo" alt="Торта с рози от Betty Cakes">
-      <div class="lightsw" role="radiogroup" aria-label="Осветление на сцената"><button role="radio" data-hl="day" aria-checked="false">Ден</button><button role="radio" data-hl="golden" aria-checked="true">Залез</button><button role="radio" data-hl="night" aria-checked="false">Вечер</button></div>
-    </div>
+<section class="film" id="film">
+  <div class="scr">
+    <canvas id="fc" role="img" aria-label="Камерата минава по пътеката към олтар на плажа по залез и излиза в нощно тържество под гирлянди"></canvas><canvas id="fp" aria-hidden="true"></canvas>
+    <div class="ch" data-from="-1" data-to=".13"><h1>Вашият ден, преди&nbsp;да&nbsp;е&nbsp;дошъл</h1><a class="gold big" href="#planner">Създайте своя</a></div>
+    <div class="ch lo" data-from=".2" data-to=".4"><p>По пътеката, <i>по&nbsp;залез</i></p></div>
+    <div class="ch lo" data-from=".54" data-to=".78"><p>И после <i>светват лампите</i></p></div>
+    <div class="ch lo" data-from=".87" data-to="2"><p>Оттук нататък <i>подреждате вие</i></p><a class="gold big" href="#planner">Отвори планера</a></div>
+    <i class="down" aria-hidden="true"></i>
   </div>
 </section>
-<div class="tick" aria-hidden="true"><div><span>Сватби</span><span>Кръщенета</span><span>Рождени дни</span><span>Балове</span><span>Фирмени партита</span><span>Годежи</span><span>Сватби</span><span>Кръщенета</span><span>Рождени дни</span><span>Балове</span><span>Фирмени партита</span><span>Годежи</span><span>Сватби</span><span>Кръщенета</span><span>Рождени дни</span><span>Балове</span><span>Фирмени партита</span><span>Годежи</span><span>Сватби</span><span>Кръщенета</span><span>Рождени дни</span><span>Балове</span><span>Фирмени партита</span><span>Годежи</span></div></div>
 
-<section class="wrap how">
+<section class="say wrap"><p id="say">Една сватба струва хиляди. Вие ще видите всяка маса, всяка свещ и всяка цена, преди да платите.</p></section>
+
+<section class="day">
   <div class="cmp" id="cmp">
-    <img src="img/h-rec.jpg" alt="Същата поляна, подредена за прием с дълги маси" loading="lazy">
-    <img class="top" src="img/h-cer.jpg" alt="Поляна сред лозя, подредена за церемония" loading="lazy">
+    <img src="img/h-rec.jpg" alt="Същата поляна през нощта, подредена за прием с дълги маси и гирлянди" loading="lazy">
+    <img class="top" src="img/h-cer.jpg" alt="Поляна сред лозя по залез, подредена за церемония" loading="lazy">
     <span>Церемония</span><span>Прием</span><i aria-hidden="true"></i>
     <input type="range" id="cmpr" min="0" max="100" value="50" aria-label="Плъзнете между церемония и прием">
   </div>
-  <div class="steps">
+  <div class="wrap steps">
     <h2>Едно място, целият ден</h2>
-    <p>Плъзнете по снимката. Редовете столове се превръщат в маси, а броят гости и цветята остават същите.</p>
     <dl>
-      <dt>Изберете място и стил</dt><dd>Осем готови подредби, от които да тръгнете.</dd>
-      <dt>Нагласете го за вашите гости</dt><dd>От 50 до 240 души. Масите се подреждат сами.</dd>
-      <dt>Преместете каквото искате</dt><dd>Хванете маса и я влачете. Столовете идват с нея.</dd>
-      <dt>Вземете офертата</dt><dd>Разбивка по пера и снимка на вашата подредба.</dd>
+      <div><dt>Изберете място и стил</dt><dd>Осем готови подредби, от които да тръгнете.</dd></div>
+      <div><dt>Поканете гостите</dt><dd>От 50 до 240 души. Масите се подреждат сами.</dd></div>
+      <div><dt>Преместете каквото искате</dt><dd>Хванете маса и я влачете. Столовете идват с нея.</dd></div>
+      <div><dt>Вземете офертата</dt><dd>Разбивка по пера и снимка на вашата подредба.</dd></div>
     </dl>
   </div>
 </section>
 
-<div class="mhband"><section class="wrap mhome">
-  <div class="mhh"><div><h2>Фирмите за вашия ден</h2><p>Разгледайте пакетите им и изберете. Цената на всяка избрана фирма влиза в сметката на планера.</p></div>
-  <form id="hq" role="search"><input type="search" id="hq-i" placeholder="Фотограф, торта, Варна…" aria-label="Търсене на фирми" autocomplete="off"><button class="gold">Търси</button></form></div>
-  <div class="hcats" id="homecats"></div>
-</section></div>
-
-<section class="sty" id="s-styles">
-  <div class="wrap hd"><div><h2>Започнете от готов стил</h2><p>Всеки се отваря в планера и може да се промени докрай.</p></div><div class="arr"><button data-roll="-1" aria-label="Предишни стилове">‹</button><button data-roll="1" aria-label="Следващи стилове">›</button></div></div>
-  <div class="roll" id="roll" tabindex="0" role="region" aria-label="Готови стилове"></div>
-</section>
-
-<section class="wrap" id="s-places">
-  <h2>Истински места за вашия ден</h2>
-  <p class="dimp">Вижте какво включва цената на всяко, после подредете подобно в 3D.</p>
+<section class="plc" id="s-places">
+  <div class="wrap hd"><h2>Места, които съществуват</h2><p>Истински имения, плажове и зали с цените от техните сайтове.</p></div>
   <div class="places" id="places"></div>
 </section>
 
-<section class="more" id="s-extras"><img src="img/h-extra.jpg" alt="Прием сред лозята с жива група, студен фойерверк и арка от балони" loading="lazy"><div class="wrap">
-  <h2><span id="cnt"></span> добавки, всяка с цена</h2>
+<section class="mhome">
+  <div class="wrap mhh"><h2>Хората зад деня</h2>
+  <form id="hq" role="search"><input type="search" id="hq-i" placeholder="Фотограф, торта, Варна…" aria-label="Търсене на фирми" autocomplete="off"><button class="gold">Търси</button></form></div>
+  <div class="hcats" id="homecats"></div>
+</section>
+
+<section class="sty" id="s-styles">
+  <div class="wrap hd"><h2>Осем вечери за начало</h2><div class="arr"><button data-roll="-1" aria-label="Предишни стилове">‹</button><button data-roll="1" aria-label="Следващи стилове">›</button></div></div>
+  <div class="roll" id="roll" tabindex="0" role="region" aria-label="Готови стилове"></div>
+</section>
+
+<section class="more" id="s-extras"><div class="full zo"><img src="img/h-extra.jpg" alt="Нощен прием сред лозята със студен фойерверк, гирлянди и бар" loading="lazy"></div><div class="wrap">
+  <div><h2><span id="cnt"></span> добавки, всяка с&nbsp;цена</h2>
   <p>Слагате, махате и виждате разликата веднага. Едрите неща застават направо в 3D сцената.</p>
+  <a class="gold big" href="#catalog">Виж ценоразписа</a></div>
   <ul id="groups"></ul>
-  <a class="gold big" href="#catalog">Виж целия ценоразпис</a>
 </div></section>
 
 <section class="price" id="s-prices"><div class="wrap">
+  <p class="tot"><b id="h-sum"></b><span id="h-per"></span></p>
   <div>
-    <h2>Колко би струвало?</h2>
+    <h2 class="vh">Колко би струвало?</h2>
     <label for="h-g">Гости: <b id="h-n">120</b></label>
     <input type="range" id="h-g" min="50" max="240" value="120">
     <div class="pk" id="h-t" role="radiogroup" aria-label="Стил за сметката"></div>
   </div>
   <div>
-    <p class="tot"><b id="h-sum"></b><span id="h-per"></span></p>
     <div class="bars" id="h-bars"></div>
     <a class="dark" href="#planner" id="h-go">Продължете с тази сметка</a>
     <p class="note">Цените са примерни. Включват меню, вино и ракия, фотограф, водещ, DJ пулт, бар и торта.</p>
   </div>
 </div></section>
 
-<section class="wrap faq" id="s-questions">
+<div class="faqb"><section class="wrap faq" id="s-questions">
   <h2>Въпроси</h2>
   <div>
     <details open><summary>Трябва ли да инсталирам нещо?</summary><p>Не. Планерът се отваря в браузъра на телефон, таблет или компютър.</p></details>
@@ -105,9 +98,9 @@
     <details><summary>Окончателна ли е цената?</summary><p>Не, тя е ориентир. Помага да сравните варианти, преди да поискате точна оферта.</p></details>
     <details><summary>Само за сватби ли е?</summary><p>Не. В планера избирате повода: сватба, кръщене, рожден ден, бал или фирмено събитие. Фирмите също се търсят по повод.</p></details>
   </div>
-</section>
+</section></div>
 
-<section class="end"><img src="img/h-table.jpg" alt="Подредена маса с висок букет, златни чинии и свещи" loading="lazy"><div class="wrap"><h2>Първата маса е ваша</h2><p>Отворете планера и я сложете, където искате.</p><a class="gold big" href="#planner">Отвори планера</a></div></section>
+<section class="end full zo"><img src="img/h-table.jpg" alt="Подредена маса с висок букет от червени рози, златни чинии и свещи" loading="lazy"><div class="wrap"><h2>Първата маса е&nbsp;ваша</h2><a class="gold big" href="#planner">Отвори планера</a></div></section>
 
 <div class="footb"><footer class="foot wrap"><span class="brand">Венчило</span><nav aria-label="Долна"><a href="#market">Фирми</a><a href="#styles">Стилове</a><a href="#places">Места</a><a href="#extras">Добавки</a><a href="#prices">Цени</a><a href="#catalog">Ценоразпис</a><a href="#questions">Въпроси</a><a href="#planner">Планер</a></nav><p>Снимките са на самите фирми. Сцените са от 3D планера.</p></footer></div>
 </div>
