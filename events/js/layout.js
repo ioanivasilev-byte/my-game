@@ -82,7 +82,7 @@ export function findSpot(s, tables, id) {
   const all = itemsFor(s), me = all.find((t) => t.id === id), tf = tableFoot(s), o = [...tables.map((t) => ({ ...t, f: tf })), ...all.filter((t) => t.id !== id)];
   const free = (x, z) => !o.some((q) => hits({ ...me, x, z }, q)); if (free(me.x, me.z)) return { x: me.x, z: me.z, r: me.r };
   let best = null, bd = 1e9;
-  for (let x = -BOUNDS.x + 0.8; x <= BOUNDS.x - 0.8; x += 0.4) for (let z = BOUNDS.z0; z <= BOUNDS.z1; z += 0.4) { const d = Math.hypot(x - me.x, z - me.z); if (d < bd && free(x, z)) { bd = d; best = { x: +x.toFixed(2), z: +z.toFixed(2), r: me.r }; } }
+  for (let x = -BOUNDS.x + 0.8; x <= BOUNDS.x - 0.8; x += 0.4) for (let z = BOUNDS.z0; z <= BOUNDS.z1; z += 0.4) { const X = +x.toFixed(2), Z = +z.toFixed(2), d = Math.hypot(X - me.x, Z - me.z); if (d < bd && free(X, Z)) { bd = d; best = { x: X, z: Z, r: me.r }; } }
   return best;
 }
 
