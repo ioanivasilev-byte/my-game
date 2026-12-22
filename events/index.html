@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <title>Венчило: 3D планер и фирми за събития</title>
-<meta name="claude:search" content="Сайт за планиране на сватби, кръщенета, рождени дни, балове и фирмени събития на български. Интерактивен 3D планер с маси, украса, меню и сметка, ценоразпис с над сто добавки и пазар с фирми: фотографи, видеографи, украса, ресторанти, музика, торти. Начален филм, който лети през 3D сватба от залез до нощ, докато се скролва. Филтри по град и цена, страници на фирмите, сравнение и избрани. Wedding and event planner, vendor marketplace.">
+<meta name="claude:search" content="Сайт за планиране на сватби, кръщенета, рождени дни, балове и фирмени събития на български. Интерактивен 3D планер с маси, украса, меню и сметка, ценоразпис с над сто добавки и пазар с фирми: фотографи, видеографи, украса, ресторанти, музика, торти. Начален филм, който лети през 3D сватба от залез до нощ, докато се скролва. Общ списък с гости и сядане по маси, програма за деня, задачи по месеци и табло със снимки. Wedding and event planner, vendor marketplace.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1124">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair:ital,opsz,wght@0,5..1200,300..500;1,5..1200,300..400&family=Manrope:wght@400..700&display=swap">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/event.css">
 </head>
 <body>
 <div id="home" class="page">
 <header class="nav">
   <a class="brand" href="#home"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M9 38V19a15 15 0 0 1 30 0v19M14 38V20a10 10 0 0 1 20 0v18M4 38h40"/><path d="M9 21c-4-1-5-4-4-7 3 0 5 3 4 7Zm3-9c-3-2-3-6-1-8 3 1 4 5 1 8Zm8-6c-1-3 1-6 4-6 1 3-1 6-4 6Zm19 15c4-1 5-4 4-7-3 0-5 3-4 7Zm-3-9c3-2 3-6 1-8-3 1-4 5-1 8Z"/></svg><span>Венчило</span></a>
-  <nav aria-label="Основна"><a href="#market">Фирми</a><a href="#styles">Стилове</a><a href="#places">Места</a><a href="#prices">Сметка</a><a href="#catalog">Ценоразпис</a><a href="#questions">Въпроси</a></nav>
-  <a class="mk" href="#market">Фирми</a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a>
+  <nav aria-label="Основна"><a href="#market">Фирми</a><a href="#styles">Стилове</a><a href="#places">Места</a><a href="#prices">Сметка</a><a href="#catalog">Ценоразпис</a><a href="#questions">Въпроси</a><a href="#event">Моят ден</a></nav>
+  <a class="mk" href="#market">Фирми</a><a class="cartl myi" href="#event" aria-label="Моят ден"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 17.500l-2.500-2.300a1.500 1.500 0 0 1 2.500-1.700 1.500 1.500 0 0 1 2.500 1.700z"/></svg></a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a>
 </header>
 
 <section class="film" id="film">
@@ -49,6 +50,15 @@
     </dl>
   </div>
 </section>
+
+<section class="my"><div class="wrap">
+  <div><h2>Кой до кого ще&nbsp;седи</h2><div class="lk">
+    <a href="#guests"><b>Гости и маси</b><span>Един общ списък. Докосвате име и то сяда на масата.</span></a>
+    <a href="#program"><b>Програма за деня</b><span>Готови примери и едно писмо до всички екипи.</span></a>
+    <a href="#tasks"><b>Задачи по месеци</b><span>Какво да запазите първо и докога.</span></a>
+    <a href="#board"><b>Табло</b><span>Снимките, които ви харесват, на едно място.</span></a></div></div>
+  <div><div id="h-ring"></div><p class="dimp">Примерна маса</p></div>
+</div></section>
 
 <section class="plc" id="s-places">
   <div class="wrap hd"><h2>Места, които съществуват</h2><p>Истински имения, плажове и зали с цените от техните сайтове.</p></div>
@@ -102,11 +112,11 @@
 
 <section class="end full zo"><img src="img/h-table.jpg" alt="Подредена маса с висок букет от червени рози, златни чинии и свещи" loading="lazy"><div class="wrap"><h2>Първата маса е&nbsp;ваша</h2><a class="gold big" href="#planner">Отвори планера</a></div></section>
 
-<div class="footb"><footer class="foot wrap"><span class="brand">Венчило</span><nav aria-label="Долна"><a href="#market">Фирми</a><a href="#styles">Стилове</a><a href="#places">Места</a><a href="#extras">Добавки</a><a href="#prices">Цени</a><a href="#catalog">Ценоразпис</a><a href="#questions">Въпроси</a><a href="#planner">Планер</a></nav><p>Снимките са на самите фирми. Сцените са от 3D планера.</p></footer></div>
+<div class="footb"><footer class="foot wrap"><span class="brand">Венчило</span><nav aria-label="Долна"><a href="#market">Фирми</a><a href="#styles">Стилове</a><a href="#places">Места</a><a href="#extras">Добавки</a><a href="#prices">Цени</a><a href="#catalog">Ценоразпис</a><a href="#questions">Въпроси</a><a href="#planner">Планер</a><a href="#event">Моят ден</a></nav><p>Снимките са на самите фирми. Сцените са от 3D планера.</p></footer></div>
 </div>
 
 <div id="catalog" class="page" hidden>
-<header class="nav"><a class="brand" href="#home"><span>Венчило</span></a><nav aria-label="Каталог"><a href="#home">Начална страница</a><a href="#market">Фирми</a></nav><a class="mk" href="#market">Фирми</a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a></header>
+<header class="nav"><a class="brand" href="#home"><span>Венчило</span></a><nav aria-label="Каталог"><a href="#home">Начална страница</a><a href="#market">Фирми</a><a href="#event">Моят ден</a></nav><a class="mk" href="#market">Фирми</a><a class="cartl myi" href="#event" aria-label="Моят ден"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 17.500l-2.500-2.300a1.500 1.500 0 0 1 2.500-1.700 1.500 1.500 0 0 1 2.500 1.700z"/></svg></a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a></header>
 <div class="wrap cat">
   <h1>Ценоразпис</h1>
   <p>Отбележете каквото ви харесва и го пренесете в планера. Цените са примерни.</p>
@@ -118,7 +128,7 @@
 </div>
 
 <div id="market" class="page sub" hidden>
-<header class="nav"><a class="brand" href="#home"><span>Венчило</span></a><nav aria-label="Сайт"><a href="#home">Начална страница</a><a href="#market">Фирми</a><a href="#catalog">Ценоразпис</a></nav><a class="mk" href="#market">Фирми</a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a></header>
+<header class="nav"><a class="brand" href="#home"><span>Венчило</span></a><nav aria-label="Сайт"><a href="#home">Начална страница</a><a href="#market">Фирми</a><a href="#catalog">Ценоразпис</a><a href="#event">Моят ден</a></nav><a class="mk" href="#market">Фирми</a><a class="cartl myi" href="#event" aria-label="Моят ден"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 17.500l-2.500-2.300a1.500 1.500 0 0 1 2.500-1.700 1.500 1.500 0 0 1 2.500 1.700z"/></svg></a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a></header>
 <div class="wrap mk-w">
   <h1 id="mh"></h1>
   <p class="demo"><span id="nreal"></span> истински фирми. Пакетите и цените са от собствените им сайтове.</p>
@@ -138,12 +148,12 @@
 </div>
 
 <div id="firm" class="page sub" hidden>
-<header class="nav"><a class="brand" href="#home"><span>Венчило</span></a><nav aria-label="Сайт"><a href="#home">Начална страница</a><a href="#market">Фирми</a><a href="#catalog">Ценоразпис</a></nav><a class="mk" href="#market">Фирми</a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a></header>
+<header class="nav"><a class="brand" href="#home"><span>Венчило</span></a><nav aria-label="Сайт"><a href="#home">Начална страница</a><a href="#market">Фирми</a><a href="#catalog">Ценоразпис</a><a href="#event">Моят ден</a></nav><a class="mk" href="#market">Фирми</a><a class="cartl myi" href="#event" aria-label="Моят ден"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 17.500l-2.500-2.300a1.500 1.500 0 0 1 2.500-1.700 1.500 1.500 0 0 1 2.500 1.700z"/></svg></a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a></header>
 <div class="wrap mk-w" id="firmbox"></div>
 </div>
 
 <div id="cart" class="page sub" hidden>
-<header class="nav"><a class="brand" href="#home"><span>Венчило</span></a><nav aria-label="Сайт"><a href="#home">Начална страница</a><a href="#market">Фирми</a><a href="#catalog">Ценоразпис</a></nav><a class="mk" href="#market">Фирми</a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a></header>
+<header class="nav"><a class="brand" href="#home"><span>Венчило</span></a><nav aria-label="Сайт"><a href="#home">Начална страница</a><a href="#market">Фирми</a><a href="#catalog">Ценоразпис</a><a href="#event">Моят ден</a></nav><a class="mk" href="#market">Фирми</a><a class="cartl myi" href="#event" aria-label="Моят ден"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 17.500l-2.500-2.300a1.500 1.500 0 0 1 2.500-1.700 1.500 1.500 0 0 1 2.500 1.700z"/></svg></a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a></header>
 <div class="wrap mk-w">
   <h1>Избрани фирми</h1>
   <div class="fcols"><div><ul id="clines"></ul><div id="cmiss"></div></div>
@@ -155,6 +165,61 @@
   </div></div>
 </div>
 </div>
+<div id="mine" class="page sub" hidden>
+<header class="nav"><a class="brand" href="#home"><span>Венчило</span></a><nav aria-label="Сайт"><a href="#home">Начална страница</a><a href="#market">Фирми</a><a href="#catalog">Ценоразпис</a><a href="#event">Моят ден</a></nav><a class="mk" href="#market">Фирми</a><a class="cartl myi" href="#event" aria-label="Моят ден"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 17.500l-2.500-2.300a1.500 1.500 0 0 1 2.500-1.700 1.500 1.500 0 0 1 2.500 1.700z"/></svg></a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a></header>
+<nav id="m-tabs" aria-label="Моят ден"><a href="#event">Общо</a><a href="#guests">Гости и маси</a><a href="#program">Програма</a><a href="#tasks">Задачи</a><a href="#board">Табло</a></nav>
+
+<div id="m-event" hidden>
+  <div class="ehero"><img src="img/h-cer.jpg" alt=""><div class="wrap"><h1 id="e-names"></h1><p id="e-left"></p></div></div>
+  <div class="wrap mk-w">
+    <form class="eset"><label><span id="e-nl"></span><input id="e-n" maxlength="60" autocomplete="off"></label><label>Дата<input type="date" id="e-d"></label><label>Място<input id="e-p" maxlength="80" autocomplete="off"></label><label>Повод<select id="e-t"></select></label></form>
+    <div class="ego" id="e-go"></div>
+    <section class="einv"><div><h2>Покана за гостите</h2><p class="dimp">Попълва се сама от името, датата и програмата. Копирайте я и я пратете, а отговорите отбележете в списъка с гости.</p><button class="gold" data-do="inv">Копирай поканата</button></div><pre id="e-inv"></pre></section>
+  </div>
+</div>
+
+<div id="m-guests" class="wrap mk-w" hidden>
+  <h1>Гости и маси</h1>
+  <div class="gsum" id="g-sum"></div>
+  <div class="gcols">
+    <form id="g-add"><label for="g-new">Всички имена на едно място</label><textarea id="g-new" rows="4" placeholder="По едно име на ред. Може и да поставите готов списък."></textarea><button class="gold">Добави в списъка</button><p id="g-msg" role="status"></p></form>
+    <div class="gtab"><div id="g-tabs" role="group" aria-label="Маси"></div></div>
+    <div class="gring"><label class="vh" for="g-title">Име на масата</label><input id="g-title" maxlength="40" autocomplete="off"><div id="g-ring"></div><p class="dimp">Докоснете име от списъка и гостът сяда тук. Докоснете човек на масата, за да стане.</p></div>
+    <div class="glist"><input type="search" id="g-q" placeholder="Търсене: написах ли го?" aria-label="Търсене в гостите" autocomplete="off">
+      <div class="fl" id="g-f"><button data-do="f:all">Всички</button><button data-do="f:free">Без маса</button><button data-do="f:y">Идват</button><button data-do="f:w">Чакат</button><button data-do="f:n">Няма да дойдат</button></div>
+      <ul id="g-list"></ul></div>
+  </div>
+  <p id="g-match" hidden></p>
+  <div class="acts" id="g-tools"><button class="ghost" id="g-fill" data-do="fill">Настани останалите автоматично</button><button class="ghost" id="g-back" data-do="back">Върни последното</button><button class="ghost" data-do="seats">Копирай списъка по маси</button><a class="gold" href="#planner">Виж масите в 3D</a></div>
+</div>
+
+<div id="m-program" class="wrap mk-w" hidden>
+  <h1>Програма за деня</h1>
+  <section id="p-start"><h2></h2><p class="dimp">Примерите са написани от нас. Всеки час и ред се променя.</p><div class="tpl" id="p-tpl"></div></section>
+  <div id="p-body"><div class="pcols">
+    <section><ol id="p-list"></ol><div class="acts"><button class="gold" data-do="padd">Добави момент</button><button class="ghost" data-do="shift:-15">15 мин по-рано</button><button class="ghost" data-do="shift:15">15 мин по-късно</button></div></section>
+    <aside><h2>Изпратете на екипите</h2><p class="dimp">Избраните фирми идват тук сами. Добавете и свои хора, например управителя на ресторанта.</p><ul id="p-crew"></ul>
+      <form id="pc-form"><input id="pc-n" placeholder="Име" aria-label="Име на контакта" autocomplete="off"><select id="pc-r" aria-label="Роля"></select><input id="pc-m" type="email" placeholder="Имейл" aria-label="Имейл на контакта" autocomplete="off"><button class="ghost">Добави</button></form>
+      <a class="gold" id="p-mail" href="#program" hidden></a><p id="p-need" class="dimp">Напишете имейлите на екипите и оттук ще отворите едно писмо до всички.</p><button class="ghost" data-do="pall">Копирай програмата</button><p class="dimp">Писмото се отваря готово във вашата поща и вие го изпращате. Екипите не виждат адресите си един на друг.</p></aside>
+  </div></div>
+</div>
+
+<div id="m-tasks" class="wrap mk-w" hidden>
+  <h1>Задачи до деня</h1><p id="t-n" class="tn"></p><div class="tb"><i id="t-bar"></i></div><p id="t-date" class="dimp">Изберете <a href="#event">дата</a> и до всяка група ще видите срок.</p>
+  <div id="t-list"></div>
+  <form id="t-form"><input id="t-new" placeholder="Ваша задача" aria-label="Ваша задача" autocomplete="off"><select id="t-m" aria-label="Кога"><option value="6">6 месеца по-рано</option><option value="3">3 месеца по-рано</option><option value="1" selected>1 месец по-рано</option><option value="0.25">Последната седмица</option><option value="0">В самия ден</option></select><button class="gold">Добави</button></form>
+</div>
+
+<div id="m-board" class="mk-w" hidden>
+  <div class="wrap bh"><div><h1>Табло</h1><p class="dimp">Всичко, което ви харесва, за да го покажете на декоратора и фотографа.</p></div><label class="gold up">Качи снимки<input type="file" id="b-file" accept="image/*" multiple></label></div>
+  <div class="wrap"><div id="b-grid"></div><h2>Изберете от сайта</h2></div><div id="b-sug"></div>
+</div>
+
+<p id="m-say" role="status" hidden></p>
+<dialog id="g-dlg" aria-labelledby="gdh"><button class="x" data-do="close" aria-label="Затвори">×</button><form id="g-form" class="obody"><h2 id="gdh">Гост</h2><label>Име<input id="gd-n" maxlength="60" autocomplete="off"></label><label>Меню или бележка<input id="gd-m" maxlength="60" placeholder="Например вегетарианец, дете, столче" autocomplete="off"></label><label>Отговор<select id="gd-s"><option value="w">Чака се отговор</option><option value="y">Идва</option><option value="n">Няма да дойде</option></select></label><label>Маса<select id="gd-t"></select></label><p id="gd-e" role="status"></p><div class="acts"><button class="gold">Запази</button><button type="button" class="ghost" data-do="gdel">Изтрий</button></div></form></dialog>
+<dialog id="m-copy" aria-label="Текст за копиране"><button class="x" data-do="close" aria-label="Затвори">×</button><div class="obody"><h2>Копирайте текста</h2><textarea id="m-txt" rows="12" readonly></textarea></div></dialog>
+</div>
+
 <dialog id="cmpd" aria-label="Сравнение на фирми"><button class="x" data-close aria-label="Затвори">×</button><div class="cmps"><table id="cmpt"></table></div></dialog>
 
 <div id="planner" hidden>
@@ -212,6 +277,7 @@
           <div class="step"><button data-act="g-" aria-label="По-малко гости">−</button><input id="gnum" inputmode="numeric" aria-label="Брой гости" maxlength="3"><button data-act="g+" aria-label="Повече гости">+</button></div></div>
         <input type="range" id="guests" min="50" max="240">
         <div class="row small"><span id="seatinfo"></span><span>от 50 до 240</span></div>
+        <a class="ghost gl" href="#guests">Гости по маси</a>
         <div class="warn" id="warn" hidden></div>
         <div class="row bl"><label for="budget">Бюджет</label><div class="eur"><input id="budget" inputmode="numeric" placeholder="по желание" autocomplete="off"><span>€</span></div></div>
         <div id="bud" hidden><div><i></i></div><span></span></div>
@@ -260,7 +326,7 @@
     </form>
   </div>
 </dialog>
-<dialog id="seat" aria-labelledby="seath"><button class="x" data-close aria-label="Затвори">×</button><div class="obody"><h2 id="seath"></h2><p id="osub2" class="small">Напишете по едно име на ред.</p><textarea id="f-seat" rows="10" aria-label="Имена на гостите на масата"></textarea><p id="seatn" class="small" role="status"></p><button class="gold" data-close>Готово</button></div></dialog>
+<dialog id="seat" aria-labelledby="seath"><button class="x" data-close aria-label="Затвори">×</button><div class="obody"><h2 id="seath"></h2><p id="osub2" class="small">Напишете по едно име на ред.</p><textarea id="f-seat" rows="10" aria-label="Имена на гостите на масата"></textarea><div id="seatfree"></div><p id="seatn" class="small" role="status"></p><button class="gold" data-close>Готово</button></div></dialog>
 <dialog id="shot" aria-label="Снимка"><button class="x" data-close aria-label="Затвори">×</button><img id="simg" alt="Снимка на текущия изглед"><p>Задръжте върху снимката (или десен бутон), за да я запазите.</p></dialog>
 <dialog id="help" aria-labelledby="hh"><button class="x" data-close aria-label="Затвори">×</button><div class="obody"><h2 id="hh">Как се ползва</h2>
   <dl><dt>Въртене</dt><dd>Плъзнете по сцената с един пръст или с мишката.</dd><dt>Приближаване</dt><dd>Щипнете с два пръста или използвайте колелцето.</dd><dt>Местене на маса</dt><dd>На телефон докоснете масата и после я влачете. С мишка влачете направо. Столовете се местят с нея.</dd><dt>Завъртане и махане</dt><dd>Изберете маса, бар или друг елемент и използвайте лентата под сцената.</dd><dt>Ръчна подредба</dt><dd>След първото преместване останалите маси си стоят на местата, дори да смените броя гости. „Подреди наново“ връща автоматичната подредба.</dd></dl></div></dialog>

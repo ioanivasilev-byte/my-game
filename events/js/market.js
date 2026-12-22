@@ -1,5 +1,6 @@
 // Пазарът: списък с филтри, страница на фирма, сравнение и избраните фирми.
-import { EVENTS } from './data.js';
+import { pin, isPinned } from './event.js';
+import { EVENTS, VENUES, TABLES, PALETTES } from './data.js';
 import { ART, CATS, CHECKED, CITIES, COVER, VENDORS, byId, sceneOf, packSum } from './vendors.js';
 import { store, changed, watch, choose, drop, inCart, plan, planTotal, setGuests, today, iso, nice } from './store.js';
 
@@ -56,6 +57,7 @@ function firmPage() {
   const v = firm, c = inCart(v.id);
   $('firmbox').innerHTML = `<p class="crumb"><a href="#market">Фирми</a><a href="#market/${v.cat}">${CATS[v.cat].name}</a></p>
   <div class="gal${v.photos.length === 1 ? ' one' : ''}">${pic(v, 0, false)}${v.photos.length === 1 ? '' : v.photos.length ? v.photos.slice(1).map((_, i) => pic(v, i + 1, false)).join('') : pic(v, 1, false)}</div><p class="dimp cred">${v.photos.length ? 'Снимки: ' : 'Илюстрации от нашия планер. Истинските снимки са при '}<a href="${v.web}" target="_blank" rel="noopener">${v.name}</a></p>
+  ${v.photos.length ? `<p><button class="ghost" data-pin="${v.id}" aria-pressed="${isPinned('img/' + v.photos[0])}">${isPinned('img/' + v.photos[0]) ? 'В таблото е' : 'Запази снимката в таблото'}</button></p>` : ''}
   <div class="fcols"><div>
     <div class="row fh"><h1>${v.name}</h1>${favBtn(v)}</div>
     <p class="meta"><span>${where(v)}</span></p><p class="lead">${v.about}</p>
@@ -73,15 +75,16 @@ const NEED = ['venue', 'catering', 'photo', 'video', 'decor', 'music', 'host', '
 function cartPage() {
   const S = plan(), sum = store.cart.reduce((a, c) => a + packSum(byId(c.v).packs[c.p], G), 0), have = new Set(store.cart.map((c) => byId(c.v).cat));
   const miss = NEED.filter((k) => !have.has(k));
-  $('clines').innerHTML = store.cart.map((c, i) => { const v = byId(c.v), p = v.packs[c.p]; return `<li><a href="#firm/${v.id}">${pic(v)}</a><div><a href="#firm/${v.id}"><b>${v.name}</b></a><span>${CATS[v.cat].name}, пакет „${p.n}“</span></div><strong>${sumOf(p)}</strong><button class="rm" data-drop="${i}" aria-label="Махни ${v.name}">×</button></li>`; }).join('') || '<li class="none"><p>Още не сте избрали фирма.</p><a class="gold" href="#market">Разгледай фирмите</a></li>';
+  $('clines').innerHTML = store.cart.map((c, i) => { const v = byId(c.v), p = v.packs[c.p]; return `<li><a href="#firm/${v.id}">${pic(v)}</a><div><a href="#firm/${v.id}"><b>${v.name}</b></a><span>${CATS[v.cat].name}, пакет „${p.n}“</span></div><strong>${sumOf(p)}</strong><button class="ghost askb" data-ask="${i}">Запитване</button><button class="rm" data-drop="${i}" aria-label="Махни ${v.name}">×</button></li>`; }).join('') || '<li class="none"><p>Още не сте избрали фирма.</p><a class="gold" href="#market">Разгледай фирмите</a></li>';
   $('cartgo').hidden = !store.cart.length; if (document.activeElement !== $('c-g')) $('c-g').value = G; $('c-date').min = today(); $('c-date').value = store.date;
   $('csum').textContent = eur(sum); $('call').textContent = eur(planTotal());
   $('cmiss').innerHTML = miss.length ? `<h2>Още не сте избрали</h2><p class="dimp">Докато няма фирма, планерът смята с примерна цена.</p><div class="chips">${miss.map((k) => `<a href="#market/${k}">${CATS[k].name}</a>`).join('')}</div>` : '';
   $('c-ev').textContent = EVENTS[S.event]?.name || 'Сватба';
 }
-function askText() {
+function askText(one) {
   const S = plan(), out = [`ЗАПИТВАНЕ: ${EVENTS[S.event]?.name || 'Сватба'}`, store.date ? `Дата: ${nice(store.date)}` : 'Дата: още не е избрана', `Гости: ${G}`];
-  for (const c of store.cart) { const v = byId(c.v), p = v.packs[c.p]; out.push('', `${v.name} (${CATS[v.cat].name}, ${v.city})`, `Пакет „${p.n}“: ${sumOf(p)}`, `Контакт: ${[v.links.tel, v.web].filter(Boolean).join(', ')}`, `Включва: ${p.inc.join(', ')}`); }
+  out.push(`Подредба: ${VENUES[S.venue].name}, ${TABLES[S.table].name.toLowerCase()} по ${S.size}, цветове „${PALETTES[S.palette].name}“`);
+  for (const c of one ? [one] : store.cart) { const v = byId(c.v), p = v.packs[c.p]; out.push('', `${v.name} (${CATS[v.cat].name}, ${v.city})`, `Пакет „${p.n}“: ${sumOf(p)}`, `Контакт: ${[v.links.tel, v.web].filter(Boolean).join(', ')}`, `Включва: ${p.inc.join(', ')}`); }
   const w = $('c-note').value.trim(); if (w) out.push('', 'Бележка: ' + w); return out.join('\n');
 }
 
@@ -116,13 +119,16 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.fav) { store.favs = store.favs.includes(d.fav) ? store.favs.filter((x) => x !== d.fav) : [...store.favs, d.fav]; changed(); document.querySelector(`.page:not([hidden]) [data-fav="${d.fav}"]`)?.focus({ preventScroll: true }); }
   else if (d.pack) { choose(firm.id, +d.pack); document.querySelector(`[data-pack="${d.pack}"]`)?.focus({ preventScroll: true }); }
+  else if (d.pin) { const v = byId(d.pin); pin('img/' + v.photos[0], v.name, 'firm/' + v.id); firmPage(); document.querySelector('[data-pin]')?.focus({ preventScroll: true }); }
+  else if (d.ask) { const o = $('askst'), x = askText(store.cart[+d.ask]); copyAsk(x, o); }
   else if (d.drop) drop(+d.drop);
   else if ('clear' in d) { Object.assign(F, { q: '', event: '', city: '', max: 0, fav: false }); list(); }
   else if (b.id === 'cmpgo') cmpOpen(); else if (b.id === 'cmpclr') { store.cmp = []; changed(); } else if (b.closest('#cmpd') && 'close' in d) $('cmpd').close();
 });
-$('askf').addEventListener('submit', async (e) => {
-  e.preventDefault(); const x = askText(), o = $('askst');
-  try { await navigator.clipboard.writeText(x); o.textContent = 'Копирано. Поставете текста в съобщение или имейл.'; }
+async function copyAsk(x, o) {
+  try { await navigator.clipboard.writeText(x); o.textContent = 'Копирано. Поставете текста в съобщение или имейл до фирмата.'; }
   catch { o.textContent = 'Браузърът не позволи копиране. Маркирайте текста:'; const a = document.createElement('textarea'); a.readOnly = true; a.rows = 9; a.value = x; o.append(a); a.select(); }
-});
+  o.scrollIntoView({ block: 'nearest' });
+}
+$('askf').addEventListener('submit', (e) => { e.preventDefault(); copyAsk(askText(), $('askst')); });
 $('nreal').textContent = new Set(VENDORS.map((v) => new URL(v.web).host)).size; draw();

@@ -4,6 +4,7 @@ import * as L from './layout.js';
 import { createScene } from './scene.js';
 import { store, watch, drop, picks, changed, today, nice } from './store.js';
 import { CATS, PLACES, byId } from './vendors.js';
+import { ev, unseated, programText } from './event.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'venchilo-v1';
 const eur = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '\u00a0') + '\u00a0€';
@@ -93,7 +94,7 @@ function selBar(id) {
   const el = $('sel'); if (!id || S.mode !== 'reception') { el.hidden = true; return; }
   const t = id.startsWith('table:'), i = +id.slice(6);
   const type = id.replace(/\d+$/, ''), nm = t && (S.names[i] || []).length;
-  el.innerHTML = `<p>${t ? `Маса ${i + 1}<small>${pl(L.seatCounts(S, tables.length)[i], 'гост', 'гости')}${nm ? `, ${nm} с име` : ''}</small>` : `${ITEMNAME(id)}${D.ITEMS[type] ? `<small>${eur(D.ITEMS[type].price)}</small>` : ''}`}</p>
+  el.innerHTML = `<p>${t ? `${esc(S.tnames?.[i] || `Маса ${i + 1}`)}<small>${pl(L.seatCounts(S, tables.length)[i], 'гост', 'гости')}${nm ? `, ${nm} с име` : ''}</small>` : `${ITEMNAME(id)}${D.ITEMS[type] ? `<small>${eur(D.ITEMS[type].price)}</small>` : ''}`}</p>
    ${t ? '<button data-sel="names" aria-label="Гости на масата" title="Гости на масата"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3 19c0-3.3 2.7-5.5 6-5.500s6 2.2 6 5.500M16 6a3 3 0 0 1 0 5.500M17 14c2.5.500 4 2.3 4 5"/></svg></button>' : ''}
    <button data-sel="rot" aria-label="Завърти" title="Завърти"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.100M19 4v4.500h-4.5"/></svg></button>
    <button data-sel="focus" aria-label="Покажи отблизо" title="Покажи отблизо"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4.5 4.5"/></svg></button>
@@ -109,7 +110,7 @@ function selAct(a) {
   const isT = id.startsWith('table:'), i = +id.slice(6);
   if (a === 'del') {
     scene.select(null);
-    if (isT) { if (tables.length < 2) return; const t = clone(tables); t.splice(i, 1); const names = {}; for (const [k, v] of Object.entries(S.names)) if (+k !== i) names[+k > i ? k - 1 : k] = v; commit({ tables: t, names }); }
+    if (isT) { if (tables.length < 2) return; const t = clone(tables); t.splice(i, 1); const names = {}; for (const [k, v] of Object.entries(S.names)) if (+k !== i) names[+k > i ? k - 1 : k] = v; const tnames = {}; for (const [k, v] of Object.entries(S.tnames || {})) if (+k !== i) tnames[+k > i ? k - 1 : k] = v; commit({ tables: t, names, tnames }); }
     else commit(dropItem(id.replace(/\d+$/, ''), +id.match(/\d+$/)[0]));
     return toast('Махнато. С „Отмени“ го връщате.');
   }
@@ -125,9 +126,11 @@ function dropItem(type, k = S.items[type] - 1) {
   return { items: { ...S.items, [type]: last }, moved };
 }
 function seatDialog(i) {
-  const cap = L.seatCounts(S, tables.length)[i], f = $('f-seat'); $('seath').textContent = `Маса ${i + 1}`; f.value = (S.names[i] || []).join('\n');
+  const cap = L.seatCounts(S, tables.length)[i], f = $('f-seat'); $('seath').textContent = `Маса ${i + 1}${S.tnames?.[i] ? `: ${S.tnames[i]}` : ''}`; f.value = (S.names[i] || []).join('\n');
   const n = () => f.value.split('\n').map((x) => x.trim()).filter(Boolean), cnt = () => { const k = n().length; $('seatn').textContent = `${k} от ${cap} места${k > cap ? '. Имената са повече от столовете.' : ''}`; };
-  f.oninput = cnt; cnt(); $('seat').onclose = () => { const v = n(), names = { ...S.names }; if (v.length) names[i] = v; else delete names[i]; if (JSON.stringify(names) !== JSON.stringify(S.names)) commit({ names }); }; $('seat').showModal();
+  const free = () => { const has = new Set(n()), u = unseated().filter((x) => !has.has(x)); $('seatfree').innerHTML = u.length ? `<p class="small">Без маса от общия списък:</p><div class="free">${u.map((x) => `<button type="button">${esc(x)}</button>`).join('')}</div>` : ''; };
+  $('seatfree').onclick = (e) => { const b = e.target.closest('button'); if (b) { f.value = [...n(), b.textContent].join('\n'); cnt(); free(); } };
+  free(); f.oninput = cnt; cnt(); $('seat').onclose = () => { const v = n(), names = { ...S.names }; if (v.length) names[i] = v; else delete names[i]; if (JSON.stringify(names) !== JSON.stringify(S.names)) commit({ names }); }; $('seat').showModal();
 }
 function move(id, p) {
   if (id.startsWith('table:')) { const t = clone(tables), first = !S.tables; t[+id.slice(6)] = p; commit({ tables: t }); if (first) toast('Ръчна подредба. Другите маси остават по местата си.'); }
@@ -150,14 +153,14 @@ function offer() {
   $('oimg').src = scene.snapshot(1200, 600);
   $('osub').textContent = `${D.VENUES[S.venue].name}, ${S.guests} гости, ${pl(tables.length, 'маса', 'маси')}`;
   offerRows();
-  for (const k of ['names', 'note']) $('f-' + k).value = form[k] || ''; $('f-when').min = today(); $('f-when').value = store.date; $('f-who').textContent = EV().who;
+  for (const k of ['names', 'note']) $('f-' + k).value = form[k] || (k === 'names' ? ev.names : ''); $('f-when').min = today(); $('f-when').value = store.date; $('f-who').textContent = EV().who;
   $('offer').showModal(); $('offer').scrollTop = 0;
 }
 function offerText() {
   const e = bill(), d = store.date && nice(store.date), out = []; let g = '';
   for (const q of e.rows) { if (q.group !== g) out.push('', (g = q.group).toUpperCase()); out.push(`${q.label}: ${eur(q.sum)}`); }
-  const seats = Object.entries(S.names).filter(([k]) => +k < tables.length).map(([k, v]) => `Маса ${+k + 1}: ${v.join(', ')}`);
-  return [`ОФЕРТА: ${EV().of}`, form.names ? `${EV().who}: ${form.names}` : null, d ? `Дата: ${d} г.` : null, `Място: ${D.VENUES[S.venue].name}`, `Гости: ${S.guests}, ${pl(tables.length, 'маса', 'маси')} (${D.TABLES[S.table].name.toLowerCase()})`, `Цветова гама: ${D.PALETTES[S.palette].name}, покривки: ${D.LINENS[S.linen].name}`, ...out, '', `ОБЩО: ${eur(e.total)}`, S.budget ? `Бюджет: ${eur(S.budget)}` : null, ...(seats.length ? ['', 'ГОСТИ ПО МАСИ', ...seats] : []), form.note ? `\nПожелания: ${form.note}` : null, 'Цените са ориентировъчни.'].filter((x) => x || x === '').join('\n');
+  const seats = Object.entries(S.names).filter(([k]) => +k < tables.length).map(([k, v]) => `Маса ${+k + 1}${S.tnames?.[k] ? ` (${S.tnames[k]})` : ''}: ${v.join(', ')}`);
+  return [`ОФЕРТА: ${EV().of}`, form.names || ev.names ? `${EV().who}: ${form.names || ev.names}` : null, d ? `Дата: ${d} г.` : null, `Място: ${D.VENUES[S.venue].name}`, `Гости: ${S.guests}, ${pl(tables.length, 'маса', 'маси')} (${D.TABLES[S.table].name.toLowerCase()})`, `Цветова гама: ${D.PALETTES[S.palette].name}, покривки: ${D.LINENS[S.linen].name}`, ...out, '', `ОБЩО: ${eur(e.total)}`, S.budget ? `Бюджет: ${eur(S.budget)}` : null, ...(seats.length ? ['', 'ГОСТИ ПО МАСИ', ...seats] : []), ...(ev.program ? ['', programText().split('\n').slice(0, -2).join('\n')] : []), form.note ? `\nПожелания: ${form.note}` : null, 'Цените са ориентировъчни.'].filter((x) => x || x === '').join('\n');
 }
 $('oform').addEventListener('input', (e) => { if (e.target.name === 'date') { store.date = e.target.value >= today() ? e.target.value : ''; changed(); } else { form[e.target.name] = e.target.value; save(); } });
 $('oform').addEventListener('submit', async (e) => {
@@ -252,7 +255,7 @@ export function sync() {
   const adds = picks(0).filter((_, i) => !store.cart[i].placed).flatMap((p) => p.covers).filter((k) => k.startsWith('item:') && !S.items[k.slice(5)]);
   fresh.forEach((c) => { c.placed = 1; }); if (adds.length) preset({ adds }); changed();
 }
-watch(paint); store.guestHook = (n) => setGuests(n);
+watch(paint); store.guestHook = (n) => setGuests(n); store.patchHook = (p) => commit(p);
 export function leave() { if (scene?.touring) endTour(); }
 
 /* ---- старт ---- */

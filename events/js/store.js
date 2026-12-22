@@ -33,6 +33,12 @@ export function plan() {
   return S;
 }
 export const planTotal = () => { const S = plan(); return D.estimate(S, S.tables?.length || L.tablesNeeded(S), picks(S.guests)).total; };
+// Промяна в подредбата от друга страница: през планера, ако е отворен, иначе направо в паметта
+export function patch(p) {
+  if (store.patchHook) store.patchHook(p);
+  else { let j = {}; try { j = JSON.parse(localStorage.getItem(PLAN)) || {}; localStorage.setItem(PLAN, JSON.stringify({ ...j, S: { ...plan(), ...p } })); } catch { /* без запазване */ } }
+  changed();
+}
 export function setGuests(n) {
   n = Math.max(50, Math.min(240, Math.round(n) || 50));
   if (store.guestHook) store.guestHook(n);

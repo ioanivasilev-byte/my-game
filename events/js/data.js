@@ -248,7 +248,7 @@ export function initialState() {
     services: { ...zero(SERVICES), canape: 1, sweets: 1, photo: 1, host: 1 },
     items: { ...zero(ITEMS), dance: 1, dj: 1, speaker: 2, bar: 1, cake: 1, tower: 1 },
     custom: [],     // свои позиции: [{n, p}]
-    names: {},      // имена по маси: { 0: ['Мария', …] }
+    names: {}, tnames: {},      // имена по маси: { 0: ['Мария', …] }
     budget: 0,
     tables: null,   // null = автоматична подредба, иначе [{x,z,r}]
     moved: {},      // преместена техника: { dj0: {x,z,r} }

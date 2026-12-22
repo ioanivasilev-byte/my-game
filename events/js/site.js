@@ -4,19 +4,20 @@ import * as D from './data.js';
 import { PLACES, byId } from './vendors.js';
 import * as L from './layout.js';
 import * as Market from './market.js';
+import * as Mine from './event.js';
 import './film.js';
 
 const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const eur = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '\u00a0') + '\u00a0€';
 
 /* ---- страници ---- */
-const SPOTS = ['styles', 'places', 'extras', 'prices', 'questions'], PAGES = ['planner', 'catalog', 'market', 'firm', 'cart'], ys = {};
+const SPOTS = ['styles', 'places', 'extras', 'prices', 'questions'], MINE = Object.keys(Mine.TABS), PAGES = ['planner', 'catalog', 'market', 'firm', 'cart', ...MINE], ys = {};
 let plan, wish = null, now, page = 'home';
 function show(h, back) {
   let [p, arg] = h.split('/'); if (!PAGES.includes(p) || (['market', 'firm', 'cart'].includes(p) && !Market.open(p, arg))) p = 'home'; else if (p !== 'market') Market.open(p, arg);
-  if (p === 'home') Market.open('home');
+  if (p === 'home') Market.open('home'); Mine.open(p);
   const from = page; ys[now] = scrollY; if (from === 'planner' && p !== 'planner') plan?.then((m) => m.leave()); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
-  for (const n of ['home', ...PAGES]) $(n).hidden = n !== p; document.body.classList.toggle('plan', p === 'planner'); page = p; now = h;
+  for (const n of ['home', 'planner', 'catalog', 'market', 'firm', 'cart']) $(n).hidden = n !== p; $('mine').hidden = !MINE.includes(p); document.body.classList.toggle('plan', p === 'planner'); page = p; now = h;
   if (p === 'planner') {
     scrollTo(0, 0); plan ||= import('./main.js'); const w = wish; wish = null;
     plan.then((m) => { if (w) m.preset(w); m.sync(); }).catch((e) => { console.error(e); plan = null; $('load').innerHTML = '<p>Планерът не се зареди. Опреснете страницата.</p>'; });
