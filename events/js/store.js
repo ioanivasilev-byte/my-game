@@ -24,7 +24,7 @@ export function choose(v, p) { const c = inCart(v); if (c?.p === p) store.cart =
 export function drop(i) { store.cart.splice(i, 1); changed(); }
 
 // Редовете, които сметката на планера добавя вместо примерните цени
-export const picks = (guests) => store.cart.map((c, i) => { const v = byId(c.v), p = v.packs[c.p]; return { i, label: `${v.name}, ${p.n.toLowerCase()}${p.per ? ' × ' + guests : ''}`, sum: packSum(p, guests), covers: p.covers }; });
+export const picks = (guests) => store.cart.map((c, i) => { const v = byId(c.v), p = v.packs[c.p]; return { i, label: `${v.name}: „${p.n}“${p.price == null ? ' (по запитване)' : p.per ? ' × ' + guests : ''}`, sum: packSum(p, guests), covers: p.covers }; });
 
 // Подредбата от планера, дори той още да не е отварян
 export function plan() {

@@ -92,7 +92,7 @@
     <details open><summary>Трябва ли да инсталирам нещо?</summary><p>Не. Планерът се отваря в браузъра на телефон, таблет или компютър.</p></details>
     <details><summary>Ще се запази ли подредбата ми?</summary><p>Да, в браузъра, с който сте я направили. На друго устройство ще започнете отначало.</p></details>
     <details><summary>Мога ли да сложа точно моите маси?</summary><p>Избирате кръгли или дълги маси с 8, 10 или 12 места и ги местите, въртите, добавяте и махате една по една.</p></details>
-    <details><summary>Истински ли са фирмите?</summary><p>Още не. Сега са примерни, за да се види как работи търсенето. Имената, цените, оценките и заетите дати са измислени.</p></details>
+    <details><summary>Истински ли са фирмите?</summary><p>Част от тях. Истинските са с данни от собствените им сайтове и с връзка към тях, но още не са потвърдили профила си. Другите носят знак „Пример“ и са измислени.</p></details>
     <details><summary>Окончателна ли е цената?</summary><p>Не, тя е ориентир. Помага да сравните варианти, преди да поискате точна оферта.</p></details>
     <details><summary>Само за сватби ли е?</summary><p>Не. В планера избирате повода: сватба, кръщене, рожден ден, бал или фирмено събитие. Фирмите също се търсят по повод.</p></details>
   </div>
@@ -119,7 +119,7 @@
 <header class="nav"><a class="brand" href="#home"><span>Венчило</span></a><nav aria-label="Сайт"><a href="#home">Начална страница</a><a href="#market">Фирми</a><a href="#catalog">Ценоразпис</a></nav><a class="mk" href="#market">Фирми</a><a class="cartl" href="#cart" aria-label="Избрани фирми"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><b class="cartn" hidden></b></a><a class="gold" href="#planner"><span class="lg">Отвори планера</span><span class="sm">Планер</span></a></header>
 <div class="wrap mk-w">
   <h1 id="mh"></h1>
-  <p class="demo">Фирмите са примерни: имената, цените, оценките и заетите дати са измислени.</p>
+  <p class="demo"><span id="nreal"></span> от фирмите са истински, с данни от собствените им сайтове. Другите са отбелязани с „Пример“ и са измислени.</p>
   <form id="mform" role="search">
     <label class="q">Търсене<input type="search" id="f-q" placeholder="Име, услуга или град" autocomplete="off"></label>
     <label>Дата<input type="date" id="f-date"></label>
@@ -129,7 +129,7 @@
     <label>Подреди<select id="f-sort"><option value="top">Препоръчани</option><option value="rate">Най-висока оценка</option><option value="cheap">Първо евтините</option><option value="rich">Първо скъпите</option></select></label>
   </form>
   <div class="mcols"><nav id="mcats" aria-label="Категории"></nav><div>
-    <div class="row mres"><p id="mn" role="status"></p><div class="tgs"><label><input type="checkbox" id="f-free" form="mform"> Само свободни</label><label><input type="checkbox" id="f-fav" form="mform"> Любими</label></div></div>
+    <div class="row mres"><p id="mn" role="status"></p><div class="tgs"><label><input type="checkbox" id="f-free" form="mform"> Само свободни</label><label><input type="checkbox" id="f-real" form="mform"> Истински</label><label><input type="checkbox" id="f-fav" form="mform"> Любими</label></div></div>
     <div class="vgrid" id="mlist"></div>
   </div></div>
 </div>
