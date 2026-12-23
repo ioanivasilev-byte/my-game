@@ -1,2 +1,2 @@
-{ "framework": null, "installCommand": "", "buildCommand": "node tools/build.mjs", "outputDirectory": "dist",
+{ "framework": null, "buildCommand": "node tools/build.mjs", "outputDirectory": "dist",
   "headers": [{ "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }, { "key": "Referrer-Policy", "value": "no-referrer" }, { "key": "X-Content-Type-Options", "value": "nosniff" }] }] }

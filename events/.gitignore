@@ -2,3 +2,4 @@
 img/firms/
 dist/
 js/config.js
+node_modules/
