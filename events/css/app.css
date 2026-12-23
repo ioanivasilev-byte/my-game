@@ -1,9 +1,9 @@
 :root{color-scheme:light;--bg:#f7f5f3;--pane:#fcfbfa;--lift:#efecea;--line:#d9d5d3;--ink:#12182b;--dim:#585d72;--gold:#16203d;--gold2:#16203d;--deep:#fff;--warn:#a32a12;--night:#0b1124;--glow:#f3dfd3}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
+html{height:100%}body{min-height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.45 Manrope,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-body.plan{overflow:hidden}#planner{height:100%;display:flex;flex-direction:column}
+body.plan{height:100%;overflow:hidden}#planner{height:100%;display:flex;flex-direction:column}
 .vh{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 button,input,textarea{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}

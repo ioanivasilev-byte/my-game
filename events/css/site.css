@@ -177,3 +177,6 @@
  .pickbar{bottom:calc(60px + env(safe-area-inset-bottom));padding-bottom:12px}#m-say{bottom:calc(76px + env(safe-area-inset-bottom))}.mk-w{padding-bottom:60px}
 }
 #mform .ck input{width:22px;height:22px;margin:0;flex:none}#mine a.lk{color:var(--gold);text-decoration:underline}
+/* краят на страницата винаги се вижда над лентата долу */
+@media(max-width:860px){body:not(.plan):not(.in3d){padding-bottom:calc(84px + env(safe-area-inset-bottom))}body:has(.page:not([hidden]) .pickbar:not([hidden])){padding-bottom:calc(168px + env(safe-area-inset-bottom))!important}#g-list{overflow:visible}}
+.pickbar p{min-width:0}.pickbar button,.pickbar a{flex:none}
