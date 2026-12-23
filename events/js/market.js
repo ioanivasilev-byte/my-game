@@ -1,5 +1,6 @@
 // Пазарът: списък с филтри, страница на фирма, сравнение и избраните фирми.
 import { pin, isPinned } from './event.js';
+import { call, online } from './api.js';
 import { EVENTS, VENUES, TABLES, PALETTES } from './data.js';
 import { ART, CATS, CHECKED, CITIES, COVER, VENDORS, byId, sceneOf, packSum } from './vendors.js';
 import { store, changed, watch, choose, drop, inCart, plan, planTotal, setGuests, today, iso, nice } from './store.js';
@@ -139,5 +140,12 @@ async function copyAsk(x, o) {
   catch { o.textContent = 'Браузърът не позволи копиране. Маркирайте текста:'; const a = document.createElement('textarea'); a.readOnly = true; a.rows = 9; a.value = x; o.append(a); a.select(); }
   o.scrollIntoView({ block: 'nearest' });
 }
-$('askf').addEventListener('submit', (e) => { e.preventDefault(); copyAsk(askText(), $('askst')); });
+$('askf').addEventListener('submit', async (e) => {
+  e.preventDefault(); const o = $('askst'); if (!online) return copyAsk(askText(), o);
+  const n = $('c-name').value.trim(), c = $('c-tel').value.trim(); if (n.length < 2 || c.length < 5) { o.textContent = 'Напишете име и телефон или имейл, за да ви отговорим.'; (n.length < 2 ? $('c-name') : $('c-tel')).focus(); return; }
+  const b = e.submitter || e.target.querySelector('.gold'); b.disabled = true; o.textContent = 'Изпращам…';
+  try { await call('inquiry_send', { name: n, contact: c, body: askText(), total: Math.round(planTotal()) }); o.textContent = 'Изпратено. Ще ви отговорим на ' + c + '.'; } catch { o.textContent = 'Не се изпрати. Проверете връзката и опитайте пак.'; }
+  b.disabled = false;
+});
+$('askcp').addEventListener('click', () => copyAsk(askText(), $('askst'))); if (online) $('askst').textContent = 'Получаваме го ние от Golden Day и ви отговаряме. Фирмите още не го виждат.';
 $('nreal').textContent = new Set(VENDORS.map((v) => new URL(v.web).host)).size; draw();

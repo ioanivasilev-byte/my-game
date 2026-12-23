@@ -11,8 +11,18 @@ const $ = (id) => document.getElementById(id), EV_KEY = 'venchilo-event';
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`, uid = () => Math.random().toString(36).slice(2, 9);
 const eur = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '\u00a0') + '\u00a0€';
-export const ev = { names: '', place: '', guests: [], program: null, mail: {}, crew: [], done: {}, own: [], board: [], draft: '' };
+export const ev = { names: '', place: '', guests: [], program: null, mail: {}, crew: [], done: {}, own: [], board: [], seen: [], draft: '' };
 try { const j = JSON.parse(localStorage.getItem(EV_KEY)); if (j) for (const k in ev) if (j[k] != null) ev[k] = j[k]; } catch { /* без запазване */ }
+export const saveEv = () => save();
+// Отговор от линка за гости: намира човека по име или го добавя. Всеки отговор се брои веднъж.
+export function addReply(r) {
+  if (ev.seen.includes(r.id)) return; ev.seen.push(r.id);
+  [r.name, ...r.others.split(/[\n,;]+/)].map(clean).filter(Boolean).forEach((n, i) => {
+    let g = ev.guests.find((x) => key(x.n) === key(n)); if (!g) ev.guests.push(g = { id: 'r' + r.id + '-' + i, n, st: 'w', m: '' });
+    g.st = r.coming ? 'y' : 'n'; if (!i && r.note) g.m = clean(r.note); if (g.st === 'n' && room().at.has(key(g.n))) seat(g.n, null);
+  });
+  save(); draw();
+}
 function save() { try { localStorage.setItem(EV_KEY, JSON.stringify(ev)); return true; } catch { return false; } }
 
 export const TABS = { event: 1, tasks: 1, guests: 1, program: 1, invite: 1, board: 1 };

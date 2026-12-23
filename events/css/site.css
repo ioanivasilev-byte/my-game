@@ -180,3 +180,6 @@
 /* краят на страницата винаги се вижда над лентата долу */
 @media(max-width:860px){body:not(.plan):not(.in3d){padding-bottom:calc(84px + env(safe-area-inset-bottom))}body:has(.page:not([hidden]) .pickbar:not([hidden])){padding-bottom:calc(168px + env(safe-area-inset-bottom))!important}#g-list{overflow:visible}}
 .pickbar p{min-width:0}.pickbar button,.pickbar a{flex:none}
+/* само в истинския сайт (с база) / само в копието без база */
+body:not(.online) .on,body:not(.online) .on2,body.online .off{display:none!important}.on2{display:grid;gap:12px;margin-bottom:12px}#askf .on2 input{display:block;width:100%;height:48px;margin-top:5px;border:1px solid var(--line);border-radius:2px;background:#fff;color:var(--ink);padding:0 11px;font:inherit;font-size:16px}
+.share{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;margin-top:26px}.share p{margin:0}#sh-ok{flex-basis:100%}#sh-ok:empty,#iv-ok:empty,#iv-n:empty{display:none}#iv-ok,#iv-n{margin-top:12px;overflow-wrap:anywhere}#m-invite .on{margin-bottom:26px}

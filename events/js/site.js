@@ -5,6 +5,7 @@ import { PLACES, byId } from './vendors.js';
 import * as L from './layout.js';
 import * as Market from './market.js';
 import * as Mine from './event.js';
+import './sync.js';
 import './film.js';
 import { remember, lastPage, dropToPage, back as pop } from './back.js';
 
