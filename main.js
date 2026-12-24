@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.min.js';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { BARS, buildPark, buildStage, lam, limb, makeNear, merge, phoneScreen, player, standing } from './detail.js';
 
@@ -54,7 +55,7 @@ const add = (geo, mat, x = 0, y = 0, z = 0) => { if (geo.isObject3D) { scene.add
 /* Небе, луна, море */
 const VS = 'varying vec3 w;varying vec2 u;void main(){u=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}';
 const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}';
-const END = '\n#include <colorspace_fragment>\n';
+const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 const shade = (fs, o = {}, uniforms = {}) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: 'varying vec3 w;varying vec2 u;uniform float t;' + NOISE + fs, uniforms: { t: time, ...uniforms }, ...o });
 const moonDir = new T.Vector3(-.42, .3, -1).normalize();
 add(new T.SphereGeometry(1000, 32, 24), shade(`uniform vec3 m;void main(){vec3 d=normalize(w);float y=max(d.y,0.);
@@ -130,7 +131,7 @@ dots(town, 3.2, '#ffcf8a', { fog: false });
 const light = new T.Group(); light.position.set(78, -1, -105); scene.add(light);
 for (const [g, c, y] of [[new T.DodecahedronGeometry(13).scale(1.4, .35, 1), '#3c4d4e', 0], [new T.CylinderGeometry(1.9, 2.9, 17, 14), '#eef3ea', 12], [new T.CylinderGeometry(2.25, 2.5, 4, 14), '#ff6b57', 11], [new T.CylinderGeometry(2.6, 2.6, .5, 14), '#173d45', 20.6], [new T.ConeGeometry(2.1, 2.4, 14), '#ff6b57', 24.6]]) { const m = new T.Mesh(g, lam(c, { emissive: c, emissiveIntensity: .22 })); m.position.y = y; light.add(m); }
 const lamp = new T.Mesh(new T.CylinderGeometry(1.4, 1.4, 2.6, 12), new T.MeshBasicMaterial({ color: '#fff0c4' })); lamp.position.y = 22; light.add(lamp);
-const beamMat = (color, power) => shade(`uniform vec3 c;uniform float k;void main(){float e=pow(1.-u.y,1.7);gl_FragColor=vec4(c,(1.-u.y)*0.+k*e);${END}}`.replace('(1.-u.y)*0.+', ''), { transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }, { c: { value: new T.Color(color) }, k: { value: power } });
+const beamMat = (color, power) => shade(`uniform vec3 c;uniform float k;void main(){float e=pow(clamp(1.-u.y,0.,1.),1.7);gl_FragColor=vec4(c,(1.-u.y)*0.+k*e);${END}}`.replace('(1.-u.y)*0.+', ''), { transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }, { c: { value: new T.Color(color) }, k: { value: power } });
 const cone = (len, r) => { const g = new T.CylinderGeometry(r, .12, len, 18, 1, true); g.translate(0, len / 2, 0); return g; };
 const sweep = new T.Mesh(cone(170, 11), beamMat('#ffe7b0', .28)); sweep.position.y = 22; sweep.rotation.order = 'YXZ'; sweep.rotation.x = Math.PI / 2 - .02; light.add(sweep);
 const boats = [[-52, -75], [-95, -140], [28, -160], [-20, -110]].map(([x, z]) => {
@@ -385,8 +386,16 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.delt
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (mode === 'seat') go('sector'); else if (mode !== 'all') go('all', { sector: null, group: null }); } });
 
 /* ---------- Кадри ---------- */
-const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: small ? 2 : 4 }), fx = new EffectComposer(gl, rt);
-fx.addPass(new RenderPass(scene, cam)); const bloom = new UnrealBloomPass(new T.Vector2(4, 4), .38, .55, .92); fx.addPass(bloom); fx.addPass(new OutputPass());
+const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }), fx = new EffectComposer(gl, rt);
+fx.addPass(new RenderPass(scene, cam)); 
+// невалиден пиксел (NaN или безкрайност) би се размазал от сиянието в черен правоъгълник, затова се чисти преди него
+const clean = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 u;uniform sampler2D tDiffuse;
+  bool bad(vec4 c){return any(equal(floatBitsToUint(c)&uvec4(0x7f800000u),uvec4(0x7f800000u)));}
+  void main(){vec4 c=texture2D(tDiffuse,u);vec2 q=1./vec2(textureSize(tDiffuse,0));
+  if(bad(c))c=texture2D(tDiffuse,u+vec2(q.x*2.,0.));if(bad(c))c=texture2D(tDiffuse,u-vec2(0.,q.y*2.));if(bad(c))c=vec4(0.,0.,0.,1.);
+  gl_FragColor=vec4(clamp(c.rgb,0.,40.),1.);}` });
+fx.addPass(clean); const bloom = new UnrealBloomPass(new T.Vector2(4, 4), .38, .55, .92); fx.addPass(bloom); fx.addPass(new OutputPass());
+let glowing = !small; // на телефон се рисува направо: по-леко и по-сигурно
 $('labels').innerHTML = sectors.map(s => `<span style="--t:${s.tier.color}">${s.id}</span>`).join('');
 sectors.forEach((s, i) => s.label = $('labels').children[i]);
 function size() {
@@ -400,7 +409,7 @@ const v = new T.Vector3(); let last = performance.now(), slow = 0;
 function frame(ts) {
   const raw = (ts - last) / 1000, dt = Math.min(.05, Math.max(0, raw)); last = ts;
   if (raw > .034 && raw < .5) slow++; else slow = Math.max(0, slow - 1);
-  if (slow > 40) { slow = 0; if (dpr > 1) dpr = Math.max(1, dpr * .8); else if (bloom.enabled) bloom.enabled = false; else dpr = Math.max(.7, dpr * .85); size(); }
+  if (slow > 40) { slow = 0; if (dpr > 1) dpr = Math.max(1, dpr * .8); else if (glowing) glowing = false; else dpr = Math.max(.7, dpr * .85); size(); }
   if (!calm.matches) time.value += dt;
   const t = time.value;
   if (move < 1) { move = Math.min(1, move + dt / 1.7); const k = move * move * move * (move * (move * 6 - 15) + 10); now.pos.lerpVectors(from.pos, view.pos, k); now.pos.y += Math.sin(k * Math.PI) * (mode === 'sector' ? 6 : 4); now.look.lerpVectors(from.look, view.look, k); now.fov = from.fov + (view.fov - from.fov) * k; }
@@ -416,7 +425,7 @@ function frame(ts) {
     const m = s.over.material; m.opacity += ((lit === s ? .42 : .03) - m.opacity) * .25;
     v.copy(s.center); v.y += 3; v.project(cam); s.label.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px,${(1 - v.y) / 2 * innerHeight}px) translate(-50%,-50%)`;
   }
-  fx.render(dt);
+  if (glowing) fx.render(dt); else gl.render(scene, cam);
 }
 addEventListener('resize', size);
 dress(); draw(); size(); copy();
