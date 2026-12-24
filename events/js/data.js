@@ -239,20 +239,37 @@ export const TEMPLATES = [
   { id: 'ball',     name: 'Бал на свещи',       venue: 'hall',     light: 'night',  palette: 'wine',   altar: 'pavilion', table: 'round', size: 12, chair: 'chiavari', linen: 'rose',  center: 'tall' },
 ];
 
+// Какво се брои в сметката. Всичко започва изключено: 3D сцената показва само избраното.
+export const FLAGS = ['venue', 'tables', 'chair', 'center', 'altar', 'flowers', 'menu', 'drinks'];
+export const FLAG = { venue: 'venue', table: 'tables', size: 'tables', linen: 'tables', chair: 'chair', center: 'center', altar: 'altar', palette: 'flowers', menu: 'menu', drinks: 'drinks' };
+export const isOn = (s, k) => !s.on || !!s.on[k];
+const flags = (l) => Object.fromEntries(FLAGS.map((k) => [k, l.includes(k) ? 1 : 0]));
+// Готов стил: място, маси, столове и украса. Храната и добавките остават, както са
+export const styled = (s, t) => ({ ...pick(t), tpl: t.id, on: { ...flags(FLAGS), menu: isOn(s, 'menu') ? 1 : 0, drinks: isOn(s, 'drinks') ? 1 : 0 } });
+
 const zero = (o) => Object.fromEntries(Object.keys(o).map((k) => [k, 0]));
 export function initialState() {
   const t = TEMPLATES[0];
   return {
-    event: 'wedding', ...pick(t), tpl: t.id, mode: 'reception', guests: 160,
+    event: 'wedding', ...pick(t), light: 'day', linen: 'white', tpl: '', on: flags([]), mode: 'reception', guests: LIMITS.min,
     menu: 'garden', drinks: 'wine',
-    services: { ...zero(SERVICES), canape: 1, sweets: 1, photo: 1, host: 1 },
-    items: { ...zero(ITEMS), dance: 1, dj: 1, speaker: 2, bar: 1, cake: 1, tower: 1 },
+    services: zero(SERVICES),
+    items: zero(ITEMS),
     custom: [],     // свои позиции: [{n, p}]
     names: {}, tnames: {},      // имена по маси: { 0: ['Мария', …] }
     budget: 0,
     tables: null,   // null = автоматична подредба, иначе [{x,z,r}]
     moved: {},      // преместена техника: { dj0: {x,z,r} }
   };
+}
+
+// Подредба от времето, когато планерът тръгваше с готови неща: махаме каквото човекът не е избирал сам
+const WAS = { services: { canape: 1, sweets: 1, photo: 1, host: 1 }, items: { dance: 1, dj: 1, speaker: 2, bar: 1, cake: 1, tower: 1 }, menu: 'garden', drinks: 'wine' };
+export function adopt(s) {
+  if (!s || s.on) return s; const t = TEMPLATES[0], st = s.tpl && s.tpl !== t.id, dif = (...k) => st || k.some((x) => s[x] !== t[x]);
+  const drop = (o, w) => Object.fromEntries(Object.entries(o || {}).map(([k, n]) => [k, w[k] === n ? 0 : n]));
+  const on = { venue: dif('venue'), tables: dif('table', 'size', 'linen') || !!s.tables, chair: dif('chair'), center: dif('center'), altar: dif('altar'), flowers: dif('palette'), menu: s.menu !== WAS.menu, drinks: s.drinks !== WAS.drinks };
+  return { ...s, on: flags(FLAGS.filter((k) => on[k])), tpl: st ? s.tpl : '', light: dif('light') ? s.light : 'day', linen: dif('linen') ? s.linen : 'white', services: drop(s.services, WAS.services), items: drop(s.items, WAS.items) };
 }
 
 export const pick = ({ venue, light, palette, altar, table, size, chair, linen, center }) =>
@@ -263,18 +280,18 @@ export const cost = (v, n, guests, tables) => v.price * n * (v.per === 'guest' ?
 
 // picks: избрани пакети от фирми [{label, sum, covers, i}]; заместват нашата примерна цена за същото нещо
 export function estimate(s, tableCount, picks = []) {
-  const g = s.guests, rows = [], covered = new Set(picks.flatMap((p) => p.covers)), FIXED = new Set(['venue', 'menu', 'drinks', 'flowers', 'center', 'altar', 'tables', 'linen', 'chair']);
-  const add = (group, label, sum, rm) => { if (rm && covered.has(rm)) return; rows.push({ group, label, sum, rm: FIXED.has(rm) ? '' : rm }); };
-  add('Място и светлина', 'Наем: ' + VENUES[s.venue].name, VENUES[s.venue].price, 'venue');
+  const g = s.guests, rows = [], covered = new Set(picks.flatMap((p) => p.covers)), on = (k) => isOn(s, k);
+  const add = (group, label, sum, rm) => { if (rm && covered.has(rm)) return; rows.push({ group, label, sum, rm: FLAGS.includes(rm) ? 'on:' + rm : rm === 'linen' ? '' : rm }); };
+  if (on('venue')) add('Място и светлина', 'Наем: ' + VENUES[s.venue].name, VENUES[s.venue].price, 'venue');
   if (LIGHTS[s.light].price) add('Място и светлина', 'Осветление: ' + LIGHTS[s.light].name, LIGHTS[s.light].price, 'light');
-  add('Маси и столове', `${TABLES[s.table].name} маси за ${s.size} × ${tableCount}`, TABLES[s.table].price[s.size] * tableCount, 'tables');
-  add('Маси и столове', `Покривки „${LINENS[s.linen].name}“ × ${tableCount}`, LINENS[s.linen].price * tableCount, 'linen');
-  add('Маси и столове', `Столове „${CHAIRS[s.chair].name}“ × ${g}`, CHAIRS[s.chair].price * g, 'chair');
-  add('Цветя и украса', `${CENTERS[s.center].name} × ${tableCount}`, CENTERS[s.center].price * tableCount, 'center');
-  add('Цветя и украса', 'Олтар: ' + ALTARS[s.altar].name, ALTARS[s.altar].price, 'altar');
-  add('Цветя и украса', `Цветя по пътеката, ${PALETTES[s.palette].name.toLowerCase()}`, PALETTES[s.palette].price, 'flowers');
-  add(GROUPS.food, `${MENUS[s.menu].name} × ${g}`, MENUS[s.menu].price * g, 'menu');
-  add(GROUPS.food, `${DRINKS[s.drinks].name} × ${g}`, DRINKS[s.drinks].price * g, 'drinks');
+  if (on('tables')) add('Маси и столове', `${TABLES[s.table].name} маси за ${s.size} × ${tableCount}`, TABLES[s.table].price[s.size] * tableCount, 'tables');
+  if (on('tables') && LINENS[s.linen].price) add('Маси и столове', `Покривки „${LINENS[s.linen].name}“ × ${tableCount}`, LINENS[s.linen].price * tableCount, 'linen');
+  if (on('chair')) add('Маси и столове', `Столове „${CHAIRS[s.chair].name}“ × ${g}`, CHAIRS[s.chair].price * g, 'chair');
+  if (on('center')) add('Цветя и украса', `${CENTERS[s.center].name} × ${tableCount}`, CENTERS[s.center].price * tableCount, 'center');
+  if (on('altar')) add('Цветя и украса', 'Олтар: ' + ALTARS[s.altar].name, ALTARS[s.altar].price, 'altar');
+  if (on('flowers')) add('Цветя и украса', `Цветя по пътеката, ${PALETTES[s.palette].name.toLowerCase()}`, PALETTES[s.palette].price, 'flowers');
+  if (on('menu')) add(GROUPS.food, `${MENUS[s.menu].name} × ${g}`, MENUS[s.menu].price * g, 'menu');
+  if (on('drinks')) add(GROUPS.food, `${DRINKS[s.drinks].name} × ${g}`, DRINKS[s.drinks].price * g, 'drinks');
   const list = (groups, cat, st, kind) => { for (const gr in groups) for (const [k, v] of Object.entries(cat)) if (v.g === gr && st[k]) {
     const q = v.per === 'guest' ? g : v.per === 'table' ? tableCount : st[k];
     add(groups[gr], q > 1 ? `${v.name} × ${q}` : v.name, cost(v, st[k], g, tableCount), kind + k);

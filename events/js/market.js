@@ -86,12 +86,12 @@ function cartPage() {
   $('clines').innerHTML = store.cart.map((c, i) => { const v = byId(c.v), p = v.packs[c.p]; return `<li><a href="#firm/${v.id}">${pic(v)}</a><div><a href="#firm/${v.id}"><b>${v.name}</b></a><span>${CATS[v.cat].name}, пакет „${p.n}“</span></div><strong>${sumOf(p)}</strong><button class="ghost askb" data-ask="${i}">Запитване</button><button class="rm" data-drop="${i}" aria-label="Махни ${v.name}">×</button></li>`; }).join('') || '<li class="none"><p>Още не сте избрали фирма.</p><a class="gold" href="#market">Разгледай фирмите</a></li>';
   $('cartgo').hidden = !store.cart.length; if (document.activeElement !== $('c-g')) $('c-g').value = G; $('c-date').min = today(); $('c-date').value = store.date;
   $('csum').textContent = eur(sum); $('call').textContent = eur(planTotal());
-  $('cmiss').innerHTML = miss.length ? `<h2>Още не сте избрали</h2><p class="dimp">Докато няма фирма, планерът смята с примерна цена.</p><div class="chips">${miss.map((k) => `<a href="#market/${k}">${CATS[k].name}</a>`).join('')}</div>` : '';
+  $('cmiss').innerHTML = miss.length ? `<h2>Още не сте избрали</h2><p class="dimp">Те не са в сметката, докато не ги добавите.</p><div class="chips">${miss.map((k) => `<a href="#market/${k}">${CATS[k].name}</a>`).join('')}</div>` : '';
   $('c-ev').textContent = EVENTS[S.event]?.name || 'Сватба';
 }
 function askText(one) {
   const S = plan(), out = [`ЗАПИТВАНЕ: ${EVENTS[S.event]?.name || 'Сватба'}`, store.date ? `Дата: ${nice(store.date)}` : 'Дата: още не е избрана', `Гости: ${G}`];
-  out.push(`Подредба: ${VENUES[S.venue].name}, ${TABLES[S.table].name.toLowerCase()} по ${S.size}, цветове „${PALETTES[S.palette].name}“`);
+  const has = (k) => !S.on || S.on[k], look = [has('venue') && VENUES[S.venue].name, has('tables') && `${TABLES[S.table].name.toLowerCase()} маси по ${S.size}`, has('flowers') && `цветове „${PALETTES[S.palette].name}“`].filter(Boolean); if (look.length) out.push(`Подредба: ${look.join(', ')}`);
   for (const c of one ? [one] : store.cart) { const v = byId(c.v), p = v.packs[c.p]; out.push('', `${v.name} (${CATS[v.cat].name}, ${v.city})`, `Пакет „${p.n}“: ${sumOf(p)}`, `Контакт: ${[v.links.tel, v.web].filter(Boolean).join(', ')}`, `Включва: ${p.inc.join(', ')}`); }
   const w = $('c-note').value.trim(); if (w) out.push('', 'Бележка: ' + w); return out.join('\n');
 }

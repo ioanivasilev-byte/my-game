@@ -213,7 +213,7 @@ export function createScene(canvas, cb) {
   const ease = (t) => { t = Math.min(1, Math.max(0, t)); return t <= 0 ? .0001 : 1 + 1.6 * (t - 1) ** 3 + .6 * (t - 1) ** 2; };
 
   function place() {
-    const rec = S.mode === 'reception'; let c = 0, st = 0, b = 0; const fl = [];
+    const rec = S.mode === 'reception', on = (k) => !S.on || S.on[k]; let c = 0, st = 0, b = 0; const fl = [];
     const grow = (z, x) => ease(pop * 2.1 - ((z + 13) / 27 * .75 + Math.abs(x) / 18 * .35));
     if (rec) {
       const cnt = L.seatCounts(S, tables.length), foot = L.tableFoot(S);
@@ -224,26 +224,26 @@ export function createScene(canvas, cb) {
         for (const s of L.seatsAround(S, cnt[i])) { const [x, z] = at(s.x, s.z); put(I.chair, c++, x, 0, z, s.r + t.r, k); const d = S.table === 'round' ? .8 : .78, [px, pz] = at(s.x + Math.sin(s.r) * (S.table === 'round' ? .16 : .17), s.z + Math.cos(s.r) * (S.table === 'round' ? .16 : .17)); put(I.setting, st, px, 0, pz, s.r + t.r, k); put(I.glasses, st++, px, 0, pz, s.r + t.r, k); }
         for (const f of P.candleSpots[S.center]) { const [x, z] = at(f[0], f[2]); fl.push(x, f[1] * k, z); }
       });
-      done(I.cloth, tables.length); done(I.center, tables.length);
+      const n = on('tables') ? tables.length : 0; done(I.cloth, n); done(I.center, on('center') ? n : 0); if (!n) st = b = 0; if (!n || !on('center')) fl.length = 0;
     } else {
       for (const s of L.ceremonySeats(S.guests)) { const k = grow(s.z, s.x); put(I.chair, c, s.x, 0, s.z, s.r, k); c++; }
       for (const s of L.ceremonySeats(S.guests)) { o3.position.set(s.x, .012, s.z); o3.rotation.set(0, 0, 0); o3.scale.set(1, 1, 1); o3.updateMatrix(); I.blob.setMatrixAt(b++, o3.matrix); }
       done(I.cloth, 0); done(I.center, 0);
     }
-    done(I.chair, c); done(I.setting, st); done(I.glasses, st); done(I.blob, b);
+    if (!rec && !on('chair')) b = 0; done(I.chair, on('chair') ? c : 0); done(I.setting, st); done(I.glasses, st); done(I.blob, b);
     // пътека
     const rows = L.ceremonyRows(S.guests), z1 = rec ? -11 : -9.2 + rows * 1.05 + .6, z0 = -12.1; let n = 0, hn = 0;
-    runner.visible = !rec; runner.scale.z = z1 - z0; runner.position.set(0, S.venue === 'mountain' || S.venue === 'vineyard' ? .05 : .02, (z0 + z1) / 2);
-    if (!rec) for (let z = z0 + .5; z < z1; z += 1.05) for (const s of [-1, 1]) { put(I.bunch, n++, s * 1.1, 0, z, z * 3 + s); if (hn < 78) { for (const [dx, dz, q] of [[.06, .46, 1], [.2, .6, .7]]) { if (hn > 78) break; put(I.hurri, hn, s * (1.05 + dx), 0, z + dz, 0, q); put(I.hglass, hn++, s * (1.05 + dx), 0, z + dz, 0, q); fl.push(s * (1.05 + dx), .23 * q, z + dz); } } }
+    runner.visible = !rec && !!on('flowers'); runner.scale.z = z1 - z0; runner.position.set(0, S.venue === 'mountain' || S.venue === 'vineyard' ? .05 : .02, (z0 + z1) / 2);
+    if (!rec && on('flowers')) for (let z = z0 + .5; z < z1; z += 1.05) for (const s of [-1, 1]) { put(I.bunch, n++, s * 1.1, 0, z, z * 3 + s); if (hn < 78) { for (const [dx, dz, q] of [[.06, .46, 1], [.2, .6, .7]]) { if (hn > 78) break; put(I.hurri, hn, s * (1.05 + dx), 0, z + dz, 0, q); put(I.hglass, hn++, s * (1.05 + dx), 0, z + dz, 0, q); fl.push(s * (1.05 + dx), .23 * q, z + dz); } } }
     done(I.bunch, n); done(I.hurri, hn); done(I.hglass, hn);
-    if (!rec) { put(I.vase, 0, -1.9, 0, z1 + .5, 0, 1.1); put(I.vase, 1, 1.9, 0, z1 + .5, 1, 1.1); } done(I.vase, rec ? 0 : 2);
+    if (!rec) { put(I.vase, 0, -1.9, 0, z1 + .5, 0, 1.1); put(I.vase, 1, 1.9, 0, z1 + .5, 1, 1.1); } done(I.vase, rec || !on('flowers') ? 0 : 2);
     flames.geometry.dispose(); flames.geometry = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(fl, 3));
     for (const it of things) { const g = itemGroup[it.id]; if (g) { g.visible = rec; g.position.set(it.x, 0, it.z); g.rotation.y = it.r; g.scale.setScalar(it.type === 'dance' ? 1 : grow(it.z, it.x)); } }
     markSel(); renderer.shadowMap.needsUpdate = true; dirty = true;
   }
 
   function lightsLayout() {
-    const out = venues[S.venue].userData.hall, rec = S.mode === 'reception'; I.pole.visible = I.lantern.visible = I.bulb.visible = wire.visible = glow.visible = !out; if (out) return;
+    const out = venues[S.venue].userData.hall || S.light === 'day', rec = S.mode === 'reception'; I.pole.visible = I.lantern.visible = I.bulb.visible = wire.visible = glow.visible = !out; if (out) return;
     const Y = 4.2, zs = [-10.6, -1, 8.6], ps = [], sp = [], X = rec ? [3.65, 16.6] : [8.2];
     for (const s of [-1, 1]) for (const x of X) zs.forEach((z, i) => { if (!(rec && x < 5 && i === 2)) ps.push([s * x, z]); });
     const a = (x, z) => [x, Y, z];
@@ -268,7 +268,7 @@ export function createScene(canvas, cb) {
     sun.color.set(hall && S.light === 'day' ? '#fff6e8' : m.sunC); sun.intensity = hall ? { day: 1.9, golden: 2.3, night: .7 }[S.light] : m.sunI;
     const d = hall ? V(-.75, 1, .35) : V(...m.dir); if (hall && S.light === 'night') { d.set(.1, 1, .1); sun.color.set('#ffcf97'); } sun.position.copy(sun.target.position).addScaledVector(d.normalize(), 52);
     hemi.intensity = m.hemi[0] * (hall ? .8 : 1); hemi.color.set(m.hemi[1]); hemi.groundColor.set(m.hemi[2]); if (hall) hemi.color.set('#ffe9d0');
-    renderer.toneMappingExposure = m.exp * (S.light === 'golden' && !hall && S.venue !== 'beach' ? 1.22 : 1); bulbMat.color.set('#ffdfa8').multiplyScalar(m.bulbs); glowMat.opacity = m.glow * .8; glow.visible = !hall && m.glow > 0; flameMat.opacity = .35 + m.glow * .65;
+    renderer.toneMappingExposure = m.exp * (S.light === 'golden' && !hall && S.venue !== 'beach' ? 1.22 : 1); bulbMat.color.set('#ffdfa8').multiplyScalar(m.bulbs); glowMat.opacity = m.glow * .8; glow.visible = !hall && m.glow > 0 && S.light !== 'day'; flameMat.opacity = .35 + m.glow * .65;
     lamps.forEach((l) => { l.intensity = m.pts * (hall ? .5 : 1); l.position.y = hall ? 5 : 3.4; }); altarLamp.intensity = m.pts * .9;
     if (hall) { g.userData.win.color.set(m.win).multiplyScalar(m.winI > 1.2 ? 1 : m.winI); g.userData.glow.material.opacity = .4 + m.glow * .6; }
     renderer.shadowMap.needsUpdate = true; dirty = true;
@@ -276,10 +276,10 @@ export function createScene(canvas, cb) {
 
   let prev = {};
   function apply(state, tbl, opt = {}) {
-    S = state; tables = tbl; things = L.itemsFor(S);
+    S = state; tables = tbl; things = L.itemsFor(S).filter((t) => t.type !== 'couple' || !S.on || S.on.tables); altarMesh.visible = !S.on || !!S.on.altar;
     const pal = PALETTES[S.palette], lin = LINENS[S.linen].hex, len = L.tableLength(S), key = `${S.palette}|${S.linen}`, ch = (k, v) => { const c = prev[k] !== v; prev[k] = v; return c; };
     if (ch('venue', S.venue)) { for (const k in venues) venues[k].visible = false; if (!venues[S.venue]) { venues[S.venue] = make[S.venue](); scene.add(venues[S.venue]); } venues[S.venue].visible = true; prev.light = null; prev.poles = null; controls.maxDistance = S.venue === 'hall' ? 34 : 46; }
-    if (ch('poles', S.mode)) lightsLayout();
+    if (ch('poles', S.mode + (S.light === 'day'))) lightsLayout();
     if (ch('light', S.light)) mood();
     I.chair.geometry = memo('ch' + S.chair, () => P.chair(S.chair));
     I.cloth.geometry = memo(`cl${S.table}${S.size}${S.linen}`, () => P.cloth(S.table, S.size, len, lin));
@@ -311,11 +311,11 @@ export function createScene(canvas, cb) {
     if (!S || S.mode !== 'reception') return null; const r = ray(e); if (r.direction.y > -.01) return null;
     for (let y = 2.6; y >= 0; y -= .1) { const p = atY(r, y); if (!p) continue;
       for (const t of things) if (y <= HGT[t.type] + .01 && inside(t, t.f, p.x, p.z)) return t.id;
-      if (y <= 1.05) for (let i = 0; i < tables.length; i++) if (inside(tables[i], L.tableFoot(S), p.x, p.z, -.08)) return 'table:' + i; }
+      if (y <= 1.05 && (!S.on || S.on.tables)) for (let i = 0; i < tables.length; i++) if (inside(tables[i], L.tableFoot(S), p.x, p.z, -.08)) return 'table:' + i; }
     return null;
   }
   function bad(id) { const me = find(id); if (!me) return false; const a = { ...me, f: footOf(id) };
-    return tables.some((t, i) => 'table:' + i !== id && L.hits(a, { ...t, f: L.tableFoot(S) })) || things.some((t) => t.id !== id && L.hits(a, t)); }
+    return (!S.on || S.on.tables) && tables.some((t, i) => 'table:' + i !== id && L.hits(a, { ...t, f: L.tableFoot(S) })) || things.some((t) => t.id !== id && L.hits(a, t)); }
   function markSel() { const t = sel && S.mode === 'reception' && find(sel); ring.visible = !!t; if (!t) return; const f = footOf(sel); ring.position.set(t.x, .09, t.z); ring.rotation.y = t.r; ring.scale.set((f.round ? f.hx : f.hx * 1.3) + .1, 1, (f.round ? f.hz : f.hz * 1.3) + .1); ring.material.color.set(bad(sel) ? '#ff5a4a' : '#ffe0a0'); }
   function select(id) { sel = id; if (S) markSel(); dirty = true; cb.select(id); }
 

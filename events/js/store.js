@@ -29,7 +29,7 @@ export const picks = (guests) => store.cart.map((c, i) => { const v = byId(c.v),
 // Подредбата от планера, дори той още да не е отварян
 export function plan() {
   const b = D.initialState(); let S = b;
-  try { const s = JSON.parse(localStorage.getItem(PLAN))?.S; if (s?.guests) S = { ...b, ...s, services: { ...b.services, ...s.services }, items: { ...b.items, ...s.items } }; } catch { /* по подразбиране */ }
+  try { const s = D.adopt(JSON.parse(localStorage.getItem(PLAN))?.S); if (s?.guests) S = { ...b, ...s, services: { ...b.services, ...s.services }, items: { ...b.items, ...s.items } }; } catch { /* по подразбиране */ }
   return S;
 }
 export const planTotal = () => { const S = plan(); return D.estimate(S, S.tables?.length || L.tablesNeeded(S), picks(S.guests)).total; };

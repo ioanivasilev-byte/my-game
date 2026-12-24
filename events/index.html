@@ -127,15 +127,15 @@
   <p class="tot"><b id="h-sum"></b><span id="h-per"></span></p>
   <div>
     
-    <label for="h-g">Гости: <b id="h-n">120</b></label>
-    <input type="range" id="h-g" min="50" max="240" value="120">
+    <label for="h-g">Гости: <b id="h-n">50</b></label>
+    <input type="range" id="h-g" min="50" max="240" value="50">
     <div class="pk" id="h-t" role="radiogroup" aria-label="Стил за сметката"></div>
   </div>
   <div>
     <div class="bars" id="h-bars"></div>
     <a class="dark" href="#planner" id="h-go">Продължете с тази сметка</a>
     <p class="note"><a href="#catalog">Вижте цената на всяко нещо поотделно</a></p>
-    <p class="note">Цените са примерни. Включват меню, вино и ракия, фотограф, водещ, DJ пулт, бар и торта.</p>
+    <p class="note">Цените са примерни. Включват място, маси, столове, осветление и украса. Храната, музиката и екипите добавяте после в планера.</p>
   </div>
 </div></section>
 
@@ -344,7 +344,7 @@
   <aside aria-label="Настройки на събитието">
     <nav class="stn" id="stn" aria-label="Стъпки"></nav>
     <div class="scrollin">
-<section class="stp" data-step="0"><h2 tabindex="-1">Какво и къде</h2><p class="stx">Изберете повода и мястото.</p>
+<section class="stp" data-step="0"><h2 tabindex="-1">Какво и къде</h2><p class="stx">Започвате от 0 €. В сметката влиза само това, което изберете, а с второ докосване го махате.</p>
 <h3>Повод</h3><div class="chips ev" id="event" role="radiogroup" aria-label="Повод"></div>
         <h3>Място</h3><div class="venues" id="venues" role="radiogroup" aria-label="Място"></div><p class="ff" id="alike"></p>
 </section>
@@ -376,7 +376,7 @@
 <section class="stp" data-step="5" hidden><h2 tabindex="-1">Готово</h2><p class="stx">Натиснете „Виж офертата“ за цялата сметка.</p>
 <div class="row bl"><label for="budget">Бюджет</label><div class="eur"><input id="budget" inputmode="numeric" placeholder="по желание" autocomplete="off"><span>€</span></div></div>
         <div id="bud" hidden><div><i></i></div><span></span></div>
-        <h3>Избрани фирми</h3><p class="stx" id="nofirm">Още няма. Когато изберете фирма, нейната цена замества примерната.</p><ul id="firms" class="own"></ul><a class="ghost gl" href="#market">Намери фирми</a>
+        <h3>Избрани фирми</h3><p class="stx" id="nofirm">Още няма. Когато изберете фирма, в сметката влиза нейната цена.</p><ul id="firms" class="own"></ul><a class="ghost gl" href="#market">Намери фирми</a>
         <a class="ghost gl" href="#event">Гости и програма</a>
       <p class="fine">Цените без избрана фирма са примерни. <button data-act="reset" class="link">Започни отначало</button></p>
 </section>
@@ -397,7 +397,7 @@
     <h2 id="oh">Вашата оферта</h2>
     <p id="osub"></p>
     <table><tbody id="orows"></tbody><tfoot><tr><th>Общо</th><td id="osum"></td><td></td></tr></tfoot></table>
-    <p class="per" id="oper"></p>
+    <p class="per" id="oper"></p><p class="fine" id="oreal"></p>
     <form id="oform">
       <h3>За кого е празникът</h3>
       <label><span id="f-who"></span><input id="f-names" name="names" autocomplete="off"></label>

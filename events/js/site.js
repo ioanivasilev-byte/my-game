@@ -58,23 +58,22 @@ const from = (v) => { const p = v.packs[0]; return p.price == null ? 'цена �
 $('places').innerHTML = PV.map(([k, v]) => `<a href="#firm/${v.id}"><img src="img/${v.photos[0]}" data-art="${PIC[k]}" alt="${v.name}" loading="lazy"><b>${v.name}</b><span>${D.VENUES[k].name}, ${v.city}</span><em>${from(v)}</em></a>`).join('');
 
 /* ---- сметка ---- */
-let tpl = 'seaset', shown = 0, ct;
+let tpl = '', shown = 0, ct;
 function count(to) { cancelAnimationFrame(ct); const a = shown, t0 = performance.now(); if (calm || !a) { shown = to; $('h-sum').textContent = eur(to); return; } const f = (t) => { const k = Math.min(1, (t - t0) / 450); shown = a + (to - a) * (1 - (1 - k) ** 3); $('h-sum').textContent = eur(shown); if (k < 1) ct = requestAnimationFrame(f); }; ct = requestAnimationFrame(f); }
 $('h-t').innerHTML = ['seaset', 'vine', 'hall', 'pine'].map((id) => `<button role="radio" data-pk="${id}"><img src="img/t-${id}.jpg" alt=""><span>${D.TEMPLATES.find((t) => t.id === id).name}</span></button>`).join('');
 function calc() {
-  const g = +$('h-g').value, s = { ...D.initialState(), ...D.pick(D.TEMPLATES.find((t) => t.id === tpl)), guests: g }, { rows, total } = D.estimate(s, L.tablesNeeded(s));
-  const parts = [['Храна и напитки', [D.GROUPS.food]], ['Място и светлина', ['Място и светлина']], ['Маси и столове', ['Маси и столове']], ['Цветя и украса', ['Цветя и украса']]].map(([l, gs]) => [l, rows.filter((q) => gs.includes(q.group)).reduce((x, q) => x + q.sum, 0)]);
-  parts.push(['Техника и хора', total - parts.reduce((x, q) => x + q[1], 0)]);
-  $('h-n').textContent = g; $('h-g').style.setProperty('--p', (g - 50) / 1.9 + '%'); count(total); $('h-per').textContent = `около ${eur(total / g)} на гост`;
-  const mx = Math.max(...parts.map((p) => p[1])); $('h-bars').innerHTML = parts.map(([l, v]) => `<div><span>${l}</span><b>${eur(v)}</b><i style="width:${v / mx * 100}%"></i></div>`).join('');
+  const g = +$('h-g').value, b = D.initialState(), t = D.TEMPLATES.find((q) => q.id === tpl), s = { ...b, ...(t ? D.styled(b, t) : {}), guests: g }, { rows, total } = D.estimate(s, L.tablesNeeded(s));
+  const parts = [['Място и светлина', ['Място и светлина']], ['Маси и столове', ['Маси и столове']], ['Цветя и украса', ['Цветя и украса']]].map(([l, gs]) => [l, rows.filter((q) => gs.includes(q.group)).reduce((x, q) => x + q.sum, 0)]);
+  $('h-n').textContent = g; $('h-g').style.setProperty('--p', (g - 50) / 1.9 + '%'); count(total); $('h-per').textContent = tpl ? `около ${eur(total / g)} на гост` : 'Изберете стил';
+  const mx = Math.max(1, ...parts.map((p) => p[1])); $('h-bars').innerHTML = parts.map(([l, v]) => `<div><span>${l}</span><b>${eur(v)}</b><i style="width:${v / mx * 100}%"></i></div>`).join('');
   document.querySelectorAll('[data-pk]').forEach((b) => b.setAttribute('aria-checked', b.dataset.pk === tpl)); Object.assign($('h-go').dataset, { tpl, guests: g });
 }
 $('h-g').addEventListener('input', calc);
-$('h-t').addEventListener('click', (e) => { const b = e.target.closest('[data-pk]'); if (b) { tpl = b.dataset.pk; calc(); } });
+$('h-t').addEventListener('click', (e) => { const b = e.target.closest('[data-pk]'); if (b) { tpl = tpl === b.dataset.pk ? '' : b.dataset.pk; calc(); } });
 
 /* ---- ценоразпис ---- */
 const ALL = [...Object.entries(D.ITEM_GROUPS).map(([g, n]) => ['item', g, n, D.ITEMS]), ...Object.entries(D.GROUPS).map(([g, n]) => ['svc', g, n, D.SERVICES])], CAT = { item: D.ITEMS, svc: D.SERVICES };
-const UNIT = { guest: ' / гост', table: ' / маса' }, unit = (v) => UNIT[v.per] || (v.max > 1 ? ' / бр.' : ''), picked = new Set(); let guests = 160, size = 10;
+const UNIT = { guest: ' / гост', table: ' / маса' }, unit = (v) => UNIT[v.per] || (v.max > 1 ? ' / бр.' : ''), picked = new Set(); let guests = D.LIMITS.min, size = 10;
 const BASE = [
   ['Места', D.VENUES, ''], ['Осветление', D.LIGHTS, ''], ['Менюта', D.MENUS, ' / гост'], ['Напитки', D.DRINKS, ' / гост'],
   ['Маси', Object.fromEntries(Object.entries(D.TABLES).flatMap(([k, t]) => D.SIZES.map((n) => [k + n, { name: `${k === 'round' ? 'Кръгла' : 'Дълга'} за ${n}`, price: t.price[n] }]))), ' / бр.'],
