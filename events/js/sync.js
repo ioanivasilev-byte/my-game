@@ -1,5 +1,5 @@
 // Споделен ден: двата телефона пазят едно и също в базата. Който има тайния линк, може да променя.
-import { call, online, site } from './api.js';
+import { call, online } from './api.js';
 import { merge } from './merge.js';
 import { store, patch, plan, changed, nice } from './store.js';
 import * as D from './data.js';
@@ -51,7 +51,7 @@ function gone() { day = null; localStorage.removeItem(KEY); paint(); }
 
 async function create() { const data = local(), r = await call('day_create', { data }); day = { token: r.token, invite: r.invite, rev: r.rev }; base = data; keep(); paint(); }
 const root = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-const dayLink = () => `${root()}?k=${encodeURIComponent(site)}#den/${day.token}`, inviteLink = () => `${root()}pokana.html#${day.invite}`;
+const dayLink = () => `${root()}#den/${day.token}`, inviteLink = () => `${root()}pokana.html#${day.invite}`;
 async function give(url, text, o) {
   if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(`${text} ${url}`); o.textContent = 'Копирано. Поставете го във Viber, Messenger или имейл.'; } catch { o.textContent = url; }

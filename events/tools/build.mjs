@@ -1,11 +1,11 @@
 // Качване: копира сайта в dist, слага връзката с базата и снимките на фирмите (те не са в хранилището).
 import { build } from 'esbuild';
 import { cp, rm, mkdir, writeFile, readFile } from 'node:fs/promises';
-const { SUPABASE_URL: url, SUPABASE_KEY: key, SITE_KEY: site, PHOTO_KEY } = process.env;
-if (!url || !key || !site || !PHOTO_KEY) throw new Error('Липсва настройка: SUPABASE_URL, SUPABASE_KEY, SITE_KEY или PHOTO_KEY');
+const { SUPABASE_URL: url, SUPABASE_KEY: key, PHOTO_KEY } = process.env;
+if (!url || !key || !PHOTO_KEY) throw new Error('Липсва настройка: SUPABASE_URL, SUPABASE_KEY или PHOTO_KEY');
 await rm('dist', { recursive: true, force: true }); await mkdir('dist/img/firms', { recursive: true });
 for (const f of ['index.html', 'panel.html', 'css', 'js', 'img', 'vendor']) await cp(f, 'dist/' + f, { recursive: true });
-await writeFile('dist/js/config.js', `export default ${JSON.stringify({ url, key, site })};\n`);
+await writeFile('dist/js/config.js', `export default ${JSON.stringify({ url, key })};\n`);
 await writeFile('dist/pokana.html', (await readFile('pokana.html', 'utf8')).replace('/*CONFIG*/null', JSON.stringify({ url, key })));
 // По-малко файлове: телефонът иска няколко вместо десетки, а един пропуснат файл не спира сайта
 await build({ entryPoints: ['dist/js/site.js'], outdir: 'dist/js', allowOverwrite: true, entryNames: 'site', bundle: true, splitting: true, format: 'esm', minify: true, target: 'es2022', logLevel: 'warning' });
