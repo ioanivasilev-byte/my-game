@@ -4,8 +4,11 @@ import type { CollisionWorld } from './CollisionWorld';
 import type { Atmosphere } from './Atmosphere';
 import { audio } from '../audio/AudioEngine';
 import { rand } from '../core/math';
+import { settings } from '../core/Settings';
 
 export type WeatherId = 'dusk' | 'rain' | 'storm' | 'night' | 'fog';
+/** Strength of the light on soldiers in each weather. */
+const SEE: Record<WeatherId, number> = { dusk: 0.8, rain: 0.5, storm: 0.35, night: 0.22, fog: 0.8 };
 export const WEATHERS: { id: WeatherId; name: string; desc: string }[] = [
   { id: 'dusk', name: 'DUSK', desc: 'Low sun, long shadows, clear air.' },
   { id: 'rain', name: 'RAIN', desc: 'Overcast sky and steady rain. Footsteps are masked.' },
@@ -43,7 +46,7 @@ const LOOKS: Record<WeatherId, Look> = {
   dusk: { bg: 0.55, env: 0.55, sun: 2.4, sunColor: 0xffb27c, hemi: 0.55, hemiSky: 0x8ea4c4, hemiGround: 0x3b342d, fog: 0x6d6f73, fogDensity: 0.0105, lamps: 1, exposure: 1.05, sight: 110, rain: 0, blur: 0.02 },
   rain: { bg: 0.2, env: 0.32, sun: 0.55, sunColor: 0xaab4c2, hemi: 0.62, hemiSky: 0x8692a2, hemiGround: 0x2c2c2e, fog: 0x4c5158, fogDensity: 0.0175, lamps: 1.2, exposure: 1.12, sight: 85, rain: 1, blur: 0.45 },
   storm: { bg: 0.14, env: 0.2, sun: 0.3, sunColor: 0x9aa6b8, hemi: 0.42, hemiSky: 0x6a7686, hemiGround: 0x222326, fog: 0x30353c, fogDensity: 0.021, lamps: 1.35, exposure: 1.15, sight: 70, rain: 1.6, blur: 0.6 },
-  night: { bg: 0.035, env: 0.07, sun: 0.32, sunColor: 0x7f9ad0, hemi: 0.15, hemiSky: 0x40527a, hemiGround: 0x0c0c10, fog: 0x090c12, fogDensity: 0.018, lamps: 1.9, exposure: 1.35, sight: 45, rain: 0, blur: 0.1 },
+  night: { bg: 0.035, env: 0.11, sun: 0.5, sunColor: 0x7f9ad0, hemi: 0.42, hemiSky: 0x40527a, hemiGround: 0x0c0c10, fog: 0x090c12, fogDensity: 0.018, lamps: 1.9, exposure: 1.35, sight: 45, rain: 0, blur: 0.1 },
   fog: { bg: 0.3, env: 0.42, sun: 0.8, sunColor: 0xd8d4cc, hemi: 0.7, hemiSky: 0x9aa0a8, hemiGround: 0x3a3936, fog: 0x7d8186, fogDensity: 0.045, lamps: 1.1, exposure: 1.05, sight: 34, rain: 0, blur: -1 },
 };
 
@@ -214,6 +217,8 @@ export class Weather {
 
   update(dt: number, cam: THREE.PerspectiveCamera, onSplash: (p: THREE.Vector3) => void) {
     soldierAssets.wet.value = Math.min(1, this.look.rain);
+    // brighter weather needs a stronger outline to show
+    soldierAssets.see.value = settings.get().soldierLight * SEE[this.id];
     if (this.snow) this.updateSnow(dt, cam.position);
     // --- rain
     if (this.rain && this.pos) {

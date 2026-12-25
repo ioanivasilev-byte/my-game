@@ -26,6 +26,8 @@ class SoldierAssets {
   ready = false;
   /** 0 dry .. 1 soaked; shared by every soldier material. */
   readonly wet = { value: 0 };
+  /** How far soldiers stand out from a dark or hazy background; fades in with distance, up close they look natural. */
+  readonly see = { value: 0 };
   private index!: Uint16Array;
   private shared!: Record<'uv' | 'skinIndex' | 'skinWeight' | 'aAo', THREE.BufferAttribute>;
   private people: { position: THREE.BufferAttribute; normal: THREE.BufferAttribute }[] = [];
@@ -149,15 +151,16 @@ class SoldierAssets {
     m = new THREE.MeshStandardMaterial({ map: this.tex.get('body_' + scheme), normalMap: this.tex.get('body_n'), roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
     m.normalScale.set(1, -1);
     const uBand = { value: new THREE.Color(band) };
-    const wet = viewModel ? { value: 0 } : this.wet;
+    const wet = viewModel ? { value: 0 } : this.wet, see = viewModel ? { value: 0 } : this.see;
     m.onBeforeCompile = (s) => {
       s.uniforms.uBand = uBand;
+      s.uniforms.uSee = see;
       s.uniforms.uWet = wet;
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uBand;\nuniform float uWet;')
+        .replace('#include <common>', '#include <common>\nuniform vec3 uBand;\nuniform float uWet, uSee;')
         .replace('#include <map_fragment>', '#include <map_fragment>\n float armband = smoothstep(.4, .6, texture2D(roughnessMap, vRoughnessMapUv).r);\n diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .42 * uWet), uBand * (.35 + .75 * diffuseColor.r), armband);')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, roughnessFactor * .42, uWet);')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uBand * armband * .5;');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uBand * armband * .5;\n float away = smoothstep(4., 22., length(vViewPosition));\n float edge = 1. - abs(dot(normal, normalize(vViewPosition)));\n totalEmissiveRadiance += uSee * away * (diffuseColor.rgb * .9 + mix(vec3(.5), uBand, .75) * (.05 + .9 * edge * edge));');
     };
     m.customProgramCacheKey = () => 'soldier-body';
     this.mats.set(key, m);
@@ -172,11 +175,13 @@ class SoldierAssets {
     m.normalScale.set(0.8, -0.8);
     m.onBeforeCompile = (s) => {
       s.uniforms.uWet = this.wet;
+      s.uniforms.uSee = this.see;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aAo;\nvarying float vAo;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vAo = aAo.x;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uWet;\nvarying float vAo;')
+        .replace('#include <common>', '#include <common>\nuniform float uWet, uSee;\nvarying float vAo;')
         .replace('#include <map_fragment>', '#include <map_fragment>\n float eyeball = step(.755, vMapUv.x) * step(vMapUv.y, .245);\n vec3 shade = mix(vec3(.42, .27, .23), vec3(1.), smoothstep(.0, .85, vAo));\n diffuseColor.rgb *= mix(shade, vec3(.8), eyeball) * (1. - .12 * uWet);')
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(roughnessFactor, .3, uWet), .12, eyeball);');
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(roughnessFactor, .3, uWet), .12, eyeball);')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float away = smoothstep(4., 22., length(vViewPosition));\n float edge = 1. - abs(dot(normal, normalize(vViewPosition)));\n totalEmissiveRadiance += uSee * away * (diffuseColor.rgb * .9 + vec3(.3) * edge * edge);');
     };
     m.customProgramCacheKey = () => 'soldier-head';
     this.mats.set(key, m);

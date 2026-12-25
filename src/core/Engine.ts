@@ -221,7 +221,7 @@ export class Engine {
     this.aoPass = null;
     if (q.ao) {
       const ao = new GTAOPass(this.sceneRef!, this.cameraRef as THREE.PerspectiveCamera, w, h);
-      ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.5, scale: 1.2, samples: q.lodBias > 1 ? 16 : 10 });
+      ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.5, scale: 1.2, samples: 10 });
       ao.blendIntensity = 0.85;
       // glow sprites and see-through effects must not occlude: hide them from the AO depth/normal pass
       const scene = this.sceneRef!;
@@ -244,7 +244,7 @@ export class Engine {
     composer.addPass(this.vmPass);
     this.bloomPass = null;
     if (q.bloom) {
-      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.3, 0.4, 1.1);
+      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), IS_TOUCH ? 0.3 : 0.17, 0.4, 1.1);
       if (IS_TOUCH) {
         // the glow is blurred anyway: on a 3x screen a quarter of the pixels gives the same light
         const bloom = this.bloomPass, size = bloom.setSize.bind(bloom);

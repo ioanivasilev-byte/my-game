@@ -86,6 +86,8 @@ export interface GameSettings {
   hitSounds: boolean;
   /** Strength of the kick and flash when a shot lands or you are hit, 0..1. */
   hitFeedback: number;
+  /** Light on distant soldiers so they stand out, 0..1. */
+  soldierLight: number;
   /** Phone vibration. */
   vibration: boolean;
   /** Basic training finished once. */
@@ -128,6 +130,7 @@ const DEFAULTS: GameSettings = {
   filmEffects: 1,
   fpsCap: 0,
   hitFeedback: 1,
+  soldierLight: 0.6,
   vibration: true,
   trained: false,
   drillBest: 0,
@@ -212,10 +215,16 @@ export interface QualityProfile {
 }
 
 export const QUALITY: Record<QualityLevel, QualityProfile> = {
-  low: { pixelRatio: 0.75, shadows: false, shadowMapSize: 1024, shadowDistance: 40, ao: false, bloom: false, maxPointLights: 2, drawDistance: 170, anisotropy: 1, particlesScale: 0.5, softShadows: false, lodBias: 0.6, smaa: false },
-  medium: { pixelRatio: 1, shadows: true, shadowMapSize: 1024, shadowDistance: 55, ao: false, bloom: true, maxPointLights: 4, drawDistance: 260, anisotropy: 4, particlesScale: 0.75, softShadows: false, lodBias: 0.85, smaa: false },
-  high: { pixelRatio: 1, shadows: true, shadowMapSize: 2048, shadowDistance: 75, ao: true, bloom: true, maxPointLights: 6, drawDistance: 360, anisotropy: 8, particlesScale: 1, softShadows: true, lodBias: 1, smaa: true },
-  ultra: { pixelRatio: 1.5, shadows: true, shadowMapSize: 4096, shadowDistance: 95, ao: true, bloom: true, maxPointLights: 10, drawDistance: 450, anisotropy: 16, particlesScale: 1.3, softShadows: true, lodBias: 1.4, smaa: true },
+  low: { pixelRatio: 1, shadows: true, shadowEvery: 2, shadowMapSize: 1024, shadowDistance: 45, ao: false, bloom: false, maxPointLights: 2, drawDistance: 260, anisotropy: 4, particlesScale: 0.5, softShadows: false, lodBias: 0.75, smaa: false },
+  medium: { pixelRatio: 1, shadows: true, shadowEvery: 2, shadowMapSize: 2048, shadowDistance: 65, ao: false, bloom: true, maxPointLights: 4, drawDistance: 360, anisotropy: 8, particlesScale: 0.75, softShadows: false, lodBias: 1, smaa: true },
+  high: { pixelRatio: 1, shadows: true, shadowEvery: 2, shadowMapSize: 2048, shadowDistance: 75, ao: true, bloom: true, maxPointLights: 6, drawDistance: 360, anisotropy: 8, particlesScale: 1, softShadows: true, lodBias: 1, smaa: true },
+  ultra: { pixelRatio: 1.5, shadows: true, shadowEvery: 2, shadowMapSize: 4096, shadowDistance: 95, ao: true, bloom: true, maxPointLights: 10, drawDistance: 450, anisotropy: 16, particlesScale: 1.3, softShadows: true, lodBias: 1.4, smaa: true },
+};
+
+/** The two light presets are lighter still on phones. */
+const PHONE: Partial<Record<QualityLevel, Partial<QualityProfile>>> = {
+  low: { shadows: false, drawDistance: 170, anisotropy: 1, lodBias: 0.6 },
+  medium: { drawDistance: 260, anisotropy: 4, lodBias: 0.85 },
 };
 
 /**
@@ -227,16 +236,17 @@ export function qualityFor(level: QualityLevel): QualityProfile {
   if (!IS_TOUCH) return q;
   return {
     ...q,
+    ...PHONE[level],
     // screen-space AO costs too much at phone pixel densities; Ultra spends that budget on resolution
     ao: false,
     maxPointLights: Math.min(q.maxPointLights, level === 'ultra' ? 4 : 3),
     shadowMapSize: Math.min(q.shadowMapSize, level === 'ultra' && !saver ? 2048 : 1024),
     shadowDistance: Math.min(q.shadowDistance, level === 'ultra' ? 60 : 45),
     // at native density the pixels are too small to need it, and its buffers cost 40 MB
-    smaa: q.smaa && level !== 'ultra' && !saver,
+    smaa: level === 'high' && !saver,
     // shadows creep; drawing the map every other frame halves its cost unseen
     shadowEvery: 2,
-    pixelRatio: Math.min(q.pixelRatio, 1),
+    pixelRatio: level === 'low' ? 0.75 : 1,
     // Ultra renders at the phone's native density (3x on iPhones): the sharpest picture
     dprCap: level === 'ultra' && !saver ? 3 : 2,
   };

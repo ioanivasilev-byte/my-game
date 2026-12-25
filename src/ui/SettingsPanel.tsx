@@ -12,8 +12,8 @@ import { layoutEditor } from './TouchControls';
 
 const QUALITIES: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
 const Q_DESC: Record<QualityLevel, string> = {
-  low: 'No shadows, reduced resolution. For integrated GPUs.',
-  medium: 'Shadows and bloom. Balanced.',
+  low: IS_TOUCH ? 'No shadows, reduced resolution. For older phones.' : 'Simple shadows, full resolution. For integrated GPUs.',
+  medium: IS_TOUCH ? 'Shadows and bloom. Balanced.' : 'Sharp shadows, bloom, smooth edges. Balanced.',
   high: 'Soft shadows, ambient occlusion, SMAA.',
   ultra: '4K shadow maps, supersampling, more lights & particles.',
 };
@@ -95,6 +95,7 @@ export function SettingsPanel() {
               <h3>PICTURE</h3>
               <Slider label="FIELD OF VIEW" value={s.fov} min={70} max={110} step={1} fmt={(v) => `${v}°`} onChange={(v) => set({ fov: v })} />
               <Slider label="BRIGHTNESS" value={s.brightness} min={0.6} max={1.6} step={0.05} fmt={pct} onChange={(v) => set({ brightness: v })} />
+              <Slider label="SOLDIER VISIBILITY" value={s.soldierLight} min={0} max={1} step={0.05} fmt={(v) => (v ? pct(v) : 'OFF')} onChange={(v) => set({ soldierLight: v })} />
               <Slider label="COLOUR" value={s.colour} min={0} max={1.5} step={0.05} fmt={pct} onChange={(v) => set({ colour: v })} />
               <Slider label="SHARPNESS" value={s.sharpness} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => set({ sharpness: v })} />
               <Slider label="FILM EFFECTS" value={s.filmEffects} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => set({ filmEffects: v })} />

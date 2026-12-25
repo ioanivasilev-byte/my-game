@@ -308,6 +308,7 @@ export class MenuScene {
     this.rain.geometry.attributes.position.needsUpdate = true;
     // standing in the rain with the rifle held low-ready
     soldierAssets.wet.value = 0.7;
+    soldierAssets.see.value = 0;
     SoldierModel.setView(this.camera);
     if (this.soldier?.root.visible) {
       this.soldier.aimPitch = -0.35 + Math.sin(t * 0.8) * 0.02;
