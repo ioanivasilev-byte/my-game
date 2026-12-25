@@ -300,7 +300,7 @@ export class Session {
         const victim = this.byRef(w.v);
         if (!(victim instanceof RemotePlayer)) break;
         const info = this.unpackDamage(w);
-        victim.die(info.direction, info.explosive ? 1 : 0.2);
+        victim.die(info.direction, info.explosive ? 1 : 0.2, info.zone);
         if (this.role === 'host') g.processKill(info.attacker, victim, info);
         break;
       }
@@ -316,7 +316,7 @@ export class Session {
         const attacker = info.attacker;
         if (w.sc && attacker?.isPlayer) attacker.kills++;
         if (victim instanceof Bot) victim.puppetDie(info.direction, info.explosive ? 1 : info.melee ? 0.1 : 0.2);
-        if (victim instanceof RemotePlayer) victim.die(info.direction, info.explosive ? 1 : 0.2);
+        if (victim instanceof RemotePlayer) victim.die(info.direction, info.explosive ? 1 : 0.2, info.zone);
         if (attacker?.isPlayer && victim !== attacker) {
           g.hitmarker = { time: g.time, kill: true, headshot: info.headshot };
           audio.hitmarker(true, info.headshot);

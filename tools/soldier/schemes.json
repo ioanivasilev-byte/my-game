@@ -1,0 +1,8 @@
+{
+  "blue":   {"camo": ["#525f6b", "#363f48", "#737e8a", "#23292f"], "vest": "#30383f", "helmet": "#414a52", "scarf": "#4d5560", "dirt": "#5f5a50"},
+  "red":    {"camo": ["#7c6a4d", "#4c4130", "#9a8761", "#322a1f"], "vest": "#57482f", "helmet": "#5f5137", "scarf": "#8a7a58", "knit": "#25201b", "boot": "#4a3a28", "glove": "#3a2f22", "cover": true},
+  "wraith": {"camo": ["#454d57", "#2b3036", "#616a74", "#1d2125"], "vest": "#262b30", "helmet": "#30363c", "scarf": "#3a4048"},
+  "nomad":  {"camo": ["#6a664f", "#434031", "#8a8468", "#302e22"], "vest": "#474330", "helmet": "#544f3a", "scarf": "#857c5c", "glove": "#40382a", "cover": true, "camogear": true},
+  "viper":  {"camo": ["#445542", "#2b3a2f", "#62785f", "#1d271f"], "vest": "#2f3a2e", "helmet": "#3a4839", "scarf": "#46543f", "knit": "#1c221c", "cover": true},
+  "atlas":  {"camo": ["#565a60", "#3b3e43", "#777b82", "#26282c"], "vest": "#222528", "helmet": "#2b2e31", "scarf": "#55585c"}
+}

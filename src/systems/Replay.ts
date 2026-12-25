@@ -301,6 +301,7 @@ export class ReplayPlayer {
     const s0 = Math.floor(f);
     const s1 = Math.min(s0 + 1, this.rec.samples - 1);
     const u = f - s0;
+    SoldierModel.setView(this.host.camera);
     this.models.forEach((m, i) => {
       const a = this.rec.read(s0, i, this.buf);
       const b = this.rec.read(s1, i, this.buf2);

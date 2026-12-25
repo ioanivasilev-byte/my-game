@@ -59,66 +59,6 @@ function cached(key: string, make: () => THREE.Texture) {
   return t;
 }
 
-/** Tileable-ish multi colour camo pattern. */
-export function camoTexture(colors: string[], seed = 1, size = 256) {
-  return cached('camo' + colors.join() + seed, () => {
-    const { c, ctx } = canvas(size, size);
-    const img = ctx.createImageData(size, size);
-    const n1 = makeNoise(seed * 31 + 7), n2 = makeNoise(seed * 17 + 3);
-    const cols = colors.map((h) => new THREE.Color(h));
-    for (let y = 0; y < size; y++)
-      for (let x = 0; x < size; x++) {
-        const u = x / size, v = y / size;
-        // periodic sampling to tile
-        const a = fbm(n1, Math.cos(u * Math.PI * 2) * 2 + 5, Math.sin(v * Math.PI * 2) * 2 + Math.sin(u * 6.28) * 1.5 + 5);
-        const b = fbm(n2, Math.sin(u * Math.PI * 2) * 3 + 9, Math.cos(v * Math.PI * 2) * 3 + 9);
-        let idx = 0;
-        if (a > 0.52) idx = 1;
-        if (b > 0.55) idx = 2;
-        if (a < 0.38 && cols.length > 3) idx = 3;
-        const col = cols[Math.min(idx, cols.length - 1)];
-        const grain = (Math.random() - 0.5) * 0.06;
-        const i = (y * size + x) * 4;
-        img.data[i] = Math.max(0, Math.min(255, (col.r + grain) * 255));
-        img.data[i + 1] = Math.max(0, Math.min(255, (col.g + grain) * 255));
-        img.data[i + 2] = Math.max(0, Math.min(255, (col.b + grain) * 255));
-        img.data[i + 3] = 255;
-      }
-    ctx.putImageData(img, 0, 0);
-    // fabric weave lines
-    ctx.globalAlpha = 0.06;
-    ctx.strokeStyle = '#000';
-    for (let i = 0; i < size; i += 2) {
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(size, i);
-      ctx.stroke();
-    }
-    return finish(c, true, true);
-  });
-}
-
-/** Fabric normal map (weave). */
-export function fabricNormal() {
-  return cached('fabricN', () => {
-    const size = 128;
-    const { c, ctx } = canvas(size, size);
-    const img = ctx.createImageData(size, size);
-    for (let y = 0; y < size; y++)
-      for (let x = 0; x < size; x++) {
-        const nx = Math.sin((x / size) * Math.PI * 64) * 0.25;
-        const ny = Math.sin((y / size) * Math.PI * 64) * 0.25;
-        const i = (y * size + x) * 4;
-        img.data[i] = (nx * 0.5 + 0.5) * 255;
-        img.data[i + 1] = (ny * 0.5 + 0.5) * 255;
-        img.data[i + 2] = 230;
-        img.data[i + 3] = 255;
-      }
-    ctx.putImageData(img, 0, 0);
-    return finish(c, false, true);
-  });
-}
-
 /** Soft round particle sprite. */
 export function softParticle() {
   return cached('soft', () => {

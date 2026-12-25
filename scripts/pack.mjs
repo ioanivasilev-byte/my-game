@@ -26,4 +26,7 @@ for (const f of fs.readdirSync(hdriDir).filter((f) => f.endsWith('.hdr'))) {
   fs.writeFileSync(p + '.pack.json', JSON.stringify({ hdr: fs.readFileSync(p).toString('base64') }));
   fs.rmSync(p);
 }
+const soldier = path.join(assets, 'soldier', 'soldier.bin');
+fs.writeFileSync(soldier.replace('.bin', '.pack.json'), JSON.stringify({ bin: fs.readFileSync(soldier).toString('base64') }));
+fs.rmSync(soldier);
 console.log('packed', out);

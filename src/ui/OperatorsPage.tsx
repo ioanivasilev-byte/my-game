@@ -34,7 +34,7 @@ export function OperatorsPage() {
         <div className="detail-meta">
           <span>ROLE · {sel.role.toUpperCase()}</span>
           <span>ORIGIN · {sel.origin.toUpperCase()}</span>
-          <span>FACE · {sel.look.face.toUpperCase()}</span>
+          <span>FACE · {sel.look.gear.includes('balaclava') ? 'BALACLAVA' : sel.look.gear.includes('gaiter') ? 'MASK' : 'UNCOVERED'}</span>
         </div>
         <p>{sel.bio}</p>
         <p className="muted">Your operator's camouflage is visible on your sleeves in first person and on the operator shown here.</p>

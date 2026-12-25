@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { assets } from '../assets/AssetManager';
 import { mat } from '../world/Materials';
 import { SoldierModel } from '../enemies/SoldierModel';
+import { soldierAssets } from '../enemies/SoldierAssets';
 import { operatorById } from '../systems/Operators';
 import { graffitiTexture, signTexture, softParticle } from '../assets/ProceduralTextures';
 
@@ -217,11 +218,12 @@ export class MenuScene {
       if (arr[o + 1] < 0) this.resetDrop(i, false);
     }
     this.rain.geometry.attributes.position.needsUpdate = true;
-    // idle breathing pose with the rifle held low-ready
+    // standing in the rain with the rifle held low-ready
+    soldierAssets.wet.value = 0.7;
+    SoldierModel.setView(this.camera);
     if (this.soldier) {
       this.soldier.aimPitch = -0.35 + Math.sin(t * 0.8) * 0.02;
       this.soldier.update(dt, 0, false, false);
-      this.soldier.chest.rotation.x += Math.sin(t * 1.6) * 0.012;
     }
   }
 }

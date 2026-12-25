@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { soldierAssets, SOLDIER_JOBS } from '../enemies/SoldierAssets';
 import { BASE, HDRI, MODELS, TEXTURE_SETS, type ModelId, type TextureSetId } from './manifest';
 
 export interface TextureSet {
@@ -67,7 +68,7 @@ export class AssetManager {
     const texLoader = new THREE.TextureLoader();
     const gltfLoader = new GLTFLoader();
     const hdrLoader = new HDRLoader();
-    const total = TEXTURE_SETS.length * 3 + MODELS.length + 1;
+    const total = TEXTURE_SETS.length * 3 + MODELS.length + 1 + SOLDIER_JOBS;
     let done = 0;
     const tick = (label: string) => {
       done++;
@@ -174,7 +175,13 @@ export class AssetManager {
       }
     });
 
-    await Promise.all([...texJobs, ...modelJobs, hdrJob]);
+    const soldierBin = () =>
+      PACKED
+        ? fetch(BASE + 'soldier/soldier.pack.json').then((r) => r.json()).then((pk: { bin: string }) => b64ToBuffer(pk.bin))
+        : fetch(BASE + 'soldier/soldier.bin').then((r) => r.arrayBuffer());
+    const soldierJob = soldierAssets.load(BASE, soldierBin, tick, maxAniso);
+
+    await Promise.all([...texJobs, ...modelJobs, hdrJob, soldierJob]);
     this.loaded = true;
   }
 

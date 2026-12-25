@@ -486,35 +486,6 @@ export function buildWeapon(id: string, world = false): WeaponModel {
   return { root, mag, bolt, slide, pump, muzzle, ejector, sight, leftHand, rightHand, magWell, boltHandle };
 }
 
-/** Gloved hand + sleeve used by the first-person arms. */
-export function buildArm(sleeveMat: THREE.Material, gloveMat: THREE.Material) {
-  const arm = new THREE.Group();
-  const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.42, 6, 12), sleeveMat);
-  sleeve.rotation.x = Math.PI / 2;
-  sleeve.position.z = 0.27;
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.05, 0.05, 12), gloveMat);
-  cuff.rotation.x = Math.PI / 2;
-  cuff.position.z = 0.06;
-  const hand = new THREE.Group();
-  const palm = new THREE.Mesh(new RoundedBoxGeometry(0.075, 0.035, 0.09, 2, 0.014), gloveMat);
-  hand.add(palm);
-  for (let i = 0; i < 4; i++) {
-    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.045, 3, 6), gloveMat);
-    f.rotation.x = Math.PI / 2 + 0.9;
-    f.position.set(-0.027 + i * 0.018, -0.028, -0.05);
-    hand.add(f);
-  }
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.04, 3, 6), gloveMat);
-  thumb.rotation.set(Math.PI / 2, 0, 0.9);
-  thumb.position.set(0.04, 0.0, -0.03);
-  hand.add(thumb);
-  arm.add(sleeve, cuff, hand);
-  arm.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = false;
-  });
-  return arm;
-}
-
 /** Grenade model. */
 export function buildGrenade() {
   const g = new THREE.Group();

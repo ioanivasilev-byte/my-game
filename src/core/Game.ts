@@ -37,6 +37,7 @@ import { Player } from '../player/Player';
 import { ViewModel } from '../weapons/ViewModel';
 import { WeaponSystem } from '../weapons/WeaponSystem';
 import { WEAPONS } from '../weapons/WeaponData';
+import { SoldierModel } from '../enemies/SoldierModel';
 import { Bot, TeamBrain, type BotWorld } from '../enemies/Bot';
 import { createMode, type GameMode, type MatchResult } from '../systems/modes';
 import { TeamDeathmatch } from '../systems/modes/TeamDeathmatch';
@@ -267,7 +268,7 @@ export class Game {
     this.player = new Player(this.world, this.camera);
     this.player.onDamage = (info) => this.onPlayerDamaged(info);
     const op = operatorById(settings.get().operator);
-    this.vm = new ViewModel(op.look.camo);
+    this.vm = new ViewModel(op.look);
     this.weapons = new WeaponSystem(this.player, this.vm, this.ballistics, this.grenades, this.fx);
     this.weapons.rockets = this.rockets;
     this.weapons.customize = customized;
@@ -461,7 +462,7 @@ export class Game {
     const names = team === 'blue' ? BLUE_NAMES : RED_NAMES;
     const weapon = BOT_WEAPONS[(i * 3 + (team === 'red' ? 1 : 0)) % BOT_WEAPONS.length];
     const baseSkill = team === 'red' ? 0.42 + this.rng.range(0, 0.35) : 0.45 + this.rng.range(0, 0.3);
-    const b = new Bot(names[i % names.length], team, this.botWorld, weapon, baseSkill);
+    const b = new Bot(names[i % names.length], team, this.botWorld, weapon, baseSkill, i);
     b.onDeath = (bot) => {
       bot.respawnTimer = this.mode.respawnDelay(bot);
     };
@@ -857,7 +858,7 @@ export class Game {
     this.timeScale = 1;
     // operator sleeves
     const op = operatorById(s.operator);
-    this.vm.setSleeves(op.look.camo);
+    this.vm.setOperator(op.look);
     const used = new Set<THREE.Vector3>();
     this.spawnPlayer(used, true);
     for (const b of this.bots) {
@@ -1346,6 +1347,7 @@ export class Game {
       this.timeScale = this.finalKill.t < 2.6 ? 0.22 : damp(this.timeScale, 1, 2, dtRaw);
     }
     const dt = Math.min(dtRaw, 0.05) * this.timeScale;
+    SoldierModel.setView(this.camera);
     // measured with the wall clock: dtRaw is capped, which would hide frame rates under 10
     const nowMs = performance.now();
     if (!this.fpsStart) this.fpsStart = nowMs;

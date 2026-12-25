@@ -5,7 +5,7 @@ import type { NavGraph, NavNode } from '../world/NavGraph';
 import type { Ballistics } from '../combat/Ballistics';
 import type { Grenades } from '../combat/Grenades';
 import type { Effects } from '../combat/Effects';
-import { SoldierModel, TEAM_LOOKS } from './SoldierModel';
+import { SoldierModel, teamLook } from './SoldierModel';
 import { WEAPONS, type WeaponDef } from '../weapons/WeaponData';
 import { angleDiff, clamp, damp, rand, randomInCone, rayCapsule, raySphere, pick } from '../core/math';
 import { audio } from '../audio/AudioEngine';
@@ -163,17 +163,18 @@ export class Bot implements Combatant {
   private time = 0;
   private stepDist = 0;
   private cycleTimer = 0;
+  private watching = new THREE.Vector3();
   private headPos = new THREE.Vector3();
   private chestTop = new THREE.Vector3();
   private hipPos = new THREE.Vector3();
   private lastHitboxUpdate = -1;
   onDeath: ((b: Bot, info: DamageInfo) => void) | null = null;
 
-  constructor(readonly name: string, readonly team: Team, private readonly w: BotWorld, weaponId: string, skill: number) {
+  constructor(readonly name: string, readonly team: Team, private readonly w: BotWorld, weaponId: string, skill: number, outfit = 0) {
     this.weapon = WEAPONS[weaponId];
     this.mag = this.weapon.magSize;
     this.skill = skill;
-    this.model = new SoldierModel(TEAM_LOOKS[team], weaponId);
+    this.model = new SoldierModel(teamLook(team, outfit), weaponId);
     this.model.ground = (x, z, y) => this.w.world.floorHeight(x, z, 0.25, y + 0.6);
   }
 
@@ -250,7 +251,7 @@ export class Bot implements Combatant {
     if (!this.alive) return;
     if (this.remote) {
       // online client: the host owns this bot; the hit is forwarded over the network
-      this.model.hit();
+      this.model.hit(info.zone, info.direction, Math.min(1.5, info.amount / 35));
       return;
     }
     let amount = info.amount;
@@ -260,7 +261,8 @@ export class Bot implements Combatant {
       amount -= absorbed;
     }
     this.health -= amount;
-    this.model.hit();
+    this.model.hit(info.zone, info.direction, Math.min(1.5, info.amount / 35));
+    this.model.hurt = this.health < 38;
     if (info.attacker && info.attacker.team !== this.team) {
       this.lastDamagedBy = info.attacker;
       this.lastDamageTime = this.time;
@@ -278,7 +280,7 @@ export class Bot implements Combatant {
       this.state = 'dead';
       this.deaths++;
       this.respawnTimer = 4.5;
-      this.model.die(info.direction, info.explosive ? 1 : info.melee ? 0.1 : this.forceFor(info));
+      this.model.die(info.direction, info.explosive ? 1 : info.melee ? 0.1 : this.forceFor(info), info.zone);
       this.onDeath?.(this, info);
     } else if (this.state !== 'cover' && this.health < 55 && Math.random() < 0.6 + (1 - this.skill) * 0.3) {
       this.enterCover();
@@ -547,7 +549,6 @@ export class Bot implements Combatant {
     this.model.root.position.copy(this.position);
     this.model.root.rotation.y = this.yaw;
     const d2 = this.position.distanceToSquared(this.w.playerPos());
-    this.model.setDetail(d2 < 40 * 40);
     this.model.update(dt, hs, this.netSprint, this.netAim);
     if (this.alive && hs > 0.8) {
       this.stepDist += hs * dt;
@@ -602,7 +603,7 @@ export class Bot implements Combatant {
     this.model.root.position.copy(this.position);
     this.model.root.rotation.y = this.yaw;
     const d2 = this.position.distanceToSquared(this.w.playerPos());
-    this.model.setDetail(d2 < 40 * 40);
+    this.model.lookAt = this.target && this.targetVisible ? this.target.eyePosition(this.watching) : null;
     this.model.update(dt, hs, this.sprinting, this.state === 'engage' || this.targetVisible);
     // footsteps
     if (this.move.onGround && hs > 0.8) {
@@ -1043,6 +1044,7 @@ export class Bot implements Combatant {
     const dir = new THREE.Vector3(-Math.sin(this.aimYaw) * Math.cos(this.aimPitch), Math.sin(this.aimPitch), -Math.cos(this.aimYaw) * Math.cos(this.aimPitch));
     const spreadDeg = (this.crouch > 0.5 ? 0.7 : 1) * (w.category === 'SNIPER' ? 0.15 : w.category === 'SHOTGUN' ? w.hipSpread : w.adsSpread + 0.9 + (1 - this.skill) * 1.2);
     const muzzle = this.model.muzzleWorld;
+    this.model.fire(w.kick);
     const out = new THREE.Vector3();
     const hits: THREE.Vector3[] = [];
     for (let i = 0; i < w.pellets; i++) {

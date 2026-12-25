@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { soldierAssets } from '../enemies/SoldierAssets';
 import type { CollisionWorld } from './CollisionWorld';
 import type { Atmosphere } from './Atmosphere';
 import { audio } from '../audio/AudioEngine';
@@ -210,6 +211,7 @@ export class Weather {
   private initialised = false;
 
   update(dt: number, cam: THREE.PerspectiveCamera, onSplash: (p: THREE.Vector3) => void) {
+    soldierAssets.wet.value = Math.min(1, this.look.rain);
     if (this.snow) this.updateSnow(dt, cam.position);
     // --- rain
     if (this.rain && this.pos) {

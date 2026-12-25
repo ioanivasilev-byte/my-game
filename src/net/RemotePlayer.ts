@@ -48,6 +48,7 @@ export class RemotePlayer implements Combatant {
   interact = false;
   sprinting = false;
   reloading = false;
+  private reloadFor = 0;
   private target = new THREE.Vector3();
   private targetYaw = 0;
   private lastPacket = -1;
@@ -114,11 +115,11 @@ export class RemotePlayer implements Combatant {
   }
 
   /** Killed (reported by the owner). */
-  die(dir: THREE.Vector3, force: number) {
+  die(dir: THREE.Vector3, force: number, zone?: DamageInfo['zone']) {
     if (!this.alive) return;
     this.alive = false;
     this.health = 0;
-    this.model.die(dir, force);
+    this.model.die(dir, force, zone);
   }
 
   update(dt: number, listener: THREE.Vector3) {
@@ -140,11 +141,12 @@ export class RemotePlayer implements Combatant {
     this.model.crouch = damp(this.model.crouch, this.crouch, 12, dt);
     this.model.prone = damp(this.model.prone, this.prone, 8, dt);
     this.model.aimPitch = this.pitch;
-    this.model.reloadT = this.reloading ? 0.5 : -1;
+    this.reloadFor = this.reloading ? this.reloadFor + dt : 0;
+    this.model.reloadT = this.reloading ? Math.min(0.99, this.reloadFor / this.weapon.reloadTime) : -1;
+    this.model.hurt = this.health < 38;
     this.model.root.position.copy(this.position);
     this.model.root.rotation.y = this.yaw;
     const d2 = this.position.distanceToSquared(listener);
-    this.model.setDetail(d2 < 40 * 40);
     this.model.update(dt, this.alive ? hs : 0, this.sprinting, true);
     if (this.alive && hs > 1.2) {
       this.stepDist += hs * dt;
@@ -184,8 +186,8 @@ export class RemotePlayer implements Combatant {
   }
 
   /** Damage to a remote human is never applied here: the Game forwards it to their machine. */
-  applyDamage(_info: DamageInfo) {
-    this.model.hit();
+  applyDamage(info: DamageInfo) {
+    this.model.hit(info.zone, info.direction, Math.min(1.5, info.amount / 35));
   }
 }
 

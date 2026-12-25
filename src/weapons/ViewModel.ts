@@ -1,9 +1,13 @@
 import * as THREE from 'three';
-import { dressWeapon, buildWeapon, buildArm, buildGrenade, buildKnife, shellCasingGeometry, brassMaterial, type WeaponModel } from './WeaponModels';
-import { camoTexture, fabricNormal, muzzleFlashTexture } from '../assets/ProceduralTextures';
+import { dressWeapon, buildWeapon, buildGrenade, buildKnife, shellCasingGeometry, brassMaterial, type WeaponModel } from './WeaponModels';
+import { muzzleFlashTexture } from '../assets/ProceduralTextures';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { audio } from '../audio/AudioEngine';
 import type { WeaponDef } from './WeaponData';
+import type { SoldierLook } from '../enemies/SoldierModel';
+import { FirstPersonArms } from './FirstPersonArms';
+import { ball, fist, gripsFor, pinch, pinchLeft } from '../enemies/Grips';
+import type { Grip } from '../enemies/SoldierRig';
 
 export interface VMState {
   ads: number;
@@ -59,8 +63,14 @@ export class ViewModel {
   current: WeaponModel | null = null;
   private currentId = '';
   private currentKey = '';
-  private armR: THREE.Group;
-  private armL: THREE.Group;
+  private arms: FirstPersonArms;
+  /** Left wrist in weapon space; glides between the things it holds. */
+  private leftPos = new THREE.Vector3();
+  private leftQ = new THREE.Quaternion();
+  private leftCurl: [number, number, number] = [0.6, 0.6, 0.35];
+  private rightPos = new THREE.Vector3();
+  private rightQ = new THREE.Quaternion();
+  private snapHands = true;
   private grenade: THREE.Group;
   private knife: THREE.Group;
   private flash: THREE.Mesh;
@@ -82,7 +92,7 @@ export class ViewModel {
   private lastEvents = new Set<string>();
   hidden = false;
 
-  constructor(sleeveColors: string[]) {
+  constructor(look: SoldierLook) {
     this.scene.add(this.holder);
     this.holder.add(this.sway);
     // lighting for the viewmodel scene (mirrors the world's dusk mood)
@@ -91,11 +101,8 @@ export class ViewModel {
     const rim = new THREE.DirectionalLight(0xa8b8d8, 0.9);
     rim.position.set(-1, 0.5, -1);
     this.scene.add(key, rim, new THREE.HemisphereLight(0xb4b4b0, 0x3a3028, 0.55));
-    const sleeve = (this.sleeveMat = new THREE.MeshStandardMaterial({ map: camoTexture(sleeveColors, 3), normalMap: fabricNormal(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.95 }));
-    const glove = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.75, metalness: 0.05 });
-    this.armR = buildArm(sleeve, glove);
-    this.armL = buildArm(sleeve, glove);
-    this.sway.add(this.armR, this.armL);
+    this.arms = new FirstPersonArms(look);
+    this.sway.add(this.arms.root);
     this.grenade = buildGrenade();
     this.grenade.visible = false;
     this.sway.add(this.grenade);
@@ -118,12 +125,10 @@ export class ViewModel {
     }
   }
 
-  private sleeveMat: THREE.MeshStandardMaterial;
-
-  /** Change the operator's sleeve camo. */
-  setSleeves(colors: string[]) {
-    this.sleeveMat.map = camoTexture(colors, 3);
-    this.sleeveMat.needsUpdate = true;
+  /** Change whose arms these are. */
+  setOperator(look: SoldierLook) {
+    this.arms.setLook(look);
+    this.snapHands = true;
   }
 
   /** Hide the arms this frame (e.g. while looking through the drone camera). */
@@ -155,6 +160,7 @@ export class ViewModel {
     }
     this.current = m;
     this.currentId = id;
+    this.snapHands = true;
     this.sway.add(m.root);
     m.root.position.set(...HIP[id]);
     m.root.rotation.set(0, 0, 0);
@@ -238,14 +244,16 @@ export class ViewModel {
     py -= eq * 0.3;
     rx -= eq * 0.9;
     // reload choreography
-    let leftTarget: THREE.Object3D | THREE.Vector3 = c.leftHand;
+    const grips = gripsFor(id);
+    let leftTarget = c.leftHand.position, leftGrip: Grip = grips.left, rightTarget = c.rightHand.position, rightGrip: Grip = grips.right;
+    let free: THREE.Object3D | null = null, quick = 20;
     let magY = 0, magZ = 0, magVis = true, boltZ = 0, boltRotZ = 0, pumpZ = 0;
     if (s.reload >= 0 && c.mag) {
       const t = s.reload;
       const tilt = smoothstep(0, 0.14, t) * (1 - smoothstep(0.86, 1, t));
       rz += 0.5 * tilt;
       rx += 0.12 * tilt;
-      py -= 0.03 * tilt;
+      py += 0.035 * tilt;
       px -= 0.02 * tilt;
       const outT = smoothstep(0.18, 0.36, t);
       const inT = smoothstep(0.42, 0.62, t);
@@ -260,13 +268,17 @@ export class ViewModel {
         magVis = t > 0.15;
       }
       if (t > 0.12 && t < 0.7) {
-        leftTarget = _lt.copy(c.magWell.position).add(_lt2.set(-0.01, magY - 0.06, magZ));
+        leftTarget = _lt.copy(c.magWell.position).add(_lt2.set(-0.005, magY, magZ));
+        leftGrip = grips.mag;
       }
       this.emit('magOut', t > 0.2, () => audio.mechanical(id === 'pistol' ? 'magOut' : 'magOut'));
       this.emit('magIn', t > 0.6, () => audio.mechanical('magIn'));
       if (s.reloadEmpty) {
         const bt = smoothstep(0.7, 0.78, t) * (1 - smoothstep(0.8, 0.86, t));
-        if (t > 0.66 && t < 0.88) leftTarget = _lt.copy(c.boltHandle.position).add(_lt2.set(0.0, -0.01, 0.02 + bt * 0.06));
+        if (t > 0.66 && t < 0.88) {
+          leftTarget = _lt.copy(c.boltHandle.position).add(_lt2.set(0, 0, bt * 0.07));
+          leftGrip = pinchLeft;
+        }
         boltZ = bt * 0.07;
         this.emit('boltBack', t > 0.74, () => audio.mechanical(id === 'pistol' ? 'slide' : 'boltBack'));
         this.emit('boltFwd', t > 0.82, () => audio.mechanical('boltForward'));
@@ -285,7 +297,8 @@ export class ViewModel {
       if (s.shellStage === 'shell') {
         const st = s.shellT;
         const reach = Math.sin(st * Math.PI);
-        leftTarget = _lt.copy(c.magWell.position).add(_lt2.set(-0.02, -0.08 * reach - 0.02, 0.04 - reach * 0.08));
+        leftTarget = _lt.copy(c.magWell.position).add(_lt2.set(-0.01, -0.08 * reach, 0.04 - reach * 0.08));
+        leftGrip = grips.mag;
         this.emit('shell', st > 0.55, () => audio.mechanical('shell'));
       } else this.lastEvents.delete('shell');
       if (s.shellStage === 'end') {
@@ -302,7 +315,8 @@ export class ViewModel {
         boltZ = back * 0.1;
         rz += 0.12 * up;
         py -= 0.015 * up;
-        leftTarget = _lt.copy(c.boltHandle.position).add(_lt2.set(0.02, 0, boltZ + 0.03));
+        rightTarget = _lt.copy(c.boltHandle.position).add(_lt2.set(-0.035, up * 0.03, boltZ - 0.03));
+        rightGrip = pinch;
         this.emit('cycB', t > 0.3, () => audio.mechanical('boltBack'));
         this.emit('cycF', t > 0.6, () => audio.mechanical('boltForward'));
       } else if (id === 'shotgun') {
@@ -321,9 +335,10 @@ export class ViewModel {
       if (t > 0.1 && t < 0.62) {
         this.grenade.visible = true;
         const wind = smoothstep(0.1, 0.4, t), fling = smoothstep(0.45, 0.6, t);
-        this.grenade.position.set(lerp(-0.18, -0.12, wind) + fling * 0.05, lerp(-0.25, -0.02, wind) + fling * 0.08, lerp(-0.32, -0.15, wind) - fling * 0.4);
-        leftTarget = _lt.copy(this.grenade.position).sub(c.root.position).add(_lt2.set(0, -0.03, 0.03));
-        leftTarget.applyQuaternion(_q.copy(c.root.quaternion).invert());
+        this.grenade.position.set(lerp(-0.2, -0.17, wind) + fling * 0.08, lerp(-0.25, -0.03, wind) + fling * 0.08, lerp(-0.42, -0.36, wind) - fling * 0.35);
+        free = this.grenade;
+        leftGrip = ball;
+        quick = 45;
       }
     }
     // knife slash: the weapon dips right, the left hand sweeps the blade across the view
@@ -342,8 +357,9 @@ export class ViewModel {
         this.knife.position.set(lerp(-0.28, 0.16, sw), lerp(-0.12, -0.2, sw) - (1 - out) * 0.2, lerp(-0.32, -0.42, Math.sin(sw * Math.PI)));
         this.knife.rotation.set(-0.3 + sw * 0.2, lerp(0.9, -0.9, sw), lerp(-1.2, -1.6, sw));
         this.knife.updateMatrix();
-        leftTarget = _lt.copy(this.knife.position).sub(c.root.position).add(_lt2.set(0, 0, 0.06));
-        leftTarget.applyQuaternion(_q.copy(c.root.quaternion).invert());
+        free = this.knife;
+        leftGrip = fist;
+        quick = 60;
       }
     }
     // apply
@@ -365,15 +381,31 @@ export class ViewModel {
       this.slideKick = damp(this.slideKick, 0, 30, dt);
       c.slide.position.z = s.empty && s.reload < 0 ? 0.03 : this.slideKick * 0.035;
     }
-    // --- arms (hand at anchor, sleeve aims toward an off-screen elbow)
-    c.root.updateMatrixWorld(true);
-    c.rightHand.getWorldPosition(_hand);
-    this.armR.position.copy(_hand);
-    this.armR.lookAt(_elbowR.set(0.32, -0.45, 0.25));
-    if (leftTarget instanceof THREE.Vector3) _hand.copy(leftTarget).applyMatrix4(c.root.matrixWorld);
-    else leftTarget.getWorldPosition(_hand);
-    this.armL.position.copy(_hand);
-    this.armL.lookAt(_elbowL.set(-0.35, -0.5, 0.05));
+    // --- arms: wrists follow the grips in weapon space, so they never lag behind the sway
+    _iq.copy(c.root.quaternion).invert();
+    const pumpOn = c.pump && leftTarget === c.leftHand.position ? pumpZ : 0;
+    if (free) {
+      // held in the hand itself: grenade or knife
+      _hand.copy(leftGrip.wrist);
+      if (free === this.knife) _hand.z += 0.05;
+      _hand.applyQuaternion(free.quaternion).add(free.position).sub(c.root.position).applyQuaternion(_iq);
+      _q.copy(_iq).multiply(free.quaternion).multiply(leftGrip.q);
+    } else {
+      _hand.copy(leftTarget).add(leftGrip.wrist);
+      _hand.z += pumpOn;
+      _q.copy(leftGrip.q);
+    }
+    _hr.copy(rightTarget).add(rightGrip.wrist);
+    const k = this.snapHands ? 1 : 1 - Math.exp(-quick * dt), kr = this.snapHands ? 1 : 1 - Math.exp(-24 * dt);
+    this.snapHands = false;
+    this.leftPos.lerp(_hand, pumpOn ? 1 : k);
+    this.leftQ.slerp(_q, k);
+    for (let i = 0; i < 3; i++) this.leftCurl[i] += (leftGrip.curl[i] - this.leftCurl[i]) * k;
+    this.rightPos.lerp(_hr, kr);
+    this.rightQ.slerp(rightGrip.q, kr);
+    const pull = Math.min(0.25, this.kickV * 3);
+    this.arms.reach(1, _hand.copy(this.rightPos).applyQuaternion(c.root.quaternion).add(c.root.position), _q.copy(c.root.quaternion).multiply(this.rightQ), _elbowR.set(0.32, -0.47, 0.25), [rightGrip.curl[0] + pull, rightGrip.curl[1], rightGrip.curl[2]]);
+    this.arms.reach(0, _hand.copy(this.leftPos).applyQuaternion(c.root.quaternion).add(c.root.position), _q.copy(c.root.quaternion).multiply(this.leftQ), _elbowL.set(-0.35, -0.55, 0.05), this.leftCurl);
     // --- muzzle flash
     if (this.flashT > 0) {
       this.flashT -= dt;
@@ -404,6 +436,8 @@ export class ViewModel {
 }
 
 const _hand = new THREE.Vector3();
+const _hr = new THREE.Vector3();
+const _iq = new THREE.Quaternion();
 const _elbowR = new THREE.Vector3();
 const _elbowL = new THREE.Vector3();
 const _lt = new THREE.Vector3();

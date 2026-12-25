@@ -147,7 +147,11 @@ public/assets/  CC0 textures, models and HDRI
 
 All textures, the HDRI (*Industrial Sunset 02 Puresky*) and the props (barrel, road barrier, crates, boxes,
 tyre, trash bag, street lamp, utility box, covered car) are from [Poly Haven](https://polyhaven.com) and are
-licensed **CC0**. Weapons, characters, vehicles, buildings, sounds and music are generated procedurally in code.
+licensed **CC0**. Weapons, vehicles, buildings, sounds and music are generated procedurally in code.
+
+The soldiers (`public/assets/soldier/`) are built by the scripts in `tools/soldier/` from the **CC0** base mesh, skins, clothes
+and gloves of the [MakeHuman community](https://static.makehumancommunity.org/). Vest, helmets, pouches and other gear are modelled by
+the scripts; all movement is computed in code.
 
 ## Playing on a phone
 
