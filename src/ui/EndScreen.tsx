@@ -24,6 +24,8 @@ export function EndScreen({ stats }: { stats: EndStats }) {
           <span className="sep">—</span>
           <span className="red">{r.red}</span>
         </div>
+        <div className="end-main">
+        <div className="end-side">
         <div className="end-stats">
           <Stat label="ELIMINATIONS" v={stats.kills} />
           <Stat label="DEATHS" v={stats.deaths} />
@@ -39,6 +41,7 @@ export function EndScreen({ stats }: { stats: EndStats }) {
         </div>
         {stats.award && <Award a={stats.award} />}
         <RankedLine />
+        </div>
         <div className="end-board">
           {(['blue', 'red'] as const).map((t) => (
             <div className={'eb-col ' + t} key={t}>
@@ -54,6 +57,7 @@ export function EndScreen({ stats }: { stats: EndStats }) {
                 ))}
             </div>
           ))}
+        </div>
         </div>
         {director.online ? (
           <div className="modal-actions">

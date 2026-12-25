@@ -176,7 +176,7 @@ export class Survival extends GameMode {
     }
     // defeat: every human-side fighter down
     if (!this.g.combatants.some((c) => c.alive && c.team === this.humanTeam && !this.g.isBenched(c))) {
-      this.finish('OVERRUN', this.enemyTeam, { playerWon: false, summary: `SURVIVED ${Math.max(0, this.wave - 1)} WAVES`, blue: this.wave, red: 0 });
+      this.finish('OVERRUN', this.enemyTeam, { playerWon: false, summary: `SURVIVED ${Math.max(0, this.wave - 1)} ${this.wave === 2 ? 'WAVE' : 'WAVES'}`, blue: this.wave, red: 0 });
     }
   }
 
