@@ -1,3 +1,4 @@
+import { screenH, screenW } from '../core/Screen';
 import { useEffect, useReducer, useState, useSyncExternalStore } from 'react';
 import type { Store } from '../core/Store';
 import { settings } from '../core/Settings';
@@ -24,21 +25,21 @@ export function useFrame(cb?: () => void) {
 
 /** The interface is designed for about 1280×720 and above; smaller screens (phones) get it scaled down whole. */
 function uiScale() {
-  const w = window.innerWidth - 2 * edgeInset(), h = window.innerHeight;
+  const w = screenW() - 2 * edgeInset(), h = screenH();
   return Math.max(0.42, Math.min(1, h / 680, w / 1180));
 }
 
 /** Everything that depends on the window and the side margins. */
 function measure() {
   const z = uiScale(), edge = edgeInset(), frame = frameInset();
-  return { z, edge, frame, w: window.innerWidth, h: window.innerHeight };
+  return { z, edge, frame, w: screenW(), h: screenH() };
 }
 
 /**
  * Interface box: between the side margins, scaled. `--edge` is how far a full-screen backdrop has to reach
  * out of the box to cover the picture; `--reach` the same up to the glass itself (touch zones).
  */
-export function useUiBox(): { ui: React.CSSProperties; frame: number } {
+export function useUiBox(): { ui: React.CSSProperties; frame: number; w: number; h: number } {
   const s = useStore(settings);
   const [m, setM] = useState(measure);
   useEffect(() => {
@@ -67,8 +68,8 @@ export function useUiBox(): { ui: React.CSSProperties; frame: number } {
     '--hud-scale': s.hudScale,
     '--hud-opacity': s.hudOpacity,
   } as React.CSSProperties;
-  if (z >= 0.999 && !edge) return { ui: vars, frame };
-  return { ui: { ...vars, left: edge, width: `${(w - 2 * edge) / z}px`, height: `${h / z}px`, transform: `scale(${z})`, transformOrigin: '0 0' }, frame };
+  if (z >= 0.999 && !edge) return { ui: vars, frame, w, h };
+  return { ui: { ...vars, left: edge, width: `${(w - 2 * edge) / z}px`, height: `${h / z}px`, transform: `scale(${z})`, transformOrigin: '0 0' }, frame, w, h };
 }
 
 /** Interface pixels per screen pixel, for measurements taken from the window. */

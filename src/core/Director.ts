@@ -1,4 +1,5 @@
 import { IS_TOUCH } from './Device';
+import { checkLastRun, matchRunning } from './CrashGuard';
 import { gyro } from '../player/Gyro';
 import { mapInfo } from '../world/Maps';
 import { Engine } from './Engine';
@@ -46,6 +47,7 @@ class DirectorImpl {
   async boot(container: HTMLElement) {
     if (this.started) return;
     this.started = true;
+    checkLastRun();
     try {
       this.engine = new Engine(container);
       this.input = new Input(this.engine.canvas);
@@ -65,13 +67,15 @@ class DirectorImpl {
       app.set({ phase: 'ready' });
       this.useMenuPipeline();
       let prevQuality = s.quality;
+      let prevSaver = s.memorySaver;
       let prevDyn = s.dynamicRes;
       let prevScale = s.renderScale;
       let prevView = this.engine.width;
       settings.subscribe(() => {
         const ns = settings.get();
-        if (ns.quality !== prevQuality) {
+        if (ns.quality !== prevQuality || ns.memorySaver !== prevSaver) {
           prevQuality = ns.quality;
+          prevSaver = ns.memorySaver;
           this.engine.applyQuality(qualityFor(ns.quality));
           this.game.applyQuality();
         }
@@ -105,6 +109,7 @@ class DirectorImpl {
   }
 
   private useMenuPipeline() {
+    matchRunning(false);
     this.engine.setupPipeline(this.menu.scene, this.menu.camera, this.emptyScene, this.menu.camera);
   }
 
@@ -128,6 +133,7 @@ class DirectorImpl {
     } finally {
       this.deploying = false;
     }
+    matchRunning(true);
     this.useGamePipeline();
     this.game.startMatch(online);
     // render one frame immediately so the deploy screen fades into the world

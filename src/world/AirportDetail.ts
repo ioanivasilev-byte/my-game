@@ -191,6 +191,7 @@ export function airlinerVisual(parent: THREE.Object3D, p: AirlinerParts, seed = 
   const inner = new THREE.Mesh(skin, new THREE.MeshStandardMaterial({ color: 0x9c988f, roughness: 0.9, metalness: 0, side: THREE.BackSide }));
   inner.receiveShadow = true;
   for (const m of [outer, inner]) m.userData.keep = true;
+  outer.userData.ownTexture = true;
   g.add(outer, inner);
   // door frames: a thin dark rim around each opening
   const rimMat = new THREE.MeshStandardMaterial({ color: 0x5a6068, roughness: 0.5, metalness: 0.6 });

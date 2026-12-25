@@ -359,8 +359,18 @@ export class Game {
     await tick();
     if (this.statics) {
       this.scene.remove(this.statics);
-      this.statics.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      this.statics.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose();
+        // one-off painted textures (hulls, liveries, signs) live and die with their map
+        if (m.userData.ownTexture) {
+          const t = m.material as THREE.MeshStandardMaterial;
+          t.map?.dispose();
+          t.dispose();
+        }
+      });
       this.statics = null;
+      assets.releaseGpu();
     }
     this.world.clear();
     this.brk.clear();

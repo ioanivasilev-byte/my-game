@@ -70,6 +70,7 @@ export class Atmosphere {
   /** Remove all lights and sprites this atmosphere added (map change). */
   dispose() {
     this.scene.remove(this.sun, this.sun.target, this.hemi);
+    this.sun.shadow.dispose();
     for (const l of this.pool) this.scene.remove(l);
     for (const s of this.glowSprites) this.scene.remove(s);
     this.pool = [];

@@ -1,3 +1,4 @@
+import { screenH, screenW } from '../core/Screen';
 import { useEffect, useRef } from 'react';
 import { director } from '../core/Director';
 import type { Showcase } from './MenuScene';
@@ -11,7 +12,7 @@ export function Stage({ show }: { show: Showcase }) {
   useEffect(() => {
     const el = ref.current!;
     const place = () => {
-      const r = el.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
+      const r = el.getBoundingClientRect(), W = screenW(), H = screenH();
       if (r.width && r.height) director.menu.setStage({ x: (r.left + r.width / 2) / W, y: (r.top + r.height / 2) / H, w: r.width / W, h: r.height / H });
     };
     const ro = new ResizeObserver(place);

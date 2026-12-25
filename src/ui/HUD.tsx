@@ -1,3 +1,4 @@
+import { screenH } from '../core/Screen';
 import { useRef, type ReactElement } from 'react';
 import { app, director } from '../core/Director';
 import { HudChat } from './ChatBox';
@@ -36,7 +37,7 @@ export function HUD() {
   const showBoard = director.input.keys.has('Tab') && st.phase === 'playing';
   // crosshair gap from spread (degrees) projected to pixels
   const vfov = (g.camera.fov * Math.PI) / 180;
-  const gap = Math.max(3, (Math.tan((ws.spread * Math.PI) / 180) / Math.tan(vfov / 2)) * (window.innerHeight / 2 / uiZoom()));
+  const gap = Math.max(3, (Math.tan((ws.spread * Math.PI) / 180) / Math.tan(vfov / 2)) * (screenH() / 2 / uiZoom()));
   const hideCross = ws.ads > 0.6 || !p.alive || p.sprinting;
   const hm = t - g.hitmarker.time;
   const lowAmmo = slot.mag <= Math.ceil(w.magSize * 0.25);

@@ -115,6 +115,11 @@ export class Engine {
     container.appendChild(this.canvas);
     this.quality = qualityFor(settings.get().quality);
     window.addEventListener('resize', () => this.resize());
+    // the browser may take the graphics context away under memory pressure and give it back later
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this.resize();
+      if (this.sceneRef) this.rebuildComposer();
+    });
     this.resize();
   }
 
@@ -180,9 +185,19 @@ export class Engine {
     if (this.sceneRef) this.rebuildComposer();
   }
 
+  /** EffectComposer.dispose() leaves its passes alone, and bloom, SMAA and AO each own full-size buffers. */
+  private dropComposer() {
+    if (!this.composer) return;
+    // the colour grade is ours and is reused
+    for (const p of this.composer.passes) if (p !== this.grade) (p as { dispose?: () => void }).dispose?.();
+    this.composer.dispose();
+    this.composer = null;
+    this.aoPass = this.bloomPass = this.smaaPass = null;
+  }
+
   private rebuildComposer() {
     const q = this.quality;
-    this.composer?.dispose();
+    this.dropComposer();
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: q.smaa ? 0 : 0 });
     const composer = new EffectComposer(this.renderer, rt);
     const w = viewWidth(), h = viewHeight();
@@ -241,8 +256,7 @@ export class Engine {
   }
 
   clearPipeline() {
-    this.composer?.dispose();
-    this.composer = null;
+    this.dropComposer();
     this.sceneRef = null;
   }
 }

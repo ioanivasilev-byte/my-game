@@ -139,6 +139,7 @@ export function hullSkin(parent: THREE.Object3D, outline: Outline, y0: number, y
   m.castShadow = true;
   m.receiveShadow = true;
   m.userData.keep = true;
+  m.userData.ownTexture = true;
   parent.add(m);
   return m;
 }

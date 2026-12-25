@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { dismissRecovered, recovered } from '../core/CrashGuard';
 import { app, director } from '../core/Director';
 import { useStore } from './hooks';
 import { LoadingScreen } from './LoadingScreen';
@@ -30,17 +31,18 @@ export function App() {
   const editing = useStore(layoutEditor).open;
   return (
     <>
-      <div ref={viewport} className="viewport" style={{ left: box.frame, right: box.frame }} />
+      <div ref={viewport} className="viewport" style={{ left: box.frame, right: 'auto', bottom: 'auto', width: box.w - 2 * box.frame, height: box.h }} />
       {box.frame > 0 && (
         <>
-          <div className="edge-frame left" style={{ width: box.frame }} />
-          <div className="edge-frame right" style={{ width: box.frame }} />
+          <div className="edge-frame left" style={{ width: box.frame, bottom: 'auto', height: box.h }} />
+          <div className="edge-frame right" style={{ width: box.frame, left: box.w - box.frame, right: 'auto', bottom: 'auto', height: box.h }} />
         </>
       )}
       <div className="ui" style={box.ui}>
       <ErrorBoundary label="SOMETHING WENT WRONG ON THIS SCREEN" action="BACK TO MENU" onAction={() => (inGame ? director.quitToMenu() : app.set({ page: 'home' }))}>
       {(st.phase === 'loading' || st.phase === 'ready') && <LoadingScreen />}
       {st.phase === 'menu' && <MainMenu />}
+      {st.phase === 'menu' && <RecoveredNote />}
       {inGame && !rp.open && <HUD />}
       {st.phase === 'deploying' && <DeployOverlay map={st.mapName} />}
       {st.phase === 'paused' && <PauseMenu />}
@@ -52,6 +54,21 @@ export function App() {
       </div>
       {IS_TOUCH && <RotateHint />}
     </>
+  );
+}
+
+/** The phone restarted the page during the last match: say what was changed. */
+function RecoveredNote() {
+  const [open, setOpen] = useState(recovered);
+  if (!open) return null;
+  return (
+    <div className="recovered" role="status">
+      <div>
+        <b>YOUR PHONE RESTARTED THE GAME</b>
+        <span>It most likely ran out of memory during the last match. MEMORY SAVER is now on; you can turn it off in SETTINGS.</span>
+      </div>
+      <button className="btn" onClick={() => (dismissRecovered(), setOpen(false))}>OK</button>
+    </div>
   );
 }
 

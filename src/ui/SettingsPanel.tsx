@@ -82,6 +82,12 @@ export function SettingsPanel() {
                 <Slider label="RENDER SCALE" value={s.renderScale} min={0.5} max={1} step={0.05} fmt={pct} onChange={(v) => set({ renderScale: v })} />
               )}
               <Choice label="FRAME RATE" value={s.fpsCap} options={[[0, 'MAX'], [60, '60'], [30, '30 · SAVE BATTERY']]} onChange={(v) => set({ fpsCap: v, ...(v === 30 ? { dynamicRes: false } : {}) })} />
+              {IS_TOUCH && (
+                <>
+                  <Toggle label="MEMORY SAVER" value={s.memorySaver} onChange={(v) => set({ memorySaver: v })} />
+                  <div className="row note">For phones that restart the game during a match. Slightly less sharp on Ultra.</div>
+                </>
+              )}
               <Toggle label="SHOW FPS" value={s.showFps} onChange={(v) => set({ showFps: v })} />
             </section>
             <section>

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { soldierAssets, SOLDIER_JOBS } from '../enemies/SoldierAssets';
+import { IS_TOUCH } from '../core/Device';
 import { BASE, HDRI, MODELS, TEXTURE_SETS, type ModelId, type TextureSetId } from './manifest';
 
 export interface TextureSet {
@@ -65,8 +66,11 @@ export class AssetManager {
       onProgress(1, 'Ready');
       return;
     }
-    const texLoader = new THREE.TextureLoader();
-    const gltfLoader = new GLTFLoader();
+    // phones: relief and gloss maps at half size (a quarter of the memory); colour maps stay full size
+    const manager = new THREE.LoadingManager();
+    if (IS_TOUCH) manager.setURLModifier((u) => u.replace(/\/(nor|arm)\.jpg$/, '/$1_512.jpg').replace(/_(nor_gl|arm)_1k\.jpg$/, '_$1_512.jpg'));
+    const texLoader = new THREE.TextureLoader(manager);
+    const gltfLoader = new GLTFLoader(manager);
     const hdrLoader = new HDRLoader();
     const total = TEXTURE_SETS.length * 3 + MODELS.length + 1 + SOLDIER_JOBS;
     let done = 0;
@@ -197,9 +201,20 @@ export class AssetManager {
     return m ? (m.clone(true) as THREE.Group) : null;
   }
 
+  /** Free the graphics memory of all world textures; the ones the next map uses are sent again when first drawn. */
+  releaseGpu() {
+    for (const s of this.textures.values()) for (const t of [s.map, s.normal, s.arm]) t.dispose();
+    for (const g of this.models.values())
+      g.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (m?.isMeshStandardMaterial) for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap]) t?.dispose();
+      });
+  }
+
   setAnisotropy(level: number) {
     for (const s of this.textures.values()) {
       for (const t of [s.map, s.normal, s.arm]) {
+        if (t.anisotropy === level) continue;
         t.anisotropy = level;
         t.needsUpdate = true;
       }

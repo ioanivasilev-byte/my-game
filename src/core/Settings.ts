@@ -23,6 +23,8 @@ export interface GameSettings {
   showFps: boolean;
   /** Lower the resolution automatically to hold the frame rate. */
   dynamicRes: boolean;
+  /** Phones: smaller buffers and shadow maps, for devices that restart the page when memory runs out. */
+  memorySaver: boolean;
   /** Fixed render scale 0.5..1 when dynamic resolution is off. */
   renderScale: number;
   /** Image sharpening 0..1. */
@@ -96,6 +98,7 @@ const DEFAULTS: GameSettings = {
   musicVolume: 0.55,
   showFps: false,
   dynamicRes: true,
+  memorySaver: false,
   renderScale: 1,
   sharpness: IS_TOUCH ? 0.6 : 0.35,
   operator: 'wraith',
@@ -206,19 +209,20 @@ export const QUALITY: Record<QualityLevel, QualityProfile> = {
  * no screen-space AO (Ultra renders at native density instead), fewer dynamic lights, smaller shadow maps.
  */
 export function qualityFor(level: QualityLevel): QualityProfile {
-  const q = QUALITY[level];
+  const q = QUALITY[level], saver = settings.get().memorySaver;
   if (!IS_TOUCH) return q;
   return {
     ...q,
     // screen-space AO costs too much at phone pixel densities; Ultra spends that budget on resolution
     ao: false,
     maxPointLights: Math.min(q.maxPointLights, level === 'ultra' ? 4 : 3),
-    shadowMapSize: Math.min(q.shadowMapSize, level === 'ultra' ? 2048 : 1024),
+    shadowMapSize: Math.min(q.shadowMapSize, level === 'ultra' && !saver ? 2048 : 1024),
     shadowDistance: Math.min(q.shadowDistance, level === 'ultra' ? 60 : 45),
-    smaa: q.smaa,
+    // at native density the pixels are too small to need it, and its buffers cost 40 MB
+    smaa: q.smaa && level !== 'ultra' && !saver,
     pixelRatio: Math.min(q.pixelRatio, 1),
     // Ultra renders at the phone's native density (3x on iPhones): the sharpest picture
-    dprCap: level === 'ultra' ? 3 : 2,
+    dprCap: level === 'ultra' && !saver ? 3 : 2,
   };
 }
 
