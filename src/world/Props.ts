@@ -1,3 +1,4 @@
+import { plantTree } from './Scenery';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assets } from '../assets/AssetManager';
@@ -57,44 +58,12 @@ export function modelSize(id: ModelId) {
   return bounds(id).getSize(new THREE.Vector3());
 }
 
-// ---------------------------------------------------------------------------
-// Procedural dead trees (instanced)
-// ---------------------------------------------------------------------------
-function buildTree(seed: number) {
-  const rng = new Rng(seed);
-  const parts: THREE.BufferGeometry[] = [];
-  const up = new THREE.Vector3(0, 1, 0);
-  const branch = (start: THREE.Vector3, dir: THREE.Vector3, len: number, rad: number, depth: number) => {
-    const g = new THREE.CylinderGeometry(rad * 0.65, rad, len, depth > 2 ? 7 : 4, 1, false);
-    g.translate(0, len / 2, 0);
-    const q = new THREE.Quaternion().setFromUnitVectors(up, dir);
-    g.applyQuaternion(q);
-    g.translate(start.x, start.y, start.z);
-    parts.push(g.toNonIndexed());
-    if (depth <= 0 || rad < 0.02) return;
-    const end = start.clone().addScaledVector(dir, len);
-    const kids = depth > 2 ? rng.int(2, 3) : rng.int(2, 4);
-    for (let i = 0; i < kids; i++) {
-      const nd = dir.clone();
-      nd.x += rng.range(-0.8, 0.8);
-      nd.z += rng.range(-0.8, 0.8);
-      nd.y += rng.range(0.1, 0.6);
-      nd.normalize();
-      const from = start.clone().lerp(end, i === 0 ? 1 : rng.range(0.55, 0.95));
-      branch(from, nd, len * rng.range(0.55, 0.75), rad * 0.62, depth - 1);
-    }
-  };
-  branch(new THREE.Vector3(0, -0.3, 0), new THREE.Vector3(rng.range(-0.08, 0.08), 1, rng.range(-0.08, 0.08)).normalize(), rng.range(3.2, 4.2), 0.22, 4);
-  return mergeGeometries(parts)!;
-}
-
+/** Bare tree with twigs (see Scenery); solid trunk. */
 export function tree(ctx: Ctx, x: number, z: number, variant: number, scale = 1, y = 0) {
-  if (!ctx.inst.has('tree0')) {
+  plantTree(ctx, x, y, z, variant, scale, () => {
     const wood = assets.tex('old_wood_floor');
-    const bark = new THREE.MeshStandardMaterial({ color: 0x4a3f36, map: wood.map, normalMap: wood.normal, roughness: 0.95, metalness: 0 });
-    for (let i = 0; i < 3; i++) ctx.inst.register('tree' + i, buildTree(100 + i * 17), bark, true);
-  }
-  ctx.inst.add('tree' + (variant % 3), trs(x, y, z, ctx.rng.range(0, 6.28), scale));
+    return new THREE.MeshStandardMaterial({ color: 0x4a3f36, map: wood.map, normalMap: wood.normal, roughness: 0.95, metalness: 0 });
+  });
   ctx.wb.collider(x - 0.2 * scale, y, z - 0.2 * scale, x + 0.2 * scale, y + 3 * scale, z + 0.2 * scale, 'wood');
 }
 

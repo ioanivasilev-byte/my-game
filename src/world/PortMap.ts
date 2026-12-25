@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skyline, undergrowth } from './Scenery';
 import { Rng } from '../core/math';
 import type { Ctx } from './Structures';
 import { slab, stairs, railing } from './Structures';
@@ -50,8 +51,10 @@ export function buildPort(ctx: Ctx, decor: THREE.Group): CityInfo {
   customs(ctx, info);
   lighting(ctx, decor, info);
   boundary(ctx);
-  skyline(ctx, decor);
+  skyline(ctx, decor, { seed: 5, count: 32, near: 105, far: 170, low: 8, high: 42, kinds: ['panel', 'brick', 'works', 'works'], arc: [0.02, 0.48], chimneys: [[-96, 118, 52]] });
+  breakwater(ctx, decor);
   layout(ctx, info);
+  undergrowth(ctx, info, 42, 0.6);
   return info;
 }
 
@@ -589,17 +592,8 @@ function boundary(ctx: Ctx) {
   fence(ctx, 30, 44, 30, 26, 2.4, true);
 }
 
-function skyline(ctx: Ctx, decor: THREE.Group) {
-  const r = new Rng(5);
+function breakwater(ctx: Ctx, decor: THREE.Group) {
   const { wb } = ctx;
-  for (let i = 0; i < 30; i++) {
-    const a = Math.PI * (0.05 + (i / 30) * 0.9) + r.range(-0.03, 0.03);
-    const d = r.range(105, 170);
-    const x = Math.cos(a) * d, z = Math.sin(a) * d;
-    const w = r.range(14, 40), dd = r.range(10, 18), h = r.range(8, 40);
-    const m = r.pick(['panelGrey', 'corrugated', 'concreteDark', 'brickDark', 'corrugatedRed']);
-    wb.visual(m, x - w / 2, 0, z - dd / 2, x + w / 2, h, z + dd / 2, false);
-  }
   // distant breakwater and a lighthouse across the water
   wb.visual('concreteDark', -120, WATER - 1, -150, 120, 1.2, -146, false);
   const lh = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 16, 16), mat('plaster').material);

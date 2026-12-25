@@ -17,7 +17,7 @@ import { invitedRoom } from '../net/Chat';
 import type { MatchConfig } from '../net/Session';
 
 export type Phase = 'loading' | 'ready' | 'menu' | 'deploying' | 'playing' | 'paused' | 'ended';
-export type MenuPage = 'home' | 'play' | 'lobby' | 'operators' | 'armory' | 'settings' | 'leaderboard' | 'exit' | 'closed';
+export type MenuPage = 'home' | 'play' | 'lobby' | 'operators' | 'armory' | 'settings' | 'leaderboard' | 'training' | 'exit' | 'closed';
 
 export interface AppState {
   phase: Phase;
@@ -119,12 +119,18 @@ class DirectorImpl {
 
   /** PLAY / RESTART: start a fresh match (offline, or the online match the host started). */
   private deploying = false;
-  async deploy(online: MatchConfig | null = null) {
+  /** What the running session is, so RESTART repeats it. */
+  training: 'range' | 'tutorial' | null = null;
+  restart() {
+    return this.deploy(null, this.training);
+  }
+  async deploy(online: MatchConfig | null = null, training: 'range' | 'tutorial' | null = null) {
     if (this.deploying) return;
+    this.training = training;
     this.deploying = true;
     audio.init();
     audio.stopMenuMusic();
-    const map = mapInfo(online?.map ?? settings.get().map);
+    const map = mapInfo(training ? 'range' : (online?.map ?? settings.get().map));
     app.set({ phase: 'deploying', end: null, mapName: map.name });
     try {
       await this.game.loadMap(map.id);
@@ -135,7 +141,7 @@ class DirectorImpl {
     }
     matchRunning(true);
     this.useGamePipeline();
-    this.game.startMatch(online);
+    this.game.startMatch(online, training);
     // render one frame immediately so the deploy screen fades into the world
     this.game.update(0.016);
     this.input.enabled = true;

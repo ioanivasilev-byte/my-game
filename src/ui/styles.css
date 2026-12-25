@@ -2902,3 +2902,51 @@ html.app .edge-frame,
 html.app.touch .rotate-hint {
   position: absolute;
 }
+
+/* --- training ground */
+.coach { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); width: min(560px, 60%); box-sizing: border-box; padding: 10px 18px 12px; text-align: center; background: rgba(8, 10, 12, 0.72); border: 1px solid var(--line); border-top: 2px solid var(--accent); pointer-events: none; }
+.co-head { font-family: var(--display); font-size: 22px; letter-spacing: 0.12em; color: var(--accent); }
+.co-head small { margin-left: 12px; font-family: var(--mono); font-size: 13px; color: var(--fg-dim); }
+.co-text { margin-top: 3px; font-size: 16px; line-height: 1.35; color: var(--fg); }
+.coach.done { border-top-color: #6fd08c; }
+.coach.done .co-head { color: #6fd08c; }
+.tc-btn.hinted, .tc-stick.hinted { border-color: #ffc861; box-shadow: 0 0 0 5px rgba(255, 190, 80, 0.35), 0 0 26px rgba(255, 190, 80, 0.7); animation: hinted 0.9s ease-in-out infinite alternate; }
+@keyframes hinted { to { box-shadow: 0 0 0 11px rgba(255, 190, 80, 0.12), 0 0 34px rgba(255, 190, 80, 0.9); } }
+.training-page { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; max-width: 1100px; }
+.training-card { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 24px; min-height: 300px; text-align: left; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); cursor: pointer; font-family: var(--ui); }
+.training-card:hover { border-color: var(--accent); }
+.tr-kicker { font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; color: var(--accent); }
+.tr-name { font-family: var(--display); font-size: 34px; letter-spacing: 0.06em; }
+.tr-desc { flex: 1; font-size: 18px; line-height: 1.4; color: var(--fg-dim); }
+.training-card .mc-rules i { font-size: 14px; }
+.tr-go { align-self: flex-end; font-family: var(--display); font-size: 24px; letter-spacing: 0.12em; color: var(--accent); }
+.mi-new { margin-left: 14px; padding: 2px 8px; font-family: var(--ui); font-size: 14px; letter-spacing: 0.08em; font-weight: 700; color: #14100a; background: var(--accent); vertical-align: middle; }
+html.touch .menu-nav { gap: 0; }
+html.touch .menu-nav .menu-item { padding-top: 9px; padding-bottom: 9px; }
+/* --- hit feedback */
+.kill-ring { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; border-radius: 50%; border: 3px solid var(--red); box-shadow: 0 0 14px rgba(255, 70, 50, 0.55), inset 0 0 14px rgba(255, 70, 50, 0.4); pointer-events: none; }
+.kill-ring.hs { border-color: var(--accent); }
+.mi-label { white-space: nowrap; }
+/* seven menu entries on a low window */
+@media (max-height: 800px) {
+  html:not(.touch) .menu-home { gap: calc(var(--uh, 1vh) * 3); }
+  html:not(.touch) .menu-item { padding-top: 8px; padding-bottom: 8px; }
+  html:not(.touch) .logo-main { font-size: clamp(56px, 7.5vw, 104px); }
+}
+@media (max-height: 680px) {
+  html:not(.touch) .menu-item { padding-top: 4px; padding-bottom: 4px; }
+  html:not(.touch) .mi-label { font-size: 23px; }
+  html:not(.touch) .menu-item.primary .mi-label { font-size: 30px; }
+  html:not(.touch) .logo-main { font-size: 56px; }
+}
+/* phone: under the minimap, clear of the buttons and of the sights */
+html.touch .coach { left: 14px; top: 250px; transform: none; width: 350px; padding: 8px 14px 10px; text-align: left; }
+html.touch .co-head { font-size: 25px; }
+html.touch .co-text { font-size: 20px; line-height: 1.25; }
+html.touch .training-card { min-height: 380px; }
+html.touch .tr-kicker { font-size: 17px; }
+html.touch .tr-name { font-size: 42px; }
+html.touch .tr-desc { font-size: 23px; }
+html.touch .training-card .mc-rules i { font-size: 18px; padding: 4px 9px; }
+html.touch .tr-go { font-size: 32px; }
+html.touch .training-page { max-width: none; }

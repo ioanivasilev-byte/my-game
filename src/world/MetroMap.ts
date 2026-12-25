@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skyline, undergrowth } from './Scenery';
 import { Rng } from '../core/math';
 import type { Ctx } from './Structures';
 import { slab, stairs, railing } from './Structures';
@@ -52,8 +53,9 @@ export function buildMetro(ctx: Ctx, decor: THREE.Group): CityInfo {
   street(ctx, info);
   buildings(ctx, info);
   boundary(ctx);
-  skyline(ctx);
+  skyline(ctx, decor, { seed: 78, count: 44, near: 92, far: 155, low: 18, high: 56, kinds: ['panel', 'panel', 'brick'] });
   layout(ctx, info);
+  undergrowth(ctx, info, 44, 0.8, ST);
   return info;
 }
 
@@ -517,19 +519,6 @@ function boundary(ctx: Ctx) {
   wb.collider(MAP.x0 - 2, BED, MAP.z1 + 0.3, MAP.x1 + 2, 50, MAP.z1 + 2);
 }
 
-function skyline(ctx: Ctx) {
-  const r = new Rng(77);
-  const { wb } = ctx;
-  for (let i = 0; i < 44; i++) {
-    const a = (i / 44) * Math.PI * 2 + r.range(-0.04, 0.04);
-    const d = r.range(85, 150);
-    const x = Math.cos(a) * d, z = Math.sin(a) * d;
-    const w = r.range(16, 40), dd = r.range(10, 16), h = r.range(18, 56);
-    const m = r.pick(['panelGrey', 'panelBeige', 'panelBlue', 'brickDark', 'concrete']);
-    if (Math.abs(Math.cos(a)) > Math.abs(Math.sin(a))) wb.visual(m, x - dd / 2, 0, z - w / 2, x + dd / 2, h, z + w / 2, false);
-    else wb.visual(m, x - w / 2, 0, z - dd / 2, x + w / 2, h, z + dd / 2, false);
-  }
-}
 
 function layout(ctx: Ctx, info: CityInfo) {
   void ctx;

@@ -103,9 +103,9 @@ export class Ballistics {
         killed = wasAlive && !victim.alive;
         this.hooks.onDamage(victim, info, killed);
       }
-      this.fx.impact(point, _n.copy(dir).negate(), 'flesh');
-      this.fx.blood(point, dir);
-      audio.impact('flesh', point);
+      this.fx.impact(point, _n.copy(dir).negate(), victim.dummy ? 'wood' : 'flesh');
+      if (!victim.dummy) this.fx.blood(point, dir);
+      audio.impact(victim.dummy ? 'metal' : 'flesh', point);
     } else if (wh) {
       point.copy(wh.point);
       this.surfaceHit(wh.box, wh.point, wh.normal, dir, w, shooter);

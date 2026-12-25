@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skyline, undergrowth } from './Scenery';
 import type { Ctx } from './Structures';
 import { slab, stairs, railing } from './Structures';
 import { exteriorWalls, partition, win, door, hole, breach, boardedDoor } from './Layout';
@@ -52,6 +53,8 @@ export function buildAirport(ctx: Ctx, decor: THREE.Group): CityInfo {
   runway(ctx, decor, info);
   perimeter(ctx);
   layout(ctx, info);
+  undergrowth(ctx, info, 43);
+  skyline(ctx, decor, { seed: 19, count: 20, near: 125, far: 190, low: 6, high: 30, kinds: ['panel', 'brick', 'works'] });
   return info;
 }
 

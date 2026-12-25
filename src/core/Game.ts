@@ -1,3 +1,4 @@
+import { buzz } from './Haptics';
 import { TouchAim } from '../player/TouchAim';
 import { gyro } from '../player/Gyro';
 import * as THREE from 'three';
@@ -26,7 +27,7 @@ import { NavGraph } from '../world/NavGraph';
 import { Atmosphere } from '../world/Atmosphere';
 import { HeliCrash } from '../world/HeliCrash';
 import { mapInfo, type MapId } from '../world/Maps';
-import { matchStarted, matchFinished } from '../net/Account';
+import { matchStarted, matchAbandoned, matchFinished } from '../net/Account';
 import { Recorder, ReplayPlayer, type Recordable, type Recording } from '../systems/Replay';
 import { customized, recordKill, recordStreak, finishMatch as bankMatch, newUnlockFor, weaponUnlocked, type MatchAward } from '../systems/Progression';
 import type { BoardedGap } from '../world/Breakables';
@@ -277,6 +278,7 @@ export class Game {
       this.stats.shots++;
       if (results.some((r) => r.hit)) this.stats.hits++;
       this.firingUntil.set(this.player, this.time + 0.6);
+      buzz(['SNIPER', 'SHOTGUN', 'LAUNCHER', 'DMR'].includes(this.weapons.weapon.category) ? 'heavyShot' : 'shot');
       this.noise(this.player.position, this.weapons.weapon.suppressed ? 25 : this.weapons.weapon.category === 'SNIPER' ? 120 : 85, this.player);
     };
     this.crash = new HeliCrash(this.scene, this.fx, this.ballistics, (x, z) => Math.max(0, this.world.floorHeight(x, z, 0.5, 3)));
@@ -320,6 +322,8 @@ export class Game {
     this.scene.add(this.fx.group, this.grenades.group, this.rockets.group, this.brk.group, this.streaks.group);
   }
 
+  /** Practice targets (training ground). */
+  extras: Combatant[] = [];
   private _combatants: Combatant[] = [];
   get combatants(): Combatant[] {
     return this._combatants;
@@ -409,7 +413,7 @@ export class Game {
     statics.updateMatrixWorld(true);
     this.statics = statics;
     // freestanding walls that explosives tear apart (before the nav mesh, so bots walk around them)
-    placeCoverWalls(this.world, this.info, this.collapse, 9100 + def.id.charCodeAt(0) * 31 + def.id.length, 9);
+    placeCoverWalls(this.world, this.info, this.collapse, 9100 + def.id.charCodeAt(0) * 31 + def.id.length, this.info.training ? 0 : 9);
     progress(0.55, 'Generating navigation mesh');
     await tick();
     this.nav.build(this.info.bounds);
@@ -611,7 +615,7 @@ export class Game {
   interactHeld = false;
 
   refreshCombatants() {
-    this._combatants = [this.player, ...(this.session ? this.session.remotes.values() : []), ...this.bots];
+    this._combatants = [this.player, ...(this.session ? this.session.remotes.values() : []), ...this.bots, ...this.extras];
   }
 
   /** Stable cross-machine reference for a combatant (online messages). */
@@ -793,7 +797,7 @@ export class Game {
     if (this.killFeed.length > 6) this.killFeed.shift();
   }
 
-  startMatch(online: MatchConfig | null = null) {
+  startMatch(online: MatchConfig | null = null, training: 'range' | 'tutorial' | null = null) {
     const s = settings.get();
     this.stopReplay();
     this.mode.dispose();
@@ -825,15 +829,17 @@ export class Game {
     }
     this.refreshCombatants();
     this.weather?.dispose();
-    this.weather = new Weather(online ? online.weather : pickWeather(s.weather), this.scene, this.world, this.atmosphere, this.engine.renderer, !!this.info.snowy);
+    this.weather = new Weather(training ? 'dusk' : online ? online.weather : pickWeather(s.weather), this.scene, this.world, this.atmosphere, this.engine.renderer, !!this.info.snowy);
+    this.weather.clearAir = training ? 0.35 : 1;
     this.weather.reapplyFog();
     const night = this.weather.id === 'night';
     for (const b of this.bots) {
       b.lit = night;
       b.model.setLight(night);
     }
-    this.mode = createMode(online ? online.mode : s.mode, this);
-    matchStarted(this.mode.info.id, this.mapId);
+    this.mode = createMode(training ?? (online ? online.mode : s.mode), this);
+    if (training) matchAbandoned();
+    else matchStarted(this.mode.info.id, this.mapId);
     this.mode.reset();
     this.ended = false;
     this.endStats = null;
@@ -879,7 +885,7 @@ export class Game {
       this.spawnBot(b, used);
     }
     for (const b of this.bots) {
-      if (this.humanSlots.has(b)) this.bench(b, true);
+      if (training || this.humanSlots.has(b)) this.bench(b, true);
       // in offline play the fifth blue slot is the player
       else if (!online && b.team === 'blue' && this.bots.filter((x) => x.team === 'blue').indexOf(b) >= 4) this.bench(b, true);
     }
@@ -888,9 +894,11 @@ export class Game {
       if (this.session?.role === 'host') this.spawnRemote(rp, used);
     }
     this.centerMessage = { text: this.mode.info.name, sub: this.mode.info.desc.toUpperCase() + ' · ' + weatherName(this.weather.id), time: 0 };
+    if (training) this.centerMessage = null;
     this.mode.begin();
     this.spectating = null;
-    this.recorder.start(this.recordables(), this.mapId, this.mode.info.id);
+    if (training) this.recorder.stop();
+    else this.recorder.start(this.recordables(), this.mapId, this.mode.info.id);
     audio.startAmbience();
     audio.setMuffled(false);
     this.engine.grade.uniforms.uDamage.value = 0;
@@ -940,7 +948,7 @@ export class Game {
 
   spawnPlayer(used?: Set<THREE.Vector3>, fresh = false) {
     const side = this.mode.spawnSide(this.player.team);
-    const p = this.pickSpawn(side, used ?? new Set());
+    const p = this.mode.spawnPos?.clone() ?? this.pickSpawn(side, used ?? new Set());
     this.player.spawn(p, side === 'blue' ? -Math.PI / 2 : Math.PI / 2);
     const s = settings.get();
     const lo = this.mode.loadout(this.player);
@@ -994,6 +1002,11 @@ export class Game {
       if (settings.get().hitSounds) audio.hitmarker(killed, info.headshot);
       if (settings.get().damageNumbers) this.popDamage(victim, info, killed);
       if (killed && info.headshot) this.stats.headshots++;
+      this.hitFeel(info, killed);
+    }
+    if (victim.dummy) {
+      if (attacker?.isPlayer) this.mode.onTarget(victim, info, killed);
+      return;
     }
     if (!killed) return;
     if (this.session?.role === 'client') {
@@ -1006,6 +1019,12 @@ export class Game {
       return;
     }
     this.processKill(attacker, victim, info);
+  }
+
+  /** A landed shot, felt: a short kick of the picture and a buzz, stronger for heads and kills. */
+  private hitFeel(info: DamageInfo, killed: boolean) {
+    buzz(killed ? 'kill' : info.headshot ? 'head' : 'hit');
+    this.player.addPunch(killed ? 1 : info.headshot ? 0.65 : 0.22 + Math.min(0.3, info.amount / 250), 0);
   }
 
   private popDamage(victim: Combatant, info: DamageInfo, kill: boolean) {
@@ -1193,6 +1212,9 @@ export class Game {
     if (this.drone.active) this.drone.recall();
     this.damagePulse = Math.min(1, this.damagePulse + 0.35 + info.amount / 120);
     audio.hurt();
+    buzz('hurt');
+    // thrown to the side the shot came from
+    this.player.addPunch(-0.5, (Math.cos(this.player.yaw) * info.direction.x - Math.sin(this.player.yaw) * info.direction.z) * Math.min(1, 0.35 + info.amount / 60));
     if (info.attacker && info.attacker !== this.player) {
       this.damageIndicators.push({ id: this.dmgId++, angle: Math.atan2(info.attacker.position.x - this.player.position.x, info.attacker.position.z - this.player.position.z), time: this.time });
     } else if (info.explosive) {
@@ -1252,6 +1274,7 @@ export class Game {
 
   private onExplosion(pos: THREE.Vector3) {
     const d = pos.distanceTo(this.camera.position);
+    if (d < 14) buzz('boom');
     if (d < 30) this.player.addShake(clamp(1.4 - d / 22, 0.1, 1.4));
     if (d < 9 && this.player.alive) {
       this.muffleTimer = 2.5 - d * 0.15;
@@ -1622,7 +1645,7 @@ export class Game {
 
   /** Team scoreboard rows. */
   scoreboard() {
-    const rows = this._combatants.filter((c) => !this.isBenched(c)).map((c) => ({ name: c.name, team: c.team, kills: c.kills, deaths: c.deaths, alive: c.alive, isPlayer: c.isPlayer }));
+    const rows = this._combatants.filter((c) => !c.dummy && !this.isBenched(c)).map((c) => ({ name: c.name, team: c.team, kills: c.kills, deaths: c.deaths, alive: c.alive, isPlayer: c.isPlayer }));
     rows.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     return rows;
   }

@@ -1,3 +1,4 @@
+import { buzz, VIBRATES } from '../core/Haptics';
 import { useEffect, useState } from 'react';
 import { settings, resetSettings, type GameSettings } from '../core/Settings';
 import { autoInset, edgeInset } from '../core/ScreenEdge';
@@ -205,6 +206,21 @@ export function SettingsPanel() {
               <h3>FEEDBACK</h3>
               <Toggle label="HIT SOUNDS" value={s.hitSounds} onChange={(v) => set({ hitSounds: v })} />
               <div className="row note">The tick you hear when a bullet lands, and the heavier one for a kill.</div>
+              <Slider label="HIT IMPACT" value={s.hitFeedback} min={0} max={1} step={0.05} fmt={(v) => (v ? pct(v) : 'OFF')} onChange={(v) => set({ hitFeedback: v })} />
+              <div className="row note">How hard the picture kicks when your shot lands or you are hit. Camera shake lowers it too.</div>
+              {IS_TOUCH && (
+                <>
+                  <Toggle
+                    label="VIBRATION"
+                    value={s.vibration}
+                    onChange={(v) => {
+                      set({ vibration: v });
+                      if (v) buzz('kill');
+                    }}
+                  />
+                  <div className="row note">{VIBRATES ? 'Shots, hits, kills and explosions.' : 'iPhones hardly let web games vibrate: you may feel only a light tick, or nothing.'}</div>
+                </>
+              )}
             </section>
           </>
         )}

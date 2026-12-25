@@ -3,7 +3,7 @@ import type { Combatant, DamageInfo, Team } from '../../core/types';
 import type { Game } from '../../core/Game';
 import type { Bot } from '../../enemies/Bot';
 
-export type ModeId = 'tdm' | 'kc' | 'dom' | 'snd' | 'survival' | 'gungame';
+export type ModeId = 'tdm' | 'kc' | 'dom' | 'snd' | 'survival' | 'gungame' | 'range' | 'tutorial';
 
 export interface MatchResult {
   winner: Team | 'draw';
@@ -57,6 +57,21 @@ export const MODES: ModeInfo[] = [
   { id: 'gungame', name: 'GUN GAME', short: 'GUN', desc: 'Every kill swaps your weapon. Finish the ladder first. Knife kills demote.', rules: ['8 weapon ladder', 'Knife = steal a level', 'No killstreaks'] },
 ];
 
+/** Played alone on the training ground; never offered for matches. */
+export const TRAINING: ModeInfo[] = [
+  { id: 'tutorial', name: 'BASIC TRAINING', short: '2 MIN', desc: 'Moving, aiming, vaulting, reloading, knife and grenades, one step at a time.', rules: ['11 short steps', 'No enemies'] },
+  { id: 'range', name: 'SHOOTING RANGE', short: 'FREE', desc: 'Every weapon, endless ammunition, still and moving targets from 10 to 150 m, a wall for recoil patterns and a timed drill.', rules: ['All weapons', '10–150 m', 'Timed drill'] },
+];
+
+/** Instruction card on the HUD. */
+export interface ModeCard {
+  title: string;
+  text: string;
+  step?: number;
+  total?: number;
+  done?: boolean;
+}
+
 /** Base class for game rules. The Game owns the world; the mode decides scoring, spawning and objectives. */
 export abstract class GameMode {
   abstract readonly id: ModeId;
@@ -64,6 +79,15 @@ export abstract class GameMode {
   timeLeft = 600;
   ended = false;
   result: MatchResult | null = null;
+  /** Training ground: no bots, no score, no XP. */
+  readonly training: boolean = false;
+  /** Fixed spawn place of the player (training). */
+  spawnPos: THREE.Vector3 | null = null;
+  card: ModeCard | null = null;
+  /** On-screen button to light up (training). */
+  hint: string | null = null;
+  /** The player hit a practice target. */
+  onTarget(_t: Combatant, _info: DamageInfo, _down: boolean) {}
   /** Killstreak rewards enabled. */
   allowStreaks = true;
   /** Prompt shown at the bottom of the screen (interact). */
@@ -75,7 +99,7 @@ export abstract class GameMode {
   constructor(protected readonly g: Game) {}
 
   get info() {
-    return MODES.find((m) => m.id === this.id)!;
+    return (MODES.find((m) => m.id === this.id) ?? TRAINING.find((m) => m.id === this.id))!;
   }
 
   reset() {

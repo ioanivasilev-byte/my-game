@@ -9,6 +9,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { OperatorsPage } from './OperatorsPage';
 import { ArmoryPage } from './ArmoryPage';
 import { PlayPage } from './PlayPage';
+import { TrainingPage } from './TrainingPage';
 import { LobbyPage } from './LobbyPage';
 import { LeaderboardPage } from './LeaderboardPage';
 import { net } from '../net/Net';
@@ -19,6 +20,7 @@ import { WEAPONS } from '../weapons/WeaponData';
 
 const ITEMS: { id: MenuPage; label: string; hint: string }[] = [
   { id: 'play', label: 'PLAY', hint: 'Modes, difficulty & online' },
+  { id: 'training', label: 'TRAINING', hint: 'Basics & shooting range' },
   { id: 'operators', label: 'OPERATORS', hint: 'Choose your operator' },
   { id: 'armory', label: 'ARMORY', hint: 'Configure your loadout' },
   { id: 'leaderboard', label: 'LEADERBOARD', hint: 'Ranked players & friends' },
@@ -108,7 +110,10 @@ export function MainMenu() {
           <nav className="menu-nav">
             {ITEMS.map((it, i) => (
               <button key={it.id} className={'menu-item' + (it.id === 'play' ? ' primary' : '')} style={{ animationDelay: `${0.15 + i * 0.07}s` }} onMouseEnter={() => audio.ui('hover')} onClick={() => go(it.id)}>
-                <span className="mi-label">{it.label}</span>
+                <span className="mi-label">
+                  {it.label}
+                  {it.id === 'training' && !s.trained && li.level <= 1 && <span className="mi-new">NEW</span>}
+                </span>
                 <span className="mi-hint">{it.hint}</span>
               </button>
             ))}
@@ -123,6 +128,11 @@ export function MainMenu() {
       {page === 'play' && (
         <Page title="PLAY" onBack={back} wide>
           <PlayPage />
+        </Page>
+      )}
+      {page === 'training' && (
+        <Page title="TRAINING" onBack={back} wide>
+          <TrainingPage />
         </Page>
       )}
       {page === 'lobby' && (

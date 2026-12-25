@@ -17,7 +17,7 @@ export function PauseMenu() {
   return (
     <div className={'pause' + (view === 'settings' ? ' in-settings' : '')}>
       <div className="pause-panel">
-        <div className="pause-kicker">{director.online ? 'ONLINE MATCH · STILL RUNNING' : 'MATCH PAUSED'}</div>
+        <div className="pause-kicker">{director.online ? 'ONLINE MATCH · STILL RUNNING' : director.training ? 'TRAINING PAUSED' : 'MATCH PAUSED'}</div>
         {view === 'main' && (
           <nav className="pause-nav">
             <button className="menu-item primary" onMouseEnter={() => audio.ui('hover')} onClick={click(() => director.resume())}>
@@ -28,10 +28,15 @@ export function PauseMenu() {
             </button>
             {(!director.online || net.isHost) && (
               <button className="menu-item" onMouseEnter={() => audio.ui('hover')} onClick={click(() => setView('confirm-restart'))}>
-                <span className="mi-label">{director.online ? 'RESTART FOR EVERYONE' : 'RESTART MATCH'}</span>
+                <span className="mi-label">{director.online ? 'RESTART FOR EVERYONE' : director.training ? 'START OVER' : 'RESTART MATCH'}</span>
               </button>
             )}
-            <button className="menu-item" onMouseEnter={() => audio.ui('hover')} onClick={click(() => setView('confirm-quit'))}>
+            {director.training === 'tutorial' && (
+              <button className="menu-item" onMouseEnter={() => audio.ui('hover')} onClick={click(() => director.deploy(null, 'range'))}>
+                <span className="mi-label">SKIP TO THE RANGE</span>
+              </button>
+            )}
+            <button className="menu-item" onMouseEnter={() => audio.ui('hover')} onClick={click(() => (director.training ? director.quitToMenu() : setView('confirm-quit')))}>
               <span className="mi-label">QUIT TO MENU</span>
             </button>
           </nav>
@@ -47,12 +52,12 @@ export function PauseMenu() {
         )}
         {(view === 'confirm-restart' || view === 'confirm-quit') && (
           <div className="confirm">
-            <p>{view === 'confirm-restart' ? 'Restart the match? Current progress will be lost.' : director.online ? (net.isHost ? 'Leave? You are the host: the room closes for everyone.' : 'Leave the online match and the room?') : 'Leave the match and return to the main menu?'}</p>
+            <p>{view === 'confirm-restart' ? director.training ? 'Start again from the beginning?' : 'Restart the match? Current progress will be lost.' : director.online ? (net.isHost ? 'Leave? You are the host: the room closes for everyone.' : 'Leave the online match and the room?') : 'Leave the match and return to the main menu?'}</p>
             <div className="modal-actions">
               <button className="btn" onClick={click(() => setView('main'))}>
                 CANCEL
               </button>
-              <button className="btn danger" onClick={click(() => (view === 'confirm-restart' ? (director.online ? startOnline() : director.deploy()) : director.quitToMenu()))}>
+              <button className="btn danger" onClick={click(() => (view === 'confirm-restart' ? (director.online ? startOnline() : director.restart()) : director.quitToMenu()))}>
                 {view === 'confirm-restart' ? 'RESTART' : 'QUIT'}
               </button>
             </div>

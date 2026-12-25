@@ -43,6 +43,8 @@ const scaleOf = (el: HTMLElement | null) => (el ? el.getBoundingClientRect().wid
  */
 export function TouchControls() {
   const input = director.input;
+  const hint = director.game?.mode.hint ?? null;
+  const lit = (k: string) => (hint && k === hint ? ' hinted' : '');
   const layer = useRef<HTMLDivElement>(null);
   const [stick, setStick] = useState<{ x: number; y: number; kx: number; ky: number } | null>(null);
   const [ads, setAds] = useState(false);
@@ -180,7 +182,7 @@ export function TouchControls() {
   /** A button that does one thing per tap. */
   const tapBtn = (cls: string, label: string, act: () => void, title?: string, key?: string) => (
     <button
-      className={'tc-btn ' + cls}
+      className={'tc-btn ' + cls + lit(key ?? cls.split(' ')[0].replace(/^tc-/, ''))}
       aria-label={title ?? label}
       style={key ? layoutStyle(lay, key) : place(cls)}
       onPointerDown={(e) => {
@@ -194,7 +196,7 @@ export function TouchControls() {
   /** Aim / crouch: one tap switches it, or it lasts while the finger stays, as chosen in the settings. */
   const modeBtn = (cls: string, label: string, on: boolean, set: (v: boolean) => void, mode: 'hold' | 'toggle', title?: string) => (
     <button
-      className={'tc-btn ' + cls + (on ? ' on' : '')}
+      className={'tc-btn ' + cls + (on ? ' on' : '') + lit(cls.split(' ')[0].replace(/^tc-/, ''))}
       aria-label={title ?? label}
       style={place(cls)}
       onPointerDown={(e) => {
@@ -247,7 +249,7 @@ export function TouchControls() {
       <div className="tc-stick-zone" onPointerDown={onStickDown} onPointerMove={onStickMove} onPointerUp={onStickUp} onPointerCancel={onStickUp} />
       <div className="tc-look-zone" onPointerDown={lookDown} onPointerMove={lookMove} onPointerUp={lookUp} onPointerCancel={lookUp} />
       {/* the stick's resting place: movable in the layout editor, and touchable wherever it was put */}
-      <div ref={home} className={'tc-stick idle home' + (stick ? ' hidden' : '')} style={place('tc-stick')} onPointerDown={onStickDown} onPointerMove={onStickMove} onPointerUp={onStickUp} onPointerCancel={onStickUp}>
+      <div ref={home} className={'tc-stick idle home' + (stick ? ' hidden' : '') + lit('stick')} style={place('tc-stick')} onPointerDown={onStickDown} onPointerMove={onStickMove} onPointerUp={onStickUp} onPointerCancel={onStickUp}>
         <div className="tc-knob" />
       </div>
       {stick && (
@@ -258,7 +260,7 @@ export function TouchControls() {
 
       {alive && (
         <>
-          <button className="tc-btn tc-fire" style={place('tc-fire')} onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} onLostPointerCapture={fireUp} aria-label="Fire">
+          <button className={'tc-btn tc-fire' + lit('fire')} style={place('tc-fire')} onPointerDown={fireDown} onPointerMove={lookMove} onPointerUp={fireUp} onPointerCancel={fireUp} onLostPointerCapture={fireUp} aria-label="Fire">
             FIRE
           </button>
           {modeBtn('tc-ads', 'AIM', ads, setAds, aimMode)}
@@ -276,7 +278,7 @@ export function TouchControls() {
               ? tapBtn('small' + (g.grenades.hasC4(g.player) ? ' on' : ''), ws.lethalKind === 'c4' && g.grenades.hasC4(g.player) ? 'BOOM' : `${ws.lethalKind === 'claymore' ? 'MINE' : ws.lethalKind.toUpperCase()} ${ws.grenades}`, () => input.tap('KeyG'), undefined, 'b-lethal')
               : slot('b-lethal')}
             {ws && ws.smokes > 0 ? tapBtn('small', ws.tacticalKind === 'flash' ? `FLASH ${ws.smokes}` : 'SMOKE', () => input.tap('KeyH'), undefined, 'b-tactical') : slot('b-tactical')}
-            {g && (g.drone.ready || g.drone.active) ? tapBtn('small' + (g.drone.active ? ' on' : ''), g.drone.active ? 'EXIT' : 'DRONE', () => input.tap('KeyX'), 'Recon drone', 'b-drone') : slot('b-drone')}
+            {g && !g.mode.training && (g.drone.ready || g.drone.active) ? tapBtn('small' + (g.drone.active ? ' on' : ''), g.drone.active ? 'EXIT' : 'DRONE', () => input.tap('KeyX'), 'Recon drone', 'b-drone') : slot('b-drone')}
             {tapBtn('small', 'KNIFE', () => input.tap('KeyV'), undefined, 'b-knife')}
             {holdBtn('small', 'USE', 'KeyF', 'b-use')}
             {g?.weather ? tapBtn('small', 'LIGHT', () => input.tap('KeyT'), 'Flashlight', 'b-light') : slot('b-light')}

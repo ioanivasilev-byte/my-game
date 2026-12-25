@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skyline, undergrowth } from './Scenery';
 import { Rng } from '../core/math';
 import type { Ctx } from './Structures';
 import { slab, stairs, railing, wall } from './Structures';
@@ -48,8 +49,9 @@ export function buildRailDepot(ctx: Ctx, decor: THREE.Group): CityInfo {
   waterTower(ctx, decor);
   lighting(ctx, decor, info);
   boundary(ctx);
-  skyline(ctx);
+  skyline(ctx, decor, { seed: 91, count: 40, near: 115, far: 190, low: 12, high: 48, kinds: ['panel', 'brick', 'works', 'works'], chimneys: [[-140, 60, 70], [150, -40, 60], [40, 160, 55]] });
   layout(ctx, info);
+  undergrowth(ctx, info, 41);
   return info;
 }
 
@@ -427,21 +429,6 @@ function boundary(ctx: Ctx) {
   fence(ctx, 12, 30, 40, 30, 2.4);
 }
 
-function skyline(ctx: Ctx) {
-  const r = new Rng(91);
-  const { wb } = ctx;
-  for (let i = 0; i < 40; i++) {
-    const a = (i / 40) * Math.PI * 2 + r.range(-0.05, 0.05);
-    const d = r.range(115, 190);
-    const x = Math.cos(a) * d, z = Math.sin(a) * d;
-    const w = r.range(14, 44), dd = r.range(10, 18), h = r.range(10, 48);
-    const m = r.pick(['panelGrey', 'panelBeige', 'concreteDark', 'brickDark', 'corrugated']);
-    if (Math.abs(Math.cos(a)) > Math.abs(Math.sin(a))) wb.visual(m, x - dd / 2, 0, z - w / 2, x + dd / 2, h, z + w / 2, false);
-    else wb.visual(m, x - w / 2, 0, z - dd / 2, x + w / 2, h, z + dd / 2, false);
-  }
-  // distant chimneys
-  for (const [x, z, h] of [[-140, 60, 70], [150, -40, 60], [40, 160, 55]] as const) wb.visual('brickDark', x - 2.5, 0, z - 2.5, x + 2.5, h, z + 2.5, false);
-}
 
 function layout(ctx: Ctx, info: CityInfo) {
   // spawns: west behind the station (blue), east behind the depot (red)

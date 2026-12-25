@@ -633,6 +633,22 @@ export class AudioEngine {
       s.start(at);
       s.stop(at + d + 0.05);
     };
+    // a low knock under the tick, so a landed shot is felt and not only heard
+    const body = 0.25 + 0.75 * settings.get().hitFeedback;
+    const knock = (f0: number, f1: number, d: number, v: number) => {
+      const s = ctx.createOscillator();
+      s.type = 'sine';
+      s.frequency.setValueAtTime(f0, t);
+      s.frequency.exponentialRampToValueAtTime(f1, t + d);
+      const g = ctx.createGain();
+      this.env(g, t, v * body, 0.002, d);
+      s.connect(g).connect(o[0]);
+      s.start(t);
+      s.stop(t + d + 0.05);
+    };
+    if (kill) knock(190, 48, 0.2, 0.7);
+    else knock(headshot ? 260 : 170, headshot ? 110 : 80, 0.07, 0.42);
+    if (headshot) tone(3100, t, 0.16, 0.1);
     if (kill) {
       tone(1046, t, 0.12, 0.2, 'triangle');
       tone(1568, t + 0.07, 0.25, 0.18, 'triangle');

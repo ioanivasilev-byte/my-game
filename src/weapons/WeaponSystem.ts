@@ -122,7 +122,7 @@ export class WeaponSystem {
     let wantAds = false, trigger = false;
     if (input && alive) {
       wantAds = input.buttons[2];
-      trigger = input.buttons[0] || input.autoFire;
+      trigger = input.buttons[0] || input.justClicked(0) || input.autoFire;
       if (input.justPressed('Digit1')) this.switchTo(0);
       if (input.justPressed('Digit2')) this.switchTo(1);
       if (input.wheel !== 0 && this.state !== 'throw') this.switchTo(this.active === 0 ? 1 : 0);

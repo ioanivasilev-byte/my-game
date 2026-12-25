@@ -116,8 +116,9 @@ export function HUD() {
           <i className="ch-dot" />
         </div>
       )}
+      {g.hitmarker.kill && hm < 0.42 && s.hitFeedback > 0 && <div className={'kill-ring' + (g.hitmarker.headshot ? ' hs' : '')} style={{ opacity: (1 - hm / 0.42) * s.hitFeedback, transform: `translate(-50%,-50%) scale(${0.45 + 1.1 * Math.sqrt(hm / 0.42)})` }} />}
       {hm < 0.3 && (
-        <div className={'hitmarker' + (g.hitmarker.kill ? ' kill' : '') + (g.hitmarker.headshot ? ' hs' : '')} style={{ opacity: 1 - hm / 0.3, transform: `translate(-50%,-50%) scale(${1 + hm})` }}>
+        <div className={'hitmarker' + (g.hitmarker.kill ? ' kill' : '') + (g.hitmarker.headshot ? ' hs' : '')} style={{ opacity: 1 - hm / 0.3, transform: `translate(-50%,-50%) scale(${1 + hm + Math.max(0, 0.08 - hm) * (g.hitmarker.kill ? 9 : 6) * s.hitFeedback})` }}>
           <i />
           <i />
           <i />
@@ -188,10 +189,26 @@ export function HUD() {
         })}
       </div>
 
+      {/* training instructions */}
+      {mode.card && !g.finalKill && (
+        <div className={'coach' + (mode.card.done ? ' done' : '')} role="status">
+          <div className="co-head">
+            {mode.card.done ? '✓ ' : ''}
+            {mode.card.title}
+            {mode.card.total && (
+              <small>
+                {mode.card.step}/{mode.card.total}
+              </small>
+            )}
+          </div>
+          <div className="co-text">{mode.card.text}</div>
+        </div>
+      )}
+
       {/* interaction prompt */}
       {mode.prompt && p.alive && (
         <div className="interact">
-          <span>{mode.prompt}</span>
+          <span>{IS_TOUCH ? mode.prompt.replace('[F]', '[USE]') : mode.prompt}</span>
           {mode.holdProgress >= 0 && <span className="hold"><span style={{ width: `${Math.min(1, mode.holdProgress) * 100}%` }} /></span>}
         </div>
       )}
@@ -267,7 +284,7 @@ export function HUD() {
           <span className={'w-slot' + (ws.smokes ? '' : ' empty')} style={{ display: mode.id === 'gungame' ? 'none' : undefined }}>
             <kbd>H</kbd> {EQUIP_NAME[ws.tacticalKind]} ×{ws.smokes}
           </span>
-          <span className={'w-slot' + (g.drone.ready || g.drone.active ? '' : ' empty')}>
+          <span className={'w-slot' + (g.drone.ready || g.drone.active ? '' : ' empty')} style={{ display: mode.training ? 'none' : undefined }}>
             <kbd>X</kbd> {g.drone.active ? 'EXIT DRONE' : g.drone.ready ? 'DRONE' : `DRONE ${Math.ceil(g.drone.cooldown)}s`}
           </span>
           <span className="w-slot">

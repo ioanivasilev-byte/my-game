@@ -41,6 +41,8 @@ export interface Combatant {
   deaths: number;
   /** Simulated on another machine (online): damage is forwarded, not applied. */
   remote?: boolean;
+  /** Practice target: no blood, no kill credit. */
+  readonly dummy?: boolean;
   /** Outgoing damage multiplier. */
   damageMult?: number;
   /** Carries a lit weapon light (easier to spot at night). */

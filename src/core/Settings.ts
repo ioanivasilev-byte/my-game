@@ -84,6 +84,14 @@ export interface GameSettings {
   gyroAdsOnly: boolean;
   // ---- sound
   hitSounds: boolean;
+  /** Strength of the kick and flash when a shot lands or you are hit, 0..1. */
+  hitFeedback: number;
+  /** Phone vibration. */
+  vibration: boolean;
+  /** Basic training finished once. */
+  trained: boolean;
+  /** Best score of the range drill. */
+  drillBest: number;
   voiceVolume: number;
 }
 
@@ -119,6 +127,10 @@ const DEFAULTS: GameSettings = {
   colour: 1,
   filmEffects: 1,
   fpsCap: 0,
+  hitFeedback: 1,
+  vibration: true,
+  trained: false,
+  drillBest: 0,
   headBob: 1,
   cameraShake: 1,
   hudScale: 1,
@@ -146,7 +158,7 @@ const DEFAULTS: GameSettings = {
 };
 
 /** Choices that are not preferences: "reset settings" leaves them alone. */
-const KEEP: (keyof GameSettings)[] = ['operator', 'primary', 'secondary', 'lethal', 'tactical', 'mode', 'difficulty', 'weather', 'map', 'playerName', 'touchLayout', 'touchOpacity'];
+const KEEP: (keyof GameSettings)[] = ['operator', 'primary', 'secondary', 'lethal', 'tactical', 'mode', 'difficulty', 'weather', 'map', 'playerName', 'touchLayout', 'touchOpacity', 'trained', 'drillBest'];
 export function resetSettings() {
   const next: Partial<GameSettings> = { ...DEFAULTS };
   for (const k of KEEP) delete next[k];

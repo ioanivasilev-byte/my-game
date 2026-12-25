@@ -6,10 +6,13 @@ import { buildMetro } from './MetroMap';
 import { buildPort } from './PortMap';
 import { buildWinter } from './WinterMap';
 import { buildAirport } from './AirportMap';
+import { buildRange } from './RangeMap';
 
-export type MapId = 'city' | 'depot' | 'metro' | 'port' | 'winter' | 'airport';
+export type MapId = 'city' | 'depot' | 'metro' | 'port' | 'winter' | 'airport' | 'range';
 
-export const MAPS: { id: MapId; name: string; desc: string; build: (ctx: Ctx, decor: THREE.Group) => CityInfo }[] = [
+interface MapDef { id: MapId; name: string; desc: string; build: (ctx: Ctx, decor: THREE.Group) => CityInfo }
+
+export const MAPS: MapDef[] = [
   { id: 'city', name: 'ABANDONED CITY', desc: 'Panel blocks, a boulevard, an underpass and a factory district. Large, many routes.', build: buildCity },
   { id: 'depot', name: 'RAIL DEPOT', desc: 'Freight yard full of wagons, a footbridge, a locomotive shed and a loading dock. Tighter, faster.', build: buildRailDepot },
   { id: 'metro', name: 'METRO', desc: 'Abandoned underground station: platforms, a stranded train, dark tunnels, and the square above it.', build: buildMetro },
@@ -17,4 +20,6 @@ export const MAPS: { id: MapId; name: string; desc: string; build: (ctx: Ctx, de
   { id: 'winter', name: 'WINTER BASE', desc: 'Snowed-in mountain radar station: barracks, a command bunker, the radar hill and a vehicle hangar. Falling snow.', build: buildWinter },
   { id: 'airport', name: 'OLD AIRPORT', desc: 'Closed regional airport: a two-storey terminal, a stranded airliner you can board and cross, the control tower and a hangar.', build: buildAirport },
 ];
-export const mapInfo = (id: string) => MAPS.find((m) => m.id === id) ?? MAPS[0];
+/** The training ground: only reached from the TRAINING page. */
+export const TRAINING_MAP: MapDef = { id: 'range', name: 'TRAINING GROUND', desc: 'Firing line and obstacle lane.', build: buildRange };
+export const mapInfo = (id: string) => (id === 'range' ? TRAINING_MAP : (MAPS.find((m) => m.id === id) ?? MAPS[0]));

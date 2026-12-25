@@ -130,6 +130,8 @@ export class Player implements Combatant {
   update(dt: number, input: Input | null): MoveIntent {
     this.time += dt;
     this.invulnerable = Math.max(0, this.invulnerable - dt);
+    this.punch *= Math.exp(-13 * dt);
+    this.roll *= Math.exp(-7 * dt);
     // health regeneration after 5 s without damage
     if (this.alive && this.time - this.lastDamageTime > 5 && this.health < 100) this.health = Math.min(100, this.health + 22 * dt);
 
@@ -396,6 +398,14 @@ export class Player implements Combatant {
     this.shake = Math.min(1.5, this.shake + amount);
   }
 
+  /** Hit feedback: `k` pushes the picture in (+) or out (-), `side` rolls the head. */
+  private punch = 0;
+  private roll = 0;
+  addPunch(k: number, side: number) {
+    this.punch = clamp(this.punch + k, -1.2, 1.2);
+    this.roll = clamp(this.roll + side, -1.2, 1.2);
+  }
+
   addRecoil(v: number, h: number) {
     this.recoilPitch += v;
     this.recoilYaw += h;
@@ -421,10 +431,12 @@ export class Player implements Combatant {
     this.camera.rotation.y = this.yaw + this.recoilYaw + syy;
     this.camera.rotation.x = this.pitch + this.recoilPitch + sx;
     this.camera.rotation.z = Math.sin(this.bobPhase * 0.5) * 0.004 * bob + sx * 0.5 + (this.slideT > 0 ? 0.05 : 0) + (this.vault ? -0.04 * Math.sin((this.vault.t / this.vault.dur) * Math.PI) : 0);
+    const fb = pref.hitFeedback * pref.cameraShake;
+    this.camera.rotation.z += this.roll * 0.045 * fb;
     const aspect = this.camera.aspect;
     // settings FOV is horizontal at 16:9; convert to vertical
     const vfov = (2 * Math.atan(Math.tan((fovBase * Math.PI) / 360) / (16 / 9)) * 180) / Math.PI;
-    const fov = (2 * Math.atan(Math.tan((vfov * Math.PI) / 360) / zoom) * 180) / Math.PI;
+    const fov = (2 * Math.atan(Math.tan((vfov * Math.PI) / 360) / (zoom * (1 + this.punch * 0.022 * fb))) * 180) / Math.PI;
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

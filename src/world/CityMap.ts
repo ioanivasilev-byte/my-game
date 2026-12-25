@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skyline, undergrowth } from './Scenery';
 import { Rng } from '../core/math';
 import type { Ctx } from './Structures';
 import { slab, stairs, railing, wall, panelBlock, facadeWindow, FACADE_WIN } from './Structures';
@@ -28,6 +29,8 @@ export interface CityInfo {
   minimapRoads?: { x0: number; z0: number; x1: number; z1: number }[];
   /** Snow-covered map: falling snow instead of rain. */
   snowy?: boolean;
+  /** Training ground: no match dressing (cover walls, rubble), clear air. */
+  training?: boolean;
   /** Torn live cables that arc now and then. */
   sparks?: THREE.Vector3[];
 }
@@ -62,8 +65,9 @@ export function buildCity(ctx: Ctx, decor: THREE.Group): CityInfo {
   ruin(ctx, info);
   residential(ctx, decor, info);
   boundary(ctx);
-  skyline(ctx);
+  skyline(ctx, decor, { seed: 77, count: 46, near: 125, far: 200, low: 18, high: 55, kinds: ['panel', 'panel', 'panel', 'brick'] });
   spawns(ctx, info);
+  undergrowth(ctx, info, 40);
   return info;
 }
 
@@ -795,19 +799,6 @@ function boundary(ctx: Ctx) {
   fence(ctx, 40, 16.5, 47.6, 16.5, 2.2);
 }
 
-function skyline(ctx: Ctx) {
-  const r = new Rng(77);
-  const { wb } = ctx;
-  for (let i = 0; i < 46; i++) {
-    const a = (i / 46) * Math.PI * 2 + r.range(-0.05, 0.05);
-    const d = r.range(125, 200);
-    const x = Math.cos(a) * d, z = Math.sin(a) * d;
-    const w = r.range(14, 40), dd = r.range(10, 16), h = r.range(18, 55);
-    const m = r.pick(['panelGrey', 'panelBeige', 'panelBlue', 'concreteDark']);
-    if (Math.abs(Math.cos(a)) > Math.abs(Math.sin(a))) wb.visual(m, x - dd / 2, 0, z - w / 2, x + dd / 2, h, z + w / 2, false);
-    else wb.visual(m, x - w / 2, 0, z - dd / 2, x + w / 2, h, z + dd / 2, false);
-  }
-}
 
 function spawns(_ctx: Ctx, info: CityInfo) {
   for (let i = 0; i < 8; i++) {

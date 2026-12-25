@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pine as plantPine, farPine, snowBank, icicles, boulder, mountainRing } from './Scenery';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng } from '../core/math';
 import type { Ctx } from './Structures';
@@ -36,8 +37,8 @@ export function buildWinter(ctx: Ctx, decor: THREE.Group): CityInfo {
     minimapRoads: [{ x0: -50, z0: -6, x1: 50, z1: 6 }, { x0: -6, z0: -44, x1: 6, z1: 30 }],
     snowy: true,
   };
-  ground(ctx);
-  barracks(ctx, info);
+  ground(ctx, decor);
+  barracks(ctx, decor, info);
   bunker(ctx, info);
   radarHill(ctx, decor, info);
   hangar(ctx, info);
@@ -46,13 +47,13 @@ export function buildWinter(ctx: Ctx, decor: THREE.Group): CityInfo {
   towers(ctx, info);
   nature(ctx, decor);
   perimeter(ctx);
-  mountains(decor);
+  mountainRing(decor, 9);
   layout(ctx, info);
   return info;
 }
 
 // ---------------------------------------------------------------------------
-function ground(ctx: Ctx) {
+function ground(ctx: Ctx, decor: THREE.Group) {
   const { wb } = ctx;
   slab(ctx, 'snow', -200, -200, 200, 200, 0, 0.4);
   // ploughed roads (packed, darker) and the parade ground
@@ -60,11 +61,21 @@ function ground(ctx: Ctx) {
   wb.visual('gravel', -6, 0, -44, 6, 0.02, 30, false);
   wb.visual('floorConcrete', -16, 0, -16, 16, 0.03, 16, false);
   // snow banks along the roads (low cover)
-  for (const [x0, z0, x1, z1] of [[-48, 7, -22, 8.4], [22, 7, 48, 8.4], [-48, -8.4, -22, -7], [22, -8.4, 48, -7], [7, -42, 8.4, -20], [-8.4, 18, -7, 28]] as const) wb.solid('snow', x0, 0, z0, x1, 0.8, z1, 'dirt');
+  for (const [x0, z0, x1, z1] of [[-48, 7, -22, 8.4], [22, 7, 48, 8.4], [-48, -8.4, -22, -7], [22, -8.4, 48, -7], [7, -42, 8.4, -20], [-8.4, 18, -7, 28]] as const) {
+    wb.collider(x0, 0, z0, x1, 0.8, z1, 'dirt');
+    snowBank(decor, x0, z0, x1, z1, 0.84, 0.75, x0 + z0);
+  }
+  // snow blown back over the edges of the ploughed ground
+  const r = new Rng(12);
+  for (let i = 0; i < 26; i++) {
+    const s = r.chance(0.5) ? 1 : -1, along = r.range(-46, 46), w = r.range(1.2, 3.4);
+    if (Math.abs(along) < 17) continue;
+    snowBank(decor, along - w, s * 5.9 - 0.2, along + w, s * 5.9 + 0.2, 0.09, 1.1, i);
+  }
 }
 
 /** Two barracks blocks with a covered walkway: west, blue's start. */
-function barracks(ctx: Ctx, info: CityInfo) {
+function barracks(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   const { wb } = ctx;
   for (const [z0, z1] of [[-30, -16], [16, 30]] as const) {
     const B = { x0: -54, z0, x1: -34, z1 };
@@ -79,7 +90,12 @@ function barracks(ctx: Ctx, info: CityInfo) {
     partition(ctx, 'z', B.z0 + t, B.z1 - t, -44, 0.3, H, [[z0 + 6, z0 + 7.4]], 'plaster');
     // pitched roof (snow covered)
     wb.solid('snow', B.x0 - 0.5, H, B.z0 - 0.5, B.x1 + 0.5, H + 0.35, B.z1 + 0.5, 'dirt');
-    wb.visual('snow', B.x0 - 0.3, H + 0.35, B.z0 + 2, B.x1 + 0.3, H + 1.2, B.z1 - 2, false);
+    snowBank(decor, B.x0 + 1.6, (B.z0 + B.z1) / 2 - 1, B.x1 - 1.6, (B.z0 + B.z1) / 2 + 1, 0.95, (B.z1 - B.z0) / 2 - 1.2, z0, H + 0.36);
+    icicles(ctx, B.x0 - 0.45, B.z0 - 0.48, B.x1 + 0.45, B.z0 - 0.48, H + 0.02);
+    icicles(ctx, B.x0 - 0.45, B.z1 + 0.48, B.x1 + 0.45, B.z1 + 0.48, H + 0.02);
+    // drifts against the long walls, clear of the doors
+    snowBank(decor, B.x0 + 3, B.z0 - 0.5, B.x1 - 3, B.z0, 0.42, 1.1, z0 + 3);
+    if (z0 > 0) snowBank(decor, B.x0 + 3, B.z1, B.x1 - 3, B.z1 + 0.5, 0.42, 1.1, z0 + 5);
     // bunks and lockers
     for (let x = -52; x < -46; x += 2.4) for (const z of [z0 + 1.2, z1 - 1.2]) wb.solid('darkMetal', x, 0.3, z - 0.5, x + 2, 1.1, z + 0.5, 'metal');
     for (let x = -42; x < -36; x += 2.4) wb.solid('paintedMetal', x, 0.3, z1 - 0.9, x + 0.8, 2.2, z1 - 0.4, 'metal');
@@ -128,8 +144,8 @@ function radarHill(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   const { wb } = ctx;
   const P = { x0: -18, z0: 30, x1: 18, z1: 48 }, Y = 4.5;
   wb.solid('concreteDark', P.x0, 0, P.z0, P.x1, Y, P.z1);
-  wb.visual('snow', P.x0 - 3, 0, P.z0 - 1, P.x0, 1.6, P.z0 + 11, false);
-  wb.visual('snow', P.x1, 0, P.z0 - 1, P.x1 + 3, 1.6, P.z0 + 11, false);
+  snowBank(decor, P.x0 - 0.8, P.z0 + 1, P.x0 + 0.5, P.z0 + 9, 1.5, 2.2, 21);
+  snowBank(decor, P.x1 - 0.5, P.z0 + 1, P.x1 + 0.8, P.z0 + 9, 1.5, 2.2, 22);
   slab(ctx, 'snow', P.x0, P.z0, P.x1, P.z1, Y + 0.05, 0.05, [], false, false);
   // stairs: front centre and both sides
   stairs(ctx, 'concrete', 0, P.z0 - 8, 'z+', 3.2, 0, Y, 8);
@@ -311,67 +327,36 @@ function towers(ctx: Ctx, info: CityInfo) {
 
 /** Pines (instanced, snow on the branches) and rock outcrops. */
 function nature(ctx: Ctx, decor: THREE.Group) {
-  const { wb, inst } = ctx;
-  if (!inst.has('pine')) {
-    const parts: THREE.BufferGeometry[] = [];
-    const trunk = new THREE.CylinderGeometry(0.12, 0.2, 2.2, 6);
-    trunk.translate(0, 1.1, 0);
-    const layers: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 4; i++) {
-      const c = new THREE.ConeGeometry(2.0 - i * 0.42, 2.4, 9);
-      c.translate(0, 2.2 + i * 1.25, 0);
-      layers.push(c.toNonIndexed());
-    }
-    parts.push(trunk.toNonIndexed());
-    const g = mergeGeometries([...parts, ...layers])!;
-    // vertex colours: brown trunk, dark green needles with white snow on the tops of each layer
-    const pos = g.getAttribute('position');
-    const col = new Float32Array(pos.count * 3);
-    const tn = parts[0].getAttribute('position').count;
-    const nrm = g.getAttribute('normal');
-    for (let i = 0; i < pos.count; i++) {
-      let r = 0.33, gg = 0.24, b = 0.17;
-      if (i >= tn) {
-        const up = nrm.getY(i);
-        const snow = up > 0.45 ? 1 : 0;
-        r = snow ? 0.92 : 0.12; gg = snow ? 0.94 : 0.22; b = snow ? 0.97 : 0.14;
-      }
-      col[i * 3] = r; col[i * 3 + 1] = gg; col[i * 3 + 2] = b;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    inst.register('pine', g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }), true);
-  }
+  const { wb } = ctx;
   const rng = new Rng(404);
   const pine = (x: number, z: number, s: number) => {
-    inst.add('pine', trs(x, 0, z, rng.range(0, 6.28), s));
+    plantPine(ctx, x, z, s, rng);
     wb.collider(x - 0.25 * s, 0, z - 0.25 * s, x + 0.25 * s, 3 * s, z + 0.25 * s, 'wood');
   };
   // woods between the zones (keep roads, buildings and spawns clear)
   const groves: [number, number, number, number][] = [[-22, 20, 6, 6], [22, -18, 9, 6], [-24, -18, 8, 5], [-34, 44, 5, 4], [-48, 44, 4, 3], [62, -28, 3, 3], [-62, -28, 3, 3], [-13, -48, 4, 3], [36, -50, 8, 3]];
   for (const [cx, cz, r, n] of groves) {
     for (let i = 0; i < n; i++) pine(cx + rng.range(-r, r), cz + rng.range(-r * 0.6, r * 0.6), rng.range(0.9, 1.4));
+    // the snow lies deeper under the trees
+    snowBank(decor, cx - r * 0.4, cz - r * 0.2, cx + r * 0.4, cz + r * 0.2, 0.26, r * 0.6, cx + cz);
   }
-  // dense forest outside the fence (visual only)
-  for (let i = 0; i < 160; i++) {
-    const a = rng.range(0, Math.PI * 2), d = rng.range(78, 130);
-    inst.add('pine', trs(Math.cos(a) * d, 0, Math.sin(a) * d * 0.85, rng.range(0, 6.28), rng.range(1.2, 2.4)));
+  // dense forest outside the fence: real trees along it, painted ones behind them
+  for (let i = 0; i < 46; i++) {
+    const a = rng.range(0, Math.PI * 2), k = 1 / Math.max(Math.abs(Math.cos(a)) / (MAP.x1 + 3), Math.abs(Math.sin(a)) / (MAP.z1 + 3));
+    const d = k + rng.range(0, 9);
+    plantPine(ctx, Math.cos(a) * d, Math.sin(a) * d, rng.range(1.2, 2), rng);
+  }
+  for (let i = 0; i < 230; i++) {
+    const a = rng.range(0, Math.PI * 2), k = 1 / Math.max(Math.abs(Math.cos(a)) / (MAP.x1 + 13), Math.abs(Math.sin(a)) / (MAP.z1 + 13));
+    const d = k + rng.range(0, 1) ** 1.4 * 50;
+    farPine(ctx, Math.cos(a) * d, Math.sin(a) * d, rng.range(1.2, 2.2), rng);
   }
   // rock outcrops (cover)
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x6d6a66, roughness: 0.95, map: assets.tex('concrete_wall_008').map, normalMap: assets.tex('concrete_wall_008').normal });
   for (const [x, z, s] of [[-18, -26, 2.2], [16, 22, 2.6], [-40, 40, 2.4], [44, -24, 2.0], [-14, 26, 1.6], [12, -46, 2.0]] as const) {
-    if (!s) continue;
-    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockMat);
-    m.position.set(x, s * 0.45, z);
-    m.scale.set(1.3, 0.8, 1);
-    m.rotation.y = rng.range(0, 3);
-    m.castShadow = m.receiveShadow = true;
-    decor.add(m);
-    const cap = new THREE.Mesh(new THREE.DodecahedronGeometry(s * 0.92, 0), mat('snow').material);
-    cap.position.set(x, s * 0.62, z);
-    cap.scale.set(1.25, 0.45, 0.95);
-    cap.rotation.y = m.rotation.y;
-    decor.add(cap);
+    boulder(decor, x, z, s * 1.2, s * 0.66, s * 0.95, x * 0.7 + z);
+    boulder(decor, x + s * 1.25, z + s * 0.5, s * 0.34, s * 0.28, s * 0.3, z);
     wb.collider(x - s * 1.1, 0, z - s * 0.85, x + s * 1.1, s * 1.05, z + s * 0.85, 'concrete');
+    snowBank(decor, x - s, z - s * 0.8, x + s, z + s * 0.8, 0.3, 1.5, x);
   }
 }
 
@@ -392,25 +377,6 @@ function perimeter(ctx: Ctx) {
 }
 
 /** Snowy mountains all around (far scenery). */
-function mountains(decor: THREE.Group) {
-  const rng = new Rng(9);
-  const rock = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 1, flatShading: true });
-  const snow = new THREE.MeshStandardMaterial({ color: 0xf2f5f8, roughness: 0.9, flatShading: true });
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * Math.PI * 2 + rng.range(-0.08, 0.08);
-    const d = rng.range(200, 280);
-    const h = rng.range(70, 150), r = rng.range(60, 110);
-    const g = new THREE.ConeGeometry(r, h, 7, 3);
-    const m = new THREE.Mesh(g, rock);
-    m.position.set(Math.cos(a) * d, h / 2 - 6, Math.sin(a) * d);
-    m.rotation.y = rng.range(0, 3);
-    decor.add(m);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.42, h * 0.42, 7, 1), snow);
-    cap.position.set(m.position.x, h - 6 - h * 0.21 + 0.5, m.position.z);
-    cap.rotation.y = m.rotation.y;
-    decor.add(cap);
-  }
-}
 
 function layout(ctx: Ctx, info: CityInfo) {
   for (let i = 0; i < 10; i++) {

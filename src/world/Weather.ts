@@ -119,8 +119,10 @@ export class Weather {
 
   /** Fog density after the quality preset changed (keeps the weather's look). */
   reapplyFog() {
-    if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.density = this.look.fogDensity;
+    if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.density = this.look.fogDensity * this.clearAir;
   }
+  /** Fog multiplier: the training ground needs to be seen from end to end. */
+  clearAir = 1;
 
   private buildRain() {
     this.pos = new Float32Array(N_DROPS * 6);
