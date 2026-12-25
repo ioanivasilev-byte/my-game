@@ -2,7 +2,7 @@ import type { Combatant, DamageInfo, Team } from '../../core/types';
 import { GameMode, fmtClock } from './GameMode';
 import { WEAPONS } from '../../weapons/WeaponData';
 
-export const LADDER = ['ak', 'smg', 'lmg', 'shotgun', 'dmr', 'sniper', 'smg', 'pistol'];
+export const LADDER = ['ak', 'carbine', 'smg', 'bullpup', 'pdw', 'autoshot', 'dmr', 'sniper', 'magnum', 'pistol'];
 
 /** Every kill with the current weapon advances you on the ladder; knife kills steal a level. */
 export class GunGame extends GameMode {

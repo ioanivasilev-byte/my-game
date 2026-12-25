@@ -35,7 +35,7 @@ export const CAMOS: { id: CamoId; name: string; desc: string; kills: number; hea
 ];
 
 /** Player level needed to use each weapon. */
-export const WEAPON_LEVEL: Record<string, number> = { ak: 1, pistol: 1, smg: 2, dmr: 3, shotgun: 4, lmg: 5, sniper: 6, launcher: 7 };
+export const WEAPON_LEVEL: Record<string, number> = { ak: 1, pistol: 1, carbine: 1, smg: 2, mpistol: 2, dmr: 3, pdw: 3, shotgun: 4, magnum: 4, lmg: 5, bullpup: 5, sniper: 6, autoshot: 6, launcher: 7 };
 
 export interface Challenge {
   id: string;
@@ -71,16 +71,16 @@ export interface Profile {
 }
 
 const KEY = 'blackout.profile.v1';
-const blank = (): Profile => ({ xp: 0, counters: {}, weaponKills: {}, weaponHeadshots: {}, looks: {}, done: [], modes: [], daily: { day: '', progress: {}, claimed: [], sweep: false } });
+export const blankProfile = (): Profile => ({ xp: 0, counters: {}, weaponKills: {}, weaponHeadshots: {}, looks: {}, done: [], modes: [], daily: { day: '', progress: {}, claimed: [], sweep: false } });
 
 function load(): Profile {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...blank(), ...JSON.parse(raw) };
+    if (raw) return { ...blankProfile(), ...JSON.parse(raw) };
   } catch {
     /* ignore */
   }
-  return blank();
+  return blankProfile();
 }
 
 export const profile = new Store<Profile>(load());
@@ -320,8 +320,8 @@ export function dailyResetIn() {
 }
 
 /** Make sure the stored dailies are today's. Completed but unclaimed ones from an earlier day are paid out first. */
-function rollDaily() {
-  const d = profile.get().daily ?? blank().daily;
+export function rollDaily() {
+  const d = profile.get().daily ?? blankProfile().daily;
   const t = today();
   if (d.day === t) return;
   if (d.day) claimDailies(d);

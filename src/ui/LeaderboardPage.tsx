@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
+import { AccountForm } from './AccountForm';
 import {
   account,
   accountsAvailable,
@@ -12,6 +13,8 @@ import {
   fetchClanBoard,
   createClan,
   joinClan,
+  searchClans,
+  type ClanHit,
   leaveClan,
   kickMember,
   seasonInfo,
@@ -19,9 +22,7 @@ import {
   type Clan,
   type ClanRow,
   fetchFriends,
-  login,
   logout,
-  register,
   setFriend,
   type BoardRow,
   type Career,
@@ -116,7 +117,7 @@ export function LeaderboardPage() {
   return (
     <div className="lb">
       <div className="lb-side">
-        {acc.token ? <Profile career={career} name={acc.name} onChange={reload} onOpen={setOpen} /> : <LoginForm />}
+        {acc.token ? <Profile career={career} name={acc.name} onChange={reload} onOpen={setOpen} /> : <AccountForm start="login" />}
         {acc.token && <ClanCard onChange={reload} />}
         <div className="lb-fair">
           FAIR PLAY · Results are checked by the server against the time actually played. Only logged-in players are ranked.
@@ -204,59 +205,6 @@ export function LeaderboardPage() {
         )}
       </div>
       {open && <ProfileCard name={open} onClose={() => setOpen(null)} trophies={trophies} />}
-    </div>
-  );
-}
-
-function LoginForm() {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [name, setName] = useState('');
-  const [pass, setPass] = useState('');
-  const [pass2, setPass2] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const submit = async () => {
-    setErr('');
-    if (mode === 'register' && pass !== pass2) return setErr('Passwords do not match');
-    setBusy(true);
-    audio.ui('click');
-    try {
-      await (mode === 'login' ? login(name, pass) : register(name, pass));
-    } catch (e) {
-      setErr(errMsg(e));
-    }
-    setBusy(false);
-  };
-  const onKey = (e: React.KeyboardEvent) => e.key === 'Enter' && submit();
-  return (
-    <div className="lb-card">
-      <div className="seg">
-        <button className={mode === 'login' ? 'on' : ''} onClick={() => (setMode('login'), setErr(''))}>
-          LOG IN
-        </button>
-        <button className={mode === 'register' ? 'on' : ''} onClick={() => (setMode('register'), setErr(''))}>
-          CREATE ACCOUNT
-        </button>
-      </div>
-      <label className="field">
-        <span>PLAYER NAME</span>
-        <input value={name} maxLength={16} autoComplete="username" placeholder="3–16 LETTERS" onChange={(e) => setName(e.target.value.toUpperCase())} onKeyDown={onKey} />
-      </label>
-      <label className="field">
-        <span>PASSWORD</span>
-        <input type="password" value={pass} maxLength={72} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} onChange={(e) => setPass(e.target.value)} onKeyDown={onKey} />
-      </label>
-      {mode === 'register' && (
-        <label className="field">
-          <span>REPEAT PASSWORD</span>
-          <input type="password" value={pass2} maxLength={72} autoComplete="new-password" onChange={(e) => setPass2(e.target.value)} onKeyDown={onKey} />
-        </label>
-      )}
-      {err && <div className="lb-err">{err}</div>}
-      <button className="btn primary" disabled={busy || name.trim().length < 3 || pass.length < 1} onClick={submit}>
-        {busy ? '…' : mode === 'login' ? 'LOG IN' : 'CREATE ACCOUNT'}
-      </button>
-      {mode === 'register' && <div className="lb-hint">No email needed. Remember your password: there is no reset.</div>}
     </div>
   );
 }
@@ -377,6 +325,7 @@ function ClanCard({ onChange }: { onChange: () => void }) {
   const [clan, setClan] = useState<Clan | null | undefined>(undefined);
   const [tag, setTag] = useState('');
   const [cname, setCname] = useState('');
+  const [make, setMake] = useState(false);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const load = () =>
@@ -428,7 +377,7 @@ function ClanCard({ onChange }: { onChange: () => void }) {
             </div>
           ))}
         </div>
-        <div className="lb-hint">Friends join with the tag {clan.tag}. Online your name shows as [{clan.tag}] {acc.name}.</div>
+        <div className="lb-hint">Friends find it by searching for {clan.tag} or its name. Online your name shows as [{clan.tag}] {acc.name}.</div>
         {msg && <div className="lb-err">{msg}</div>}
       </div>
     );
@@ -436,21 +385,76 @@ function ClanCard({ onChange }: { onChange: () => void }) {
   return (
     <div className="lb-card">
       <div className="pp-section">CLAN</div>
-      <div className="lb-hint">Make a clan with a short tag, or join one with its tag. Clans have their own leaderboard.</div>
-      <div className="lb-add">
-        <input value={tag} maxLength={5} placeholder="TAG" style={{ width: 90, flex: 'none' }} onChange={(e) => setTag(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
-        <input value={cname} maxLength={24} placeholder="CLAN NAME (TO CREATE)" onChange={(e) => setCname(e.target.value.toUpperCase())} />
-      </div>
-      <div className="lb-add">
-        <button className="btn small" disabled={busy || tag.length < 2} onClick={() => run(() => joinClan(tag))}>
-          JOIN
+      <div className="seg">
+        <button className={make ? '' : 'on'} onClick={() => (audio.ui('click'), setMake(false), setMsg(''))}>
+          FIND A CLAN
         </button>
-        <button className="btn small primary" disabled={busy || tag.length < 2 || cname.trim().length < 3} onClick={() => run(() => createClan(tag, cname))}>
-          CREATE
+        <button className={make ? 'on' : ''} onClick={() => (audio.ui('click'), setMake(true), setMsg(''))}>
+          MAKE A CLAN
         </button>
       </div>
+      {make ? (
+        <>
+          <div className="lb-hint">The short tag stands in front of every member's name. Clans have their own leaderboard and a weekly cup.</div>
+          <div className="lb-add">
+            <input value={tag} maxLength={5} placeholder="TAG" style={{ width: 90, flex: 'none' }} onChange={(e) => setTag(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+            <input value={cname} maxLength={24} placeholder="CLAN NAME" onChange={(e) => setCname(e.target.value.toUpperCase())} />
+          </div>
+          <button className="btn small primary" disabled={busy || tag.length < 2 || cname.trim().length < 3} onClick={() => run(() => createClan(tag, cname))}>
+            CREATE CLAN
+          </button>
+        </>
+      ) : (
+        <ClanSearch busy={busy} onJoin={(t) => run(() => joinClan(t))} />
+      )}
       {msg && <div className="lb-err">{msg}</div>}
     </div>
+  );
+}
+
+/** Type a few letters of a clan's tag or name, and join it from the list. */
+function ClanSearch({ busy, onJoin }: { busy: boolean; onJoin: (tag: string) => void }) {
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState<ClanHit[] | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    let on = true;
+    const t = window.setTimeout(
+      () => {
+        searchClans(q)
+          .then((h) => on && (setHits(h), setErr('')))
+          .catch((e) => on && (setHits([]), setErr(errMsg(e))));
+      },
+      q ? 300 : 0,
+    );
+    return () => {
+      on = false;
+      window.clearTimeout(t);
+    };
+  }, [q]);
+  return (
+    <>
+      <div className="lb-add">
+        <input value={q} maxLength={24} placeholder="SEARCH BY NAME OR TAG" aria-label="Search clans" onChange={(e) => setQ(e.target.value.toUpperCase())} />
+      </div>
+      <div className="lb-search-list">
+        {hits === null && <div className="lb-hint">LOADING…</div>}
+        {hits?.length === 0 && <div className={err ? 'lb-err' : 'lb-hint'}>{err || (q ? `No clan matches “${q}”.` : 'There are no clans yet. Make the first one!')}</div>}
+        {hits?.map((c) => (
+          <div className="lb-found" key={c.tag}>
+            <span>
+              <span className="lb-tag">[{c.tag}]</span> {c.name}
+              <small>
+                {c.members}/30 MEMBERS · LEADER {c.owner ?? '-'}
+              </small>
+            </span>
+            <button className="btn small primary" disabled={busy || c.members >= 30} onClick={() => onJoin(c.tag)}>
+              {c.members >= 30 ? 'FULL' : 'JOIN'}
+            </button>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 

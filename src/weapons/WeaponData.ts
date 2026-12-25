@@ -121,9 +121,66 @@ export const WEAPONS: Record<string, WeaponDef> = {
     rocket: { speed: 55, radius: 7, damage: 210 },
     stats: { damage: 100, fireRate: 5, accuracy: 60, range: 70, mobility: 50, control: 20 },
   },
+  carbine: {
+    id: 'carbine', name: 'CR-556', category: 'AR', slot: 'primary',
+    description: '5.56mm carbine with a slotted rail and collapsing stock. Fast to aim and easy to control, at a little less damage per hit.',
+    damage: 26, pellets: 1, rpm: 780, auto: true, magSize: 30, reserve: 180, reloadType: 'mag', reloadTime: 2.0, reloadEmpty: 2.5, cycle: 0,
+    hipSpread: 2.2, adsSpread: 0.1, moveSpread: 2.1, bloom: 0.24, recoilV: 0.46, recoilH: 0.22, adsTime: 0.21, adsZoom: 1.3, scope: false,
+    moveSpeed: 0.96, range: [26, 70, 0.68], headMult: 2.5,
+    sound: { thump: 105, crack: 1750, decay: 0.085, tail: 1.0, gain: 0.85 }, kick: 0.8, botRange: 34,
+    stats: { damage: 64, fireRate: 78, accuracy: 72, range: 68, mobility: 66, control: 66 },
+  },
+  bullpup: {
+    id: 'bullpup', name: 'BX-95', category: 'AR', slot: 'primary',
+    description: 'Bullpup rifle: the magazine sits behind the grip, so a long, accurate barrel fits into a short gun. Slower to reload.',
+    damage: 29, pellets: 1, rpm: 700, auto: true, magSize: 30, reserve: 150, reloadType: 'mag', reloadTime: 2.6, reloadEmpty: 3.1, cycle: 0,
+    hipSpread: 2.0, adsSpread: 0.07, moveSpread: 2.0, bloom: 0.26, recoilV: 0.52, recoilH: 0.2, adsTime: 0.22, adsZoom: 1.4, scope: false,
+    moveSpeed: 0.97, range: [34, 90, 0.74], headMult: 2.5,
+    sound: { thump: 95, crack: 1550, decay: 0.09, tail: 1.15, gain: 0.88 }, kick: 0.85, botRange: 38,
+    stats: { damage: 70, fireRate: 70, accuracy: 80, range: 80, mobility: 70, control: 60 },
+  },
+  pdw: {
+    id: 'pdw', name: 'PD-46', category: 'SMG', slot: 'primary',
+    description: 'Tiny 4.6mm defence weapon with forty rounds in the grip. Hardly any recoil, ideal on stairs and in corridors.',
+    damage: 19, pellets: 1, rpm: 950, auto: true, magSize: 40, reserve: 200, reloadType: 'mag', reloadTime: 1.8, reloadEmpty: 2.2, cycle: 0,
+    hipSpread: 1.8, adsSpread: 0.28, moveSpread: 1.2, bloom: 0.17, recoilV: 0.28, recoilH: 0.2, adsTime: 0.15, adsZoom: 1.2, scope: false,
+    moveSpeed: 1.06, range: [16, 44, 0.6], headMult: 2.1,
+    sound: { thump: 135, crack: 2500, decay: 0.06, tail: 0.65, gain: 0.66 }, kick: 0.5, botRange: 18,
+    stats: { damage: 46, fireRate: 95, accuracy: 62, range: 44, mobility: 92, control: 82 },
+  },
+  autoshot: {
+    id: 'autoshot', name: 'SG-20', category: 'SHOTGUN', slot: 'primary',
+    description: 'Magazine-fed semi-automatic 12 gauge. Less punch per shell than the pump-action, but eight of them as fast as you can pull.',
+    damage: 12, pellets: 9, rpm: 200, auto: false, magSize: 8, reserve: 40, reloadType: 'mag', reloadTime: 2.6, reloadEmpty: 3.1, cycle: 0,
+    hipSpread: 5.0, adsSpread: 3.8, moveSpread: 1.2, bloom: 0.5, recoilV: 2.3, recoilH: 1.0, adsTime: 0.26, adsZoom: 1.15, scope: false,
+    moveSpeed: 0.93, range: [7, 22, 0.22], headMult: 1.5,
+    sound: { thump: 78, crack: 820, decay: 0.15, tail: 1.4, gain: 1.05 }, kick: 1.9, botRange: 9,
+    stats: { damage: 84, fireRate: 44, accuracy: 26, range: 20, mobility: 60, control: 32 },
+  },
+  magnum: {
+    id: 'magnum', name: 'HP-50', category: 'PISTOL', slot: 'secondary',
+    description: '.50 heavy pistol. Two hits stop anyone and a head shot always does, but it kicks hard and holds only seven rounds.',
+    damage: 56, pellets: 1, rpm: 170, auto: false, magSize: 7, reserve: 35, reloadType: 'mag', reloadTime: 1.8, reloadEmpty: 2.15, cycle: 0,
+    hipSpread: 2.4, adsSpread: 0.22, moveSpread: 1.6, bloom: 1.4, recoilV: 2.6, recoilH: 0.7, adsTime: 0.2, adsZoom: 1.2, scope: false,
+    moveSpeed: 1.0, range: [18, 48, 0.6], headMult: 2.4,
+    sound: { thump: 80, crack: 1250, decay: 0.12, tail: 1.3, gain: 0.95 }, kick: 2.2, botRange: 16,
+    stats: { damage: 84, fireRate: 24, accuracy: 72, range: 48, mobility: 82, control: 30 },
+  },
+  mpistol: {
+    id: 'mpistol', name: 'MP-18', category: 'PISTOL', slot: 'secondary',
+    description: 'Fully automatic machine pistol with a compensator. Empties twenty-two rounds in little over a second at arm\'s length.',
+    damage: 17, pellets: 1, rpm: 1050, auto: true, magSize: 22, reserve: 88, reloadType: 'mag', reloadTime: 1.6, reloadEmpty: 1.95, cycle: 0,
+    hipSpread: 2.4, adsSpread: 0.6, moveSpread: 1.2, bloom: 0.3, recoilV: 0.55, recoilH: 0.4, adsTime: 0.15, adsZoom: 1.12, scope: false,
+    moveSpeed: 1.05, range: [9, 28, 0.5], headMult: 2.0,
+    sound: { thump: 150, crack: 2300, decay: 0.055, tail: 0.55, gain: 0.62 }, kick: 0.7, botRange: 12,
+    stats: { damage: 40, fireRate: 98, accuracy: 44, range: 26, mobility: 94, control: 46 },
+  },
 };
 
-export const PRIMARIES = ['ak', 'smg', 'lmg', 'dmr', 'sniper', 'shotgun'];
-export const SECONDARIES = ['pistol', 'launcher'];
+export const PRIMARIES = ['ak', 'carbine', 'bullpup', 'smg', 'pdw', 'lmg', 'dmr', 'sniper', 'shotgun', 'autoshot'];
+export const SECONDARIES = ['pistol', 'magnum', 'mpistol', 'launcher'];
+/** On the wall of the shooting range. */
+export const RACK = [...PRIMARIES, ...SECONDARIES];
+export const isSidearm = (id: string) => WEAPONS[id]?.category === 'PISTOL';
 
 export const GRENADE = { damage: 160, radius: 8, fuse: 3.0, count: 2 };

@@ -1,3 +1,4 @@
+import { myOperatorCode } from '../systems/Skins';
 import { IS_TOUCH } from './Device';
 import { checkLastRun, matchRunning } from './CrashGuard';
 import { gyro } from '../player/Gyro';
@@ -14,9 +15,12 @@ import * as THREE from 'three';
 import { net } from '../net/Net';
 import { setLobbyStartHandler, endedOnline } from '../net/Lobby';
 import { invitedRoom } from '../net/Chat';
+import { account, accountsAvailable } from '../net/Account';
+import { markSeen, seenBefore } from './FirstVisit';
+import { startProgressSync } from '../net/ProgressSync';
 import type { MatchConfig } from '../net/Session';
 
-export type Phase = 'loading' | 'ready' | 'menu' | 'deploying' | 'playing' | 'paused' | 'ended';
+export type Phase = 'loading' | 'ready' | 'intro' | 'welcome' | 'menu' | 'deploying' | 'playing' | 'paused' | 'ended';
 export type MenuPage = 'home' | 'play' | 'lobby' | 'operators' | 'armory' | 'settings' | 'leaderboard' | 'training' | 'exit' | 'closed';
 
 export interface AppState {
@@ -59,7 +63,7 @@ class DirectorImpl {
       this.game.onMatchEnd = (s) => this.onMatchEnd(s);
       this.menu = new MenuScene();
       const s = settings.get();
-      this.menu.setOperator(s.operator, s.primary);
+      this.menu.setOperator(myOperatorCode(), s.primary);
       this.engine.onResize.push((w, h) => this.menu.setAspect(w / h));
       this.menu.setAspect(this.engine.width / this.engine.height);
       this.engine.renderer.compile(this.menu.scene, this.menu.camera);
@@ -86,8 +90,9 @@ class DirectorImpl {
           prevScale = ns.renderScale;
           this.engine.resize();
         }
-        this.menu.setOperator(ns.operator, ns.primary);
+        this.menu.setOperator(myOperatorCode(), ns.primary);
       });
+      if (accountsAvailable) startProgressSync();
       setLobbyStartHandler((cfg) => this.deploy(cfg));
       net.onClosed = (reason) => this.onRoomClosed(reason);
       if (import.meta.env.DEV) Object.assign(window, { __blackout: this, __settings: settings });
@@ -105,7 +110,47 @@ class DirectorImpl {
     audio.playMenuMusic();
     // iPhones ask for motion access again on every visit, and only inside a tap
     if (IS_TOUCH && settings.get().gyro) void gyro.enable();
+    if (!seenBefore && !invitedRoom) void this.playIntro();
+    else this.toMenu();
+  }
+
+  toMenu() {
     app.set({ phase: 'menu', page: invitedRoom ? 'play' : 'home' });
+  }
+
+  /** The film of the first visit; also from SETTINGS. */
+  async playIntro() {
+    if (this.deploying) return;
+    markSeen();
+    this.deploying = this.filming = true;
+    app.set({ phase: 'deploying', mapName: mapInfo('city').name });
+    try {
+      await this.game.loadMap('city');
+    } catch (e) {
+      console.error(e);
+      this.deploying = this.filming = false;
+      return this.toMenu();
+    }
+    this.deploying = this.filming = false;
+    matchRunning(true);
+    this.useGamePipeline();
+    this.game.startFilm(() => this.endIntro());
+    this.game.update(0.016);
+    app.set({ phase: 'intro' });
+  }
+
+  endIntro() {
+    if (app.get().phase !== 'intro') return;
+    this.game.stopFilm();
+    audio.stopAmbience();
+    this.useMenuPipeline();
+    if (accountsAvailable && !account.get().token) app.set({ phase: 'welcome' });
+    else this.toMenu();
+  }
+
+  /** The sign-in screen, for guests who change their mind. */
+  signIn() {
+    app.set({ phase: 'welcome' });
   }
 
   private useMenuPipeline() {
@@ -166,6 +211,8 @@ class DirectorImpl {
     audio.setMuffled(true);
   }
 
+  /** Loading the film's city must not show the HUD of a match. */
+  filming = false;
   get online() {
     return !!this.game?.session;
   }
@@ -204,7 +251,7 @@ class DirectorImpl {
 
   private onRoomClosed(reason: string) {
     const ph = app.get().phase;
-    if (ph !== 'menu' && ph !== 'loading' && ph !== 'ready') {
+    if (ph !== 'menu' && ph !== 'intro' && ph !== 'welcome' && ph !== 'loading' && ph !== 'ready') {
       this.quitToMenu();
       app.set({ page: 'play' });
     } else if (app.get().page === 'lobby') app.set({ page: 'play' });
@@ -255,6 +302,9 @@ class DirectorImpl {
       if (this.game.session) this.game.update(dt);
       this.game.updateReplay(dt);
       this.game.render();
+    } else if (ph === 'intro') {
+      this.game.update(dt);
+      if (app.get().phase === 'intro') this.game.render();
     } else if (ph === 'playing' || ph === 'deploying' || (ph === 'ended' && this.game.ended)) {
       this.game.acceptInput = true;
       if (ph !== 'ended' || this.game.session) this.game.update(dt);

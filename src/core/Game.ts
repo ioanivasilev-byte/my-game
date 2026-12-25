@@ -43,7 +43,8 @@ import { SoldierModel } from '../enemies/SoldierModel';
 import { Bot, TeamBrain, type BotWorld } from '../enemies/Bot';
 import { createMode, type GameMode, type MatchResult } from '../systems/modes';
 import { TeamDeathmatch } from '../systems/modes/TeamDeathmatch';
-import { operatorById } from '../systems/Operators';
+import { myLook } from '../systems/Skins';
+import { IntroFilm } from '../systems/IntroFilm';
 import { audio } from '../audio/AudioEngine';
 import { Killstreaks, STREAKS, type StreakId } from '../combat/Killstreaks';
 import { MedalTracker } from '../systems/Medals';
@@ -118,7 +119,7 @@ export interface EndStats {
 
 const BLUE_NAMES = ['HAWK', 'ORION', 'DRAKE', 'MAVERICK', 'SABER', 'NOMAD', 'RAVEN', 'TITAN'];
 const RED_NAMES = ['VOLK', 'KRAIT', 'BORZ', 'SKAT', 'GROM', 'BERKUT', 'SHAKAL', 'ZUBR', 'KOBRA', 'MEDVED', 'RYS'];
-const BOT_WEAPONS = ['ak', 'ak', 'smg', 'lmg', 'shotgun', 'sniper', 'dmr', 'ak', 'smg'];
+const BOT_WEAPONS = ['ak', 'carbine', 'smg', 'lmg', 'shotgun', 'sniper', 'dmr', 'bullpup', 'pdw', 'ak', 'autoshot', 'carbine'];
 
 /**
  * The gameplay session: owns the 3D world, combatants and game rules.
@@ -212,6 +213,7 @@ export class Game {
   finalKill: { pos: THREE.Vector3; t: number; angle: number } | null = null;
   timeScale = 1;
   private medalId = 0;
+  private interactUntil = -1;
   private lastCallout = -10;
 
   feedId = 0;
@@ -269,8 +271,7 @@ export class Game {
     this.rockets = new Rockets(this.world, this.ballistics, this.fx, () => this._combatants);
     this.player = new Player(this.world, this.camera);
     this.player.onDamage = (info) => this.onPlayerDamaged(info);
-    const op = operatorById(settings.get().operator);
-    this.vm = new ViewModel(op.look);
+    this.vm = new ViewModel(myLook());
     this.weapons = new WeaponSystem(this.player, this.vm, this.ballistics, this.grenades, this.fx);
     this.weapons.rockets = this.rockets;
     this.weapons.customize = customized;
@@ -519,10 +520,9 @@ export class Game {
   /** Everyone in the match, as the recorder reads them. */
   private recordables(): Recordable[] {
     const p = this.player;
-    const op = operatorById(settings.get().operator);
     const me: Recordable = {
       c: p,
-      look: { ...op.look, armband: p.team === 'blue' ? 0x2e7cff : 0xff3b2e },
+      look: { ...myLook(), armband: p.team === 'blue' ? 0x2e7cff : 0xff3b2e },
       weapon: () => this.weapons.weapon.id,
       yaw: () => p.yaw,
       crouch: () => p.crouch,
@@ -797,7 +797,27 @@ export class Game {
     if (this.killFeed.length > 6) this.killFeed.shift();
   }
 
-  startMatch(online: MatchConfig | null = null, training: 'range' | 'tutorial' | null = null) {
+  /** Directs the camera while the first-visit film plays; the player is out of the picture then. */
+  private film: IntroFilm | null = null;
+  startFilm(done: () => void) {
+    this.startMatch(null, null, true);
+    this.player.alive = false;
+    this.player.position.set(0, -60, 0);
+    this.centerMessage = null;
+    this.crashAt = -1;
+    this.recorder.stop();
+    this.film = new IntroFilm(this, done);
+  }
+
+  /** Quiet the film's match; the next real one starts clean anyway. */
+  stopFilm() {
+    this.film = null;
+    this.streaks.clear();
+    this.crash.clear();
+  }
+
+  startMatch(online: MatchConfig | null = null, training: 'range' | 'tutorial' | null = null, film = false) {
+    this.film = null;
     const s = settings.get();
     this.stopReplay();
     this.mode.dispose();
@@ -829,16 +849,16 @@ export class Game {
     }
     this.refreshCombatants();
     this.weather?.dispose();
-    this.weather = new Weather(training ? 'dusk' : online ? online.weather : pickWeather(s.weather), this.scene, this.world, this.atmosphere, this.engine.renderer, !!this.info.snowy);
-    this.weather.clearAir = training ? 0.35 : 1;
+    this.weather = new Weather(training || film ? 'dusk' : online ? online.weather : pickWeather(s.weather), this.scene, this.world, this.atmosphere, this.engine.renderer, !!this.info.snowy);
+    this.weather.clearAir = training ? 0.35 : film ? 0.5 : 1;
     this.weather.reapplyFog();
     const night = this.weather.id === 'night';
     for (const b of this.bots) {
       b.lit = night;
       b.model.setLight(night);
     }
-    this.mode = createMode(training ?? (online ? online.mode : s.mode), this);
-    if (training) matchAbandoned();
+    this.mode = createMode(training ?? (online ? online.mode : film ? 'tdm' : s.mode), this);
+    if (training || film) matchAbandoned();
     else matchStarted(this.mode.info.id, this.mapId);
     this.mode.reset();
     this.ended = false;
@@ -849,6 +869,7 @@ export class Game {
     this.aimTarget = null;
     this.aimTargetTime = -10;
     this.lastCallout = -10;
+    this.interactUntil = -1;
     this.killFeed = [];
     this.damageIndicators = [];
     this.damagePopups = [];
@@ -881,8 +902,7 @@ export class Game {
     this.finalKill = null;
     this.timeScale = 1;
     // operator sleeves
-    const op = operatorById(s.operator);
-    this.vm.setOperator(op.look);
+    this.vm.setOperator(myLook());
     const used = new Set<THREE.Vector3>();
     this.spawnPlayer(used, true);
     for (const b of this.bots) {
@@ -1463,8 +1483,10 @@ export class Game {
     const move = p.update(dt, p.alive && takeInput && !flying ? input : null);
     this.weapons.update(dt, p.alive && takeInput && !flying ? input : null, move);
     if (flying) this.vm.forceHide();
-    this.vm.hidden ||= !!this.finalKill;
-    this.interactHeld = p.alive && takeInput && input.keys.has('KeyF');
+    this.vm.hidden ||= !!this.finalKill || !!this.film;
+    // a quick tap counts for a moment, so that neither a slow frame nor the network misses it
+    if (takeInput && input.justPressed('KeyF')) this.interactUntil = this.time + 0.15;
+    this.interactHeld = p.alive && takeInput && (input.keys.has('KeyF') || this.time < this.interactUntil);
     if (active && !client) {
       this.mode.interact(p, this.interactHeld, dt);
       for (const rp of this.session?.remotes.values() ?? []) this.mode.interact(rp, rp.interact, dt);
@@ -1485,7 +1507,9 @@ export class Game {
       this.noise(p.position, p.noiseLevel * 24, p);
     }
 
-    if (this.finalKill) {
+    if (this.film) {
+      this.film.update(dt);
+    } else if (this.finalKill) {
       this.finalKillCamera(dtRaw);
     } else if (p.alive && flying) {
       p.applyCamera(s.fov, 1);
@@ -1562,7 +1586,7 @@ export class Game {
     g.uFlash.value = this.flash;
     g.uNvg.value = damp(g.uNvg.value as number, this.nvg && this.nvgAvailable ? 1 : 0, 9, dt);
     this.updateAimTarget();
-    g.uSaturation.value = p.alive ? 1 : damp(g.uSaturation.value as number, 0.35, 2, dt);
+    g.uSaturation.value = p.alive || this.film ? 1 : damp(g.uSaturation.value as number, 0.35, 2, dt);
     if (this.muffleTimer > 0) {
       this.muffleTimer -= dt;
       if (this.muffleTimer <= 0) audio.setMuffled(false);

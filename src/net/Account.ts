@@ -10,7 +10,7 @@ import { settings } from '../core/Settings';
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const KEY = import.meta.env.VITE_SUPABASE_KEY as string | undefined;
-export const accountsAvailable = !!URL && !!KEY;
+export const accountsAvailable = !!URL && !!KEY && import.meta.env.VITE_PACKED !== '1';
 
 const STORE_KEY = 'blackout.account.v1';
 
@@ -60,7 +60,9 @@ const MESSAGES: Record<string, string> = {
   BAD_NAME: 'Name: 3–16 letters, digits, _ or -',
   BAD_PASSWORD: 'Password: at least 6 characters',
   NAME_TAKEN: 'That name is taken',
-  BAD_LOGIN: 'Wrong name or password',
+  BAD_LOGIN: 'Wrong name, email or password',
+  BAD_EMAIL: 'That is not a valid email address',
+  EMAIL_TAKEN: 'There is already an account with that email',
   LOCKED: 'Too many wrong passwords. Try again in 5 minutes',
   TRY_LATER: 'Too many sign-ups right now, try later',
   NOT_LOGGED_IN: 'Session expired, log in again',
@@ -158,6 +160,15 @@ export interface Clan {
   members: ClanMember[];
 }
 export const fetchClan = async (tag?: string) => (await rpc<{ clan: Clan | null }>('lb_clan_info', { p_token: account.get().token || null, p_tag: tag ?? null })).clan;
+export interface ClanHit {
+  tag: string;
+  name: string;
+  owner: string | null;
+  members: number;
+  mine: boolean;
+}
+/** Clans whose tag or name contains the text; the biggest ones for an empty text. */
+export const searchClans = (query: string) => rpc<ClanHit[]>('lb_clan_search', { p_query: query, p_token: account.get().token || null });
 export async function createClan(tag: string, name: string) {
   const r = await rpc<{ tag: string }>('lb_clan_create', { p_token: account.get().token, p_tag: tag.trim(), p_name: name.trim() });
   account.set({ tag: r.tag });
@@ -182,9 +193,13 @@ export interface ClanRow {
 export const fetchClanBoard = (metric: Metric, period: Period) =>
   rpc<ClanRow[]>('lb_clan_board', { p_metric: metric, p_period: period, p_token: account.get().token || null });
 
-export async function register(name: string, pass: string) {
-  signedIn(await rpc<{ name: string; token: string }>('lb_register', { p_name: name.trim(), p_pass: pass }));
+export async function register(name: string, email: string, pass: string) {
+  signedIn(await rpc<{ name: string; token: string }>('lb_signup', { p_name: name.trim(), p_email: email.trim(), p_pass: pass }));
 }
+
+// ------------------------------------------------------------------ saved progress
+export const fetchProgress = () => rpc<{ progress: Record<string, unknown> | null; email: string | null }>('lb_progress_get', { p_token: account.get().token });
+export const storeProgress = (data: Record<string, unknown>) => rpc('lb_progress_set', { p_token: account.get().token, p_data: data });
 export async function login(name: string, pass: string) {
   signedIn(await rpc<{ name: string; token: string }>('lb_login', { p_name: name.trim(), p_pass: pass }));
 }

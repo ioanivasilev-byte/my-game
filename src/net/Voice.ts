@@ -1,3 +1,4 @@
+import { logicalKey } from '../core/Keys';
 import { Store } from '../core/Store';
 import { settings } from '../core/Settings';
 import { net } from './Net';
@@ -86,12 +87,12 @@ class VoiceChat {
       } else this.reconcile();
     });
     window.addEventListener('keydown', (e) => {
-      if (e.code !== 'KeyB' || e.repeat || isTyping(e)) return;
+      if (logicalKey(e.code) !== 'KeyB' || e.repeat || isTyping(e)) return;
       this.pttKey = true;
       this.updateTx();
     });
     window.addEventListener('keyup', (e) => {
-      if (e.code !== 'KeyB') return;
+      if (logicalKey(e.code) !== 'KeyB') return;
       this.pttKey = false;
       this.updateTx();
     });

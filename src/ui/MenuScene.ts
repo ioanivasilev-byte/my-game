@@ -3,7 +3,7 @@ import { assets } from '../assets/AssetManager';
 import { mat } from '../world/Materials';
 import { SoldierModel } from '../enemies/SoldierModel';
 import { soldierAssets } from '../enemies/SoldierAssets';
-import { operatorById } from '../systems/Operators';
+import { lookFromCode } from '../systems/Skins';
 import { buildWeapon, dressWeapon } from '../weapons/WeaponModels';
 import { buildEquipment } from '../combat/EquipmentModels';
 import type { GrenadeKind } from '../combat/Grenades';
@@ -203,8 +203,7 @@ export class MenuScene {
     if (key === this.operatorId) return;
     this.operatorId = key;
     if (this.soldier) this.scene.remove(this.soldier.root);
-    const op = operatorById(id);
-    const sm = new SoldierModel(op.look, weapon);
+    const sm = new SoldierModel(lookFromCode(id), weapon);
     sm.root.position.set(0.4, 0, 0.4);
     sm.root.rotation.y = -0.45 + Math.PI;
     sm.root.traverse((o) => {

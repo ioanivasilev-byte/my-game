@@ -1,6 +1,8 @@
+import { keyName } from '../core/Keys';
+import { IS_TOUCH } from '../core/Device';
 import { useEffect, useState, type ReactNode } from 'react';
 import { DailyPanel } from './DailyPanel';
-import { app, type MenuPage } from '../core/Director';
+import { director, app, type MenuPage } from '../core/Director';
 import { settings } from '../core/Settings';
 import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
@@ -15,6 +17,7 @@ import { LeaderboardPage } from './LeaderboardPage';
 import { net } from '../net/Net';
 import { profile, levelInfo } from '../systems/Progression';
 import { MODES } from '../systems/modes/GameMode';
+import { account, accountsAvailable } from '../net/Account';
 import { operatorById } from '../systems/Operators';
 import { WEAPONS } from '../weapons/WeaponData';
 
@@ -33,6 +36,7 @@ export function MainMenu() {
   const s = useStore(settings);
   const ns = useStore(net.state);
   const pr = useStore(profile);
+  const acc = useStore(account);
   const li = levelInfo(pr.xp);
   const page = st.page;
   const go = (id: MenuPage) => {
@@ -121,7 +125,12 @@ export function MainMenu() {
           <DailyPanel compact />
           <div className="menu-footer">
             <span>v1.0 · BUILD 2026.12</span>
-            <span>WASD MOVE · SHIFT SPRINT · CTRL/C CROUCH (SPRINTING: SLIDE) · Z PRONE · SPACE JUMP · RMB AIM · LMB FIRE · R RELOAD · 1/2/3 WEAPONS · 3/G LETHAL (C4: AGAIN TO DETONATE) · H TACTICAL · X DRONE · V KNIFE · 4/5/6 KILLSTREAKS · F INTERACT · T LIGHT · N NIGHT VISION · TAB SCORES</span>
+            {accountsAvailable && (acc.token ? <span>SIGNED IN AS {acc.name}</span> : <button className="btn small" onClick={() => (audio.ui('click'), director.signIn())}>SIGN IN / CREATE ACCOUNT</button>)}
+            {!IS_TOUCH && (
+              <span>
+                {['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).join('')} MOVE · {keyName('ShiftLeft')} SPRINT · {keyName('KeyC')} CROUCH · {keyName('Space')} JUMP · {keyName('KeyR')} RELOAD · {keyName('KeyG')} LETHAL · {keyName('KeyF')} INTERACT · CHANGE KEYS IN SETTINGS › CONTROLS
+              </span>
+            )}
           </div>
         </div>
       )}

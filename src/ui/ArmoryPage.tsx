@@ -1,3 +1,5 @@
+import { keyName } from '../core/Keys';
+import { IS_TOUCH } from '../core/Device';
 import { useState } from 'react';
 import { DailyPanel } from './DailyPanel';
 import { settings } from '../core/Settings';
@@ -61,6 +63,8 @@ function effectiveStats(base: WeaponDef, w: WeaponDef) {
   if (w.adsTime > base.adsTime) s.mobility = Math.round(s.mobility * 0.95);
   return s;
 }
+
+const key = (code: string) => (IS_TOUCH ? '' : ' · KEY ' + keyName(code));
 
 export function ArmoryPage() {
   const [tab, setTab] = useState<'weapons' | 'career'>('weapons');
@@ -136,7 +140,7 @@ function Weapons() {
         {PRIMARIES.map(item)}
         <div className="list-head">SECONDARY</div>
         {SECONDARIES.map(item)}
-        <div className="list-head">LETHAL · KEY 3 / G</div>
+        <div className="list-head">LETHAL{key('KeyG')}</div>
         {(['frag', 'c4', 'claymore'] as const).map((k) => (
           <button key={k} className={'card' + (equip === k ? ' active' : '')} onMouseEnter={() => audio.ui('hover')} onClick={() => (audio.ui('click'), setEquip(k), settings.set({ lethal: k }))}>
             <span className="card-text">
@@ -146,7 +150,7 @@ function Weapons() {
             {s.lethal === k && <span className="equipped">EQUIPPED</span>}
           </button>
         ))}
-        <div className="list-head">TACTICAL · KEY H</div>
+        <div className="list-head">TACTICAL{key('KeyH')}</div>
         {(['smoke', 'flash'] as const).map((k) => (
           <button key={k} className={'card' + (equip === k ? ' active' : '')} onMouseEnter={() => audio.ui('hover')} onClick={() => (audio.ui('click'), setEquip(k), settings.set({ tactical: k }))}>
             <span className="card-text">
@@ -158,7 +162,7 @@ function Weapons() {
         ))}
         <div className="card static">
           <span className="card-text">
-            <span className="card-title">RECON DRONE · KEY X</span>
+            <span className="card-title">RECON DRONE{key('KeyX')}</span>
             <span className="card-sub">FLY AHEAD, MARK ENEMIES FOR THE TEAM · 22 S BATTERY</span>
           </span>
         </div>
@@ -166,7 +170,7 @@ function Weapons() {
       <Stage show={equip ? { kind: 'equipment', id: equip } : { kind: 'weapon', id: base.id, look }} />
       {equip ? (
         <div className="detail">
-          <div className="detail-kicker">{equip === 'smoke' || equip === 'flash' ? 'TACTICAL · KEY H' : 'LETHAL · KEY 3 / G'}</div>
+          <div className="detail-kicker">{equip === 'smoke' || equip === 'flash' ? 'TACTICAL' + key('KeyH') : 'LETHAL' + key('KeyG')}</div>
           <h2>{EQUIP[equip][0]}</h2>
           <p>{EQUIP[equip][1]}</p>
         </div>

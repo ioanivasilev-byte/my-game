@@ -1,3 +1,5 @@
+import { keyName } from '../core/Keys';
+import { IS_TOUCH } from '../core/Device';
 import { audio } from '../audio/AudioEngine';
 import { net } from '../net/Net';
 import { voice, voiceState } from '../net/Voice';
@@ -29,7 +31,7 @@ export function VoicePanel() {
       {v.joined && v.mic && (
         <div className="seg">
           <button className={'seg-btn' + (v.mode === 'ptt' ? ' on' : '')} onClick={() => (audio.ui('click'), voice.setMode('ptt'))}>
-            PUSH TO TALK [B]
+            PUSH TO TALK{IS_TOUCH ? '' : ' [' + keyName('KeyB') + ']'}
           </button>
           <button className={'seg-btn' + (v.mode === 'open' ? ' on' : '')} onClick={() => (audio.ui('click'), voice.setMode('open'))}>
             OPEN MIC

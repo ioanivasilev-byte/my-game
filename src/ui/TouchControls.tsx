@@ -225,12 +225,18 @@ export function TouchControls() {
       }}
       onPointerUp={() => input.setKey(code, false)}
       onPointerCancel={() => input.setKey(code, false)}
+      onLostPointerCapture={() => input.setKey(code, false)}
     >
       {label}
     </button>
   );
 
   const g = director.game;
+  const act = g?.mode.prompt?.includes('[F]') ? g.mode.prompt : null;
+  // the big button goes away under the finger once the thing is done
+  useEffect(() => {
+    if (!act) input.setKey('KeyF', false);
+  }, [!act, input]); // eslint-disable-line react-hooks/exhaustive-deps
   const ws = g?.weapons;
   // the fire buttons vanish on death: never leave the trigger held behind them
   const aliveNow = !!g?.player.alive;
@@ -284,6 +290,7 @@ export function TouchControls() {
             {g?.weather ? tapBtn('small', 'LIGHT', () => input.tap('KeyT'), 'Flashlight', 'b-light') : slot('b-light')}
             {g?.nvgAvailable ? tapBtn('small' + (g.nvg ? ' on' : ''), 'NVG', () => input.tap('KeyN'), 'Night vision', 'b-nvg') : slot('b-nvg')}
           </div>
+          {act && holdBtn('tc-act', act.replace('[F] ', ''), 'KeyF')}
           {g?.drone.active && (
             <div className="tc-drone">
               {holdBtn('small', 'UP', 'Space')}

@@ -3,7 +3,7 @@ import { dressWeapon, buildWeapon, buildGrenade, buildKnife, buildShell, shellCa
 import { muzzleFlashTexture } from '../assets/ProceduralTextures';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { audio } from '../audio/AudioEngine';
-import type { WeaponDef } from './WeaponData';
+import { isSidearm, type WeaponDef } from './WeaponData';
 import type { SoldierLook } from '../enemies/SoldierModel';
 import { FirstPersonArms } from './FirstPersonArms';
 import { ball, fist, gripsFor, overSlide, pinch, pinchLeft } from '../enemies/Grips';
@@ -53,8 +53,14 @@ const HIP: Record<string, [number, number, number]> = {
   lmg: [0.17, -0.19, -0.46],
   dmr: [0.16, -0.18, -0.46],
   launcher: [0.17, -0.2, -0.32],
+  carbine: [0.16, -0.18, -0.44],
+  bullpup: [0.16, -0.18, -0.42],
+  pdw: [0.155, -0.175, -0.42],
+  autoshot: [0.16, -0.18, -0.45],
+  magnum: [0.14, -0.165, -0.42],
+  mpistol: [0.14, -0.16, -0.42],
 };
-const EYE: Record<string, number> = { ak: 0.27, smg: 0.24, sniper: 0.12, shotgun: 0.32, pistol: 0.34, lmg: 0.27, dmr: 0.2, launcher: 0.3 };
+const EYE: Record<string, number> = { ak: 0.27, smg: 0.24, sniper: 0.12, shotgun: 0.32, pistol: 0.34, lmg: 0.27, dmr: 0.2, launcher: 0.3, carbine: 0.27, bullpup: 0.27, pdw: 0.26, autoshot: 0.27, magnum: 0.35, mpistol: 0.34 };
 
 /** First-person arms and weapon rendered in their own scene (no clipping into walls). */
 export class ViewModel {
@@ -179,7 +185,7 @@ export class ViewModel {
     this.kickV += 0.05 * w.kick;
     this.kickRot += 0.06 * w.kick;
     this.flashT = w.suppressed ? 0 : 0.045;
-    if (w.id === 'pistol') this.slideKick = 1;
+    if (isSidearm(w.id)) this.slideKick = 1;
     if ((w.cycle === 0 && !w.rocket) || w.id === 'shotgun') this.ejectCasing();
   }
 
@@ -315,11 +321,11 @@ export class ViewModel {
         rightGrip = pinch;
       }
       this.emit('magOut', o.magOut && id !== 'launcher', () => audio.mechanical('magOut'));
-      this.emit('magDrop', o.dropped, () => this.dropMag(c, id === 'pistol'));
+      this.emit('magDrop', o.dropped, () => this.dropMag(c, isSidearm(id)));
       this.emit('magIn', o.magIn, () => audio.mechanical('magIn'));
       this.emit('coverUp', o.coverUp, () => audio.mechanical('boltBack'));
       this.emit('coverDown', o.coverDown, () => audio.mechanical('boltForward'));
-      this.emit('boltBack', o.back, () => audio.mechanical(id === 'pistol' ? 'slide' : 'boltBack'));
+      this.emit('boltBack', o.back, () => audio.mechanical(isSidearm(id) ? 'slide' : 'boltBack'));
       this.emit('boltFwd', o.forward, () => audio.mechanical('boltForward'));
     } else {
       for (const k of ['magOut', 'magDrop', 'magIn', 'coverUp', 'coverDown', 'boltBack', 'boltFwd']) this.lastEvents.delete(k);

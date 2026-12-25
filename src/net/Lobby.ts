@@ -1,3 +1,4 @@
+import { myOperatorCode } from '../systems/Skins';
 import { Store } from '../core/Store';
 import { settings, type Difficulty } from '../core/Settings';
 import type { Team } from '../core/types';
@@ -75,7 +76,7 @@ export function requestTeam(team: Team) {
 }
 
 export function shareOperator() {
-  const op = settings.get().operator;
+  const op = myOperatorCode();
   if (net.isHost) {
     lobby.set({ operators: { ...lobby.get().operators, [net.myId]: op } });
     pushLobby();

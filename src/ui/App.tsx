@@ -5,6 +5,7 @@ import { useStore } from './hooks';
 import { LoadingScreen } from './LoadingScreen';
 import { MainMenu } from './MainMenu';
 import { HUD } from './HUD';
+import { Intro, Welcome } from './Intro';
 import { PauseMenu } from './PauseMenu';
 import { EndScreen } from './EndScreen';
 import { ReplayOverlay } from './ReplayOverlay';
@@ -41,9 +42,11 @@ export function App() {
       <div className="ui" style={box.ui}>
       <ErrorBoundary label="SOMETHING WENT WRONG ON THIS SCREEN" action="BACK TO MENU" onAction={() => (inGame ? director.quitToMenu() : app.set({ page: 'home' }))}>
       {(st.phase === 'loading' || st.phase === 'ready') && <LoadingScreen />}
+      {st.phase === 'intro' && <Intro />}
+      {st.phase === 'welcome' && <Welcome />}
       {st.phase === 'menu' && <MainMenu />}
       {st.phase === 'menu' && <RecoveredNote />}
-      {inGame && !rp.open && <HUD />}
+      {inGame && !rp.open && !director.filming && <HUD />}
       {st.phase === 'deploying' && <DeployOverlay map={st.mapName} />}
       {st.phase === 'paused' && <PauseMenu />}
       {st.phase === 'ended' && st.end && !rp.open && <EndScreen stats={st.end} />}

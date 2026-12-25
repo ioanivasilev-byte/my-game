@@ -36,6 +36,14 @@ const STEPS: Record<string, Steps> = {
   lmg: { pose: [[-0.06, 0.07, 0.02], [0.14, 0.2, -0.24]], out: [-0.03, -0.12, 0], pouch: [-0.12, 0.04, 0.08], cover: true, chamber: { by: 'right', pose: [[-0.08, 0.05, -0.02], [0.08, 0.1, 0.3]], travel: 0.09 } },
   // the magazine falls out on its own; rack the slide over the top
   pistol: { pose: [[-0.08, 0.155, -0.04], [0.3, 0.24, -0.4]], out: [0, -0.075, 0.019], pouch: [-0.12, 0.05, 0.02], free: true, chamber: { by: 'slide', pose: [[-0.06, 0.06, 0.02], [0.08, 0.3, -0.16]], travel: 0.034 } },
+  // straight down; the left hand pulls the T handle at the back of the receiver
+  carbine: { pose: [[-0.07, 0.1, 0], [0.22, 0.22, -0.4]], out: [0, -0.13, 0], pouch: [-0.12, 0, 0.08], chamber: { by: 'left', pose: [[-0.05, 0.02, -0.05], [0.08, 0.12, -0.2]], travel: 0.06 } },
+  // the well is behind the grip: the gun goes forward and up to bring it into view
+  bullpup: { pose: [[-0.08, 0.15, -0.16], [0.3, 0.42, -0.5]], out: [0, -0.12, 0], rock: 0.25, lug: [0, 0, 0.12], pouch: [-0.12, 0, 0.05], chamber: { by: 'left', pose: [[-0.04, 0.05, 0], [0.06, 0.02, -0.25]], travel: 0.07 } },
+  pdw: { pose: [[-0.07, 0.17, -0.06], [0.3, 0.26, -0.36]], out: [0, -0.15, 0], pouch: [-0.12, 0.03, 0.03], chamber: { by: 'left', pose: [[-0.04, 0.05, 0], [0.06, 0.02, -0.25]], travel: 0.06 } },
+  autoshot: { pose: [[-0.07, 0.1, 0.02], [0.2, 0.22, -0.42]], out: [0, -0.1, -0.02], rock: 0.45, lug: [0, 0, -0.205], pouch: [-0.12, 0, 0.08], chamber: { by: 'right', pose: [[-0.09, 0.05, -0.02], [0.1, 0.12, 0.42]], travel: 0.09 } },
+  magnum: { pose: [[-0.08, 0.155, -0.04], [0.3, 0.24, -0.4]], out: [0, -0.075, 0.019], pouch: [-0.12, 0.05, 0.02], free: true, chamber: { by: 'slide', pose: [[-0.06, 0.06, 0.02], [0.08, 0.3, -0.16]], travel: 0.034 } },
+  mpistol: { pose: [[-0.08, 0.17, -0.04], [0.3, 0.24, -0.4]], out: [0, -0.09, 0.022], pouch: [-0.12, 0.05, 0.02], free: true, chamber: { by: 'slide', pose: [[-0.06, 0.06, 0.02], [0.08, 0.3, -0.16]], travel: 0.034 } },
   // a new rocket is walked up to the muzzle and pushed home
   launcher: { pose: [[-0.03, 0.07, 0.12], [0.12, 0.3, -0.1]], out: [0, 0, -0.17], lug: [0, 0.07, -0.9], pouch: [-0.16, -0.16, 0.05], rocket: true },
 };

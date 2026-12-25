@@ -1,3 +1,4 @@
+import { KEY_GROUPS, keyName } from '../core/Keys';
 import { VoicePanel } from './VoiceUI';
 import { useState } from 'react';
 import { app, director } from '../core/Director';
@@ -67,29 +68,15 @@ export function PauseMenu() {
       <div className="pause-controls">
         <h4>CONTROLS</h4>
         <ul>
-          <li><kbd>W A S D</kbd> Move</li>
-          <li><kbd>SHIFT</kbd> Sprint</li>
-          <li><kbd>CTRL</kbd> / <kbd>C</kbd> Crouch</li>
-          <li><kbd>SPACE</kbd> Jump</li>
-          <li><kbd>RMB</kbd> Aim down sights</li>
-          <li><kbd>LMB</kbd> Fire</li>
-          <li><kbd>R</kbd> Reload</li>
-          <li><kbd>1</kbd> <kbd>2</kbd> Primary / Secondary</li>
-          <li><kbd>3</kbd> / <kbd>G</kbd> Lethal: frag, C4 (press again to detonate) or claymore</li>
-          <li><kbd>Q</kbd> Last weapon</li>
-          <li><kbd>V</kbd> Knife</li>
-          <li><kbd>H</kbd> Tactical: smoke or flashbang</li>
-          <li><kbd>X</kbd> Recon drone (fly, mark enemies)</li>
-          <li><kbd>C</kbd> while sprinting: slide</li>
-          <li><kbd>Z</kbd> Prone</li>
-          <li><kbd>SPACE</kbd> at a table, car or low wall: vault / climb</li>
-          <li><kbd>T</kbd> Weapon light</li>
-          <li><kbd>N</kbd> Night vision (night)</li>
-          <li><kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd> Killstreaks</li>
-          <li><kbd>F</kbd> Interact (plant, defuse, buy)</li>
-          <li><kbd>TAB</kbd> Scoreboard</li>
+          <li><kbd>{['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).join(' ')}</kbd> Move</li>
+          {KEY_GROUPS.flatMap((g) => g.actions)
+            .slice(4)
+            .map((a) => (
+              <li key={a.code}>
+                <kbd>{keyName(a.code)}</kbd> {a.name[0] + a.name.slice(1).toLowerCase()}
+              </li>
+            ))}
           <li><kbd>ENTER</kbd> Chat (online)</li>
-          <li><kbd>B</kbd> Hold to talk (team voice)</li>
           <li><kbd>ESC</kbd> Pause</li>
         </ul>
       </div>

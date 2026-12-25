@@ -74,6 +74,10 @@ export interface GameSettings {
   teamColors: 'classic' | 'contrast';
   // ---- controls
   touchSensitivity: number; // 0.4..2.5
+  /** Keys the player changed: code the game asks for -> physical key (see Keys.ts). */
+  keys: Record<string, string>;
+  /** What each operator wears, where it differs from the standard (see Skins.ts). */
+  skins: Record<string, unknown>;
   aimMode: 'hold' | 'toggle';
   crouchMode: 'hold' | 'toggle';
   sprintMode: 'hold' | 'toggle';
@@ -148,6 +152,8 @@ const DEFAULTS: GameSettings = {
   damageNumbers: true,
   teamColors: 'classic',
   touchSensitivity: 1,
+  keys: {},
+  skins: {},
   aimMode: IS_TOUCH ? 'toggle' : 'hold',
   crouchMode: IS_TOUCH ? 'toggle' : 'hold',
   sprintMode: 'hold',
@@ -161,7 +167,7 @@ const DEFAULTS: GameSettings = {
 };
 
 /** Choices that are not preferences: "reset settings" leaves them alone. */
-const KEEP: (keyof GameSettings)[] = ['operator', 'primary', 'secondary', 'lethal', 'tactical', 'mode', 'difficulty', 'weather', 'map', 'playerName', 'touchLayout', 'touchOpacity', 'trained', 'drillBest'];
+const KEEP: (keyof GameSettings)[] = ['operator', 'primary', 'secondary', 'lethal', 'tactical', 'mode', 'difficulty', 'weather', 'map', 'playerName', 'touchLayout', 'touchOpacity', 'keys', 'skins', 'trained', 'drillBest'];
 export function resetSettings() {
   const next: Partial<GameSettings> = { ...DEFAULTS };
   for (const k of KEEP) delete next[k];

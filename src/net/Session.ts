@@ -6,7 +6,7 @@ import type { Combatant, DamageInfo, HitZone, Team } from '../core/types';
 import { Bot } from '../enemies/Bot';
 import { RemotePlayer, type PlayerPacket } from './RemotePlayer';
 import { net, type NetMsg } from './Net';
-import { operatorById } from '../systems/Operators';
+import { lookFromCode } from '../systems/Skins';
 import { WEAPONS } from '../weapons/WeaponData';
 import type { StreakId } from '../combat/Killstreaks';
 import type { GrenadeKind } from '../combat/Grenades';
@@ -64,8 +64,7 @@ export class Session {
     // other humans
     for (const p of cfg.players) {
       if (p.id === net.myId) continue;
-      const op = operatorById(p.operator);
-      const look = { ...op.look, armband: p.team === 'blue' ? 0x2e7cff : 0xff3b2e };
+      const look = { ...lookFromCode(p.operator), armband: p.team === 'blue' ? 0x2e7cff : 0xff3b2e };
       const rp = new RemotePlayer(1000 + p.id, p.id, p.name, p.team, look, g.world);
       this.remotes.set(rp.id, rp);
       g.scene.add(rp.model.root);

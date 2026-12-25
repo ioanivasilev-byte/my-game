@@ -4,6 +4,7 @@ import type { Bot } from '../../enemies/Bot';
 import { GameMode, type ObjectiveMarker } from './GameMode';
 import { buildBuyStation } from '../../world/ObjectiveProps';
 import { WEAPONS } from '../../weapons/WeaponData';
+import { IS_TOUCH } from '../../core/Device';
 import { audio } from '../../audio/AudioEngine';
 import { pick } from '../../core/math';
 
@@ -19,9 +20,9 @@ const ITEMS: { item: string; name: string; price: number }[] = [
   { item: 'ammo', name: 'AMMO', price: 250 },
   { item: 'smg', name: WEAPONS.smg.name, price: 750 },
   { item: 'armor', name: 'ARMOR', price: 400 },
-  { item: 'shotgun', name: WEAPONS.shotgun.name, price: 1000 },
+  { item: 'autoshot', name: WEAPONS.autoshot.name, price: 1250 },
   { item: 'frag', name: 'FRAG ×2', price: 300 },
-  { item: 'ak', name: WEAPONS.ak.name, price: 1250 },
+  { item: 'bullpup', name: WEAPONS.bullpup.name, price: 1250 },
   { item: 'sniper', name: WEAPONS.sniper.name, price: 1500 },
   { item: 'dmr', name: WEAPONS.dmr.name, price: 1250 },
   { item: 'lmg', name: WEAPONS.lmg.name, price: 1750 },
@@ -59,7 +60,7 @@ export class Survival extends GameMode {
     this.timeLeft = 0;
     this.toSpawn = 0;
     this.inBreak = true;
-    this.breakTimer = 6;
+    this.breakTimer = 14;
     if (!this.stations.length) {
       this.g.info.objectives.buy.forEach((p, i) => {
         const it = ITEMS[i % ITEMS.length];
@@ -93,7 +94,7 @@ export class Survival extends GameMode {
     }
     this.g.ensureBots(this.enemyTeam, 8);
     for (const b of this.g.bots) if (b.team === this.enemyTeam) this.g.bench(b, true);
-    this.g.message('SURVIVAL', 'FIRST WAVE INCOMING · BUY GEAR WITH [F]', 'objective');
+    this.g.message('SURVIVAL', 'FIRST WAVE INCOMING · SPEND YOUR CASH AT THE $ STANDS', 'objective');
   }
 
   loadout(c: Combatant) {
@@ -121,6 +122,14 @@ export class Survival extends GameMode {
     this.toSpawn = 3 + this.wave * 3;
     this.spawnTimer = 1;
     this.g.message(`WAVE ${this.wave}`, `${this.toSpawn} HOSTILES`, 'warning');
+  }
+
+  /** During the first break: what the money is for. */
+  private explain() {
+    const on = this.wave === 0 && this.g.player.alive;
+    this.card = on
+      ? { title: 'CASH: $' + this.money, text: 'Every kill earns money: $100, more for a headshot or the knife, and a bonus for each wave. Go to a $ marker and ' + (IS_TOUCH ? 'tap the BUY button that appears' : 'press {KeyF}') + ' to get weapons, armor, ammo and grenades. Cash is only for this match.' }
+      : null;
   }
 
   update(dt: number) {
@@ -243,6 +252,7 @@ export class Survival extends GameMode {
     const p = this.g.player;
     this.prompt = null;
     this.holdProgress = -1;
+    this.explain();
     if (!p.alive) return;
     const st = this.stationNear(p);
     if (st) this.prompt = this.money >= st.price ? `[F] BUY ${st.name} · $${st.price}` : `${st.name} · $${st.price} · NOT ENOUGH CASH`;

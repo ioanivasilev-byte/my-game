@@ -1,10 +1,11 @@
+import { KEY_GROUPS, bindKey, canBind, keyName, resetKeys } from '../core/Keys';
 import { buzz, VIBRATES } from '../core/Haptics';
 import { useEffect, useState } from 'react';
 import { settings, resetSettings, type GameSettings } from '../core/Settings';
 import { autoInset, edgeInset } from '../core/ScreenEdge';
 import { gyro, gyroState, type GyroStatus } from '../player/Gyro';
 import type { QualityLevel } from '../core/types';
-import { director } from '../core/Director';
+import { app, director } from '../core/Director';
 import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
 import { IS_TOUCH } from '../core/Device';
@@ -187,10 +188,13 @@ export function SettingsPanel() {
                 </div>
               </section>
             ) : (
+              <>
+              <KeyList />
               <section>
-                <h3>ABOUT</h3>
-                <div className="row note">Hold: active while the button is down. Toggle: one press switches it on, the next one off. A toggled sprint ends when you let go of W.</div>
+                <h3>HOLD OR TOGGLE</h3>
+                <div className="row note">Hold: active while the button is down. Toggle: one press switches it on, the next one off. A toggled sprint ends when you let go of the forward key.</div>
               </section>
+              </>
             )}
           </>
         )}
@@ -240,9 +244,70 @@ export function SettingsPanel() {
         >
           {sure ? 'TAP AGAIN TO RESET' : 'RESET SETTINGS'}
         </button>
+        {app.get().phase === 'menu' && (
+          <button className="btn small" onClick={() => (audio.ui('click'), void director.playIntro())}>
+            WATCH THE INTRO
+          </button>
+        )}
         <span>Your loadout, name and button layout are kept.</span>
       </div>
     </div>
+  );
+}
+
+/** Every key and mouse button of the game: click one, then press what it should be. */
+function KeyList() {
+  useStore(settings);
+  const [wait, setWait] = useState<string | null>(null);
+  useEffect(() => {
+    if (!wait) return;
+    const take = (e: KeyboardEvent | MouseEvent, code: string) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (code !== 'Escape' && !canBind(code)) return;
+      if (code !== 'Escape') bindKey(wait, code);
+      audio.ui('click');
+      setWait(null);
+    };
+    const key = (e: KeyboardEvent) => take(e, e.code);
+    const mouse = (e: MouseEvent) => take(e, 'Mouse' + e.button);
+    // what follows a mouse press must not click the button under it, open a menu or leave the page
+    const eat = (e: Event) => (e.preventDefault(), e.stopImmediatePropagation());
+    const after = ['contextmenu', 'mouseup', 'click', 'auxclick'];
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('mousedown', mouse, true);
+    for (const n of after) window.addEventListener(n, eat, true);
+    return () => {
+      window.removeEventListener('keydown', key, true);
+      window.removeEventListener('mousedown', mouse, true);
+      window.setTimeout(() => {
+        for (const n of after) window.removeEventListener(n, eat, true);
+      }, 300);
+    };
+  }, [wait]);
+  return (
+    <section className="keys">
+      <h3>
+        KEYS
+        <button className="btn small" onClick={() => (audio.ui('click'), resetKeys())}>
+          DEFAULT KEYS
+        </button>
+      </h3>
+      <div className="row note">Click a key, then press the new key or mouse button. Esc cancels. If the key is already in use, the two swap places.</div>
+      {KEY_GROUPS.map((g) => (
+        <div key={g.title}>
+          <div className="keys-title">{g.title}</div>
+          {g.actions.map((a) => (
+            <div className="row key-row" key={a.code}>
+              <label>{a.name}</label>
+              <button className={'key' + (wait === a.code ? ' wait' : '')} onClick={() => (audio.ui('click'), setWait(a.code))}>
+                {wait === a.code ? 'PRESS A KEY…' : keyName(a.code)}
+              </button>
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
   );
 }
 

@@ -3,7 +3,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { IS_TOUCH } from '../core/Device';
 
 /** Colour scheme of uniform and gear (one baked texture each, see tools/soldier). */
-export type Scheme = 'blue' | 'red' | 'wraith' | 'nomad' | 'viper' | 'atlas';
+export type Scheme = 'blue' | 'red' | 'wraith' | 'nomad' | 'viper' | 'atlas' | 'black' | 'woodland' | 'urban' | 'desert' | 'fleck' | 'arctic' | 'tiger' | 'crimson' | 'champion';
 type V3 = [number, number, number];
 interface Header {
   verts: number;
@@ -18,6 +18,7 @@ interface Header {
 
 export const LODS = 4;
 const HEADS = 6;
+/** Loaded at the start; the rest when somebody first wears them. */
 const SCHEMES: Scheme[] = ['blue', 'red', 'wraith', 'nomad', 'viper', 'atlas'];
 
 /** Skinned soldier data: six people sharing one topology, with four levels of detail. */
@@ -34,11 +35,14 @@ class SoldierAssets {
   private geos = new Map<string, THREE.BufferGeometry>();
   private mats = new Map<string, THREE.MeshStandardMaterial>();
   private tex = new Map<string, THREE.Texture>();
+  private late = new Map<string, Promise<THREE.Texture>>();
+  private from = { dir: '', anisotropy: 1 };
 
   static readonly jobs = 2 + 2 + SCHEMES.length + 1 + HEADS;
 
   async load(base: string, bin: () => Promise<ArrayBuffer>, tick: (label: string) => void, anisotropy: number) {
     const dir = base + 'soldier/';
+    this.from = { dir, anisotropy };
     const img = (name: string, srgb: boolean) =>
       this.texture(dir + name + '.webp', srgb, anisotropy).then((t) => {
         this.tex.set(name, t);
@@ -148,7 +152,8 @@ class SoldierAssets {
     let m = this.mats.get(key);
     if (m) return m;
     const orm = this.tex.get('body_orm')!;
-    m = new THREE.MeshStandardMaterial({ map: this.tex.get('body_' + scheme), normalMap: this.tex.get('body_n'), roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
+    const map = this.tex.get('body_' + scheme);
+    m = new THREE.MeshStandardMaterial({ map: map ?? this.tex.get('body_wraith'), normalMap: this.tex.get('body_n'), roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
     m.normalScale.set(1, -1);
     const uBand = { value: new THREE.Color(band) };
     const wet = viewModel ? { value: 0 } : this.wet, see = viewModel ? { value: 0 } : this.see;
@@ -163,6 +168,14 @@ class SoldierAssets {
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uBand * armband * .5;\n float away = smoothstep(4., 22., length(vViewPosition));\n float edge = 1. - abs(dot(normal, normalize(vViewPosition)));\n totalEmissiveRadiance += uSee * away * (diffuseColor.rgb * .9 + mix(vec3(.5), uBand, .75) * (.05 + .9 * edge * edge));');
     };
     m.customProgramCacheKey = () => 'soldier-body';
+    if (!map) {
+      const mine = m, name = 'body_' + scheme;
+      if (!this.late.has(name)) this.late.set(name, this.texture(this.from.dir + name + '.webp', true, this.from.anisotropy));
+      void this.late.get(name)!.then((t) => {
+        this.tex.set(name, t);
+        mine.map = t;
+      });
+    }
     this.mats.set(key, m);
     return m;
   }

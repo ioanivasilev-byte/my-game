@@ -1,3 +1,4 @@
+import { keyName, withKeys } from '../core/Keys';
 import { screenH } from '../core/Screen';
 import { useRef, type ReactElement } from 'react';
 import { app, director } from '../core/Director';
@@ -137,8 +138,8 @@ export function HUD() {
 
       {center && (
         <div className="center-msg" style={{ opacity: Math.min(1, (2.2 - (t - center.time)) * 2) }}>
-          <div className="cm-text">{center.text}</div>
-          <div className="cm-sub">{center.sub}</div>
+          <div className="cm-text">{withKeys(center.text)}</div>
+          <div className="cm-sub">{withKeys(center.sub)}</div>
         </div>
       )}
 
@@ -201,14 +202,14 @@ export function HUD() {
               </small>
             )}
           </div>
-          <div className="co-text">{mode.card.text}</div>
+          <div className="co-text">{withKeys(mode.card.text)}</div>
         </div>
       )}
 
       {/* interaction prompt */}
-      {mode.prompt && p.alive && (
+      {mode.prompt && p.alive && !(IS_TOUCH && mode.prompt.includes('[F]')) && (
         <div className="interact">
-          <span>{IS_TOUCH ? mode.prompt.replace('[F]', '[USE]') : mode.prompt}</span>
+          <span>{withKeys(mode.prompt)}</span>
           {mode.holdProgress >= 0 && <span className="hold"><span style={{ width: `${Math.min(1, mode.holdProgress) * 100}%` }} /></span>}
         </div>
       )}
@@ -235,7 +236,7 @@ export function HUD() {
           const cur = g.killStreak.get(p) ?? 0;
           return (
             <div key={k.id} className={'streak' + (ready ? ' ready' : '') + (cur >= k.kills ? ' got' : '')}>
-              <kbd>{k.key}</kbd>
+              <kbd>{keyName('Digit' + k.key)}</kbd>
               <span className="st-name">{k.name}</span>
               <span className="st-kills">{ready ? (ready > 1 ? `×${ready}` : 'READY') : `${Math.min(cur, k.kills)}/${k.kills}`}</span>
             </div>
@@ -275,23 +276,23 @@ export function HUD() {
         <div className="w-slots">
           {ws.slots.map((sl, i) => (
             <span key={i} className={'w-slot' + (i === ws.active ? ' on' : '')}>
-              <kbd>{i + 1}</kbd> {sl.def.name}
+              <kbd>{keyName('Digit' + (i + 1))}</kbd> {sl.def.name}
             </span>
           ))}
           <span className={'w-slot' + (ws.grenades || g.grenades.hasC4(p) ? '' : ' empty')} style={{ display: mode.id === 'gungame' ? 'none' : undefined }}>
-            <kbd>3</kbd> {ws.lethalKind === 'c4' && g.grenades.hasC4(p) ? 'DETONATE C4' : `${EQUIP_NAME[ws.lethalKind]} ×${ws.grenades}`}
+            <kbd>{keyName('KeyG')}</kbd> {ws.lethalKind === 'c4' && g.grenades.hasC4(p) ? 'DETONATE C4' : `${EQUIP_NAME[ws.lethalKind]} ×${ws.grenades}`}
           </span>
           <span className={'w-slot' + (ws.smokes ? '' : ' empty')} style={{ display: mode.id === 'gungame' ? 'none' : undefined }}>
-            <kbd>H</kbd> {EQUIP_NAME[ws.tacticalKind]} ×{ws.smokes}
+            <kbd>{keyName('KeyH')}</kbd> {EQUIP_NAME[ws.tacticalKind]} ×{ws.smokes}
           </span>
           <span className={'w-slot' + (g.drone.ready || g.drone.active ? '' : ' empty')} style={{ display: mode.training ? 'none' : undefined }}>
-            <kbd>X</kbd> {g.drone.active ? 'EXIT DRONE' : g.drone.ready ? 'DRONE' : `DRONE ${Math.ceil(g.drone.cooldown)}s`}
+            <kbd>{keyName('KeyX')}</kbd> {g.drone.active ? 'EXIT DRONE' : g.drone.ready ? 'DRONE' : `DRONE ${Math.ceil(g.drone.cooldown)}s`}
           </span>
           <span className="w-slot">
-            <kbd>V</kbd> KNIFE
+            <kbd>{keyName('KeyV')}</kbd> KNIFE
           </span>
         </div>
-        {lowAmmo && slot.mag > 0 && !ws.reloading && <div className="w-hint">LOW AMMO · [R] RELOAD</div>}
+        {lowAmmo && slot.mag > 0 && !ws.reloading && <div className="w-hint">{withKeys('LOW AMMO · [R] RELOAD')}</div>}
         {slot.mag === 0 && slot.reserve === 0 && <div className="w-hint">NO AMMO · SWITCH WEAPON</div>}
       </div>
 

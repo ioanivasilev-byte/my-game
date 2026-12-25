@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Ctx } from './Structures';
+import { RACK, WEAPONS } from '../weapons/WeaponData';
 import type { CityInfo } from './CityMap';
 import { slab } from './Structures';
 import { fence, prop, sandbags, rubble } from './Props';
@@ -16,7 +17,7 @@ export const RANGE = {
   line: -66,
   pad: { x0: -84, x1: -66, z0: -16, z1: 16 },
   /** Weapon rack along the back wall. */
-  rack: { x: -83.3, z0: -13.5, step: 3 },
+  rack: { x: -83.3, z0: -13.6, step: 1.72 },
   crate: V(-81.8, 0.1, 12.8),
   drill: V(-67.2, 0.1, 0),
   /** Obstacle lane of the basic training. */
@@ -57,10 +58,10 @@ export function buildRange(ctx: Ctx, decor: THREE.Group): CityInfo {
   wb.solid('brick', P.x0 - 0.3, 0, P.z0 - 0.3, P.x0, 4.2, P.z1 + 0.3);
   wb.solid('brick', P.x0 - 0.3, 0, P.z0 - 0.3, P.x1, 4.2, P.z0);
   wb.solid('brick', P.x0 - 0.3, 0, P.z1, P.x1, 4.2, P.z1 + 0.3);
-  wb.solid('floorConcrete', P.x0, 0.95, -14.8, P.x0 + 0.08, 2.35, 10.2);
-  wb.visual('wood', P.x0, 0.87, -14.9, P.x0 + 0.14, 0.95, 10.3);
-  wb.visual('wood', P.x0, 2.35, -14.9, P.x0 + 0.14, 2.43, 10.3);
-  ['KV-12', 'VX-9', 'RS-338', 'SVR-7', 'M-12', 'HX-100', 'P-17', 'RG-7'].forEach((n, i) => sign(decor, n, P.x0 + 0.1, 1.17, RANGE.rack.z0 + i * RANGE.rack.step, 1.1, 0.28, '#1c1f20', '#f0a83c', 1));
+  wb.solid('floorConcrete', P.x0, 0.93, -14.8, P.x0 + 0.08, 2.62, 10.2);
+  wb.visual('wood', P.x0, 0.85, -14.9, P.x0 + 0.14, 0.93, 10.3);
+  wb.visual('wood', P.x0, 2.62, -14.9, P.x0 + 0.14, 2.7, 10.3);
+  RACK.forEach((id, i) => sign(decor, WEAPONS[id].name.split(' ')[0], P.x0 + 0.1, i % 2 ? 1.84 : 1.04, RANGE.rack.z0 + i * RANGE.rack.step, 0.8, 0.2, '#1c1f20', '#f0a83c', 1));
   wb.solid('corrugated', P.x0 - 0.8, 4.2, P.z0 - 0.8, P.x1 + 1.4, 4.32, P.z1 + 0.8, 'metal');
   for (let z = -15.7; z <= 15.8; z += 6.28) {
     wb.solid('darkMetal', L + 0.35, 0, z - 0.09, L + 0.53, 4.2, z + 0.09, 'metal');

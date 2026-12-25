@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Part, materials, type P2 } from './GunParts';
+import { MORE } from './MoreWeapons';
+import { isSidearm } from './WeaponData';
 
 /**
  * Procedurally modelled firearms. Forward is -Z, up is +Y, origin at the pistol grip.
@@ -41,7 +43,7 @@ function plane(root: THREE.Object3D, geo: THREE.BufferGeometry, mat: 'glass' | '
 }
 
 /** Tube red-dot sight on a rail mount; open all the way through. */
-function redDot(p: Part, root: THREE.Group, y: number, z: number) {
+export function redDot(p: Part, root: THREE.Group, y: number, z: number) {
   p.box('metal', 0.026, 0.012, 0.05, 0, y - 0.029, z, 0, 0, 0, 0.002);
   p.box('polymer', 0.034, 0.008, 0.064, 0, y - 0.021, z, 0, 0, 0, 0.003);
   for (const s of [-1, 1]) p.box('polymer', 0.006, 0.036, 0.064, s * 0.0165, y - 0.002, z, 0, 0, 0, 0.0025);
@@ -59,7 +61,7 @@ function redDot(p: Part, root: THREE.Group, y: number, z: number) {
 }
 
 /** Pressed-steel box magazine bending forward: `y1` bottom, `bend` how far the bottom swings to the muzzle. */
-function boxMag(p: Part, z: number, half: number, w: number, y0: number, y1: number, bend: number, ribs = 2) {
+export function boxMag(p: Part, z: number, half: number, w: number, y0: number, y1: number, bend: number, ribs = 2) {
   const at = (k: number, e: number): P2 => {
     const y = y0 + (y1 - y0) * k, a = (bend * 1.7 * Math.pow(k, 0.7)) / Math.abs(y1 - y0);
     return [z - bend * Math.pow(k, 1.7) + e * Math.cos(a), y + e * Math.sin(a) * (bend ? 1 : 0)];
@@ -85,7 +87,7 @@ function boxMag(p: Part, z: number, half: number, w: number, y0: number, y1: num
 }
 
 /** Soft rubber butt pad with grooves along the back edge from [z,y] to [z,y]. */
-function buttPad(p: Part, a: P2, b: P2, w: number) {
+export function buttPad(p: Part, a: P2, b: P2, w: number) {
   const t = 0.014;
   p.prof('rubber', w, [a, [a[0] + t, a[1] - 0.003], [b[0] + t, b[1] + 0.003], b], { r: 0.003, bev: 0.003 });
   if (p.fine) for (let i = 1; i < 6; i++) {
@@ -122,7 +124,9 @@ export function buildWeapon(id: string, world = false, fine = !world): WeaponMod
     return g;
   };
 
-  if (id === 'ak') {
+  if (MORE[id]) {
+    ({ mag = null, bolt = null, slide = null } = MORE[id]({ p, root, fine, moving, a: { muzzle, ejector, sight, leftHand, rightHand, magWell, boltHandle } }));
+  } else if (id === 'ak') {
     // stamped receiver with the magazine dimple, rivets and pins
     p.prof('metal', 0.042, [[0.062, 0], [0.062, 0.06], [-0.345, 0.06], [-0.345, 0.002], [-0.25, -0.006], [-0.1, -0.006], [-0.085, 0]], { bev: 0.002 });
     p.box('metal', 0.0445, 0.026, 0.075, 0, 0.024, -0.175, 0, 0, 0, 0.004);
@@ -695,7 +699,7 @@ export function dressWeapon(m: WeaponModel, id: string, look: Look, world = fals
       if (mesh.isMesh && painted.has(mesh.material as THREE.Material)) mesh.material = camoMaterial(look.camo, mesh.material as THREE.MeshStandardMaterial);
     });
   }
-  const pistol = id === 'pistol';
+  const pistol = isSidearm(id);
   const mz = m.muzzle.position;
   const p = new Part(m.root, true);
   if (look.att.includes('suppressor')) {

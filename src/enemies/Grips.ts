@@ -32,7 +32,10 @@ export const ball = grip([0.35, 0.75, -0.55], [-0.6, 0.6, 0.5], 0.09, [-0.012, -
 const RIFLE: Grips = { right, left: under, mag, pull: 0.3 };
 const GRIPS: Record<string, Grips> = {
   smg: { right, left: under, mag, pull: 0.27 },
+  pdw: { right, left: wrap, mag, pull: 0.29 },
   pistol: { right: sidearm, left: wrap, mag, pull: 0.48 },
+  magnum: { right: sidearm, left: wrap, mag, pull: 0.47 },
+  mpistol: { right: sidearm, left: wrap, mag, pull: 0.47 },
   launcher: { right, left: wrap, mag, pull: 0.22, high: 0.08 },
 };
 export const gripsFor = (id: string): Grips => GRIPS[id] ?? RIFLE;

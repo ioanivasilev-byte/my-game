@@ -6,14 +6,13 @@ import type { Combatant, DamageInfo } from '../../core/types';
 import type { Game } from '../../core/Game';
 import { Rng } from '../../core/math';
 import { RANGE } from '../../world/RangeMap';
-import { WEAPONS } from '../../weapons/WeaponData';
+import { RACK, WEAPONS } from '../../weapons/WeaponData';
 import { buildWeapon } from '../../weapons/WeaponModels';
 import { Target } from '../training/Target';
 import { GameMode, type ModeId, type ObjectiveMarker, type TopBar } from './GameMode';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const FACING = -Math.PI / 2; // towards the targets (+X)
-const RACK = ['ak', 'smg', 'sniper', 'dmr', 'shotgun', 'lmg', 'pistol', 'launcher'];
 const LETHALS = [['frag', 'FRAG GRENADES'], ['c4', 'C4'], ['claymore', 'CLAYMORES']] as const;
 
 interface Station {
@@ -94,7 +93,7 @@ export class ShootingRange extends GameMode {
       const model = buildWeapon(id, true, false).root;
       // on pegs, side on to the shooter
       model.scale.setScalar(1.35);
-      model.position.set(RANGE.rack.x - 0.5, 1.72, z + 0.1);
+      model.position.set(RANGE.rack.x - 0.5, i % 2 ? 2.22 : 1.42, z + 0.1);
       this.group.add(model);
       this.stations.push({
         pos: V(RANGE.rack.x + 0.8, 0.1, z),
@@ -134,7 +133,7 @@ export class ShootingRange extends GameMode {
       title: 'SHOOTING RANGE',
       text: IS_TOUCH
         ? 'Weapons are on the wall behind you: walk up and hold USE. The red post in the middle starts the drill. Leave with II.'
-        : 'Weapons are on the wall behind you: walk up and press F. The red post in the middle starts the drill. Leave with Esc.',
+        : 'Weapons are on the wall behind you: walk up and press {KeyF}. The red post in the middle starts the drill. Leave with Esc.',
     };
     this.cardFor = 14;
   }
@@ -333,9 +332,9 @@ export class Tutorial extends ShootingRange {
           return this.turned > 1.6;
         },
       },
-      { title: 'MOVE', keys: 'W A S D to walk. Go to the marker.', touch: 'Drag the stick on the left to walk. Go to the marker.', button: 'stick', done: reach(-73.5), marker: spot(-73) },
+      { title: 'MOVE', keys: '{KeyW} {KeyA} {KeyS} {KeyD} to walk. Go to the marker.', touch: 'Drag the stick on the left to walk. Go to the marker.', button: 'stick', done: reach(-73.5), marker: spot(-73) },
       {
-        title: 'SPRINT', keys: 'Hold SHIFT with W and run to the marker.', touch: 'Push the stick all the way forward and run to the marker.', button: 'stick',
+        title: 'SPRINT', keys: 'Hold {ShiftLeft} with {KeyW} and run to the marker.', touch: 'Push the stick all the way forward and run to the marker.', button: 'stick',
         start: () => (this.flag = false),
         done: () => {
           if (p.sprinting) this.flag = true;
@@ -343,16 +342,16 @@ export class Tutorial extends ShootingRange {
         },
         marker: spot(-60),
       },
-      { title: 'VAULT', keys: 'Walk up to the low wall and press SPACE. Tables, cars and crates work the same way.', touch: 'Walk up to the low wall and tap JUMP. Tables, cars and crates work the same way.', button: 'jump', done: reach(RANGE.vault + 0.5), marker: spot(RANGE.vault + 1.4) },
-      { title: 'CROUCH', keys: 'Hold C or CTRL and go under the beam. Crouched you are quiet and steady.', touch: 'Tap CROUCH and go under the beam. Tap it again to stand up.', button: 'crouch', done: reach(RANGE.crawl + 0.7), marker: spot(RANGE.crawl + 1.6) },
-      { title: 'FIRE', keys: 'Stand up and hit the target with the LEFT mouse button.', touch: 'Stand up and hit the target with FIRE. Slide the finger to aim while you shoot.', button: 'fire', start: () => this.near1.raise(), done: () => !this.near1.alive, marker: () => this.near1.position },
+      { title: 'VAULT', keys: 'Walk up to the low wall and press {Space}. Tables, cars and crates work the same way.', touch: 'Walk up to the low wall and tap JUMP. Tables, cars and crates work the same way.', button: 'jump', done: reach(RANGE.vault + 0.5), marker: spot(RANGE.vault + 1.4) },
+      { title: 'CROUCH', keys: 'Hold {KeyC} and go under the beam. Crouched you are quiet and steady.', touch: 'Tap CROUCH and go under the beam. Tap it again to stand up.', button: 'crouch', done: reach(RANGE.crawl + 0.7), marker: spot(RANGE.crawl + 1.6) },
+      { title: 'FIRE', keys: 'Stand up and hit the target with {Mouse0}.', touch: 'Stand up and hit the target with FIRE. Slide the finger to aim while you shoot.', button: 'fire', start: () => this.near1.raise(), done: () => !this.near1.alive, marker: () => this.near1.position },
       {
-        title: 'AIM DOWN SIGHTS', keys: 'Hold the RIGHT mouse button, put the dot on the far target and fire. The head does the most damage.', touch: 'Tap AIM, put the dot on the far target and fire. The head does the most damage.', button: 'ads',
+        title: 'AIM DOWN SIGHTS', keys: 'Hold {Mouse2}, put the dot on the far target and fire. The head does the most damage.', touch: 'Tap AIM, put the dot on the far target and fire. The head does the most damage.', button: 'ads',
         start: () => (this.far1.raise(), (this.flag = false)),
         done: () => !this.far1.alive, marker: () => this.far1.position,
       },
       {
-        title: 'RELOAD', keys: 'Press R. Do it behind cover, never in the open.', touch: 'Tap RELOAD. Do it behind cover, never in the open.', button: 'reload',
+        title: 'RELOAD', keys: 'Press {KeyR}. Do it behind cover, never in the open.', touch: 'Tap RELOAD. Do it behind cover, never in the open.', button: 'reload',
         start: () => {
           const s = g.weapons.current;
           s.mag = Math.min(s.mag, Math.ceil(s.def.magSize / 3));
@@ -364,7 +363,7 @@ export class Tutorial extends ShootingRange {
         },
       },
       {
-        title: 'SWITCH WEAPON', keys: 'Press 2 for the second weapon and hit the target. Faster than a reload.', touch: 'Tap SWAP for the second weapon and hit the target. Faster than a reload.', button: 'b-swap',
+        title: 'SWITCH WEAPON', keys: 'Press {Digit2} for the second weapon and hit the target. Faster than a reload.', touch: 'Tap SWAP for the second weapon and hit the target. Faster than a reload.', button: 'b-swap',
         start: () => ((this.count = g.weapons.active), this.near1.raise()),
         done: () => {
           if (!this.near1.alive && g.weapons.active === this.count) this.near1.raise();
@@ -372,9 +371,9 @@ export class Tutorial extends ShootingRange {
         },
         marker: () => this.near1.position,
       },
-      { title: 'KNIFE', keys: 'Walk around the counter, right up to the dummy, and press V.', touch: 'Walk around the counter, right up to the dummy, and tap KNIFE.', button: 'b-knife', start: () => this.knife.raise(), done: () => this.stand(this.knife, 'melee'), marker: () => this.knife.position },
+      { title: 'KNIFE', keys: 'Walk around the counter, right up to the dummy, and press {KeyV}.', touch: 'Walk around the counter, right up to the dummy, and tap KNIFE.', button: 'b-knife', start: () => this.knife.raise(), done: () => this.stand(this.knife, 'melee'), marker: () => this.knife.position },
       {
-        title: 'GRENADE', keys: 'Look a little above the sandbags and press G. Then stay back.', touch: 'Look a little above the sandbags and tap the grenade button. Then stay back.', button: 'b-lethal',
+        title: 'GRENADE', keys: 'Look a little above the sandbags and press {KeyG}. Then stay back.', touch: 'Look a little above the sandbags and tap the grenade button. Then stay back.', button: 'b-lethal',
         start: () => {
           g.weapons.equip('frag', g.weapons.tacticalKind);
           this.pit.forEach((t) => t.raise());

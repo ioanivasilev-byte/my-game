@@ -6,7 +6,9 @@ import { IS_TOUCH } from '../core/Device';
 import { LODS, soldierAssets, type Scheme } from './SoldierAssets';
 import { SoldierRig } from './SoldierRig';
 import { Ragdoll } from './Ragdoll';
+import { buildHeadPiece, type HatKind, type Pattern } from './Headgear';
 import { gripsFor } from './Grips';
+import { isSidearm } from '../weapons/WeaponData';
 
 /** Who the soldier is and what they wear. */
 export interface SoldierLook {
@@ -16,6 +18,10 @@ export interface SoldierLook {
   person: number;
   scheme: Scheme;
   gear: Gear[];
+  /** Worn instead of (or, for the face shield, on) a helmet. */
+  hat?: HatKind;
+  mask?: boolean;
+  pattern?: Pattern;
   armband: number;
 }
 export type Gear = 'helmet1' | 'helmet2' | 'nvg' | 'headset' | 'strap' | 'glasses' | 'goggles' | 'balaclava' | 'gaiter' | 'scarf' | 'admin' | 'radio' | 'pack' | 'holster' | 'dump' | 'knees';
@@ -74,6 +80,7 @@ export class SoldierModel {
   private body: THREE.SkinnedMesh;
   private face: THREE.SkinnedMesh;
   private parts: string[];
+  private pieces: THREE.Group[] = [];
   private sphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.35);
   weapon: WeaponModel | null = null;
   private weaponId = '';
@@ -147,6 +154,8 @@ export class SoldierModel {
     this.chest = rig.bones[rig.id.chest];
     rig.bones[rig.id.head].add(this.head);
     this.head.position.copy(rig.J.headC).sub(rig.J.head);
+    for (const k of [look.hat, look.mask ? ('gasmask' as const) : undefined]) if (k) this.pieces.push(buildHeadPiece(k, look.camo, look.pattern));
+    if (this.pieces.length) this.head.add(...this.pieces);
     const foot = (): Foot => ({ p: new THREE.Vector3(), yaw: 0, from: new THREE.Vector3(), fromYaw: 0, mode: 'plant', t: 0, pitch: 0, lift: 0 });
     this.feet = [foot(), foot()];
     this.root.add(this.weaponMount);
@@ -185,6 +194,7 @@ export class SoldierModel {
     this.face.geometry = soldierAssets.geometry(this.look.person, this.parts, 1, lod);
     this.body.castShadow = lod < 3;
     this.face.castShadow = lod < 2;
+    for (const p of this.pieces) for (const m of p.children) m.castShadow = lod < 2 && m.userData.solid;
     this.weapon?.root.traverse((o) => ((o as THREE.Mesh).isMesh ? (o.castShadow = lod < 2) : 0));
   }
 
@@ -327,7 +337,7 @@ export class SoldierModel {
     const acc = toLocal(_v2.subVectors(this.vel, this.slow), yaw);
     const lean = lerp(0.05 + aim * 0.09, 0.34 - 0.1 * kneel, crouch) + clamp(-face.z * 0.028, -0.08, 0.16) + sp * 0.12 + clamp(-acc.z * 0.07, -0.16, 0.16) + limp * 0.1;
     const bank = clamp(acc.x * 0.07, -0.14, 0.14) + clamp(face.x * 0.012, -0.05, 0.05);
-    const pistol = this.weaponId === 'pistol';
+    const pistol = isSidearm(this.weaponId);
     const blade = lerp(-0.42, -0.12, pistol ? 1 : 0) * (1 - sp) * (1 - pr);
     const S = this.spring;
     for (const [x, v, k, c] of [[S.x, S.v, 130, 13], [S.hx, S.hv, 170, 15]] as const) {
@@ -491,7 +501,7 @@ export class SoldierModel {
     // the eyes arrive first, the head catches up
     z.eyeYaw = damp(z.eyeYaw, clamp(wy - z.yaw, -0.45, 0.45), 24, dt);
     z.eyePitch = damp(z.eyePitch, clamp(wp - z.pitch, -0.3, 0.3), 24, dt);
-    const hs = this.spring.hx, rifle = this.weaponId === 'pistol' ? 0.2 : 1;
+    const hs = this.spring.hx, rifle = isSidearm(this.weaponId) ? 0.2 : 1;
     // cheek on the stock while aiming
     eul(_q3, z.pitch - 0.17 * aim * rifle + hs.x + this.kick * 0.012, z.yaw + hs.y + aim * 0.1 * rifle, -0.2 * aim * rifle * (1 - prone * 0.5) + hs.z);
     rig.set(id.neck, _q4.copy(rig.q[id.chest]).slerp(_q3, 0.45));

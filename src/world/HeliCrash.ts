@@ -16,7 +16,7 @@ export class HeliCrash {
   private model: HeliModel | null = null;
   private wreck: THREE.Group | null = null;
   private t = 0;
-  private site = new THREE.Vector3();
+  readonly site = new THREE.Vector3();
   private from = new THREE.Vector3();
   private sound: { setPos: (p: THREE.Vector3) => void; stop: () => void } | null = null;
   private crashed = false;
@@ -31,6 +31,11 @@ export class HeliCrash {
     private readonly ballistics: Ballistics,
     private readonly floor: (x: number, z: number) => number,
   ) {}
+
+  /** Where the helicopter or its wreck is. */
+  place(out: THREE.Vector3) {
+    return out.copy(this.model && !this.crashed ? this.model.root.position : this.site);
+  }
 
   /** Start the event at an open site from a given approach angle. */
   start(site: THREE.Vector3, angle: number) {
