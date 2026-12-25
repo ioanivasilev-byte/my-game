@@ -37,9 +37,16 @@ export function edgeInset(): number {
   return v < 0 ? autoInset() : v;
 }
 
+let edgeToEdge = false;
+/** The film runs to the edges of the screen even where the dark frames are on; buttons still keep the margin. */
+export function setEdgeToEdge(on: boolean) {
+  if (edgeToEdge === on) return false;
+  edgeToEdge = on;
+  return true;
+}
 /** How much of the margin is an opaque frame that the picture stays out of (0 when the picture runs edge to edge). */
 export function frameInset(): number {
-  return settings.get().edgeFrame ? edgeInset() : 0;
+  return settings.get().edgeFrame && !edgeToEdge ? edgeInset() : 0;
 }
 
 export const viewWidth = () => Math.max(1, screenW() - 2 * frameInset());

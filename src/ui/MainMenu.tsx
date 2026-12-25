@@ -86,6 +86,11 @@ export function MainMenu() {
           )}
         </div>
         <div className="menu-profile">
+          {page === 'home' && accountsAvailable && !acc.token && (
+            <button className="btn small signin" onClick={() => (audio.ui('click'), director.signIn())}>
+              SIGN IN
+            </button>
+          )}
           <button className="op-chip rank-chip" onClick={() => { audio.ui('click'); app.set({ page: 'armory' }); }}>
             <span className="rank-badge">{li.level}</span>
             <span className="rank-text">
@@ -125,7 +130,7 @@ export function MainMenu() {
           <DailyPanel compact />
           <div className="menu-footer">
             <span>v1.0 · BUILD 2026.12</span>
-            {accountsAvailable && (acc.token ? <span>SIGNED IN AS {acc.name}</span> : <button className="btn small" onClick={() => (audio.ui('click'), director.signIn())}>SIGN IN / CREATE ACCOUNT</button>)}
+            {acc.token && <span>SIGNED IN AS {acc.name}</span>}
             {!IS_TOUCH && (
               <span>
                 {['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).join('')} MOVE · {keyName('ShiftLeft')} SPRINT · {keyName('KeyC')} CROUCH · {keyName('Space')} JUMP · {keyName('KeyR')} RELOAD · {keyName('KeyG')} LETHAL · {keyName('KeyF')} INTERACT · CHANGE KEYS IN SETTINGS › CONTROLS

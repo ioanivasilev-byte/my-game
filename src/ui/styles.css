@@ -3002,3 +3002,7 @@ html.touch .welcome .seg button { font-size: 18px; padding: 11px 6px; }
 html.touch .welcome-in { grid-template-columns: minmax(260px, 1fr) minmax(380px, 480px); width: 95%; }
 html.touch .welcome .lb-err { font-size: 19px; }
 html.touch .skin-tabs .seg-btn { font-size: 16px; padding: 10px 2px; letter-spacing: 0.03em; }
+/* phones: the film fills the whole screen, no cinema bars */
+html.touch .intro::before, html.touch .intro::after { display: none; }
+html.touch .intro-cut { left: calc(-1 * var(--edge, 0px)); right: calc(-1 * var(--edge, 0px)); }
+.signin { align-self: center; margin-right: 6px; }

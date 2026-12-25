@@ -3,6 +3,7 @@ import { IS_TOUCH } from './Device';
 import { checkLastRun, matchRunning } from './CrashGuard';
 import { gyro } from '../player/Gyro';
 import { levelInfo, profile } from '../systems/Progression';
+import { setEdgeToEdge } from './ScreenEdge';
 import { mapInfo } from '../world/Maps';
 import { Engine } from './Engine';
 import { Input } from './Input';
@@ -135,14 +136,23 @@ class DirectorImpl {
     this.deploying = this.filming = false;
     matchRunning(true);
     this.useGamePipeline();
+    this.wholeScreen(true);
     this.game.startFilm(() => this.endIntro());
     this.game.update(0.016);
     app.set({ phase: 'intro' });
   }
 
+  private wholeScreen(on: boolean) {
+    if (!setEdgeToEdge(on)) return;
+    this.engine.resize();
+    // the interface measures itself again
+    window.dispatchEvent(new Event('resize'));
+  }
+
   endIntro() {
     if (app.get().phase !== 'intro') return;
     this.game.stopFilm();
+    this.wholeScreen(false);
     audio.stopAmbience();
     this.useMenuPipeline();
     if (accountsAvailable && !account.get().token) app.set({ phase: 'welcome' });

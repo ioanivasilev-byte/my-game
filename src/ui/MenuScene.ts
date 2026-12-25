@@ -36,6 +36,9 @@ export class MenuScene {
   private rainPos: Float32Array;
   private lamp: THREE.SpotLight;
   private lampGlow: THREE.Sprite;
+  private rim: THREE.DirectionalLight;
+  private sky: THREE.PointLight;
+  private sign: THREE.Mesh;
   private beam: THREE.Mesh;
   private t = 0;
   private mouse = new THREE.Vector2();
@@ -79,7 +82,7 @@ export class MenuScene {
     graf.position.set(5.48, 2.2, -6);
     graf.rotation.y = -Math.PI / 2;
     s.add(graf);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.7), new THREE.MeshStandardMaterial({ map: signTexture('АПТЕКА', '#0d3b2a', '#7affc0', 512, 120, 'bold 64px Oswald'), emissive: 0x2aff9a, emissiveIntensity: 0.25, roughness: 0.5 }));
+    const sign = (this.sign = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.7), new THREE.MeshStandardMaterial({ map: signTexture('АПТЕКА', '#0d3b2a', '#7affc0', 512, 120, 'bold 64px Oswald'), emissive: 0x2aff9a, emissiveIntensity: 0.25, roughness: 0.5 })));
     sign.position.set(-4.98, 4.2, -9);
     sign.rotation.y = Math.PI / 2;
     s.add(sign);
@@ -128,14 +131,14 @@ export class MenuScene {
     this.lamp.shadow.bias = -0.0002;
     this.lamp.shadow.radius = 4;
     s.add(this.lamp, this.lamp.target);
-    const rim = new THREE.DirectionalLight(0x6f9bff, 3.2);
+    const rim = (this.rim = new THREE.DirectionalLight(0x6f9bff, 3.2));
     rim.position.set(4, 5, -10);
     rim.target.position.set(0, 1, 0);
     s.add(rim, rim.target);
     const fill = new THREE.PointLight(0xff3a2a, 6, 10, 2);
     fill.position.set(3.5, 1.5, 2.5);
     s.add(fill);
-    const sky = new THREE.PointLight(0x3a6dff, 20, 30, 2);
+    const sky = (this.sky = new THREE.PointLight(0x3a6dff, 20, 30, 2));
     sky.position.set(0, 9, -18);
     s.add(sky);
     this.lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softParticle(), color: 0xffb066, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -288,11 +291,16 @@ export class MenuScene {
       this.soldier.root.rotation.y = -0.45 + Math.PI + this.spinS;
     }
     // flickering sodium lamp
-    const flick = Math.sin(t * 13) > 0.97 || (Math.sin(t * 0.7) > 0.985 && Math.random() < 0.5) ? 0.25 : 1;
+    const flick = f > 0.5 ? 1 : Math.sin(t * 13) > 0.97 || (Math.sin(t * 0.7) > 0.985 && Math.random() < 0.5) ? 0.25 : 1;
     const base = 1 + Math.sin(t * 50) * 0.02;
     this.lamp.intensity = 260 * flick * base;
-    (this.beam.material as THREE.ShaderMaterial).uniforms.uI.value = flick * base;
-    this.lampGlow.material.opacity = 0.9 * flick;
+    (this.beam.material as THREE.ShaderMaterial).uniforms.uI.value = flick * base * (1 - f);
+    this.lampGlow.material.opacity = 0.9 * flick * (1 - f);
+    // on the operator and weapon pages the back light comes from the side: from behind it glares off the wet ground
+    this.rim.position.set(4 + 5 * f, 5, -10 + 8 * f);
+    this.rim.intensity = 3.2 - 1.4 * f;
+    this.sky.intensity = 20 * (1 - f);
+    this.sign.visible = f < 0.5;
     // rain
     const arr = this.rainPos;
     const fall = 14 * dt;
