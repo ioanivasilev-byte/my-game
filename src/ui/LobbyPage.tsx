@@ -69,6 +69,11 @@ export function LobbyPage() {
         <button className="btn lc-invite" onClick={invite}>
           INVITE FRIENDS
         </button>
+        {host && (
+          <button className="btn lc-invite" onClick={click(() => (setInvited(''), net.newCode()))} title="Everyone in the room stays; the old code stops working">
+            NEW CODE
+          </button>
+        )}
         {invited && <span className="lc-invited">{invited}</span>}
         <span className="lc-hint">{n.players.length}/8 PLAYERS · {host ? 'YOU ARE THE HOST' : 'HOST RUNS THE MATCH'} · {n.ping} MS</span>
       </div>

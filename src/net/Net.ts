@@ -81,6 +81,7 @@ class NetClient {
       window.clearInterval(this.pingTimer);
       const wasInRoom = this.inRoom;
       this.tr = null;
+      tr.close();
       this.state.set({ status: 'offline', code: '', players: [], hostId: 0 });
       if (wasInRoom) this.onClosed?.('CONNECTION LOST');
     };
@@ -155,6 +156,10 @@ class NetClient {
   leave() {
     this.raw({ t: 'leave' });
     this.state.set({ code: '', players: [], hostId: 0 });
+  }
+  /** Host: give the room a new code; everyone in it moves along. */
+  newCode() {
+    this.raw({ t: 'recode' });
   }
   roomInfo(info: object, open: boolean) {
     this.raw({ t: 'room', info, open });

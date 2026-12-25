@@ -6,7 +6,7 @@ export interface RelayMsg {
 
 /**
  * How the game reaches the other players. Both transports speak the relay protocol:
- * the client sends create / join / leave / list / room / to / ping and receives
+ * the client sends create / join / leave / list / room / recode / to / ping and receives
  * hello / roster / list / error / closed / joined / left / pong / msg.
  */
 export interface Transport {

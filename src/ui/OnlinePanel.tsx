@@ -35,7 +35,7 @@ export function OnlinePanel() {
   }, []);
   useEffect(() => {
     net.list().catch(() => {});
-    const iv = window.setInterval(() => net.state.get().status === 'online' && net.list().catch(() => {}), 4000);
+    const iv = window.setInterval(() => net.state.get().status !== 'connecting' && net.list().catch(() => {}), 4000);
     return () => window.clearInterval(iv);
   }, []);
   // entered a room: go to the lobby page

@@ -226,6 +226,8 @@ class DirectorImpl {
 
   private onMatchEnd(s: EndStats) {
     this.input.enabled = false;
+    // the room takes newcomers again; they wait there for the next match
+    if (this.game.session) endedOnline();
     // let the final kill play out for a moment before the end screen
     window.setTimeout(() => {
       this.input.exitLock();

@@ -104,6 +104,16 @@ export function createRelay() {
           if ('info' in m) room.info = m.info;
           break;
         }
+        case 'recode': {
+          // host: same room under a new code
+          const room = peer.room;
+          if (!room || room.hostId !== peer.id) return;
+          rooms.delete(room.code);
+          room.code = newCode();
+          rooms.set(room.code, room);
+          broadcastRoster(room);
+          break;
+        }
         case 'to': {
           // relay: to = 'all' | 'host' | 'others' | peer id
           const room = peer.room;
