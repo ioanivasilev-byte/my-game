@@ -3,6 +3,7 @@ import { Rng } from '../core/math';
 import type { Ctx } from './Structures';
 import { slab, stairs, railing } from './Structures';
 import { exteriorWalls, partition, win, door, hole, boardedDoor, breach } from './Layout';
+import { metroHulk, metroModel } from './RailCars';
 import { placeCar, createBus } from './Vehicles';
 import { prop, kiosk, bench, rubble, sandbags, dumpster, tree, fence } from './Props';
 import { assets } from '../assets/AssetManager';
@@ -191,26 +192,24 @@ function train(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
   const z = TRACKS[1];
   const W = 1.45;
   for (const [x0, x1, cabW, cabE] of [[-37, -21.5, true, false], [-21, -5.5, false, true], [6, 21.5, true, true]] as const) {
-    metroCar(decor, x0, x1, z, W, 0, { cabW, cabE, lit: x0 > 0 });
+    metroCar(decor, x0, x1, z, W, 0, { lit: x0 > 0 });
     const B = { x0, z0: z - W, x1, z1: z + W };
     // car floor at platform level bridges the trench
-    wb.solid('darkMetal', x0, BED + 0.2, z - W, x1, 0, z + W, 'metal');
+    wb.collider(x0, BED + 0.2, z - W, x1, 0, z + W, 'metal');
+    wb.visual('darkMetal', x0, -0.16, z - W, x1, 0, z + W, false);
     wb.visual('floorConcrete', x0 + 0.1, 0, z - W + 0.1, x1 - 0.1, 0.01, z + W - 0.1, false);
     const doors = (a: number) => [door(a + 2.2, 1.4, 0, 2.0), door(a + 7.1, 1.4, 0, 2.0), door(a + 12, 1.4, 0, 2.0)];
     const wins = (a: number) => [win(a + 0.6, 1.3, 0, 0.95, 0.9), win(a + 4.2, 2.4, 0, 0.95, 0.9, true), win(a + 9.1, 2.4, 0, 0.95, 0.9), win(a + 13.9, 1.2, 0, 0.95, 0.9, true)];
-    exteriorWalls(ctx, B, 0, 2.5, 0.08, 'paintedMetal', 'plasterBlue', {
+    exteriorWalls(ctx, B, 0, 2.5, 0.08, 'metroSkin', 'metroLining', {
       n: [...doors(x0), ...wins(x0)],
       s: [...doors(x0), ...wins(x0)],
       w: [door(z - 0.5, 1.0, 0, 1.95)],
       e: [door(z - 0.5, 1.0, 0, 1.95)],
     });
-    wb.solid('paintedMetal', x0, 2.5, z - W, x1, 2.8, z + W, 'metal');
-    wb.visual('darkMetal', x0 + 0.2, 2.8, z - 0.6, x1 - 0.2, 3.0, z + 0.6, false);
+    wb.solid('metroLining', x0, 2.5, z - W, x1, 2.76, z + W, 'metal');
     // seats inside along the windows
-    for (const s of [-1, 1]) for (const a of [0.6, 4.2, 9.1, 13.9]) wb.solid('rubber', x0 + a, 0, z + s * (W - 0.55), x0 + a + 1.2, 0.48, z + s * (W - 0.08));
-    // stripe and bogies
-    for (const s of [-1, 1]) wb.visual('corrugatedRed', x0, 0.75, z + s * (W + 0.005) - 0.005, x1, 0.9, z + s * (W + 0.005) + 0.005, false);
-    for (const bx of [x0 + 2.5, x1 - 2.5]) wb.visual('darkMetal', bx - 1.2, BED, z - 1.1, bx + 1.2, BED + 1.0, z + 1.1);
+    for (const s of [-1, 1]) for (const a of [0.6, 4.2, 9.1, 13.9]) wb.collider(x0 + a, 0, z + s * (W - 0.55), x0 + a + 1.2, 0.48, z + s * (W - 0.08), 'wood');
+    metroModel(decor, x0, x1, z, W, 0, [2.2, 7.1, 12].map((d) => x0 + d), [0.6, 4.2, 9.1, 13.9].map((d) => x0 + d), { cabW, cabE, rail: BED + 0.14 });
     info.interiorLights.push(V((x0 + x1) / 2, 2.3, z));
   }
   // gaps between cars: gangway plates
@@ -218,8 +217,8 @@ function train(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
   gangway(decor, -21.25, z, 0);
   // a derailed car on the south track at the east end (big cover, blocks the trench partly)
   const dz = TRACKS[0];
-  wb.solid('paintedMetal', 26, BED, dz - 1.4, 39, BED + 2.6, dz + 1.6, 'metal');
-  wb.visual('corrugatedRed', 26, BED + 1.6, dz - 1.45, 39, BED + 1.75, dz + 1.65, false);
+  wb.collider(26, BED, dz - 1.4, 39, BED + 2.6, dz + 1.6, 'metal');
+  metroHulk(decor, 26, 39, dz + 0.1, 1.5, BED);
   for (let i = 0; i < 4; i++) rubble(ctx, 27 + i * 3, dz - 2.2, 1.1, 5, BED);
 }
 
@@ -287,19 +286,20 @@ function tunnels(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
   const z = TRACKS[0];
   const W = 1.45;
   const [x0, x1] = [-56, -44];
-  wb.solid('darkMetal', x0, BED + 0.2, z - W, x1, 0, z + W, 'metal');
+  wb.collider(x0, BED + 0.2, z - W, x1, 0, z + W, 'metal');
+    wb.visual('darkMetal', x0, -0.16, z - W, x1, 0, z + W, false);
   wb.visual('floorConcrete', x0 + 0.1, 0, z - W + 0.1, x1 - 0.1, 0.01, z + W - 0.1, false);
   const tDoors = [door(x0 + 2.2, 1.4, 0, 2.0), door(x0 + 7.1, 1.4, 0, 2.0)];
   const tWins = [win(x0 + 0.6, 1.3, 0, 0.95, 0.9), win(x0 + 4.2, 2.4, 0, 0.95, 0.9, true), win(x0 + 9.1, 2.4, 0, 0.95, 0.9)];
-  exteriorWalls(ctx, { x0, z0: z - W, x1, z1: z + W }, 0, 2.5, 0.08, 'paintedMetal', 'plasterBlue', {
+  exteriorWalls(ctx, { x0, z0: z - W, x1, z1: z + W }, 0, 2.5, 0.08, 'metroSkin', 'metroLining', {
     n: [...tDoors, ...tWins],
     s: [...tDoors, ...tWins],
     w: [door(z - 0.5, 1.0, 0, 1.95)],
     e: [door(z - 0.5, 1.0, 0, 1.95)],
   });
-  wb.solid('paintedMetal', x0, 2.5, z - W, x1, 2.8, z + W, 'metal');
-  for (const s of [-1, 1]) for (const a of [0.6, 4.2, 9.1]) wb.solid('rubber', x0 + a, 0, z + s * (W - 0.55), x0 + a + 1.2, 0.48, z + s * (W - 0.08));
-  for (const s of [-1, 1]) wb.visual('corrugatedRed', x0, 0.75, z + s * (W + 0.005) - 0.005, x1, 0.9, z + s * (W + 0.005) + 0.005, false);
+  wb.solid('metroLining', x0, 2.5, z - W, x1, 2.76, z + W, 'metal');
+  for (const s of [-1, 1]) for (const a of [0.6, 4.2, 9.1]) wb.collider(x0 + a, 0, z + s * (W - 0.55), x0 + a + 1.2, 0.48, z + s * (W - 0.08), 'wood');
+  metroModel(decor, x0, x1, z, W, 0, [x0 + 2.2, x0 + 7.1], [x0 + 0.6, x0 + 4.2, x0 + 9.1], { cabW: true, cabE: true, rail: BED + 0.14 });
   // steps up to the doors (the floor is 1.3 m above the track bed)
   for (const d of [x0 + 2.2, x0 + 7.1]) {
     for (const s of [-1, 1]) {
@@ -310,7 +310,7 @@ function tunnels(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
       }
     }
   }
-  metroCar(decor, x0, x1, z, W, 0, { cabW: true, lit: false });
+  metroCar(decor, x0, x1, z, W, 0, { lit: false });
   info.interiorLights.push(V((x0 + x1) / 2, 2.3, z));
   info.smoke.push(V(-63, 1, 0));
 }

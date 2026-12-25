@@ -15,6 +15,7 @@ import { Sparks } from '../world/Sparks';
 import { MeshBuilder, WorldBuilder } from '../world/MeshBuilder';
 import { mergeStatic } from '../world/MergeStatic';
 import { placedCars } from '../world/Vehicles';
+import { adoptVehicles } from '../world/VehicleKit';
 import { Rockets } from '../combat/Rockets';
 import { Drone } from '../combat/Drone';
 import { Instancer, lodReady, type InstanceLod } from '../world/Instancer';
@@ -384,6 +385,8 @@ export class Game {
     placedCars.length = 0;
     resetSurfaces();
     this.info = def.build(ctx, decor);
+    // parked vehicles join the static scenery (cars are found again through their vertex ranges)
+    adoptVehicles(this.brk.group, decor);
     mergeStatic(decor);
     for (const c of placedCars) this.brk.addCar(c);
     placedCars.length = 0;

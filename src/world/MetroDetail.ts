@@ -96,51 +96,18 @@ function rod(parent: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, r: numb
 }
 
 export interface CarOpts {
-  /** Cab at the west / east end (windshield and lights). */
-  cabW?: boolean;
-  cabE?: boolean;
   /** Ceiling lights still working. */
   lit?: boolean;
   seed?: number;
 }
 
-/** Dress one walk-through car: floor at y, walls ±w from the track centre z, roof at y + 2.8. */
+/** Lamps, overhead rails, straps and graffiti of one walk-through car (the body is in RailCars). */
 export function metroCar(parent: THREE.Object3D, x0: number, x1: number, z: number, w: number, y: number, o: CarOpts = {}) {
   const M = mats();
   const steel = mat('rail').material;
-  const dark = mat('darkMetal').material;
-  const paint = mat('paintedMetal').material;
   const rubber = mat('rubber').material;
   const len = x1 - x0;
   const r = new Rng(o.seed ?? Math.round(x0 * 13 + z * 7));
-  // curved roof shell
-  const s = new THREE.Shape();
-  const R = w + 0.06, h = 0.38;
-  s.moveTo(-R, 0);
-  for (let i = 0; i <= 16; i++) {
-    const a = Math.PI - (i / 16) * Math.PI;
-    s.lineTo(Math.cos(a) * R, Math.sin(a) * h);
-  }
-  s.lineTo(R - 0.06, 0);
-  for (let i = 16; i >= 0; i--) {
-    const a = Math.PI - (i / 16) * Math.PI;
-    s.lineTo(Math.cos(a) * (R - 0.06), Math.sin(a) * (h - 0.05));
-  }
-  s.closePath();
-  const roof = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false, curveSegments: 4 });
-  roof.rotateY(Math.PI / 2);
-  mesh(parent, roof, paint, x0, y + 2.8, z, true);
-  // roof vents and the pantograph-less roof box
-  for (let x = x0 + 2; x < x1 - 2; x += 4.5) mesh(parent, new THREE.BoxGeometry(1.4, 0.18, 0.9), dark, x, y + 3.2, z, true);
-  // underfloor equipment boxes and wheels on the bogies
-  for (const bx of [x0 + 2.5, x1 - 2.5]) {
-    for (const dx of [-0.85, 0.85]) for (const sz of [-1, 1]) {
-      const wheel = new THREE.CylinderGeometry(0.42, 0.42, 0.12, 14);
-      wheel.rotateX(Math.PI / 2);
-      mesh(parent, wheel, dark, bx + dx, y - 0.88, z + sz * 0.72);
-    }
-  }
-  for (let x = x0 + 4.5; x < x1 - 4.5; x += 2.2) mesh(parent, new THREE.BoxGeometry(1.6, 0.5, 1.8), dark, x + 0.8, y - 0.45, z);
   // inside: poles by the doors, overhead rails, straps
   for (let a = x0 + 2.9; a < x1 - 1; a += 4.9) {
     rod(parent, V(a, y, z), V(a, y + 2.45, z), 0.022, steel);
@@ -153,12 +120,6 @@ export function metroCar(parent: THREE.Object3D, x0: number, x1: number, z: numb
       const ring = new THREE.TorusGeometry(0.045, 0.01, 5, 10);
       mesh(parent, ring, mat('rubber').material, x, y + 1.78, z + sz * 0.75);
     }
-    // grab bars at the seat ends
-    for (const a of [0.6, 4.2, 9.1, 13.9]) {
-      const xa = x0 + a;
-      if (xa > x1 - 1) continue;
-      rod(parent, V(xa, y + 0.48, z + sz * (w - 0.55)), V(xa, y + 1.9, z + sz * (w - 0.3)), 0.016, steel);
-    }
   }
   // ceiling light strip, some panels dead or hanging
   for (let x = x0 + 1.2; x < x1 - 1; x += 1.9) {
@@ -169,9 +130,9 @@ export function metroCar(parent: THREE.Object3D, x0: number, x1: number, z: numb
       p.position.y -= 0.18;
     }
   }
-  // outside: door seals, a line of rivets as a darker belt, graffiti
+  // outside: graffiti
   for (const sz of [-1, 1]) {
-    const face = z + sz * (w + 0.012);
+    const face = z + sz * (w + 0.034);
     for (let i = 0; i < 2; i++) {
       if (r.next() < 0.35) continue;
       const g = new THREE.PlaneGeometry(r.range(2.6, 3.6), r.range(0.9, 1.2));
@@ -179,21 +140,6 @@ export function metroCar(parent: THREE.Object3D, x0: number, x1: number, z: numb
       gm.rotation.y = sz > 0 ? 0 : Math.PI;
       gm.renderOrder = 1;
     }
-    mesh(parent, new THREE.BoxGeometry(len, 0.06, 0.02), dark, (x0 + x1) / 2, y + 2.52, face);
-  }
-  // cabs: windshield panes either side of the end door, headlights, destination sign
-  for (const [on, ex, sx] of [[o.cabW, x0, -1], [o.cabE, x1, 1]] as const) {
-    if (!on) continue;
-    const fx = ex + sx * 0.05;
-    for (const pz of [-0.95, 0.95]) {
-      const pane = mesh(parent, new THREE.BoxGeometry(0.03, 0.9, 0.8), mat('windowDark').material, fx, y + 1.55, z + pz);
-      pane.castShadow = false;
-      const lamp = new THREE.CylinderGeometry(0.1, 0.1, 0.05, 12);
-      lamp.rotateZ(Math.PI / 2);
-      mesh(parent, lamp, sx < 0 ? M.head : M.tail, fx + sx * 0.02, y + 0.7, z + pz * 1.05);
-    }
-    mesh(parent, new THREE.BoxGeometry(0.04, 0.22, 1.1), M.sign, fx, y + 2.28, z);
-    mesh(parent, new THREE.BoxGeometry(0.25, 0.3, 2.4), dark, ex + sx * 0.12, y + 0.1, z, true); // coupler/buffer beam
   }
 }
 

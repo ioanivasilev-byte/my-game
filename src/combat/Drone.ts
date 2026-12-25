@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Kit } from '../world/VehicleKit';
 import type { Combatant } from '../core/types';
 import type { CollisionWorld } from '../world/CollisionWorld';
 import type { Input } from '../core/Input';
@@ -23,30 +24,33 @@ export class Drone {
   /** Enemies the drone currently has in view (for the HUD). */
   inView = 0;
   private home = new THREE.Vector3();
-  private rotors: THREE.Mesh[] = [];
+  private rotors: THREE.Object3D[] = [];
   private spotT = 0;
   private hum: { setPos: (p: THREE.Vector3) => void; stop: () => void } | null = null;
   onSpot: ((c: Combatant) => void) | null = null;
 
   constructor(private readonly world: CollisionWorld) {
-    const body = new THREE.MeshStandardMaterial({ color: 0x24272a, roughness: 0.5, metalness: 0.4 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 });
     const led = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 3, 0.6) });
-    const core = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.22), body);
-    const cam = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), dark);
-    cam.position.set(0, -0.04, -0.1);
-    this.mesh.add(core, cam);
+    const K = new Kit({ scale: 0.3 });
+    // shell, battery, camera on its gimbal, folding arms with motors, landing feet
+    K.box('paint', 0x3a3e42, 0.1, 0.055, 0.22, 0, 0.005, 0, 0.022);
+    K.box('matte', 0x17191b, 0.07, 0.02, 0.13, 0, 0.036, 0.03, 0.008);
+    K.box('matte', 0x17191b, 0.05, 0.035, 0.03, 0, -0.03, -0.1, 0.008);
+    K.sphere('matte', 0x101214, 0.026, 0, -0.045, -0.115, [1, 1, 1], 14);
+    K.cyl('lamp', 0x1b2733, 'z', 0.015, 0.012, 0, -0.045, -0.139, 14);
     for (const [x, z] of [[0.16, 0.16], [-0.16, 0.16], [0.16, -0.16], [-0.16, -0.16]]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.23), body);
-      arm.position.set(x / 2, 0, z / 2);
-      arm.rotation.y = Math.atan2(x, z);
-      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.04, 8), dark);
-      motor.position.set(x, 0.02, z);
-      const rotor = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.004, 0.02), dark);
+      K.rod('paint', 0x3a3e42, [Math.sign(x) * 0.04, 0.005, Math.sign(z) * 0.08], [x, 0.008, z], 0.011, 8);
+      K.cyl('metal', 0x8a8e91, 'y', 0.019, 0.032, x, 0.022, z, 14);
+      K.rod('matte', 0x17191b, [x, 0.005, z], [x * 1.05, -0.045, z * 1.05], 0.006, 6);
+      const rotor = new THREE.Group(), R = new Kit({ scale: 0.3 });
+      R.box('matte', 0x121314, 0.2, 0.003, 0.018, 0, 0, 0, 0.001, 0.1);
+      R.cyl('metal', 0x8a8e91, 'y', 0.008, 0.01, 0, 0, 0, 8);
+      R.build(rotor);
       rotor.position.set(x, 0.045, z);
       this.rotors.push(rotor);
-      this.mesh.add(arm, motor, rotor);
+      this.mesh.add(rotor);
     }
+    K.build(this.mesh);
     const l = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), led);
     l.position.set(0, 0.035, 0.1);
     this.mesh.add(l);

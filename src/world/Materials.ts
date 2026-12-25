@@ -65,6 +65,10 @@ export function initMaterials() {
 
   def('darkMetal', new THREE.MeshStandardMaterial({ color: 0x2a2c2e, roughness: 0.55, metalness: 0.85 }), 1, 'metal');
   def('paintedMetal', new THREE.MeshStandardMaterial({ color: 0x3c4a3e, roughness: 0.6, metalness: 0.5 }), 1, 'metal');
+  def('shipWhite', new THREE.MeshStandardMaterial({ color: 0xc9c7be, roughness: 0.5, metalness: 0.15 }), 1, 'metal');
+  def('shipBuff', new THREE.MeshStandardMaterial({ color: 0xb58a45, roughness: 0.55, metalness: 0.15 }), 1, 'metal');
+  def('metroSkin', new THREE.MeshStandardMaterial({ color: 0xb9c0bd, roughness: 0.55, metalness: 0.3 }), 1, 'metal');
+  def('metroLining', new THREE.MeshStandardMaterial({ color: 0x9d9a86, roughness: 0.7, metalness: 0.05 }), 1, 'metal');
   def('frame', new THREE.MeshStandardMaterial({ color: 0x5b4f44, roughness: 0.75, metalness: 0.05 }), 1, 'wood');
   def('frameWhite', new THREE.MeshStandardMaterial({ color: 0xb8b4aa, roughness: 0.6, metalness: 0.05 }), 1, 'wood');
   def('interior', new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 1, metalness: 0 }), 1, 'concrete');

@@ -4,6 +4,8 @@ import type { Ctx } from './Structures';
 import { slab, stairs, railing, wall } from './Structures';
 import { exteriorWalls, partition, win, door, hole, boardedDoor, breach } from './Layout';
 import { placeCar } from './Vehicles';
+import { forklift } from './Trucks';
+import { locoModel, wagonModel } from './RailCars';
 import { prop, container, cable, fence, rubble, sandbags, dumpster, bench } from './Props';
 import { assets } from '../assets/AssetManager';
 import { mat } from './Materials';
@@ -81,52 +83,17 @@ function tracks(ctx: Ctx) {
 // ---------------------------------------------------------------------------
 type WagonKind = 'box' | 'tank' | 'flat' | 'hopper';
 
-function wagon(ctx: Ctx, decor: THREE.Group, kind: WagonKind, x0: number, x1: number, z: number, color = 'corrugatedRed') {
+function wagon(ctx: Ctx, kind: WagonKind, x0: number, x1: number, z: number, color = 'corrugatedRed') {
   const { wb } = ctx;
-  const len = x1 - x0;
-  // undercarriage, bogies and couplers
-  wb.visual('darkMetal', x0 + 0.3, 0.6, z - 1.2, x1 - 0.3, 1.0, z + 1.2);
-  for (const bx of [x0 + 2, x1 - 2]) {
-    wb.visual('darkMetal', bx - 1.2, 0.2, z - 1.05, bx + 1.2, 0.75, z + 1.05);
-    for (const wx of [bx - 0.8, bx + 0.8]) for (const wz of [-0.72, 0.72]) wb.visual('rust', wx - 0.42, 0.12, z + wz - 0.06, wx + 0.42, 0.96, z + wz + 0.06, false);
-  }
-  wb.visual('darkMetal', x0 - 0.5, 0.75, z - 0.15, x0, 0.95, z + 0.15, false);
-  wb.visual('darkMetal', x1, 0.75, z - 0.15, x1 + 0.5, 0.95, z + 0.15, false);
+  wagonModel(ctx.brk.group, kind, x0, x1, z, color);
   // under the wagon is open: low collider only on the bogies so players can crawl-peek underneath
   wb.collider(x0 + 0.3, 0.12, z - 1.2, x1 - 0.3, 1.0, z + 1.2, 'metal');
-  if (kind === 'box') {
-    wb.solid(color, x0, 1.0, z - 1.45, x1, 4.0, z + 1.45, 'metal');
-    wb.visual('darkMetal', x0 - 0.05, 3.95, z - 1.5, x1 + 0.05, 4.15, z + 1.5);
-    // vertical ribs and a sliding door
-    for (let x = x0 + 0.7; x < x1 - 0.3; x += 1.4) for (const s of [-1, 1]) wb.visual('darkMetal', x - 0.05, 1.0, z + s * 1.45 - 0.04, x + 0.05, 4.0, z + s * 1.45 + 0.04, false);
-    const mid = (x0 + x1) / 2;
-    for (const s of [-1, 1]) wb.visual('rust', mid - 1.2, 1.05, z + s * 1.52 - 0.04, mid + 1.2, 3.8, z + s * 1.52 + 0.04, false);
-  } else if (kind === 'tank') {
-    const r = 1.35;
-    const geo = new THREE.CylinderGeometry(r, r, len - 0.6, 24, 1);
-    geo.rotateZ(Math.PI / 2);
-    const m = new THREE.Mesh(geo, mat(color).material);
-    m.position.set((x0 + x1) / 2, 2.4, z);
-    m.castShadow = m.receiveShadow = true;
-    decor.add(m);
-    for (const s of [-1, 1]) {
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(color).material);
-      cap.scale.y = 0.35;
-      cap.rotation.z = (s * -Math.PI) / 2;
-      cap.position.set((s < 0 ? x0 + 0.3 : x1 - 0.3), 2.4, z);
-      cap.castShadow = true;
-      decor.add(cap);
-    }
-    // dome + walkway
-    wb.visual('darkMetal', (x0 + x1) / 2 - 0.5, 3.7, z - 0.5, (x0 + x1) / 2 + 0.5, 4.0, z + 0.5);
-    wb.collider(x0 + 0.2, 1.0, z - r, x1 - 0.2, 2.4 + r, z + r, 'metal');
-  } else if (kind === 'hopper') {
-    wb.solid(color, x0 + 0.4, 1.6, z - 1.45, x1 - 0.4, 3.9, z + 1.45, 'metal');
-    for (const hx of [x0 + len * 0.3, x0 + len * 0.7]) wb.visual('rust', hx - 1.3, 0.9, z - 1.0, hx + 1.3, 1.6, z + 1.0);
-    wb.visual('gravel', x0 + 0.6, 3.6, z - 1.3, x1 - 0.6, 3.92, z + 1.3, false);
-  } else {
+  if (kind === 'box') wb.collider(x0, 1.0, z - 1.45, x1, 4.0, z + 1.45, 'metal');
+  else if (kind === 'tank') wb.collider(x0 + 0.2, 1.0, z - 1.35, x1 - 0.2, 3.75, z + 1.35, 'metal');
+  else if (kind === 'hopper') wb.collider(x0 + 0.4, 1.6, z - 1.45, x1 - 0.4, 3.9, z + 1.45, 'metal');
+  else {
     // flat wagon carrying a container
-    wb.solid('wood', x0, 1.0, z - 1.35, x1, 1.2, z + 1.35);
+    wb.collider(x0, 1.0, z - 1.35, x1, 1.2, z + 1.35, 'wood');
     container(ctx, (x0 + x1) / 2, 1.2, z, true, color);
   }
 }
@@ -134,25 +101,25 @@ function wagon(ctx: Ctx, decor: THREE.Group, kind: WagonKind, x0: number, x1: nu
 function wagons(ctx: Ctx, decor: THREE.Group) {
   const [t1, t2, t3, t4, t5] = TRACKS;
   // track 1 (south)
-  wagon(ctx, decor, 'box', -44, -30, t1, 'corrugatedRed');
-  wagon(ctx, decor, 'tank', -26, -14, t1, 'paintedMetal');
-  wagon(ctx, decor, 'hopper', 4, 16, t1, 'rust');
-  wagon(ctx, decor, 'box', 30, 44, t1, 'corrugated');
+  wagon(ctx, 'box', -44, -30, t1, 'corrugatedRed');
+  wagon(ctx, 'tank', -26, -14, t1, 'paintedMetal');
+  wagon(ctx, 'hopper', 4, 16, t1, 'rust');
+  wagon(ctx, 'box', 30, 44, t1, 'corrugated');
   // track 2
-  wagon(ctx, decor, 'box', -36, -22, t2, 'corrugated');
-  wagon(ctx, decor, 'box', -6, 8, t2, 'corrugatedRed');
-  wagon(ctx, decor, 'tank', 20, 32, t2, 'darkMetal');
+  wagon(ctx, 'box', -36, -22, t2, 'corrugated');
+  wagon(ctx, 'box', -6, 8, t2, 'corrugatedRed');
+  wagon(ctx, 'tank', 20, 32, t2, 'darkMetal');
   // track 3 — main line, mostly clear: a long sight line through the yard
-  wagon(ctx, decor, 'flat', -20, -8, t3, 'corrugatedRed');
-  wagon(ctx, decor, 'box', 38, 50, t3, 'rust');
+  wagon(ctx, 'flat', -20, -8, t3, 'corrugatedRed');
+  wagon(ctx, 'box', 38, 50, t3, 'rust');
   // track 4
-  wagon(ctx, decor, 'tank', -44, -32, t4, 'paintedMetal');
-  wagon(ctx, decor, 'box', -16, -2, t4, 'rust');
-  wagon(ctx, decor, 'flat', 12, 24, t4, 'corrugated');
+  wagon(ctx, 'tank', -44, -32, t4, 'paintedMetal');
+  wagon(ctx, 'box', -16, -2, t4, 'rust');
+  wagon(ctx, 'flat', 12, 24, t4, 'corrugated');
   // track 5 (north)
-  wagon(ctx, decor, 'box', -30, -16, t5, 'corrugatedRed');
-  wagon(ctx, decor, 'hopper', 2, 14, t5, 'rust');
-  wagon(ctx, decor, 'box', 30, 44, t5, 'corrugated');
+  wagon(ctx, 'box', -30, -16, t5, 'corrugatedRed');
+  wagon(ctx, 'hopper', 2, 14, t5, 'rust');
+  wagon(ctx, 'box', 30, 44, t5, 'corrugated');
   // derailed boxcar lying on its side: a big piece of cover in the middle
   ctx.wb.solid('corrugatedRed', 26, 0, 6.2, 38, 2.9, 9.6, 'metal');
   ctx.wb.visual('darkMetal', 26, 2.9, 6.6, 38, 3.1, 9.2);
@@ -290,19 +257,11 @@ function shed(ctx: Ctx, info: CityInfo) {
 
 function loco(ctx: Ctx, x: number, z0: number, z1: number) {
   const { wb } = ctx;
-  // frame, bogies
-  wb.visual('darkMetal', x - 1.4, 0.6, z0, x + 1.4, 1.2, z1);
-  for (const bz of [z0 + 2.5, z1 - 2.5]) wb.visual('darkMetal', x - 1.1, 0.12, bz - 1.6, x + 1.1, 0.9, bz + 1.6);
+  locoModel(ctx.brk.group, x, z0, z1);
   wb.collider(x - 1.4, 0.15, z0, x + 1.4, 1.2, z1, 'metal');
-  // long hood + cab
-  wb.solid('paintedMetal', x - 1.05, 1.2, z0 + 0.6, x + 1.05, 3.6, z1 - 5.5, 'metal');
-  wb.solid('corrugatedRed', x - 1.45, 1.2, z1 - 5.5, x + 1.45, 4.4, z1 - 1.5, 'metal');
-  wb.visual('windowDark', x - 1.46, 3.0, z1 - 5.2, x + 1.46, 3.9, z1 - 1.8, false);
-  wb.visual('darkMetal', x - 1.5, 4.4, z1 - 5.6, x + 1.5, 4.6, z1 - 1.4);
-  wb.solid('paintedMetal', x - 1.05, 1.2, z1 - 1.5, x + 1.05, 3.0, z1, 'metal');
-  // walkway handrails
-  for (const s of [-1, 1]) wb.visual('rail', x + s * 1.38 - 0.02, 1.2, z0 + 0.4, x + s * 1.38 + 0.02, 2.2, z1 - 5.6, false);
-  wb.visual('rust', x - 0.4, 3.6, z0 + 3, x + 0.4, 4.3, z0 + 4, false); // exhaust stack
+  wb.collider(x - 1.05, 1.2, z0 + 0.6, x + 1.05, 3.6, z1 - 5.5, 'metal');
+  wb.collider(x - 1.45, 1.2, z1 - 5.5, x + 1.45, 4.4, z1 - 1.5, 'metal');
+  wb.collider(x - 1.05, 1.2, z1 - 1.5, x + 1.05, 3.0, z1, 'metal');
 }
 
 /** Raised loading-dock warehouse (south). */
@@ -341,8 +300,8 @@ function warehouse(ctx: Ctx, info: CityInfo) {
   prop(ctx, 'old_military_crate', -15, F, -42, 0.2, 1.3);
   prop(ctx, 'wooden_crate_01', 7, F, -41, 0.4, 1.5);
   prop(ctx, 'wooden_crate_01', -29, F, -40, 0.1, 1.5);
-  wb.solid('darkMetal', -11, F, -50, -8.5, F + 1.6, -48.6, 'metal'); // forklift body
-  wb.visual('rail', -11.3, F, -50.2, -11.1, F + 3, -48.4, false);
+  wb.collider(-11, F, -50, -8.5, F + 1.6, -48.6, 'metal');
+  forklift(ctx.brk.group, -9.75, F, -49.3, Math.PI);
   // trucks backed onto the dock
   placeCar(ctx.brk.group, ctx.wb.col, -6, -29, Math.PI / 2, {});
 }

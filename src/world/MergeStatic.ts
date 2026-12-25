@@ -33,6 +33,8 @@ export function mergeStatic(group: THREE.Object3D) {
   for (const b of buckets.values()) {
     if (b.meshes.length < 2) {
       for (const g of b.geos) g.dispose();
+      const m = b.meshes[0], owner = m?.userData.car as { pieces: { mesh: THREE.Mesh; start: number; count: number }[] } | undefined;
+      if (owner) owner.pieces.push({ mesh: m, start: 0, count: m.geometry.getAttribute('position').count });
       continue;
     }
     const counts = b.geos.map((g) => g.getAttribute('position').count);

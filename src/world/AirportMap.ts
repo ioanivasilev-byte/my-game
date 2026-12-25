@@ -3,6 +3,8 @@ import type { Ctx } from './Structures';
 import { slab, stairs, railing } from './Structures';
 import { exteriorWalls, partition, win, door, hole, breach, boardedDoor } from './Layout';
 import { placeCar } from './Vehicles';
+import { baggageCart, baggageTractor, cateringTruck, fuelBowser, pushback, uld as uldModel, engineStand, powerUnit, stairCab } from './Trucks';
+import { lightAircraft } from '../combat/Aircraft';
 import { prop, fence, rubble, sandbags, container, tree, bench } from './Props';
 import { assets } from '../assets/AssetManager';
 import type { CityInfo } from './CityMap';
@@ -283,7 +285,8 @@ function airliner(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   airStairs(ctx, 13.5, FC - R - 5.6, 'z+');
   airStairs(ctx, -13.5, FC + R + 5.6, 'z-');
   // wheel chocks, a ground power unit and cones around the jet
-  wb.solid('paintedMetal', 17, 0, FC - 5.2, 19.4, 1.3, FC - 3.8, 'metal');
+  wb.collider(17, 0, FC - 5.2, 19.4, 1.3, FC - 3.8, 'metal');
+  powerUnit(decor, 18.2, 0.02, FC - 4.5);
   for (const [x, z] of [[21.5, FC - 2], [21.5, FC + 2], [-4, FC + 9.5], [-4, FC - 9.5], [-27, FC]] as const) wb.solid('corrugatedRed', x - 0.2, 0, z - 0.2, x + 0.2, 0.6, z + 0.2);
 }
 
@@ -306,7 +309,8 @@ function airStairs(ctx: Ctx, x: number, z: number, dir: 'z+' | 'z-') {
   }
   // the truck cab
   const cz0 = Math.min(z, zTop) + 0.3, cz1 = cz0 + 2.6;
-  wb.solid('frameWhite', x + 1.3, 0, cz0, x + 3.2, 2.1, cz1, 'metal');
+  wb.collider(x + 1.3, 0, cz0, x + 3.2, 2.1, cz1, 'metal');
+  stairCab(ctx.brk.group, x + 2.25, 0.02, (cz0 + cz1) / 2, dir === 'z+' ? Math.PI / 2 : -Math.PI / 2);
   wb.visual('windowDark', x + 1.28, 1.2, cz0 + 0.3, x + 3.22, 1.85, cz1 - 0.9, false);
   wb.visual('rubber', x + 1.2, 0, cz0 + 0.2, x + 3.3, 0.5, cz0 + 0.8, false);
   wb.visual('rubber', x + 1.2, 0, cz1 - 0.8, x + 3.3, 0.5, cz1 - 0.2, false);
@@ -389,9 +393,11 @@ function hangar(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   // light aircraft (high wing: walk under it, hide behind the fuselage)
   lightPlane(ctx, decor, 50, 21);
   // aircraft tug, tool chests, an engine on a stand
-  wb.solid('plasterYellow', 40, 0.12, 16, 43, 1.3, 18, 'metal');
+  wb.collider(39.7, 0.12, 15.8, 43.3, 1.3, 18.2, 'metal');
+  pushback(decor, 41.5, 0.13, 17);
   for (const z of [7, 9.5]) wb.solid('corrugatedRed', 63.5, 0.12, z, 65.6, 1.2, z + 1.5, 'metal');
-  wb.solid('darkMetal', 56, 0.12, 9, 58.4, 1.6, 11.6, 'metal');
+  wb.collider(56, 0.12, 9, 58.4, 1.6, 11.6, 'metal');
+  engineStand(decor, 57.2, 0.12, 10.3);
   container(ctx, 40, 0.12, 31, true, 'corrugated');
   // mezzanine workshop on the north wall
   const M = 4.2;
@@ -410,45 +416,7 @@ function hangar(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
 
 function lightPlane(ctx: Ctx, decor: THREE.Group, x: number, z: number) {
   const { wb } = ctx;
-  const white = new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.4, metalness: 0.2 });
-  const red = new THREE.MeshStandardMaterial({ color: 0xb02a2a, roughness: 0.45, metalness: 0.2 });
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.25, 7.2, 16), white);
-  body.rotation.z = Math.PI / 2;
-  body.position.set(x - 1, 1.25, z);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 10), white);
-  nose.scale.set(1.4, 1, 1);
-  nose.position.set(x + 2.6, 1.2, z);
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.8, 1.1), new THREE.MeshStandardMaterial({ color: 0x1a2128, roughness: 0.1, metalness: 0.6 }));
-  cabin.position.set(x + 1.3, 1.95, z);
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 10.5), white);
-  wing.position.set(x + 1.1, 2.4, z);
-  const stab = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 3.4), white);
-  stab.position.set(x - 4.3, 1.45, z);
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.4, 0.08), red);
-  fin.position.set(x - 4.3, 2.1, z);
-  fin.rotation.z = 0.3;
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.14, 1.13), red);
-  stripe.position.set(x - 0.5, 1.15, z);
-  const prop0 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.8, 0.14), new THREE.MeshStandardMaterial({ color: 0x222222 }));
-  prop0.position.set(x + 3.45, 1.2, z);
-  prop0.rotation.x = 0.7;
-  g.add(body, nose, cabin, wing, stab, fin, stripe, prop0);
-  for (const [dx, dz] of [[2.3, 0], [0.4, -1.1], [0.4, 1.1]]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 14), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 }));
-    w.rotation.x = Math.PI / 2;
-    w.position.set(x + dx, 0.4, z + dz);
-    g.add(w);
-  }
-  // struts from the belly to the wing
-  for (const s of [-1, 1]) {
-    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 6), white);
-    st.position.set(x + 0.9, 1.75, z + s * 1.5);
-    st.rotation.x = s * 0.95;
-    g.add(st);
-  }
-  g.traverse((o) => (o.castShadow = true));
-  decor.add(g);
+  lightAircraft(decor, x, 0.12, z);
   wb.collider(x - 4.6, 0.12, z - 0.55, x + 3.4, 1.85, z + 0.55, 'metal');
   wb.collider(x + 0.35, 2.34, z - 5.25, x + 1.85, 2.46, z + 5.25, 'metal');
   wb.collider(x - 4.9, 0.12, z - 0.3, x - 3.7, 2.8, z + 0.3, 'metal');
@@ -458,36 +426,37 @@ function lightPlane(ctx: Ctx, decor: THREE.Group, x: number, z: number) {
 function apronKit(ctx: Ctx, info: CityInfo) {
   const { wb } = ctx;
   // baggage carts in trains (low cover) with bags piled on some
+  const g = ctx.brk.group;
   const cart = (x: number, z: number, loaded: boolean) => {
-    wb.solid('darkMetal', x - 1.4, 0, z - 0.75, x + 1.4, 0.55, z + 0.75, 'metal');
-    wb.visual('rubber', x - 1.2, 0, z - 0.8, x - 0.8, 0.35, z + 0.8, false);
-    wb.visual('rubber', x + 0.8, 0, z - 0.8, x + 1.2, 0.35, z + 0.8, false);
-    if (loaded) for (let k = 0; k < 4; k++) wb.solid(['corrugatedRed', 'paintedMetal', 'darkMetal', 'frameWhite'][k], x - 1.2 + k * 0.62, 0.55, z - 0.5, x - 0.7 + k * 0.62, 0.95 + (k % 2) * 0.2, z + 0.45, 'metal');
+    wb.collider(x - 1.4, 0, z - 0.75, x + 1.4, 0.55, z + 0.75, 'metal');
+    if (loaded) wb.collider(x - 1.2, 0.55, z - 0.5, x + 1.2, 1.05, z + 0.45, 'wood');
+    baggageCart(g, x, 0.02, z, loaded, Math.round(x + 60));
   };
   for (let i = 0; i < 3; i++) cart(-22 + i * 3.4, 4, i !== 1);
   for (let i = 0; i < 3; i++) cart(18 + i * 3.4, 9, i === 0);
-  wb.solid('plasterYellow', -26.2, 0, 3.2, -24.2, 1.5, 4.8, 'metal');
+  wb.collider(-26.2, 0, 3.2, -24.2, 1.5, 4.8, 'metal');
+  baggageTractor(g, -25.2, 0.02, 4, Math.PI);
   // ULD cargo containers (shoulder-high cover)
   const uld = (x: number, z: number) => {
-    wb.solid('metalPlate', x - 0.8, 0, z - 0.78, x + 0.8, 1.62, z + 0.78, 'metal');
-    wb.visual('darkMetal', x - 0.82, 0, z - 0.8, x + 0.82, 0.08, z + 0.8, false);
+    wb.collider(x - 0.8, 0, z - 0.78, x + 0.8, 1.62, z + 0.78, 'metal');
+    uldModel(g, x, 0.02, z, Math.round(x * 3 + z + 100));
   };
   for (const [x, z] of [[-6, 6], [-4.2, 6], [-6, 7.8], [24, -4], [24, -2.2], [-24, -24], [-22.2, -24], [10, 18], [11.8, 18]] as const) uld(x, z);
   // fuel bowser by the wing
   const fx = -15, fz = -27;
-  wb.solid('paintedMetal', fx - 4.2, 0.4, fz - 1.2, fx + 4.2, 1.0, fz + 1.2, 'metal');
-  wb.solid('frameWhite', fx + 2.2, 1.0, fz - 1.2, fx + 4.2, 3.0, fz + 1.2, 'metal');
-  wb.visual('windowDark', fx + 4.2, 2.0, fz - 1.0, fx + 4.22, 2.8, fz + 1.0, false);
-  wb.solid('frameWhite', fx - 4.2, 1.0, fz - 1.1, fx + 2.0, 3.0, fz + 1.1, 'metal');
-  wb.visual('plasterYellow', fx - 4.2, 1.9, fz - 1.12, fx + 2.0, 2.1, fz + 1.12, false);
+  wb.collider(fx - 4.2, 0.4, fz - 1.2, fx + 4.2, 1.0, fz + 1.2, 'metal');
+  wb.collider(fx + 2.2, 1.0, fz - 1.2, fx + 4.2, 3.0, fz + 1.2, 'metal');
+  wb.collider(fx - 4.2, 1.0, fz - 1.1, fx + 2.0, 3.0, fz + 1.1, 'metal');
+  fuelBowser(g, fx, 0.02, fz);
   // catering truck with its box raised
   const cx = 24, cz = -24;
-  wb.solid('frameWhite', cx - 2.5, 0.4, cz - 1.2, cx + 3.5, 1.0, cz + 1.2, 'metal');
-  wb.solid('frameWhite', cx + 2, 1.0, cz - 1.2, cx + 3.5, 2.8, cz + 1.2, 'metal');
-  wb.solid('frameWhite', cx - 2.5, 3.2, cz - 1.2, cx + 1.8, 5.6, cz + 1.2, 'metal');
-  wb.visual('darkMetal', cx - 1.0, 1.0, cz - 0.3, cx + 0.2, 3.2, cz + 0.3, false);
+  wb.collider(cx - 2.5, 0.4, cz - 1.2, cx + 3.5, 1.0, cz + 1.2, 'metal');
+  wb.collider(cx + 2, 1.0, cz - 1.2, cx + 3.5, 2.8, cz + 1.2, 'metal');
+  wb.collider(cx - 2.5, 3.2, cz - 1.2, cx + 1.8, 5.6, cz + 1.2, 'metal');
+  cateringTruck(g, cx, 0.02, cz);
   // a pushback tug and a staff car
-  wb.solid('plasterYellow', 22, 0, FC - 1.2, 25.6, 1.1, FC + 1.2, 'metal');
+  wb.collider(22, 0, FC - 1.2, 25.6, 1.1, FC + 1.2, 'metal');
+  pushback(g, 23.8, 0.02, FC, Math.PI);
   placeCar(ctx.brk.group, ctx.wb.col, -18, 22, 0.1, { color: 0xd8c44a });
   placeCar(ctx.brk.group, ctx.wb.col, 30, 24, 1.4, { burned: true });
   info.fires.push(V(30, 0.3, 24));
@@ -524,9 +493,10 @@ function runway(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   wb.solid('darkMetal', 41, 0.1, -35.6, 42.2, 1.8, -34.6, 'metal');
   info.interiorLights.push(V(43, 2.4, -33.5));
   // crashed light aircraft off the runway edge: burnt cover and smoke
-  wb.solid('char', -42, 0, -37.5, -36.5, 1.5, -35.9, 'metal');
-  wb.solid('char', -40.5, 0, -40.5, -39.4, 0.35, -32.5, 'metal');
-  wb.solid('char', -44.5, 0, -37.2, -43, 1.6, -36.3, 'metal');
+  wb.collider(-42, 0, -37.5, -36.5, 1.5, -35.9, 'metal');
+  wb.collider(-40.5, 0, -40.5, -39.4, 0.35, -32.5, 'metal');
+  wb.collider(-44.5, 0, -37.2, -43, 1.6, -36.3, 'metal');
+  lightAircraft(decor, -40, -0.52, -36.7, 0, true);
   rubble(ctx, -39, -34.5, 1.8, 6);
   info.fires.push(V(-39, 0.4, -36.7));
   info.smoke.push(V(-39, 2, -36.7));

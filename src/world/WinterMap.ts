@@ -5,6 +5,9 @@ import type { Ctx } from './Structures';
 import { slab, stairs, railing } from './Structures';
 import { exteriorWalls, partition, win, door, hole, boardedDoor, breach } from './Layout';
 import { placeCar } from './Vehicles';
+import { armyTruck } from './Trucks';
+import { Kit } from './VehicleKit';
+import { airframe } from '../combat/Aircraft';
 import { prop, cable, fence, rubble, sandbags } from './Props';
 import { trs } from './Instancer';
 import { assets } from '../assets/AssetManager';
@@ -208,21 +211,20 @@ function truck(ctx: Ctx, x: number, z: number, alongX = false) {
   const { wb } = ctx;
   const L = 7, W = 2.5;
   const hx = alongX ? L / 2 : W / 2, hz = alongX ? W / 2 : L / 2;
-  const b = (ax0: number, ay0: number, az0: number, ax1: number, ay1: number, az1: number, m: string, solid = true) => {
+  const b = (ax0: number, ay0: number, az0: number, ax1: number, ay1: number, az1: number) => {
     // local coords: along = length axis (0..L), across = width axis (-W/2..W/2)
     const X0 = alongX ? x - hx + ax0 : x + az0, X1 = alongX ? x - hx + ax1 : x + az1;
     const Z0 = alongX ? z + az0 : z - hz + ax0, Z1 = alongX ? z + az1 : z - hz + ax1;
-    if (solid) wb.solid(m, Math.min(X0, X1), ay0, Math.min(Z0, Z1), Math.max(X0, X1), ay1, Math.max(Z0, Z1), 'metal');
-    else wb.visual(m, Math.min(X0, X1), ay0, Math.min(Z0, Z1), Math.max(X0, X1), ay1, Math.max(Z0, Z1));
+    wb.collider(Math.min(X0, X1), ay0, Math.min(Z0, Z1), Math.max(X0, X1), ay1, Math.max(Z0, Z1), 'metal');
   };
-  b(0.3, 0.5, -W / 2, L - 0.3, 1.1, W / 2, 'darkMetal');
-  b(0, 1.1, -W / 2, 2.2, 3.0, W / 2, 'paintedMetal');
-  b(0.1, 2.0, -W / 2 - 0.01, 1.2, 2.7, W / 2 + 0.01, 'windowDark', false);
-  b(2.4, 1.1, -W / 2, L, 1.5, W / 2, 'paintedMetal');
-  b(2.4, 1.5, -W / 2, L, 3.4, -W / 2 + 0.08, 'paintedMetal');
-  b(2.4, 1.5, W / 2 - 0.08, L, 3.4, W / 2, 'paintedMetal');
-  b(2.4, 3.3, -W / 2, L, 3.4, W / 2, 'paintedMetal');
-  for (const a of [1.2, 4.4, 6.0]) for (const s of [-1, 1]) b(a - 0.5, 0, s * (W / 2 - 0.25) - 0.25, a + 0.5, 1.0, s * (W / 2 - 0.25) + 0.25, 'rubber', false);
+  b(0.3, 0.5, -W / 2, L - 0.3, 1.1, W / 2);
+  b(0, 1.1, -W / 2, 2.2, 3.0, W / 2);
+  b(2.4, 1.1, -W / 2, L, 1.5, W / 2);
+  b(2.4, 1.5, -W / 2, L, 3.4, -W / 2 + 0.08);
+  b(2.4, 1.5, W / 2 - 0.08, L, 3.4, W / 2);
+  b(2.4, 3.3, -W / 2, L, 3.4, W / 2);
+  // the model faces +x; these are parked with the cab toward -x / -z
+  armyTruck(ctx.brk.group, x, 0, z, alongX ? Math.PI : Math.PI / 2, true);
 }
 
 /** Fuel depot (tanks with a bund wall and a pump house): south-east. */
@@ -265,13 +267,26 @@ function helipad(ctx: Ctx, info: CityInfo) {
   wb.visual('plasterYellow', cx - 4, 0.25, cz - 4, cx - 3.2, 0.26, cz + 4, false);
   wb.visual('plasterYellow', cx + 3.2, 0.25, cz - 4, cx + 4, 0.26, cz + 4, false);
   // wrecked helicopter fuselage lying on its side (cover)
-  wb.solid('char', cx - 5, 0.25, cz + 3, cx + 3, 2.6, cz + 6.2, 'metal');
-  wb.solid('char', cx + 3, 0.25, cz + 4, cx + 9, 1.2, cz + 5.2, 'metal');
-  wb.visual('darkMetal', cx - 7, 0.25, cz + 2.4, cx + 2, 0.4, cz + 2.7, false);
+  wb.collider(cx - 5, 0.25, cz + 3, cx + 3, 2.6, cz + 6.2, 'metal');
+  wb.collider(cx + 3, 0.25, cz + 4, cx + 9, 1.2, cz + 5.2, 'metal');
+  downedHeli(ctx, cx, cz);
   for (let i = 0; i < 5; i++) rubble(ctx, cx - 4 + i * 2, cz + 7.5, 1, 5, 0.25);
   info.fires.push(V(cx - 1, 2.8, cz + 4.6));
   info.smoke.push(V(cx - 1, 4, cz + 4.6));
   sandbags(ctx, cx + 10, cz - 6, 5, false, 3);
+}
+
+/** The hulk: airframe rolled on its side, boom broken off behind it, blades snapped. */
+function downedHeli(ctx: Ctx, cx: number, cz: number) {
+  const K = new Kit({ burned: true });
+  // nose toward -x, rolled over to the south
+  K.at.makeTranslation(cx - 0.9, 1.45, cz + 4.6).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)).multiply(new THREE.Matrix4().makeRotationZ(1.05));
+  airframe(K, { scale: 1.28, boom: false });
+  K.at.makeTranslation(cx + 1.6, 0.85, cz + 4.6).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2 - 0.06)).multiply(new THREE.Matrix4().makeRotationZ(0.7));
+  airframe(K, { scale: 1.1, boom: 'only' });
+  K.at.identity();
+  for (const [x, z, a, l] of [[-3.4, 2.4, 0.08, 6.4], [1.6, 7.2, 0.5, 4.2], [4.6, 2.6, -0.7, 3.1]] as const) K.box('matte', 0x111111, l, 0.05, 0.34, cx + x, 0.3, cz + z, 0.015, 0, a, 0.01);
+  K.build(ctx.brk.group);
 }
 
 /** Watchtowers at the corners of the base (climbable via ladders-as-stairs). */

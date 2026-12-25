@@ -4,11 +4,13 @@ import type { Ctx } from './Structures';
 import { slab, stairs, railing } from './Structures';
 import { exteriorWalls, partition, win, door, hole, boardedDoor, breach } from './Layout';
 import { placeCar } from './Vehicles';
+import { forklift } from './Trucks';
 import { prop, container, cable, fence, rubble, sandbags, dumpster } from './Props';
 import { assets } from '../assets/AssetManager';
 import { mat } from './Materials';
 import type { CityInfo } from './CityMap';
-import { hullSkin, deckPlate, bulwark, lifeboat, radarMast, tyreFenders, type Outline } from './PortDetail';
+import { hullSkin, deckPlate, bulwark, tyreFenders, type Outline } from './PortDetail';
+import { anchorGear, bitts, cargoMast, funnel, hatchCover, hullTrim, lifeboat, mooring, radarMast, tugGear, vents, wallFittings } from './ShipModels';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -105,7 +107,13 @@ function ship(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
     stern2.push([S.x0 + 1.6 - Math.sin(a) * 1.6 - e, S.z1 - 1.6 + Math.cos(a) * 1.6 + e]);
   }
   const full: Outline = [...outline, ...bowPts, ...stern2];
-  hullSkin(decor, full, WATER - 3, D, { top: '#22303a', bottom: '#7a2a22', name: 'MV KALINA', water: WATER + 0.9, seed: 21 }, [0.18, 0.62]);
+  hullSkin(decor, full, WATER - 3, D, { top: '#22303a', bottom: '#7a2a22', name: 'MV KALINA', water: WATER + 0.9, seed: 21 }, [0.18, 0.62], (x, z, v) => {
+    // raked stem with flare, and a counter stern
+    const k = (1 - v) ** 1.4, t = Math.max(0, (x - S.x1 + 6) / (BOW + 6)), a = Math.max(0, (S.x0 + 5 - x) / 5);
+    return [x - k * t * t * 4.2 + k * a * 2.6, zc + (z - zc) * (1 - k * (t ** 1.3 * 0.5 + a * 0.25))];
+  });
+  hullTrim(decor, full, D, { closed: true, strake: -0.16 });
+  hullTrim(decor, bowPts, D, { cap: 1.02 });
   // hull body: colliders around an open cargo hold under the middle hatch
   const HX0 = -24, HX1 = -12, HZ0 = -45.5, HZ1 = -35.5, HF = 0.2;
   wb.collider(S.x0, WATER - 3, S.z0, S.x1, HF, S.z1, 'metal');
@@ -133,9 +141,9 @@ function ship(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
     const segs: [number, number][] = [];
     for (const [g0, g1] of z === S.z1 - 0.25 ? gaps : []) { segs.push([a, g0]); a = g1; }
     segs.push([a, S.x1]);
-    for (const [x0, x1] of segs) wb.solid('paintedMetal', x0, D, z, x1, D + gw, z + 0.25, 'metal');
+    for (const [x0, x1] of segs) wb.solid('shipWhite', x0, D, z, x1, D + gw, z + 0.25, 'metal');
   }
-  wb.solid('paintedMetal', S.x0, D, S.z0, S.x0 + 0.25, D + gw, S.z1, 'metal');
+  wb.solid('shipWhite', S.x0, D, S.z0, S.x0 + 0.25, D + gw, S.z1, 'metal');
   // gangways: a stair along the quay up to deck height, then a bridge across to the gap in the gunwale
   for (const [g0, g1] of gaps) {
     const zq0 = QUAY, zq1 = QUAY + 2.2;
@@ -147,20 +155,29 @@ function ship(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
     for (const [x, z] of [[g0 + 0.2, zq1 - 0.2], [g1 - 0.2, zq1 - 0.2], [g1 - 0.2, zq0 + 0.3]] as const) wb.solid('darkMetal', x - 0.12, 0, z - 0.12, x + 0.12, D - 0.2, z + 0.12, 'metal');
   }
   // hatch covers (raised, give cover on deck)
-  for (const hx of [-30, -6]) wb.solid('rust', hx - 4.5, D, -44.5, hx + 4.5, D + 1.2, -36.5, 'metal');
+  for (const hx of [-30, -6]) {
+    wb.collider(hx - 4.5, D, -44.5, hx + 4.5, D + 1.2, -36.5, 'metal');
+    hatchCover(decor, hx - 4.5, -44.5, hx + 4.5, -36.5, D, 1.2);
+  }
   // deck containers
   const cols = ['corrugated', 'corrugatedRed', 'rust', 'paintedMetal'];
   const r = new Rng(13);
   for (const [x, z, n] of [[-30, -40.5, 2], [-6, -40.5, 2]] as const) for (let i = 0; i < n; i++) container(ctx, x, D + 1.2 + i * 2.59, z, true, cols[r.int(0, 3)]);
   container(ctx, 6, D, -42, true, 'corrugated', true);
   // mast + derricks (visual)
-  wb.solid('paintedMetal', -12.2, D, -40.7, -11.8, D + 12, -40.3, 'metal');
-  cable(decor, V(-12, D + 12, -40.5), V(-24, D + 1, -40.5), 0.5);
-  cable(decor, V(-12, D + 12, -40.5), V(0, D + 1, -40.5), 0.5);
+  wb.collider(-12.2, D, -40.7, -11.8, D + 12, -40.3, 'metal');
+  cargoMast(decor, -12, -40.5, D, 12, [[-21.5, D + 9, -40.5], [-1.5, D + 9.6, -41.5]]);
+  // ground tackle on the forecastle, mooring posts with lines to the quay, ventilators
+  anchorGear(decor, S.x1 + 1.6, D, zc, [[S.x1 + 3.2, D - 1.2, zc + half0 * 0.77], [S.x1 + 3.2, D - 1.2, zc - half0 * 0.77]]);
+  wb.collider(S.x1 + 0.8, D, zc - 0.6, S.x1 + 2.4, D + 1, zc + 0.6, 'metal');
+  bitts(decor, [[S.x1 - 1.5, D, S.z1 - 0.9], [S.x1 - 1.5, D, S.z0 + 0.9], [-20, D, S.z1 - 0.8], [-41, D, S.z1 - 0.55]]);
+  mooring(decor, [[[S.x1 - 1.5, D + 1.02, S.z1], [S.x1 + 7, 0.35, QUAY + 0.7]], [[-20, D + 1.02, S.z1], [-27, 0.35, QUAY + 0.7]], [[S.x1 + 4, D + 1.05, zc + 4.2], [S.x1 + 10.5, 0.35, QUAY + 0.7]]]);
+  bitts(decor, [[S.x1 + 7, 0, QUAY + 0.7], [-27, 0, QUAY + 0.7], [S.x1 + 10.5, 0, QUAY + 0.7]]);
+  vents(decor, [[-11, D, -45.6, 0.4], [-11, D, -35.4, -0.5], [0.6, D, -45.8, 0.2], [11.5, D, -45.4, 0]]);
   // bridge tower at the stern (west): two decks, enterable
   const B = { x0: S.x0 + 0.6, z0: S.z0 + 1, x1: S.x0 + 9.6, z1: S.z1 - 1 };
   const t = 0.25, L1 = D, L2 = D + 3.2, L3 = D + 6.4;
-  exteriorWalls(ctx, B, L1, L2, t, 'paintedMetal', 'plaster', {
+  exteriorWalls(ctx, B, L1, L2, t, 'shipWhite', 'plaster', {
     e: [door(-42, 1.4, L1), door(-38, 1.4, L1)],
     s: [door(-46, 1.2, L1)],
     n: [win(-49, 1.4, L1, 1.0, 1.0)],
@@ -168,22 +185,30 @@ function ship(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   });
   slab(ctx, 'metalPlate', B.x0, B.z0, B.x1, B.z1, L2, 0.2, [{ x0: B.x0 + t, z0: B.z1 - 2.0, x1: B.x0 + 5, z1: B.z1 - t }]);
   stairs(ctx, 'metalPlate', B.x0 + 5, B.z1 - 1.1, 'x-', 1.6, L1, L2, 4.6);
-  exteriorWalls(ctx, B, L2, L3, t, 'paintedMetal', 'plaster', {
+  exteriorWalls(ctx, B, L2, L3, t, 'shipWhite', 'plaster', {
     e: [win(-45, 6, L2, 0.9, 1.4, true)],
     w: [win(-44, 3, L2, 0.9, 1.4)],
     n: [win(-50, 6, L2, 0.9, 1.4)],
     s: [win(-50, 6, L2, 0.9, 1.4, true)],
   });
-  wb.solid('metalPlate', B.x0 - 0.6, L3, B.z0 - 0.6, B.x1 + 0.6, L3 + 0.25, B.z1 + 0.6);
+  wb.solid('shipWhite', B.x0 - 0.6, L3, B.z0 - 0.6, B.x1 + 0.6, L3 + 0.25, B.z1 + 0.6);
   wb.solid('paintedMetal', B.x1 - 2.4, L2, B.z0 + 1, B.x1 - 1.2, L2 + 1.1, B.z1 - 1, 'metal'); // console
-  wb.solid('corrugatedRed', B.x0 + 3, L3, (B.z0 + B.z1) / 2 - 1, B.x0 + 5, L3 + 3, (B.z0 + B.z1) / 2 + 1, 'metal'); // funnel
+  wb.collider(B.x0 + 3, L3, (B.z0 + B.z1) / 2 - 1, B.x0 + 5, L3 + 3, (B.z0 + B.z1) / 2 + 1, 'metal');
+  funnel(decor, B.x0 + 2.8, (B.z0 + B.z1) / 2 - 1.05, B.x0 + 5.2, (B.z0 + B.z1) / 2 + 1.05, L3 + 0.2, L3 + 3.4);
+  wallFittings(decor, [
+    ...[-49.6, -45.2].flatMap((x) => [{ kind: 'port' as const, x: x + 1.2, y: L1 + 1.7, z: B.z0, face: 'z-' as const }]),
+    ...[-47, -45.3].map((x) => ({ kind: 'port' as const, x, y: L1 + 1.7, z: B.z1, face: 'z+' as const })),
+    ...[-45, -40, -36].map((z) => ({ kind: 'lamp' as const, x: B.x1, y: L1 + 2.5, z, face: 'x+' as const })),
+    { kind: 'port', x: B.x1, y: L1 + 1.7, z: -44.2, face: 'x+' }, { kind: 'port', x: B.x1, y: L1 + 1.7, z: -39.2, face: 'x+' },
+    { kind: 'ring', x: B.x1, y: L1 + 1.5, z: -36.0, face: 'x+' }, { kind: 'ring', x: B.x1, y: L2 + 0.55, z: -38, face: 'x+' },
+    { kind: 'pipe', x: B.x1, y: L1, z: -45.6, face: 'x+', h: 6.2 }, { kind: 'pipe', x: B.x0 + 6.9, y: L1, z: B.z1, face: 'z+', h: 6.2 }, { kind: 'pipe', x: B.x0 + 1, y: L1, z: B.z0, face: 'z-', h: 6.2 },
+  ]);
   info.interiorLights.push(V(B.x0 + 4.5, L2 - 0.4, -40.5), V(B.x0 + 4.5, L3 - 0.4, -40.5));
   lifeboat(decor, B.x0 + 4.5, L2 + 1.6, S.z0 - 0.9, -1);
   lifeboat(decor, B.x0 + 4.5, L2 + 1.6, S.z1 + 0.9, 1);
   radarMast(decor, B.x0 + 7.5, L3 + 0.25, (B.z0 + B.z1) / 2, 4.5);
   railing(ctx, B.x0 - 0.6, B.z0 - 0.6, B.x1 + 0.6, B.z0 - 0.6, L3 + 0.25, 1.0, false);
   railing(ctx, B.x0 - 0.6, B.z1 + 0.6, B.x1 + 0.6, B.z1 + 0.6, L3 + 0.25, 1.0, false);
-  wb.visual('plasterYellow', B.x0 + 2.98, L3 + 2.1, (B.z0 + B.z1) / 2 - 1.02, B.x0 + 5.02, L3 + 2.5, (B.z0 + B.z1) / 2 + 1.02, false);
   info.smoke.push(V(B.x0 + 4, L3 + 4, -40.5));
 }
 
@@ -215,6 +240,8 @@ function hold(ctx: Ctx, decor: THREE.Group, info: CityInfo, H: { x0: number; z0:
   wb.solid('rust', O.x0, D, O.z0 - c, -15.9, D + ch, O.z0, 'metal');
   // cargo: crates, pallets of sacks, a stack of pipes and an abandoned forklift
   for (const [x, z, r] of [[-23, -44.6, 0.1], [-23, -42.9, 0.4], [-13, -37, 0.2], [-13.2, -44.5, 0.9]] as const) prop(ctx, 'wooden_crate_01', x, H.floor, z, r, 1.6);
+  forklift(ctx.brk.group, -14.6, H.floor, -42.6, 0.2);
+  wb.collider(-15.6, H.floor, -43.2, -13.8, H.floor + 1.8, -42, 'metal');
   prop(ctx, 'old_military_crate', -17.8, H.floor, -36.3, 0.0, 1.4);
   prop(ctx, 'old_military_crate', -22.5, H.floor, -37, 1.6, 1.4);
   for (const [x, z] of [[-17.2, -41], [-12.9, -40.5]] as const) {
@@ -256,7 +283,12 @@ function tug(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
       ring.push([X0 + 2 + Math.cos(a) * 2, zc + Math.sin(a) * hw]);
     }
   }
-  hullSkin(decor, ring, WATER - 2, DK, { top: '#151617', bottom: '#8a2b20', name: 'BURYA', water: WATER + 0.5, seed: 33 }, [0.3, 0.62]);
+  hullSkin(decor, ring, WATER - 2, DK, { top: '#151617', bottom: '#8a2b20', name: 'BURYA', water: WATER + 0.5, seed: 33 }, [0.3, 0.62], (x, z, v) => {
+    const k = (1 - v) ** 1.3, t = Math.max(0, (x - X1 + 6) / 6), a = Math.max(0, (X0 + 3 - x) / 3);
+    return [x - k * t * t * 1.6 + k * a * 1.3, zc + (z - zc) * (1 - k * (0.08 + t * 0.4 + a * 0.3))];
+  });
+  hullTrim(decor, ring, DK, { closed: true, strake: -0.14, strakeR: 0.17 });
+  hullTrim(decor, bow, DK, { cap: 0.92, color: 0xa7431f, strake: 0.45, strakeR: 0.26 });
   deckPlate(decor, ring, DK + 0.002, 'metalPlate');
   // bulwark with a gap for the plank on the quay side
   const PL0 = 37.0, PL1 = 39.2;
@@ -287,7 +319,7 @@ function tug(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   // deckhouse (enterable: doors both sides) with the wheelhouse on top
   const Hs = { x0: 36, z0: zc - 1.9, x1: 42, z1: zc + 1.9 };
   const h1 = DK + 2.4;
-  exteriorWalls(ctx, Hs, DK, h1, 0.15, 'paintedMetal', 'plasterBlue', {
+  exteriorWalls(ctx, Hs, DK, h1, 0.15, 'shipBuff', 'plasterBlue', {
     n: [door(37, 1.0, DK, 2.0), win(39, 1.4, DK, 1.0, 0.8)],
     s: [door(37, 1.0, DK, 2.0), win(39, 1.4, DK, 1.0, 0.8)],
     e: [win(zc - 0.6, 1.2, DK, 1.0, 0.8)],
@@ -312,10 +344,21 @@ function tug(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   railing(ctx, Hs.x1 + 0.2, Hs.z0 - 0.2, Hs.x1 + 0.2, Hs.z1 + 0.2, h1 + 0.15, 1.0);
   radarMast(decor, 39, h2 + 0.12, zc, 2.6);
   // funnel, towing bitt and winch on the after deck
-  wb.solid('corrugatedRed', 42.3, h1 - 1.2, zc - 0.6, 43.3, h1 + 1.6, zc + 0.6, 'metal');
-  wb.visual('darkMetal', 42.28, h1 + 1.3, zc - 0.62, 43.32, h1 + 1.6, zc + 0.62, false);
-  wb.solid('darkMetal', 33.2, DK, zc + 1.6, 33.8, DK + 0.8, zc + 2.2, 'metal');
-  wb.solid('paintedMetal', 34.4, DK, zc - 2.5, 35.4, DK + 0.9, zc - 1.7, 'metal');
+  wb.collider(42.3, DK, zc - 0.6, 43.3, h1 + 1.6, zc + 0.6, 'metal');
+  funnel(decor, 42.25, zc - 0.65, 43.45, zc + 0.65, DK, h1 + 1.7, 0x1f2224);
+  wb.collider(33.2, DK, zc + 1.6, 33.8, DK + 0.8, zc + 2.2, 'metal');
+  wb.collider(34.4, DK, zc - 2.5, 35.4, DK + 0.9, zc - 1.7, 'metal');
+  tugGear(decor, [33.5, zc + 1.9], [34.9, zc - 2.1], DK);
+  bitts(decor, [[X1 - 2.6, DK, zc]], 'z');
+  mooring(decor, [[[X1 - 3, DK + 0.92, Z1 + 0.05], [45.5, 0.35, QUAY + 0.7]], [[X0 + 2.4, DK + 0.92, Z1], [30.4, 0.35, QUAY + 0.7]]]);
+  bitts(decor, [[45.5, 0, QUAY + 0.7], [30.4, 0, QUAY + 0.7]]);
+  wallFittings(decor, [
+    { kind: 'port', x: 41.3, y: DK + 1.5, z: Hs.z1, face: 'z+' }, { kind: 'port', x: 41.3, y: DK + 1.5, z: Hs.z0, face: 'z-' },
+    { kind: 'port', x: Hs.x1, y: DK + 1.5, z: zc - 1.3, face: 'x+' }, { kind: 'port', x: Hs.x1, y: DK + 1.5, z: zc + 1.3, face: 'x+' },
+    { kind: 'lamp', x: 36.4, y: DK + 2.1, z: Hs.z1, face: 'z+' }, { kind: 'lamp', x: 36.4, y: DK + 2.1, z: Hs.z0, face: 'z-' },
+    { kind: 'ring', x: 38.5, y: DK + 1.2, z: Hs.z1, face: 'z+' }, { kind: 'ring', x: 38.5, y: DK + 1.2, z: Hs.z0, face: 'z-' },
+    { kind: 'lamp', x: Wh.x1 + 0.1, y: h2 + 0.3, z: zc - 1, face: 'x+' }, { kind: 'lamp', x: Wh.x1 + 0.1, y: h2 + 0.3, z: zc + 1, face: 'x+' },
+  ]);
   info.smoke.push(V(42.8, h1 + 2.2, zc));
   info.poi.push(V(39, DK, zc), V(38.9, h1 + 0.15, zc), V(34, DK, zc + 1.6));
 }
@@ -414,7 +457,8 @@ function warehouse(ctx: Ctx, info: CityInfo) {
       for (let k = x + 0.8; k < x + 5; k += 1.6) prop(ctx, ctx.rng.chance(0.5) ? 'cardboard_box_01' : 'wooden_crate_01', k, 0.25, rz, ctx.rng.range(-0.3, 0.3), 1.2, false);
     }
   }
-  wb.solid('darkMetal', -22, 0.15, 26.5, -19.5, 1.8, 28, 'metal'); // forklift
+  wb.collider(-22, 0.15, 26.5, -19.5, 1.8, 28, 'metal');
+  forklift(ctx.brk.group, -20.75, 0.15, 27.25);
   for (let x = B.x0 + 6; x < B.x1; x += 8) info.interiorLights.push(V(x, H - 1, 34));
 }
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mat } from './Materials';
 import { Rng } from '../core/math';
+import { IS_TOUCH } from '../core/Device';
 
 /**
  * Ship detail for the port: painted hull skins with plating, waterline, rust runs and the name,
@@ -22,7 +23,7 @@ export interface HullPaint {
 export type Outline = [number, number][];
 
 function hullTexture(perimeter: number, y0: number, y1: number, p: HullPaint, names: { u: number; mirror: boolean }[]) {
-  const W = 2048, H = 256;
+  const W = IS_TOUCH ? 2048 : 4096, H = W / 8;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -40,7 +41,7 @@ function hullTexture(perimeter: number, y0: number, y1: number, p: HullPaint, na
   g.fillRect(0, wl - H * 0.05, W, H * 0.05);
   // plate seams
   g.strokeStyle = 'rgba(0,0,0,0.28)';
-  g.lineWidth = 1.5;
+  g.lineWidth = W / 1400;
   for (let u = 0; u < perimeter; u += 3.2) {
     g.beginPath();
     g.moveTo(ux(u), 0);
@@ -69,7 +70,13 @@ function hullTexture(perimeter: number, y0: number, y1: number, p: HullPaint, na
   // draft marks and the name
   g.fillStyle = 'rgba(235,235,230,0.9)';
   g.font = `bold ${H * 0.07}px Arial`;
-  for (const u of [0.12, 0.62]) for (let k = 0; k < 4; k++) g.fillText(String(4 + k * 2), ux(perimeter * u), vy(p.water - 1.2 + k * 0.6));
+  for (const n of names) for (let k = 0; k < 4; k++) {
+    g.save();
+    g.translate(ux(n.u) + W * 0.05, vy(p.water - 0.4 + k * 0.6));
+    if (n.mirror) g.scale(-1, 1);
+    g.fillText(String(4 + k * 2), 0, 0);
+    g.restore();
+  }
   g.font = `900 ${H * 0.2}px Arial Black, Arial, sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -92,20 +99,26 @@ function hullTexture(perimeter: number, y0: number, y1: number, p: HullPaint, na
  * A painted hull skin: vertical plating following the outline from y0 to y1, mapped with one long texture.
  * `names` are fractions of the perimeter where the name is painted.
  */
-export function hullSkin(parent: THREE.Object3D, outline: Outline, y0: number, y1: number, paint: HullPaint, names: number[]) {
+export function hullSkin(parent: THREE.Object3D, outline: Outline, y0: number, y1: number, paint: HullPaint, names: number[], lean?: (x: number, z: number, v: number) => [number, number]) {
   const pts = [...outline, outline[0]];
   let per = 0;
   for (let i = 1; i < pts.length; i++) per += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  // columns of the outline, each leaning in toward the keel by "lean" (v = 0 at the bottom, 1 at the deck)
+  const rows = lean ? 7 : 1;
   let u = 0;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-    const len = Math.hypot(bx - ax, bz - az);
-    const base = pos.length / 3;
-    pos.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y1, az);
-    uv.push(u / per, 0, (u + len) / per, 0, (u + len) / per, 1, u / per, 1);
-    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    u += len;
+  for (let i = 0; i < pts.length; i++) {
+    const [x, z] = pts[i];
+    if (i) u += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+    for (let k = 0; k <= rows; k++) {
+      const v = k / rows, [px, pz] = lean ? lean(x, z, v) : [x, z];
+      pos.push(px, y0 + (y1 - y0) * v, pz);
+      uv.push(u / per, v);
+      if (i && k) {
+        const a = (i - 1) * (rows + 1) + k - 1, b = i * (rows + 1) + k - 1;
+        idx.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+    }
   }
   // where each name goes, and whether the texture runs backwards there as seen from outside
   let cx = 0, cz = 0;
@@ -175,74 +188,6 @@ export function bulwark(parent: THREE.Object3D, line: Outline, y0: number, h: nu
   m.castShadow = true;
   m.userData.keep = true;
   parent.add(m);
-}
-
-const orange = () => new THREE.MeshStandardMaterial({ color: 0xe0601c, roughness: 0.55 });
-const white = () => new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.5 });
-let boatMats: { hull: THREE.Material; top: THREE.Material } | null = null;
-
-/** An enclosed lifeboat hanging in davits; `side` is +1/−1 for which way the davit arms point. */
-export function lifeboat(parent: THREE.Object3D, x: number, y: number, z: number, side: number) {
-  boatMats ??= { hull: orange(), top: white() };
-  const g = new THREE.Group();
-  const hull = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
-  hull.scale(3.4, 0.9, 1.15);
-  const h = new THREE.Mesh(hull, boatMats.hull);
-  h.castShadow = true;
-  g.add(h);
-  const top = new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  top.scale(3.2, 0.75, 1.05);
-  const t = new THREE.Mesh(top, boatMats.top);
-  t.castShadow = true;
-  g.add(t);
-  // windows band
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.18, 18, 1, true), mat('windowDark').material);
-  band.scale.set(3.22, 1, 1);
-  band.position.y = 0.28;
-  g.add(band);
-  g.position.set(x, y, z);
-  parent.add(g);
-  // davit arms
-  const steel = mat('paintedMetal').material;
-  for (const dx of [-2.2, 2.2]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 0.18), steel);
-    arm.position.set(x + dx, y + 0.6, z - side * 0.9);
-    arm.rotation.x = side * 0.35;
-    arm.castShadow = true;
-    parent.add(arm);
-    const fall = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.2, 4), mat('rubber').material);
-    fall.position.set(x + dx, y + 1.1, z);
-    parent.add(fall);
-  }
-}
-
-/** Radar mast: a post, a platform and a scanner bar. */
-export function radarMast(parent: THREE.Object3D, x: number, y: number, z: number, h = 4) {
-  const steel = mat('paintedMetal').material;
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, h, 8), steel);
-  post.position.set(x, y + h / 2, z);
-  post.castShadow = true;
-  parent.add(post);
-  const plat = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 1.4), steel);
-  plat.position.set(x, y + h * 0.7, z);
-  parent.add(plat);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 0.3), white());
-  bar.position.set(x, y + h + 0.15, z);
-  bar.rotation.y = 0.6;
-  bar.castShadow = true;
-  parent.add(bar);
-  const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.16, 0.5, 8), steel);
-  horn.rotation.z = Math.PI / 2;
-  horn.position.set(x + 0.4, y + h * 0.7 + 0.25, z);
-  parent.add(horn);
-  // navigation lights
-  const red = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2010, emissiveIntensity: 2 });
-  const grn = new THREE.MeshStandardMaterial({ color: 0x002200, emissive: 0x20ff40, emissiveIntensity: 2 });
-  for (const [m, dz] of [[red, -0.6], [grn, 0.6]] as const) {
-    const l = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), m);
-    l.position.set(x, y + h * 0.7 + 0.1, z + dz);
-    parent.add(l);
-  }
 }
 
 /** Old tyres hung along a hull side as fenders. */

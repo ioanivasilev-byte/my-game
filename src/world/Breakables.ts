@@ -200,7 +200,7 @@ export class Breakables {
       for (let i = p.start; i < p.start + p.count; i++) pos.setXYZ(i, x, y, z);
       pos.needsUpdate = true;
     }
-    const wreck = createCar({ burned: true });
+    const wreck = createCar({ burned: true, style: c.style });
     wreck.position.set(c.x, c.y, c.z);
     wreck.rotation.y = c.rotY;
     this.group.add(wreck);

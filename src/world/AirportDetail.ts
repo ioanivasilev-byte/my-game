@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng } from '../core/math';
+import { airlinerParts } from '../combat/Aircraft';
 
 /**
  * The airliner's look: a round fuselage skin with real door openings, painted livery (cheat lines,
@@ -111,10 +112,6 @@ function liveryTexture(b: Body, holes: ShellHole[], windows: number[], seed: num
       g.fill();
     }
   });
-  // cockpit windscreen
-  band(b.cy0 + 0.35, b.cy0 + 0.85, (r0, r1) => {
-    g.fillRect(px(b.x1 - 3.1), r0, px(b.x1 - 1.6) - px(b.x1 - 3.1), r1 - r0);
-  });
   // closed door outlines on the sides without an opening
   g.strokeStyle = 'rgba(40,44,50,0.7)';
   g.lineWidth = 3;
@@ -157,14 +154,6 @@ function textPlane(text: string, w: number, h: number, color: string, font: stri
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.5, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }));
-}
-
-/** A flat planform (x, offset) extruded to a thin plate lying flat; offsets become z. */
-function plate(points: [number, number][], thick: number) {
-  const s = new THREE.Shape(points.map(([x, o]) => new THREE.Vector2(x, o)));
-  const g = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.06, bevelSegments: 1 });
-  g.rotateX(Math.PI / 2);
-  return g;
 }
 
 export interface AirlinerParts {
@@ -225,90 +214,8 @@ export function airlinerVisual(parent: THREE.Object3D, p: AirlinerParts, seed = 
     holder.add(name, reg);
     g.add(holder);
   }
-  // ---- wings (both sides), with flap lines
-  const wingMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd1, roughness: 0.4, metalness: 0.45 });
-  for (const side of [1, -1]) {
-    const pts = p.wing.map(([x, o]) => [x, o * side] as [number, number]);
-    const wg = plate(side > 0 ? pts : [...pts].reverse(), 0.28);
-    wg.translate(0, p.wingTop, b.zc);
-    const wm = new THREE.Mesh(wg, wingMat);
-    wm.castShadow = wm.receiveShadow = true;
-    g.add(wm);
-    // winglet
-    const tip = p.wing[2];
-    const wl = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 0.12), wingMat);
-    wl.position.set(tip[0] - 0.2, p.wingTop + 0.75, b.zc + side * (tip[1] + 0.05));
-    wl.rotation.z = 0.35;
-    g.add(wl);
-  }
-  // ---- engines under the wings
-  const nacMat = new THREE.MeshStandardMaterial({ color: 0xdfe1e3, roughness: 0.35, metalness: 0.5 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1f, roughness: 0.6, metalness: 0.7 });
-  for (const e of p.engines)
-    for (const side of [1, -1]) {
-      const z = b.zc + side * e.o;
-      const nac = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.86, 4.6, 28, 1, true), nacMat);
-      nac.rotation.z = Math.PI / 2;
-      nac.position.set(e.x, 0.95, z);
-      nac.castShadow = true;
-      (nac.material as THREE.Material).side = THREE.DoubleSide;
-      g.add(nac);
-      const fan = new THREE.Mesh(new THREE.CircleGeometry(0.8, 28), darkMat);
-      fan.rotation.y = Math.PI / 2;
-      fan.position.set(e.x + 2.2, 0.95, z);
-      g.add(fan);
-      const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 16), nacMat);
-      spinner.rotation.z = -Math.PI / 2;
-      spinner.position.set(e.x + 2.35, 0.95, z);
-      g.add(spinner);
-      const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.9, 20), darkMat);
-      exhaust.rotation.z = Math.PI / 2;
-      exhaust.position.set(e.x - 2.6, 0.95, z);
-      g.add(exhaust);
-      const pylon = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.7, 0.25), wingMat);
-      pylon.position.set(e.x + 0.2, 1.6, z);
-      g.add(pylon);
-    }
-  // ---- tail fin and stabilisers
-  const finMat = new THREE.MeshStandardMaterial({ color: 0x1d3557, roughness: 0.45, metalness: 0.2 });
-  const finShape = new THREE.Shape([new THREE.Vector2(b.x0 + 1.2, b.cy(b.x0 + 4) + 0.8), new THREE.Vector2(b.x0 + 7.5, b.cy(b.x0 + 4) + 0.8), new THREE.Vector2(b.x0 + 3.2, b.cy(b.x0 + 4) + 6.8), new THREE.Vector2(b.x0 + 0.4, b.cy(b.x0 + 4) + 6.8)]);
-  const fin = new THREE.Mesh(new THREE.ExtrudeGeometry(finShape, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 1 }), finMat);
-  fin.position.z = b.zc - 0.15;
-  fin.castShadow = true;
-  g.add(fin);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.45, 0.42), new THREE.MeshStandardMaterial({ color: 0xc1272d, roughness: 0.5 }));
-  stripe.position.set(b.x0 + 3.2, b.cy(b.x0 + 4) + 4.2, b.zc);
-  stripe.rotation.z = -0.55;
-  g.add(stripe);
-  const yStab = b.cy(b.x0 + 3) + 0.5;
-  for (const side of [1, -1]) {
-    const pts: [number, number][] = [[b.x0 + 6.5, 0.4 * side], [b.x0 + 1.6, 0.4 * side], [b.x0 + 0.2, 6.2 * side], [b.x0 + 2.0, 6.2 * side]];
-    const sg = plate(side > 0 ? pts : [...pts].reverse(), 0.18);
-    sg.translate(0, yStab, b.zc);
-    const sm = new THREE.Mesh(sg, wingMat);
-    sm.castShadow = true;
-    g.add(sm);
-  }
-  // ---- landing gear
-  const tyre = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.9 });
-  const strutMat = new THREE.MeshStandardMaterial({ color: 0x8d9298, roughness: 0.35, metalness: 0.8 });
-  for (const gear of p.gear)
-    for (const side of gear.o === 0 ? [0] : [1, -1]) {
-      const z = b.zc + side * gear.o;
-      const top = b.cy(gear.x) - b.r(gear.x) + 0.3;
-      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, top - gear.r, 10), strutMat);
-      strut.position.set(gear.x, gear.r + (top - gear.r) / 2, z);
-      g.add(strut);
-      for (let w = 0; w < gear.wheels; w++) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(gear.r, gear.r, 0.32, 20), tyre);
-        wheel.rotation.x = Math.PI / 2;
-        const dx = gear.wheels > 2 ? (w < 2 ? 0.6 : -0.6) : 0;
-        const dz = (w % 2 === 0 ? -1 : 1) * 0.28;
-        wheel.position.set(gear.x + dx, gear.r, z + dz);
-        wheel.castShadow = true;
-        g.add(wheel);
-      }
-    }
+  // ---- everything outside the painted tube
+  airlinerParts(g, { zc: b.zc, x0: b.x0, x1: b.x1, r: b.r, cy: b.cy, wing: p.wing, wingTop: p.wingTop, engines: p.engines, gear: p.gear });
   parent.add(g);
   return g;
 }
