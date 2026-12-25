@@ -39,6 +39,10 @@ export class Atmosphere {
       scene.environmentIntensity = 0.55;
     }
     scene.fog = new THREE.FogExp2(0x6d6f73, 0.0105);
+    // training ground: the low sun stands behind the shooter, never behind the targets
+    const turn = info.training ? Math.PI : 0;
+    scene.backgroundRotation.y = scene.environmentRotation.y = turn;
+    if (turn) this.sunDir.set(-this.sunDir.x, this.sunDir.y, -this.sunDir.z);
 
     this.sun = new THREE.DirectionalLight(0xffb27c, 2.4);
     this.sun.position.copy(this.sunDir).multiplyScalar(120);
@@ -52,7 +56,7 @@ export class Atmosphere {
 
     for (const p of info.lamps) this.sources.push({ pos: p, kind: 'lamp', flicker: Math.random() < 0.35 ? 1 : 0, phase: Math.random() * 10, broken: false });
     for (const p of info.fires) this.sources.push({ pos: p.clone().setY(p.y + 0.8), kind: 'fire', flicker: 1, phase: Math.random() * 10, broken: false });
-    for (const p of info.interiorLights) this.sources.push({ pos: p, kind: 'interior', flicker: Math.random() < 0.4 ? 1 : 0, phase: Math.random() * 10, broken: Math.random() < 0.15 });
+    for (const p of info.interiorLights) this.sources.push({ pos: p, kind: 'interior', flicker: !info.training && Math.random() < 0.4 ? 1 : 0, phase: Math.random() * 10, broken: !info.training && Math.random() < 0.15 });
 
     // emissive glow sprites for every lamp so distant lights still read
     const glowTex = makeGlow();
