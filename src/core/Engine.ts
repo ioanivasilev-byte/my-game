@@ -10,6 +10,16 @@ import { IS_TOUCH } from './Device';
 import { viewHeight, viewWidth } from './ScreenEdge';
 import { MAX_DPR, MIN_DYN_SCALE, qualityFor, settings, type QualityProfile } from './Settings';
 
+/**
+ * Lamps and muzzle flashes reach a few metres, yet every pixel on screen ran the full lighting formula for
+ * each of them. Out of reach the result is exactly zero, so skip it: same picture, far less work.
+ */
+{
+  const C = THREE.ShaderChunk as Record<string, string>, call = 'RE_Direct( directLight,';
+  const cut = C.lights_fragment_begin.indexOf('NUM_SUN_LIGHTS > 0 ) && defined( RE_Direct )');
+  if (cut > 0) C.lights_fragment_begin = C.lights_fragment_begin.slice(0, cut).replaceAll(call, 'if ( directLight.visible ) ' + call) + C.lights_fragment_begin.slice(cut);
+}
+
 /** Cinematic grade: vignette, film grain, chromatic aberration, damage pulse, flash-bang white-out. */
 const GradeShader = {
   uniforms: {
@@ -83,6 +93,9 @@ const GradeShader = {
       col += (hash(vUv * 1000.0 + uTime) - 0.5) * uGrain;
       col = mix(col, vec3(1.0), uFlash);
       gl_FragColor = vec4(col, 1.0);
+      // both do nothing unless this pass draws straight to the screen
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }`,
 };
 
@@ -232,12 +245,18 @@ export class Engine {
     this.bloomPass = null;
     if (q.bloom) {
       this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.3, 0.4, 1.1);
+      if (IS_TOUCH) {
+        // the glow is blurred anyway: on a 3x screen a quarter of the pixels gives the same light
+        const bloom = this.bloomPass, size = bloom.setSize.bind(bloom);
+        bloom.setSize = (bw: number, bh: number) => size(bw / 2, bh / 2);
+      }
       composer.addPass(this.bloomPass);
     }
     composer.addPass(this.grade);
-    composer.addPass(new OutputPass());
     this.smaaPass = null;
+    // without SMAA the grade is the last pass and tone-maps by itself: one full-screen pass less
     if (q.smaa) {
+      composer.addPass(new OutputPass());
       this.smaaPass = new SMAAPass();
       composer.addPass(this.smaaPass);
     }

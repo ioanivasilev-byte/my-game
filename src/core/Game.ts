@@ -4,7 +4,7 @@ import { gyro } from '../player/Gyro';
 import * as THREE from 'three';
 import type { Engine } from './Engine';
 import type { Input } from './Input';
-import { settings, qualityFor, DIFFICULTY } from './Settings';
+import { MIN_DYN_SCALE, settings, qualityFor, DIFFICULTY } from './Settings';
 import type { Combatant, DamageInfo, Team } from './types';
 import { Rng, clamp, damp, pick, rand } from './math';
 import { assets } from '../assets/AssetManager';
@@ -1350,6 +1350,9 @@ export class Game {
   private resTimer = 0;
   private resGood = 0;
   private resWarm = 0;
+  private probe: { n: number; fps: number; scale: number } | null = null;
+  private probeWait = 10;
+  private capped = 0;
   /**
    * Dynamic resolution: render fewer pixels when the frame rate drops below the target,
    * creep back up when there is headroom. Pixel cost grows with the square of the scale.
@@ -1361,6 +1364,28 @@ export class Game {
     // phones run the browser at 60 Hz: hold ~45 there rather than trading sharpness for the last frames
     const target = IS_TOUCH ? 45 : 55;
     this.resTimer++;
+    if (this.probe && ++this.probe.n >= 5) {
+      // full sharpness for a moment: no slower than before means the pixels were never the problem
+      if (this.fps >= this.probe.fps - 2) this.capped = this.fps;
+      else e.setDynScale(this.probe.scale);
+      this.probe = null;
+      this.resTimer = 0;
+    }
+    if (this.probe) return;
+    if (this.capped) {
+      // still at the cap (or better): nothing to gain. Clearly below it: the pixels matter after all
+      if (this.fps >= this.capped - 4 && this.fps < target - 5) return;
+      this.capped = 0;
+      this.probeWait = 240;
+    }
+    this.probeWait--;
+    // A battery saver holds the browser at 30 frames whatever we draw; fewer pixels would only blur it
+    if (IS_TOUCH && e.dynScale <= MIN_DYN_SCALE && this.fps >= 26 && this.fps <= 31 && this.probeWait <= 0) {
+      this.probe = { n: 0, fps: this.fps, scale: e.dynScale };
+      this.probeWait = 120;
+      e.setDynScale(1);
+      return;
+    }
     if (this.fps < target - 5 && this.resTimer >= 2) {
       this.resTimer = 0;
       this.resGood = 0;

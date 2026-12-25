@@ -23,6 +23,9 @@ export class Atmosphere {
   private assigned: (LightSource | null)[] = [];
   readonly sunDir = new THREE.Vector3(0.72, 0.28, 0.63).normalize();
   private shadowDist = 70;
+  /** Redraw the shadow map every n-th frame. */
+  private shadowEvery = 1;
+  private shadowFrame = 0;
   private glowSprites: THREE.Sprite[] = [];
   private dustTimer = 0;
   /** Street/interior light brightness multiplier (weather). */
@@ -91,6 +94,7 @@ export class Atmosphere {
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null as unknown as THREE.WebGLRenderTarget;
     this.shadowDist = q.shadowDistance;
+    this.shadowEvery = q.shadowEvery ?? 1;
     const cam = this.sun.shadow.camera;
     cam.left = -q.shadowDistance;
     cam.right = q.shadowDistance;
@@ -116,6 +120,9 @@ export class Atmosphere {
   }
 
   update(dt: number, time: number, camPos: THREE.Vector3, effects: Effects) {
+    const sh = this.sun.shadow;
+    sh.autoUpdate = this.shadowEvery <= 1;
+    if (!sh.autoUpdate && (++this.shadowFrame % this.shadowEvery === 0 || !sh.map)) sh.needsUpdate = true;
     // shadow camera follows the player, snapped to texels to avoid shimmering
     const texel = (this.shadowDist * 2) / this.sun.shadow.mapSize.x;
     const cx = Math.round(camPos.x / texel) * texel, cz = Math.round(camPos.z / texel) * texel;

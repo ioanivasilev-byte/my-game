@@ -199,6 +199,8 @@ export interface QualityProfile {
   ao: boolean;
   bloom: boolean;
   maxPointLights: number;
+  /** Redraw the shadow map every n-th frame (default 1). */
+  shadowEvery?: number;
   drawDistance: number;
   anisotropy: number;
   particlesScale: number;
@@ -232,6 +234,8 @@ export function qualityFor(level: QualityLevel): QualityProfile {
     shadowDistance: Math.min(q.shadowDistance, level === 'ultra' ? 60 : 45),
     // at native density the pixels are too small to need it, and its buffers cost 40 MB
     smaa: q.smaa && level !== 'ultra' && !saver,
+    // shadows creep; drawing the map every other frame halves its cost unseen
+    shadowEvery: 2,
     pixelRatio: Math.min(q.pixelRatio, 1),
     // Ultra renders at the phone's native density (3x on iPhones): the sharpest picture
     dprCap: level === 'ultra' && !saver ? 3 : 2,
