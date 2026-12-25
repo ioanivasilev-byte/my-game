@@ -126,7 +126,7 @@ kbd {
 
 .loading-bottom {
   position: relative;
-  padding: 0 8vw 7vh;
+  padding: 0 8vw calc(var(--uh, 1vh) * 7);
 }
 
 .loading-label {
@@ -282,7 +282,7 @@ kbd {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 6vh;
+  gap: calc(var(--uh, 1vh) * 6);
 }
 
 .menu-home .logo {
@@ -2581,7 +2581,7 @@ html.touch .hud-chat:not(.open) { opacity: 0.85; }
 .lb-friend { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; font-size: 12px; letter-spacing: 0.1em; background: rgba(255, 255, 255, 0.07); }
 .lb-friend button { background: none; border: 0; color: rgba(255, 255, 255, 0.5); font-size: 16px; cursor: pointer; padding: 0 6px; }
 .lb-friend button:hover { color: #ff6b5a; }
-.lb-table { display: flex; flex-direction: column; max-height: 56vh; overflow-y: auto; border: 1px solid rgba(255, 255, 255, 0.08); }
+.lb-table { display: flex; flex-direction: column; max-height: calc(var(--uh, 1vh) * 56); overflow-y: auto; border: 1px solid rgba(255, 255, 255, 0.08); }
 .lb-row { display: grid; grid-template-columns: 48px 1fr 110px 80px; gap: 8px; padding: 8px 14px; font-size: 14px; letter-spacing: 0.08em; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
 .lb-row span:nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
 .lb-head { font-size: 10px; letter-spacing: 0.18em; color: rgba(255, 255, 255, 0.45); position: sticky; top: 0; background: rgba(8, 11, 16, 0.95); }
@@ -2674,7 +2674,7 @@ html.touch .rp-hint { display: none; }
 .lb-color { width: 26px; height: 26px; border: 2px solid rgba(0, 0, 0, 0.6); cursor: pointer; padding: 0; }
 .lb-color.on { outline: 2px solid #fff; outline-offset: 1px; }
 .lb-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(4px); padding: 16px; }
-.lb-profile { width: min(520px, 100%); max-height: 92vh; overflow-y: auto; background: rgba(12, 16, 22, 0.97); border-color: rgba(255, 182, 72, 0.35); }
+.lb-profile { width: min(520px, 100%); max-height: calc(var(--uh, 1vh) * 92); overflow-y: auto; background: rgba(12, 16, 22, 0.97); border-color: rgba(255, 182, 72, 0.35); }
 .lb-profile .lb-stats { grid-template-columns: repeat(4, 1fr); row-gap: 12px; }
 .lb-recent { display: flex; flex-direction: column; }
 .lb-recent-row { display: grid; grid-template-columns: 46px 1fr 56px 64px; gap: 8px; padding: 5px 4px; font-size: 12px; letter-spacing: 0.06em; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
@@ -2728,7 +2728,7 @@ html.touch .vc-hud { top: 30%; left: 12px; }
   right: calc(var(--edge, 0px) * -1);
 }
 .pause { padding: 0 calc(7vw + var(--edge, 0px)); }
-.loading-bottom { padding: 0 calc(8vw + var(--edge, 0px)) 7vh; }
+.loading-bottom { padding: 0 calc(8vw + var(--edge, 0px)) calc(var(--uh, 1vh) * 7); }
 .hud-world { position: absolute; top: 0; bottom: 0; }
 /* thumbs may start anywhere on the glass */
 .tc-stick-zone { left: calc(var(--reach, 0px) * -1); width: calc(42% + var(--reach, 0px)); }
@@ -2879,3 +2879,26 @@ html.touch .end .modal-actions .btn { font-size: 18px; min-height: 58px; padding
 .recovered div { display: flex; flex-direction: column; gap: 4px; }
 .recovered b { letter-spacing: 0.14em; color: var(--accent); }
 .recovered span { font-size: 15px; line-height: 1.35; }
+
+/* iPhone home-screen app: the page is as large as the glass, whatever viewport the phone reports (core/Screen.ts) */
+html.app,
+html.app body,
+html.app #root {
+  width: var(--app-w);
+  height: var(--app-h);
+  overflow: visible;
+}
+html.app {
+  touch-action: none;
+}
+html.app #root {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+html.app .viewport,
+html.app .ui,
+html.app .edge-frame,
+html.app.touch .rotate-hint {
+  position: absolute;
+}

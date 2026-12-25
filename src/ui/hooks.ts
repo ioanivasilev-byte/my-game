@@ -1,3 +1,4 @@
+import { IS_TOUCH } from '../core/Device';
 import { screenH, screenW } from '../core/Screen';
 import { useEffect, useReducer, useState, useSyncExternalStore } from 'react';
 import type { Store } from '../core/Store';
@@ -68,7 +69,8 @@ export function useUiBox(): { ui: React.CSSProperties; frame: number; w: number;
     '--hud-scale': s.hudScale,
     '--hud-opacity': s.hudOpacity,
   } as React.CSSProperties;
-  if (z >= 0.999 && !edge) return { ui: vars, frame, w, h };
+  // phones always get an explicit box: the window may be reported smaller than the screen
+  if (z >= 0.999 && !edge && !IS_TOUCH) return { ui: vars, frame, w, h };
   return { ui: { ...vars, left: edge, width: `${(w - 2 * edge) / z}px`, height: `${h / z}px`, transform: `scale(${z})`, transformOrigin: '0 0' }, frame, w, h };
 }
 
