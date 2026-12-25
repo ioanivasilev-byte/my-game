@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { dressWeapon, buildWeapon, buildGrenade, buildKnife, shellCasingGeometry, brassMaterial, type WeaponModel } from './WeaponModels';
+import { dressWeapon, buildWeapon, buildGrenade, buildKnife, buildShell, shellCasingGeometry, brassMaterial, type WeaponModel } from './WeaponModels';
 import { muzzleFlashTexture } from '../assets/ProceduralTextures';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { audio } from '../audio/AudioEngine';
 import type { WeaponDef } from './WeaponData';
 import type { SoldierLook } from '../enemies/SoldierModel';
 import { FirstPersonArms } from './FirstPersonArms';
-import { ball, fist, gripsFor, pinch, pinchLeft } from '../enemies/Grips';
+import { ball, fist, gripsFor, overSlide, pinch, pinchLeft } from '../enemies/Grips';
+import { reloadAt, reloadPose } from './Reload';
 import type { Grip } from '../enemies/SoldierRig';
 
 export interface VMState {
@@ -35,7 +36,9 @@ export interface VMState {
 }
 
 interface Casing {
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
+  /** A dropped magazine: removed rather than returned to the pool. */
+  once?: boolean;
   vel: THREE.Vector3;
   rot: THREE.Vector3;
   life: number;
@@ -70,9 +73,13 @@ export class ViewModel {
   private leftCurl: [number, number, number] = [0.6, 0.6, 0.35];
   private rightPos = new THREE.Vector3();
   private rightQ = new THREE.Quaternion();
+  private elbowOut = 0;
   private snapHands = true;
   private grenade: THREE.Group;
   private knife: THREE.Group;
+  /** Shotgun shell in the left hand. */
+  private shell = buildShell();
+  private pose = reloadPose();
   private flash: THREE.Mesh;
   private flashLight: THREE.PointLight;
   private flashT = 0;
@@ -162,6 +169,7 @@ export class ViewModel {
     this.currentId = id;
     this.snapHands = true;
     this.sway.add(m.root);
+    if (id === 'shotgun') m.root.add(this.shell);
     m.root.position.set(...HIP[id]);
     m.root.rotation.set(0, 0, 0);
   }
@@ -184,6 +192,25 @@ export class ViewModel {
     m.visible = true;
     m.rotation.set(Math.random(), Math.random(), Math.PI / 2);
     this.casings.push({ mesh: m, vel: new THREE.Vector3(1.2 + Math.random() * 0.6, 0.9 + Math.random() * 0.5, 0.2), rot: new THREE.Vector3(10, 4, 8), life: 0.7 });
+  }
+
+  /** The old magazine leaves the hand (or falls out of the grip) and tumbles out of view. */
+  private dropMag(c: WeaponModel, free: boolean) {
+    if (!c.mag || this.hidden) return;
+    const m = c.mag.clone();
+    m.visible = true;
+    c.root.updateMatrixWorld(true);
+    m.applyMatrix4(c.root.matrixWorld);
+    this.scene.add(m);
+    this.casings.push({ mesh: m, once: true, vel: new THREE.Vector3(free ? -0.05 : -0.5, free ? -0.5 : 0.1, 0.1), rot: new THREE.Vector3(free ? 0.8 : 3, 0.6, 0), life: 0.7 });
+  }
+
+  /** Where the bolt handle is with the bolt drawn back and lifted. */
+  private handleAt(c: WeaponModel, back: number, lift: number) {
+    _rt.copy(c.boltHandle.position);
+    if (c.bolt) _rt.sub(_lt2.set(0, c.bolt.position.y, 0)).applyAxisAngle(_Z, lift).add(_lt2);
+    _rt.z += back;
+    return _rt;
   }
 
   /** Muzzle position in viewmodel camera space (for aligning world tracers). */
@@ -248,59 +275,79 @@ export class ViewModel {
     let leftTarget = c.leftHand.position, leftGrip: Grip = grips.left, rightTarget = c.rightHand.position, rightGrip: Grip = grips.right;
     let free: THREE.Object3D | null = null, quick = 20;
     let magY = 0, magZ = 0, magVis = true, boltZ = 0, boltRotZ = 0, pumpZ = 0;
+    let elbowOut = 0, magX = 0, magRx = 0, coverA = 0, slideBack = s.empty && s.reload < 0 ? 0.03 : 0;
+    this.shell.visible = false;
     if (s.reload >= 0 && c.mag) {
-      const t = s.reload;
-      const tilt = smoothstep(0, 0.14, t) * (1 - smoothstep(0.86, 1, t));
-      rz += 0.5 * tilt;
-      rx += 0.12 * tilt;
-      py += 0.035 * tilt;
-      px -= 0.02 * tilt;
-      const outT = smoothstep(0.18, 0.36, t);
-      const inT = smoothstep(0.42, 0.62, t);
-      magY = -0.38 * outT * (1 - inT);
-      magZ = 0.06 * outT * (1 - inT);
-      magVis = !(t > 0.34 && t < 0.44);
-      if (id === 'launcher') {
-        // a fresh rocket comes up from below and slides into the tube
-        const up = smoothstep(0.15, 0.45, t), slide = smoothstep(0.5, 0.75, t);
-        magY = -0.35 * (1 - up);
-        magZ = -0.3 * (1 - slide);
-        magVis = t > 0.15;
-      }
-      if (t > 0.12 && t < 0.7) {
-        leftTarget = _lt.copy(c.magWell.position).add(_lt2.set(-0.005, magY, magZ));
+      const o = reloadAt(id, s.reload, s.reloadEmpty, this.pose), q = 1 - ads;
+      px += o.p.x * q;
+      py += o.p.y * q + o.jolt * 0.014;
+      pz += o.p.z * q;
+      rx += o.r.x * q + o.jolt * 0.03;
+      ry += o.r.y * q;
+      rz += o.r.z * q;
+      magX = o.mag.x;
+      magY = o.mag.y;
+      magZ = o.mag.z;
+      magRx = o.magRx;
+      magVis = o.magVis;
+      coverA = o.cover;
+      boltZ = o.boltZ;
+      boltRotZ = o.lift;
+      slideBack = o.slide;
+      if (o.left === 'mag') {
+        leftTarget = _lt.copy(c.magWell.position).add(o.hand);
         leftGrip = grips.mag;
+      } else if (o.left === 'bolt') {
+        leftTarget = _lt.copy(c.boltHandle.position).add(_lt2.set(0, 0, o.boltZ));
+        leftGrip = pinchLeft;
+      } else if (o.left === 'slide') {
+        leftTarget = _lt.copy(c.boltHandle.position).add(_lt2.set(0, 0, o.slide));
+        leftGrip = overSlide;
+        elbowOut = 1;
+      } else if (o.left === 'cover' && c.cover) {
+        leftTarget = _lt.set(-0.032, 0.012, -0.13).applyAxisAngle(_X, o.cover).add(c.cover.position);
+        leftGrip = pinchLeft;
+        elbowOut = 1;
       }
-      this.emit('magOut', t > 0.2, () => audio.mechanical(id === 'pistol' ? 'magOut' : 'magOut'));
-      this.emit('magIn', t > 0.6, () => audio.mechanical('magIn'));
-      if (s.reloadEmpty) {
-        const bt = smoothstep(0.7, 0.78, t) * (1 - smoothstep(0.8, 0.86, t));
-        if (t > 0.66 && t < 0.88) {
-          leftTarget = _lt.copy(c.boltHandle.position).add(_lt2.set(0, 0, bt * 0.07));
-          leftGrip = pinchLeft;
-        }
-        boltZ = bt * 0.07;
-        this.emit('boltBack', t > 0.74, () => audio.mechanical(id === 'pistol' ? 'slide' : 'boltBack'));
-        this.emit('boltFwd', t > 0.82, () => audio.mechanical('boltForward'));
+      if (o.right === 'bolt') {
+        this.handleAt(c, o.boltZ, o.lift);
+        rightTarget = _rt;
+        rightGrip = pinch;
       }
-      // seat jolt
-      const jolt = smoothstep(0.6, 0.63, t) * (1 - smoothstep(0.63, 0.7, t));
-      py += jolt * 0.012;
+      this.emit('magOut', o.magOut && id !== 'launcher', () => audio.mechanical('magOut'));
+      this.emit('magDrop', o.dropped, () => this.dropMag(c, id === 'pistol'));
+      this.emit('magIn', o.magIn, () => audio.mechanical('magIn'));
+      this.emit('coverUp', o.coverUp, () => audio.mechanical('boltBack'));
+      this.emit('coverDown', o.coverDown, () => audio.mechanical('boltForward'));
+      this.emit('boltBack', o.back, () => audio.mechanical(id === 'pistol' ? 'slide' : 'boltBack'));
+      this.emit('boltFwd', o.forward, () => audio.mechanical('boltForward'));
     } else {
-      for (const k of ['magOut', 'magIn', 'boltBack', 'boltFwd']) this.lastEvents.delete(k);
+      for (const k of ['magOut', 'magDrop', 'magIn', 'coverUp', 'coverDown', 'boltBack', 'boltFwd']) this.lastEvents.delete(k);
     }
     if (s.shellStage !== 'none') {
-      const tiltIn = s.shellStage === 'start' ? smoothstep(0, 1, s.shellT) : s.shellStage === 'end' ? 1 - smoothstep(0, 1, s.shellT) : 1;
-      rz -= 0.35 * tiltIn;
-      rx += 0.1 * tiltIn;
-      py -= 0.02 * tiltIn;
-      if (s.shellStage === 'shell') {
-        const st = s.shellT;
-        const reach = Math.sin(st * Math.PI);
-        leftTarget = _lt.copy(c.magWell.position).add(_lt2.set(-0.01, -0.08 * reach, 0.04 - reach * 0.08));
+      // the gun is rolled to show its loading port; each shell is thumbed in from below
+      const tiltIn = (s.shellStage === 'start' ? smoothstep(0, 1, s.shellT) : s.shellStage === 'end' ? 1 - smoothstep(0, 1, s.shellT) : 1) * (1 - ads);
+      px -= 0.06 * tiltIn;
+      py += 0.09 * tiltIn;
+      rx += 0.2 * tiltIn;
+      ry += 0.22 * tiltIn;
+      rz -= 0.95 * tiltIn;
+      if (s.shellStage !== 'end') {
+        const st = s.shellStage === 'shell' ? s.shellT : 0, fetch = 1 - smoothstep(0.05, 0.42, st), push = smoothstep(0.48, 0.72, st), away = smoothstep(0.78, 1, st);
+        leftTarget = _lt.copy(c.magWell.position).add(_lt2.set(-0.12 * (fetch + away), -0.014 - 0.05 * (fetch + away), 0.05 + 0.06 * (fetch + away) - 0.075 * push * (1 - away)));
         leftGrip = grips.mag;
-        this.emit('shell', st > 0.55, () => audio.mechanical('shell'));
-      } else this.lastEvents.delete('shell');
+        if (s.shellStage === 'shell') {
+          this.shell.visible = st < 0.74;
+          this.shell.position.copy(leftTarget);
+          this.shell.position.z -= 0.04;
+          this.shell.position.y -= 0.16 * (1 - smoothstep(0.02, 0.22, st));
+          this.shell.position.y += 0.012 * push;
+          this.shell.rotation.x = -0.25 * (1 - fetch) * (1 - push);
+          py += Math.sin(push * Math.PI) * 0.006;
+          this.emit('shell', st > 0.55, () => audio.mechanical('shell'));
+        }
+      }
+      if (s.shellStage !== 'shell') this.lastEvents.delete('shell');
       if (s.shellStage === 'end') {
         pumpZ = Math.sin(s.shellT * Math.PI) * 0.09;
         this.emit('pumpEnd', s.shellT > 0.2, () => audio.mechanical('pump'));
@@ -315,7 +362,7 @@ export class ViewModel {
         boltZ = back * 0.1;
         rz += 0.12 * up;
         py -= 0.015 * up;
-        rightTarget = _lt.copy(c.boltHandle.position).add(_lt2.set(-0.035, up * 0.03, boltZ - 0.03));
+        rightTarget = this.handleAt(c, boltZ, boltRotZ);
         rightGrip = pinch;
         this.emit('cycB', t > 0.3, () => audio.mechanical('boltBack'));
         this.emit('cycF', t > 0.6, () => audio.mechanical('boltForward'));
@@ -367,7 +414,8 @@ export class ViewModel {
     c.root.rotation.set(rx + this.kickRot + this.swayY * 1.2, ry + this.swayX * 1.5, rz - this.swayX * 0.6);
     this.sway.position.set(0, 0, 0);
     if (c.mag) {
-      c.mag.position.set(0, magY, magZ);
+      c.mag.position.set(magX, magY, magZ);
+      c.mag.rotation.x = magRx;
       c.mag.visible = magVis && !(id === 'launcher' && s.empty && s.reload < 0);
     }
     if (c.bolt) {
@@ -377,9 +425,10 @@ export class ViewModel {
       }
     }
     if (c.pump) c.pump.position.z = pumpZ;
+    if (c.cover) c.cover.rotation.x = coverA;
     if (c.slide) {
       this.slideKick = damp(this.slideKick, 0, 30, dt);
-      c.slide.position.z = s.empty && s.reload < 0 ? 0.03 : this.slideKick * 0.035;
+      c.slide.position.z = Math.max(slideBack, this.slideKick * 0.035);
     }
     // --- arms: wrists follow the grips in weapon space, so they never lag behind the sway
     _iq.copy(c.root.quaternion).invert();
@@ -403,9 +452,10 @@ export class ViewModel {
     for (let i = 0; i < 3; i++) this.leftCurl[i] += (leftGrip.curl[i] - this.leftCurl[i]) * k;
     this.rightPos.lerp(_hr, kr);
     this.rightQ.slerp(rightGrip.q, kr);
+    this.elbowOut = damp(this.elbowOut, elbowOut, 14, dt);
     const pull = Math.min(0.25, this.kickV * 3);
     this.arms.reach(1, _hand.copy(this.rightPos).applyQuaternion(c.root.quaternion).add(c.root.position), _q.copy(c.root.quaternion).multiply(this.rightQ), _elbowR.set(0.32, -0.47, 0.25), [rightGrip.curl[0] + pull, rightGrip.curl[1], rightGrip.curl[2]]);
-    this.arms.reach(0, _hand.copy(this.leftPos).applyQuaternion(c.root.quaternion).add(c.root.position), _q.copy(c.root.quaternion).multiply(this.leftQ), _elbowL.set(-0.35, -0.55, 0.05), this.leftCurl);
+    this.arms.reach(0, _hand.copy(this.leftPos).applyQuaternion(c.root.quaternion).add(c.root.position), _q.copy(c.root.quaternion).multiply(this.leftQ), _elbowL.set(-0.35 - 0.25 * this.elbowOut, -0.55 + 0.25 * this.elbowOut, 0.05), this.leftCurl);
     // --- muzzle flash
     if (this.flashT > 0) {
       this.flashT -= dt;
@@ -429,6 +479,7 @@ export class ViewModel {
       k.mesh.rotation.y += k.rot.y * dt;
       if (k.life <= 0) {
         k.mesh.visible = false;
+        if (k.once) this.scene.remove(k.mesh);
         this.casings.splice(i, 1);
       }
     }
@@ -443,3 +494,6 @@ const _elbowL = new THREE.Vector3();
 const _lt = new THREE.Vector3();
 const _lt2 = new THREE.Vector3();
 const _q = new THREE.Quaternion();
+const _rt = new THREE.Vector3();
+const _X = new THREE.Vector3(1, 0, 0);
+const _Z = new THREE.Vector3(0, 0, 1);

@@ -237,7 +237,7 @@ export class MenuScene {
     if (what.kind === 'operator') return;
     let model: THREE.Object3D;
     if (what.kind === 'weapon') {
-      const w = buildWeapon(what.id, true);
+      const w = buildWeapon(what.id, true, true);
       dressWeapon(w, what.id, what.look, true);
       model = w.root;
     } else model = buildEquipment(what.id, false);
