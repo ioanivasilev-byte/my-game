@@ -116,8 +116,8 @@ export function HUD() {
           <i className="ch-dot" />
         </div>
       )}
-      {g.hitmarker.kill && hm < 0.42 && s.hitFeedback > 0 && <div className={'kill-ring' + (g.hitmarker.headshot ? ' hs' : '')} style={{ opacity: (1 - hm / 0.42) * s.hitFeedback, transform: `translate(-50%,-50%) scale(${0.45 + 1.1 * Math.sqrt(hm / 0.42)})` }} />}
-      {hm < 0.3 && (
+      {g.hitmarker.kill && hm >= 0 && hm < 0.42 && s.hitFeedback > 0 && <div className={'kill-ring' + (g.hitmarker.headshot ? ' hs' : '')} style={{ opacity: (1 - hm / 0.42) * s.hitFeedback, transform: `translate(-50%,-50%) scale(${0.45 + 1.1 * Math.sqrt(hm / 0.42)})` }} />}
+      {hm >= 0 && hm < 0.3 && (
         <div className={'hitmarker' + (g.hitmarker.kill ? ' kill' : '') + (g.hitmarker.headshot ? ' hs' : '')} style={{ opacity: 1 - hm / 0.3, transform: `translate(-50%,-50%) scale(${1 + hm + Math.max(0, 0.08 - hm) * (g.hitmarker.kill ? 9 : 6) * s.hitFeedback})` }}>
           <i />
           <i />

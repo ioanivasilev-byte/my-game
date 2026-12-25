@@ -844,6 +844,11 @@ export class Game {
     this.ended = false;
     this.endStats = null;
     this.time = 0;
+    // the clock starts over: anything stamped with the last match's time would look like the future
+    this.hitmarker = { time: -10, kill: false, headshot: false };
+    this.aimTarget = null;
+    this.aimTargetTime = -10;
+    this.lastCallout = -10;
     this.killFeed = [];
     this.damageIndicators = [];
     this.damagePopups = [];
