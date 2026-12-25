@@ -2,6 +2,7 @@ import { myOperatorCode } from '../systems/Skins';
 import { IS_TOUCH } from './Device';
 import { checkLastRun, matchRunning } from './CrashGuard';
 import { gyro } from '../player/Gyro';
+import { levelInfo, profile } from '../systems/Progression';
 import { mapInfo } from '../world/Maps';
 import { Engine } from './Engine';
 import { Input } from './Input';
@@ -145,6 +146,15 @@ class DirectorImpl {
     audio.stopAmbience();
     this.useMenuPipeline();
     if (accountsAvailable && !account.get().token) app.set({ phase: 'welcome' });
+    else this.firstSteps();
+  }
+
+  /** A new player goes straight from the film and the account to the basic training, once. */
+  private newcomer = !seenBefore;
+  firstSteps() {
+    const go = this.newcomer && !settings.get().trained && levelInfo(profile.get().xp).level <= 1;
+    this.newcomer = false;
+    if (go) void this.deploy(null, 'tutorial');
     else this.toMenu();
   }
 

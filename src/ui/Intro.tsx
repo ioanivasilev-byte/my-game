@@ -45,7 +45,8 @@ export function Intro() {
 
 /** Make an account or sign in, right after the film. */
 export function Welcome() {
-  const done = () => director.toMenu();
+  // somebody signing in to an existing account has played before
+  const done = (isNew: boolean) => (isNew ? director.firstSteps() : director.toMenu());
   return (
     <div className="welcome">
       <div className="welcome-in">
@@ -60,7 +61,7 @@ export function Welcome() {
             <li>Matches count for the leaderboard</li>
             <li>Clans, friends and the weekly cup</li>
           </ul>
-          <button className="btn small guest" onClick={() => (audio.ui('click'), done())}>
+          <button className="btn small guest" onClick={() => (audio.ui('click'), done(true))}>
             PLAY WITHOUT AN ACCOUNT
           </button>
         </div>

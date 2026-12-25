@@ -3,7 +3,7 @@ import { audio } from '../audio/AudioEngine';
 import { AccountError, errorText, login, register } from '../net/Account';
 
 /** Sign in with name or email, or make an account. The browser stays signed in afterwards. */
-export function AccountForm({ start, onDone }: { start: 'login' | 'register'; onDone?: () => void }) {
+export function AccountForm({ start, onDone }: { start: 'login' | 'register'; onDone?: (isNew: boolean) => void }) {
   const [mode, setMode] = useState(start);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -22,7 +22,7 @@ export function AccountForm({ start, onDone }: { start: 'login' | 'register'; on
         audio.ui('click');
         try {
           await (isNew ? register(name, email, pass) : login(name, pass));
-          onDone?.();
+          onDone?.(isNew);
         } catch (x) {
           setErr(errorText(x instanceof AccountError ? x.message : 'NETWORK'));
         }
