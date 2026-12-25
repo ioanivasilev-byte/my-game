@@ -455,13 +455,29 @@ export function buildWeapon(id: string, world = false): WeaponModel {
     leftHand.position.set(0, -0.04, -0.25);
   } else {
     // pistol
-    p.box('polymer', 0.03, 0.03, 0.16, 0, 0.005, -0.055, 0, 0, 0, 0.004); // frame
-    p.box('polymer', 0.03, 0.105, 0.045, 0, -0.055, 0.018, 0.22, 0, 0, 0.008); // grip
-    p.box('polymer', 0.006, 0.025, 0.05, 0, -0.018, -0.045); // trigger guard
+    p.box('polymer', 0.028, 0.026, 0.17, 0, 0.008, -0.056, 0, 0, 0, 0.003); // frame
+    p.box('metal', 0.025, 0.01, 0.168, 0, 0.019, -0.056); // slide rails
+    p.box('polymer', 0.022, 0.008, 0.055, 0, -0.008, -0.108, 0, 0, 0, 0.002); // accessory rail
+    for (let z = -0.13; z < -0.088; z += 0.012) p.box('polymer', 0.024, 0.004, 0.005, 0, -0.013, z);
+    p.box('polymer', 0.03, 0.112, 0.046, 0, -0.05, 0.016, 0.22, 0, 0, 0.009); // grip
+    for (let i = 0; i < 9; i++) p.box('rubber', 0.0312, 0.003, 0.034, 0, -0.024 - i * 0.008, 0.021 - i * 0.0018, 0.22); // grip texture
+    p.box('polymer', 0.022, 0.014, 0.022, 0, 0.004, 0.036, -0.35, 0, 0, 0.004); // beavertail
+    // open trigger guard around a curved trigger
+    p.box('polymer', 0.01, 0.005, 0.05, 0, -0.038, -0.04, 0, 0, 0, 0.002);
+    p.box('polymer', 0.01, 0.036, 0.005, 0, -0.021, -0.066, 0.18, 0, 0, 0.002);
+    p.box('metalWorn', 0.006, 0.014, 0.006, 0, -0.011, -0.032, -0.15);
+    p.box('metalWorn', 0.006, 0.012, 0.005, 0, -0.022, -0.033, 0.3);
+    // slide stop, take-down lever, magazine release
+    p.box('metalWorn', 0.0305, 0.005, 0.03, 0, 0.014, -0.028);
+    p.cylX('metalWorn', 0.004, 0.0305, 0, 0.012, -0.066, 10);
+    p.cylX('metalWorn', 0.005, 0.032, 0, -0.014, -0.004, 10);
     slide = new THREE.Group();
     const sp = new Part(slide);
     sp.box('metal', 0.028, 0.032, 0.19, 0, 0.036, -0.06, 0, 0, 0, 0.004);
-    for (let z = 0.0; z < 0.03; z += 0.006) sp.box('metal', 0.03, 0.026, 0.002, 0, 0.036, z);
+    for (let z = 0.0; z < 0.03; z += 0.005) sp.box('metalWorn', 0.0288, 0.025, 0.0018, 0, 0.036, z, 0.12);
+    for (let z = -0.142; z < -0.122; z += 0.005) sp.box('metalWorn', 0.0288, 0.025, 0.0018, 0, 0.036, z, 0.12);
+    sp.box('brass', 0.02, 0.012, 0.03, 0.0046, 0.0465, -0.05, 0, 0, 0, 0.002); // chamber in the ejection port
+    sp.box('metalWorn', 0.006, 0.01, 0.006, 0, 0.034, 0.037); // striker plate
     sp.box('metal', 0.006, 0.008, 0.008, 0, 0.056, -0.145);
     sp.box('metal', 0.016, 0.008, 0.008, 0, 0.056, 0.02);
     sp.cylZ('metal', 0.006, 0.01, 0, 0.036, -0.157, 10);

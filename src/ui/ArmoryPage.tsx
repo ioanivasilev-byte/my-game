@@ -4,6 +4,8 @@ import { settings } from '../core/Settings';
 import { PRIMARIES, SECONDARIES, WEAPONS, type WeaponDef } from '../weapons/WeaponData';
 import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
+import { Stage } from './Stage';
+import type { GrenadeKind } from '../combat/Grenades';
 import {
   profile,
   levelInfo,
@@ -82,6 +84,7 @@ function Weapons() {
   const p = useStore(profile);
   const { level } = levelInfo(p.xp);
   const [view, setView] = useState(s.primary);
+  const [equip, setEquip] = useState<GrenadeKind | null>(null);
   const base = WEAPONS[view] ?? WEAPONS.ak;
   const w = customized(base.id);
   const look = lookFor(base.id);
@@ -109,11 +112,12 @@ function Weapons() {
     return (
       <button
         key={id}
-        className={'card' + (id === view ? ' active' : '') + (lk ? ' locked' : '')}
+        className={'card' + (id === view && !equip ? ' active' : '') + (lk ? ' locked' : '')}
         onMouseEnter={() => audio.ui('hover')}
         onClick={() => {
           audio.ui('click');
           setView(id);
+          setEquip(null);
           if (!lk) settings.set(def.slot === 'secondary' ? { secondary: id } : { primary: id });
         }}
       >
@@ -134,7 +138,7 @@ function Weapons() {
         {SECONDARIES.map(item)}
         <div className="list-head">LETHAL · KEY 3 / G</div>
         {(['frag', 'c4', 'claymore'] as const).map((k) => (
-          <button key={k} className={'card' + (s.lethal === k ? ' active' : '')} onMouseEnter={() => audio.ui('hover')} onClick={() => (audio.ui('click'), settings.set({ lethal: k }))}>
+          <button key={k} className={'card' + (equip === k ? ' active' : '')} onMouseEnter={() => audio.ui('hover')} onClick={() => (audio.ui('click'), setEquip(k), settings.set({ lethal: k }))}>
             <span className="card-text">
               <span className="card-title">{EQUIP[k][0]}</span>
               <span className="card-sub">{EQUIP[k][1]}</span>
@@ -144,7 +148,7 @@ function Weapons() {
         ))}
         <div className="list-head">TACTICAL · KEY H</div>
         {(['smoke', 'flash'] as const).map((k) => (
-          <button key={k} className={'card' + (s.tactical === k ? ' active' : '')} onMouseEnter={() => audio.ui('hover')} onClick={() => (audio.ui('click'), settings.set({ tactical: k }))}>
+          <button key={k} className={'card' + (equip === k ? ' active' : '')} onMouseEnter={() => audio.ui('hover')} onClick={() => (audio.ui('click'), setEquip(k), settings.set({ tactical: k }))}>
             <span className="card-text">
               <span className="card-title">{EQUIP[k][0]}</span>
               <span className="card-sub">{EQUIP[k][1]}</span>
@@ -159,6 +163,14 @@ function Weapons() {
           </span>
         </div>
       </div>
+      <Stage show={equip ? { kind: 'equipment', id: equip } : { kind: 'weapon', id: base.id, look }} />
+      {equip ? (
+        <div className="detail">
+          <div className="detail-kicker">{equip === 'smoke' || equip === 'flash' ? 'TACTICAL · KEY H' : 'LETHAL · KEY 3 / G'}</div>
+          <h2>{EQUIP[equip][0]}</h2>
+          <p>{EQUIP[equip][1]}</p>
+        </div>
+      ) : (
       <div className="detail">
         <div className="detail-kicker">
           {catName(base)} · {kills} KILLS · {hs} HEADSHOTS
@@ -218,6 +230,7 @@ function Weapons() {
         </div>
         </>)}
       </div>
+      )}
     </div>
   );
 }

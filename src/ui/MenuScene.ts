@@ -4,7 +4,24 @@ import { mat } from '../world/Materials';
 import { SoldierModel } from '../enemies/SoldierModel';
 import { soldierAssets } from '../enemies/SoldierAssets';
 import { operatorById } from '../systems/Operators';
+import { buildWeapon, dressWeapon } from '../weapons/WeaponModels';
+import { buildEquipment } from '../combat/EquipmentModels';
+import type { GrenadeKind } from '../combat/Grenades';
 import { graffitiTexture, signTexture, softParticle } from '../assets/ProceduralTextures';
+
+/** What the operators and armory pages put on show. */
+export type Showcase = { kind: 'operator' } | { kind: 'weapon'; id: string; look: { att: string[]; camo: string } } | { kind: 'equipment'; id: GrenadeKind };
+/** Free part of the screen next to the lists, as fractions of the window (centre and size). */
+export interface StageRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const SHOW_AT = new THREE.Vector3(0.4, 1.25, 0.4);
+const _v = new THREE.Vector3();
+const _to = new THREE.Vector3();
+const _box = new THREE.Box3();
 
 /**
  * Main-menu backdrop: an operator standing in a rain-soaked alley at night,
@@ -23,8 +40,17 @@ export class MenuScene {
   private t = 0;
   private mouse = new THREE.Vector2();
   private smoothMouse = new THREE.Vector2();
-  /** 0 = home framing, 1 = operator close-up (operators/armory screens). */
-  focus = 0;
+  /** Set while a page shows something: the camera frames it inside this rectangle. */
+  private stage: StageRect | null = null;
+  private readonly frame: StageRect = { x: 0.7, y: 0.5, w: 0.5, h: 0.8 };
+  private showcase: Showcase = { kind: 'operator' };
+  private showKey = '';
+  private item: THREE.Group | null = null;
+  private readonly itemSize = new THREE.Vector3(1, 1, 1);
+  private showLight: THREE.PointLight;
+  /** Turned by dragging. */
+  private spin = 0;
+  private spinS = 0;
   private focusS = 0;
 
   constructor() {
@@ -139,6 +165,11 @@ export class MenuScene {
     this.beam.rotateX(-Math.PI / 2);
     s.add(this.beam);
 
+    // soft light on whatever is on show
+    this.showLight = new THREE.PointLight(0xdfe9ff, 0, 9, 1.4);
+    this.showLight.position.set(-0.7, 2.3, 3);
+    s.add(this.showLight);
+
     // --- rain
     const N = 2600;
     this.rainPos = new Float32Array(N * 6);
@@ -183,6 +214,44 @@ export class MenuScene {
     this.soldier = sm;
   }
 
+  /** Free area of the page on screen, or null for the home framing. */
+  setStage(r: StageRect | null) {
+    if (!r) this.show({ kind: 'operator' });
+    else Object.assign(this.frame, r);
+    this.stage = r;
+  }
+
+  turn(radians: number) {
+    this.spin += radians;
+  }
+
+  /** Put the operator, a weapon with its attachments and camo, or a piece of equipment on show. */
+  show(what: Showcase) {
+    const key = JSON.stringify(what);
+    if (key === this.showKey) return;
+    if (what.kind !== this.showcase.kind || what.kind === 'operator') this.spin = this.spinS = 0;
+    this.showKey = key;
+    this.showcase = what;
+    if (this.item) this.scene.remove(this.item);
+    this.item = null;
+    if (what.kind === 'operator') return;
+    let model: THREE.Object3D;
+    if (what.kind === 'weapon') {
+      const w = buildWeapon(what.id, true);
+      dressWeapon(w, what.id, what.look, true);
+      model = w.root;
+    } else model = buildEquipment(what.id, false);
+    // centred, so that it turns around its middle
+    model.updateMatrixWorld(true);
+    _box.setFromObject(model);
+    _box.getSize(this.itemSize);
+    model.position.sub(_box.getCenter(_v));
+    this.item = new THREE.Group();
+    this.item.add(model);
+    this.item.position.copy(SHOW_AT);
+    this.scene.add(this.item);
+  }
+
   setAspect(a: number) {
     this.camera.aspect = a;
     this.camera.updateProjectionMatrix();
@@ -192,14 +261,33 @@ export class MenuScene {
     this.t += dt;
     const t = this.t;
     this.smoothMouse.lerp(this.mouse, 1 - Math.exp(-2.5 * dt));
-    this.focusS += (this.focus - this.focusS) * (1 - Math.exp(-3 * dt));
-    const f = this.focusS;
-    // camera: slow drift + mouse parallax; framing shifts right so the UI sits on the left
-    const cx = 2.9 - f * 0.6 + Math.sin(t * 0.11) * 0.25 + this.smoothMouse.x * 0.25;
-    const cy = 1.6 - f * 0.15 + Math.sin(t * 0.17) * 0.06 - this.smoothMouse.y * 0.12;
-    const cz = 5.4 - f * 2.0 + Math.cos(t * 0.09) * 0.2;
-    this.camera.position.set(cx, cy, cz);
-    this.camera.lookAt(-0.9 - f * 1.5, 1.25 + f * 0.1, -1.5 + f * 1.0);
+    this.focusS += ((this.stage ? 1 : 0) - this.focusS) * (1 - Math.exp(-5 * dt));
+    this.spinS += (this.spin - this.spinS) * (1 - Math.exp(-14 * dt));
+    const f = this.focusS < 0.001 ? 0 : this.focusS, r = this.frame, cam = this.camera;
+    // home framing: slow drift + mouse parallax, looking left of the operator so the UI sits on the left
+    const dx = Math.sin(t * 0.11) * 0.25 + this.smoothMouse.x * 0.25, dy = Math.sin(t * 0.17) * 0.06 - this.smoothMouse.y * 0.12;
+    cam.position.set(2.9 + dx, 1.6 + dy, 5.4 + Math.cos(t * 0.09) * 0.2);
+    _to.set(-0.9, 1.25, -1.5);
+    // page framing: straight at the exhibit, as large as fits the free area
+    const item = this.item, k = 2 * Math.tan((cam.fov * Math.PI) / 360);
+    const w = item ? Math.hypot(this.itemSize.x, this.itemSize.z) * 1.12 : 1.15, h = item ? this.itemSize.y * 1.5 : 1.62;
+    const d = Math.max(h / (k * Math.max(0.1, r.h)), w / (k * cam.aspect * Math.max(0.1, r.w)), item ? 0.35 : 1.6);
+    const y = item ? SHOW_AT.y : 1.14;
+    cam.position.lerp(_v.set(SHOW_AT.x + dx * d * 0.1, y + dy * d * 0.1 + d * 0.06, SHOW_AT.z + d), f);
+    cam.lookAt(_to.lerp(_v.set(SHOW_AT.x, y, SHOW_AT.z), f));
+    if (f > 0) cam.setViewOffset(cam.aspect, 1, (0.5 - r.x) * cam.aspect * f, (0.5 - r.y) * f, cam.aspect, 1);
+    else if (cam.view?.enabled) cam.clearViewOffset();
+    this.showLight.intensity = (!item ? 11 : this.showcase.kind === 'weapon' && this.itemSize.z > 0.4 ? 60 : 24) * f;
+    // the rain stays out of the way of a small exhibit
+    (this.rain.material as THREE.LineBasicMaterial).opacity = 0.32 - (item ? 0.24 : 0.12) * f;
+    if (item) {
+      // muzzle to the left, slowly showing both the side and the front
+      item.rotation.set(0.06, (this.showcase.kind === 'weapon' ? Math.PI / 2 : 0.5) + Math.sin(t * 0.45) * 0.38 + this.spinS, 0);
+    }
+    if (this.soldier) {
+      this.soldier.root.visible = !item;
+      this.soldier.root.rotation.y = -0.45 + Math.PI + this.spinS;
+    }
     // flickering sodium lamp
     const flick = Math.sin(t * 13) > 0.97 || (Math.sin(t * 0.7) > 0.985 && Math.random() < 0.5) ? 0.25 : 1;
     const base = 1 + Math.sin(t * 50) * 0.02;
@@ -221,7 +309,7 @@ export class MenuScene {
     // standing in the rain with the rifle held low-ready
     soldierAssets.wet.value = 0.7;
     SoldierModel.setView(this.camera);
-    if (this.soldier) {
+    if (this.soldier?.root.visible) {
       this.soldier.aimPitch = -0.35 + Math.sin(t * 0.8) * 0.02;
       this.soldier.update(dt, 0, false, false);
     }

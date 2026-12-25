@@ -2,6 +2,7 @@ import { settings } from '../core/Settings';
 import { OPERATORS } from '../systems/Operators';
 import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
+import { Stage } from './Stage';
 
 export function OperatorsPage() {
   const s = useStore(settings);
@@ -28,6 +29,7 @@ export function OperatorsPage() {
           </button>
         ))}
       </div>
+      <Stage show={{ kind: 'operator' }} />
       <div className="detail">
         <div className="detail-kicker">OPERATOR DOSSIER</div>
         <h2>{sel.name}</h2>

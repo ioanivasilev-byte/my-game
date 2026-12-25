@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { DailyPanel } from './DailyPanel';
-import { app, director, type MenuPage } from '../core/Director';
+import { app, type MenuPage } from '../core/Director';
 import { settings } from '../core/Settings';
 import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
@@ -33,9 +33,6 @@ export function MainMenu() {
   const pr = useStore(profile);
   const li = levelInfo(pr.xp);
   const page = st.page;
-  useEffect(() => {
-    director.menu.focus = page === 'operators' || page === 'armory' ? 1 : 0;
-  }, [page]);
   const go = (id: MenuPage) => {
     audio.ui('click');
     app.set({ page: id });
@@ -134,12 +131,12 @@ export function MainMenu() {
         </Page>
       )}
       {page === 'operators' && (
-        <Page title="OPERATORS" onBack={back}>
+        <Page title="OPERATORS" onBack={back} showcase>
           <OperatorsPage />
         </Page>
       )}
       {page === 'armory' && (
-        <Page title="ARMORY" onBack={back}>
+        <Page title="ARMORY" onBack={back} showcase>
           <ArmoryPage />
         </Page>
       )}
@@ -158,9 +155,9 @@ export function MainMenu() {
   );
 }
 
-function Page({ title, children, onBack, wide }: { title: string; children: ReactNode; onBack: () => void; wide?: boolean }) {
+function Page({ title, children, onBack, wide, showcase }: { title: string; children: ReactNode; onBack: () => void; wide?: boolean; showcase?: boolean }) {
   return (
-    <div className={'menu-page' + (wide ? ' wide' : '')}>
+    <div className={'menu-page' + (wide ? ' wide' : '') + (showcase ? ' showcase' : '')}>
       <div className="page-head">
         <button className="back" onClick={onBack} onMouseEnter={() => audio.ui('hover')}>
           ‹ BACK <kbd>ESC</kbd>

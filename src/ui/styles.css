@@ -2811,3 +2811,43 @@ html.touch .settings h3 { font-size: 15px; }
 html.touch .set-tabs button { padding: 16px 6px; font-size: 18px; }
 html.touch .set-reset { font-size: 16px; }
 html.touch .set-colors button { width: 40px; height: 40px; }
+
+/* --- operators and armory: list on the left, the choice in 3D in the middle, its details on the right */
+.menu-page.showcase { right: 5vw; width: auto; }
+.showcase .page-body { overflow: hidden; }
+.showcase .split { grid-template-columns: 290px minmax(0, 1fr) minmax(300px, 370px); grid-template-rows: minmax(0, 1fr); height: 100%; }
+.showcase .list, .showcase .detail { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+.showcase .list { padding-right: 6px; }
+.showcase .list > * { flex-shrink: 0; }
+.showcase .detail { padding: 20px 22px; background: rgba(8, 10, 13, 0.82); }
+.showcase .card { background: rgba(8, 10, 13, 0.82); backdrop-filter: none; }
+.showcase .card.active { background: linear-gradient(90deg, rgba(242, 169, 59, 0.3), rgba(20, 16, 10, 0.85)); }
+.showcase .card:hover:not(.static) { transform: none; }
+.showcase .camo-grid { grid-template-columns: repeat(3, 1fr); }
+.stage { position: relative; min-width: 0; cursor: grab; touch-action: none; }
+.stage:active { cursor: grabbing; }
+.stage-hint { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-family: var(--mono); font-size: 11px; letter-spacing: 0.2em; color: var(--fg-dim); text-shadow: 0 0 6px #000; pointer-events: none; }
+.menu:has(.showcase) .menu-vignette { background: linear-gradient(90deg, rgba(3, 4, 6, 0.8) 0%, rgba(3, 4, 6, 0) 34%, rgba(3, 4, 6, 0) 66%, rgba(3, 4, 6, 0.7) 100%); }
+html.touch .menu:has(.showcase)::before { display: none; }
+html.touch .showcase .split { grid-template-columns: 330px minmax(0, 1fr) 370px; gap: 14px; }
+html.touch .showcase .list { gap: 8px; }
+html.touch .showcase .card { padding: 14px; min-height: 74px; box-sizing: border-box; }
+html.touch .showcase .card-title { font-size: 23px; }
+.showcase .card.locked { opacity: 1; }
+.showcase .card.locked .card-title, .showcase .card.locked .card-sub { opacity: 0.7; }
+.showcase .card-sub, .showcase .list-head, .showcase .pp-section { color: var(--fg-dim); }
+html.touch .showcase .card-sub, html.touch .showcase .list-head { font-size: 16px; letter-spacing: 0.08em; color: var(--fg-dim); }
+html.touch .showcase .equipped { font-size: 13px; letter-spacing: 0.08em; }
+html.touch .showcase .detail p { font-size: 19px; line-height: 1.4; }
+html.touch .showcase .detail p.muted { font-size: 16px; color: var(--fg-dim); }
+html.touch .showcase .detail-meta, html.touch .showcase .detail-kicker, html.touch .showcase .pp-section, html.touch .showcase .stat, html.touch .stage-hint { font-size: 15px; letter-spacing: 0.06em; }
+html.touch .showcase .att-name { font-size: 16px; letter-spacing: 0.06em; }
+html.touch .showcase .att-desc, html.touch .showcase .camo-name, html.touch .showcase .camo-req { font-size: 14px; letter-spacing: 0.03em; }
+html.touch .showcase .tabs button { padding: 13px 16px; font-size: 16px; }
+@media (max-width: 1000px) {
+  html:not(.touch) .showcase .split { grid-template-columns: 230px minmax(0, 1fr) 270px; gap: 12px; }
+}
+@media (orientation: portrait) {
+  .showcase .split { grid-template-columns: 1fr 1fr !important; grid-template-rows: 45% minmax(0, 1fr); }
+  .showcase .stage { grid-column: 1 / -1; grid-row: 1; }
+}
