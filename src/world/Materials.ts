@@ -124,7 +124,10 @@ export function initTheme(id: ThemeId) {
     def('concretePale', pbr('concrete_wall_008', { color: 0xe4e2dc }), 3, 'concrete');
     def('terracottaFloor', pbr('concrete_pavers_02', { color: 0xd8a080 }), 2, 'tile');
     def('bark', pbr('bark_brown_02', { color: 0xfff0e0 }), 1, 'wood');
-    def('straw', new THREE.MeshStandardMaterial({ map: strawTexture(), roughness: 1, metalness: 0 }), 1.2, 'dirt');
+    // light strands lie over dark gaps, so the colour doubles as the relief
+    const straw = strawTexture(), roll = baleTexture();
+    def('straw', new THREE.MeshStandardMaterial({ map: straw, bumpMap: straw, bumpScale: 2.5, roughness: 1, metalness: 0 }), 1.1, 'dirt');
+    def('bale', new THREE.MeshStandardMaterial({ map: roll, bumpMap: roll, bumpScale: 2.5, roughness: 1, metalness: 0 }), 1, 'dirt');
     def('shingle', pbr('old_wood_floor', { color: 0xa8a8a4 }), 1.1, 'wood');
     lift(['timber', 'timberGrey', 'shingle', 'shutterGreen'], 2.2);
   }
@@ -186,25 +189,93 @@ function zelligeTexture() {
 }
 
 /** Pressed straw: a mat of pale stalks. */
-function strawTexture() {
-  const S = 256, c = document.createElement('canvas');
-  c.width = c.height = S;
-  const g = c.getContext('2d')!, r = new Rng(6);
-  g.fillStyle = '#8a7038';
-  g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 2600; i++) {
-    const x = r.range(0, S), y = r.range(0, S), a = r.range(-0.5, 0.5), l = r.range(10, 40);
-    g.strokeStyle = r.pick(['#cdb068', '#b89a52', '#dcc684', '#a48844', '#6f5a2c']);
-    g.lineWidth = r.range(0.8, 2);
-    for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
-      g.beginPath();
-      g.moveTo(x + ox, y + oy);
-      g.lineTo(x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l);
-      g.stroke();
-    }
+const STRAW = ['#e6d08c', '#d9bd72', '#cba95c', '#b8934a', '#efdfa6', '#a37f3c', '#c7b27a', '#8f8a4c'];
+
+/** Straws from dark at the bottom to sunlit on top; `flow` gives the direction at a point. Wraps inside w × h when `tile`. */
+function strands(g: CanvasRenderingContext2D, r: Rng, w: number, h: number, count: number, flow: (x: number, y: number) => number, tile: boolean) {
+  for (let i = 0; i < count; i++) {
+    const x = r.range(0, w), y = r.range(0, h), a = flow(x, y), l = r.range(26, 120), k = i / count, bend = r.range(-0.12, 0.12);
+    const cx = Math.cos(a), sx = Math.sin(a), wd = r.range(1.6, 3.6);
+    for (const ox of tile ? [0, x + l > w ? -w : x - l < 0 ? w : 0] : [0])
+      for (const oy of tile ? [0, y + l > h ? -h : y - l < 0 ? h : 0] : [0]) {
+        const path = (d: number) => {
+          g.beginPath();
+          g.moveTo(x + ox, y + oy + d);
+          g.quadraticCurveTo(x + ox + cx * l * 0.5 - sx * bend * l, y + oy + d + sx * l * 0.5 + cx * bend * l, x + ox + cx * l, y + oy + d + sx * l);
+          g.stroke();
+        };
+        g.strokeStyle = 'rgba(38,26,8,0.5)';
+        g.lineWidth = wd + 1.4;
+        path(1.6);
+        g.globalAlpha = 0.45 + k * 0.55;
+        g.strokeStyle = r.pick(STRAW);
+        g.lineWidth = wd;
+        path(0);
+        g.globalAlpha = 1;
+      }
   }
+}
+
+function canvasMap(c: HTMLCanvasElement) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
   return t;
+}
+
+/** Loose straw, tileable. */
+function strawTexture() {
+  const S = 1024, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d')!, r = new Rng(6);
+  g.fillStyle = '#4a3917';
+  g.fillRect(0, 0, S, S);
+  strands(g, r, S, S, 7000, () => r.range(-0.9, 0.9) + (r.chance(0.25) ? 1.5 : 0), true);
+  return canvasMap(c);
+}
+
+/** Round bale: left half the net-wrapped side (straw lying along the roll), right half the end with its spiral of layers. */
+function baleTexture() {
+  const S = 1024, c = document.createElement('canvas');
+  c.width = S * 2;
+  c.height = S;
+  const g = c.getContext('2d')!, r = new Rng(19);
+  g.fillStyle = '#46360f';
+  g.fillRect(0, 0, S * 2, S);
+  g.save();
+  g.translate(S, 0);
+  strands(g, r, S, S, 6500, (x, y) => Math.atan2(y - S / 2, x - S / 2) + Math.PI / 2 + r.range(-0.4, 0.4), false);
+  // the layers of the roll
+  g.lineCap = 'round';
+  for (const [col, w, d] of [['rgba(40,27,8,0.42)', 7, 0], ['rgba(246,228,170,0.2)', 5, 7]] as const) {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.beginPath();
+    for (let a = 2; a < 6.283 * 11; a += 0.12) {
+      const q = (a / (6.283 * 11)) * S * 0.49 + d + Math.sin(a * 2.3) * 3 + Math.sin(a * 5.1) * 2;
+      g.lineTo(S / 2 + Math.cos(a) * q, S / 2 + Math.sin(a) * q);
+    }
+    g.stroke();
+  }
+  g.restore();
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, S, S);
+  g.clip();
+  g.fillStyle = '#46360f';
+  g.fillRect(0, 0, S, S);
+  strands(g, r, S, S, 6500, () => r.range(-0.28, 0.28) + (r.chance(0.08) ? r.range(-1, 1) : 0), true);
+  // net wrap: thin pale cords
+  g.strokeStyle = 'rgba(240,236,214,0.5)';
+  g.lineWidth = 1.6;
+  for (let i = 0; i < 26; i++) {
+    const y = ((i + 0.5) / 26) * S;
+    g.beginPath();
+    g.moveTo(0, y);
+    for (let x = 0; x <= S; x += 64) g.lineTo(x, y + Math.sin((x / S) * 12.566 + i) * 3);
+    g.stroke();
+  }
+  g.restore();
+  return canvasMap(c);
 }

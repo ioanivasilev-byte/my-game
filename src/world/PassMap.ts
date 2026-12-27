@@ -27,6 +27,9 @@ const PADS: { r: [number, number, number, number]; y: number; e: number }[] = [
   { r: [-18, -42, -13, -37], y: 6.4, e: 4 }, // lookout
 ];
 
+/** Steps up to the terrace of the mountain hut: height of their foot and length. */
+const HUT = { y: 3, run: 6.4 };
+
 /**
  * MOUNTAIN PASS — a gorge with a stream splits the map from north to south.
  * West: stone hamlet with a barn. East: the mountain hut, a sawmill and the cable-car station. Across the gorge:
@@ -55,6 +58,9 @@ export function buildPass(ctx: Ctx, decor: THREE.Group): CityInfo {
     for (const p of PADS) h = pad(h, x, z, p.r, p.y, p.e);
     for (const p of paths) h = p.cut(h, x, z);
     h = road.cut(h, x, z);
+    // the bank is dug away under the steps up to the hut's terrace
+    const side = Math.abs(x - 32.3) - 1.2;
+    if (side < 1.2 && z > -14.4 && z < -14.4 + HUT.run + 1) h = Math.min(h, 7.06 - ((z + 14.4) / HUT.run) * (7.06 - HUT.y) - 0.25 + Math.max(0, side) * 2.5);
     // the gorge: sheer in the middle, opening out at both ends where the paths cross
     const g = Math.abs(x - gorgeX(z)), open = Math.max(smoothstep(30, 41, z), smoothstep(-34, -44, z));
     const half = 3.4 + n(z * 0.2, 3) * 1.2 + open * 1.5, rim = half + 5.6 + open * 15;
@@ -203,7 +209,8 @@ function refuge(ctx: Ctx, t: Terrain, info: CityInfo) {
   slab(ctx, 'timberGrey', 26, -18, 41.5, -14.4, y + 0.06, 0.2);
   for (let x = 26.4; x < 41; x += 3.7) wb.solid('fieldstone', x, y - 3, -14.9, x + 0.5, y - 0.1, -14.4);
   for (const [a, b] of [[26, 31], [33.6, 41.5]]) railing(ctx, a, -14.45, b, -14.45, y + 0.06, 1);
-  stairs(ctx, 'fieldstone', 32.3, -11.4, 'z-', 2.4, t.h(32.3, -11.4) - 0.3, y + 0.06, 3);
+  stairs(ctx, 'fieldstone', 32.3, -14.4 + HUT.run, 'z-', 2.4, HUT.y, y + 0.06, HUT.run);
+  wb.solid('fieldstone', 31.1, HUT.y - 0.9, -14.4, 33.5, HUT.y, -14.4 + HUT.run);
   slab(ctx, 'timber', 32, B.z1, 40, B.z1 + 1.5, y + 3, 0.14);
   railing(ctx, 32, B.z1 + 1.45, 40, B.z1 + 1.45, y + 3, 1);
   prop(ctx, 'wooden_picnic_table', 28.6, y + 0.06, -16.3, 0, 1);

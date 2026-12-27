@@ -32,6 +32,8 @@ const DIM = 40; // covers -160..160
 
 /** Axis aligned box world with a uniform XZ grid for fast ray casts and character movement. */
 export class CollisionWorld {
+  /** Every flight of stairs, for checking that people fit on it. */
+  readonly stairs: { x: number; z: number; dir: string; width: number; y0: number; y1: number; run: number }[] = [];
   readonly boxes: CBox[] = [];
   private cells: number[][] = [];
   private stamp: Uint32Array = new Uint32Array(1024);

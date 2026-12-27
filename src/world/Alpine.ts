@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Ctx, Opening } from './Structures';
 import { slab } from './Structures';
 import { exteriorWalls, type Side } from './Layout';
@@ -276,14 +277,96 @@ export function railFence(ctx: Ctx, t: Terrain, pts: [number, number][], h = 1.0
   }
 }
 
+/** Single straws sticking out of a surface: `at` gives a point and the outward normal. */
+export function strawTufts(rng: Ctx['rng'], n: number, at: (p: THREE.Vector3, o: THREE.Vector3) => void) {
+  const p = new THREE.Vector3(), o = new THREE.Vector3(), d = new THREE.Vector3(), s = new THREE.Vector3();
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [];
+  for (let i = 0; i < n; i++) {
+    at(p, o);
+    d.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).addScaledVector(o, rng.range(0.25, 1.1)).normalize();
+    s.crossVectors(d, o).normalize().multiplyScalar(rng.range(0.004, 0.008));
+    const l = rng.range(0.07, 0.2), u = rng.range(0.05, 0.4), v = rng.range(0.1, 0.9);
+    p.addScaledVector(o, -0.02);
+    // both faces, so that it shows from either side
+    for (const k of [1, -1]) {
+      pos.push(p.x - s.x * k, p.y - s.y * k, p.z - s.z * k, p.x + s.x * k, p.y + s.y * k, p.z + s.z * k, p.x + d.x * l, p.y + d.y * l, p.z + d.z * l);
+      for (let j = 0; j < 3; j++) nor.push(o.x, o.y, o.z);
+      uv.push(u, v, u + 0.004, v, u, v + 0.02);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+}
+
+/** Rolled bale along z: slightly uneven, rounded edges, settled flat where it lies. */
+function baleGeometry(rng: Ctx['rng'], r: number, l: number, lying: boolean) {
+  const N = 30, ph = rng.range(0, 6), h = l / 2, turn = rng.range(0, 6.28);
+  const rows = [[-h, 0.9], [-h + 0.03, 0.97], [-h + 0.12, 1], [0, 1.012], [h - 0.12, 1], [h - 0.03, 0.97], [h, 0.9]];
+  const at = (i: number, k: number) => {
+    const a = (i / N) * Math.PI * 2, q = r * rows[k][1] * (1 + 0.012 * Math.sin(a * 3 + ph) + 0.008 * Math.sin(a * 7 + ph * 2 + rows[k][0] * 3));
+    const x = Math.cos(a) * q, y = Math.sin(a) * q;
+    return [x * (lying && y < 0 ? 1.03 : 1), lying ? Math.max(y, -r * 0.93) : y, rows[k][0]];
+  };
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  // the texture's side half goes three times round
+  for (let s = 0; s < 3; s++)
+    for (let i = 0; i <= N / 3; i++)
+      for (let k = 0; k < rows.length; k++) {
+        pos.push(...at(s * (N / 3) + i, k));
+        uv.push(0.004 + (i / (N / 3)) * 0.492, (rows[k][0] + h) / l);
+      }
+  const R = rows.length;
+  for (let s = 0; s < 3; s++)
+    for (let i = 0; i < N / 3; i++)
+      for (let k = 0; k < R - 1; k++) {
+        const o = (s * (N / 3 + 1) + i) * R + k;
+        idx.push(o, o + R, o + 1, o + R, o + R + 1, o + 1);
+      }
+  const side = new THREE.BufferGeometry();
+  side.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  side.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  side.setIndex(idx);
+  side.computeVertexNormals();
+  const cp: number[] = [], cu: number[] = [];
+  for (const [k, sg] of [[0, -1], [R - 1, 1]])
+    for (let i = 0; i < N; i++) {
+      const tri = [[0, 0, sg * (h - 0.025)], at(i, k), at(i + 1, k)];
+      if (sg < 0) tri.reverse();
+      for (const [x, y, z] of tri) {
+        const c = Math.cos(turn), n = Math.sin(turn);
+        cp.push(x, y, z);
+        cu.push(0.75 + ((x * c - y * n) / r) * 0.243, 0.5 + ((x * n + y * c) / r) * 0.486);
+      }
+    }
+  const caps = new THREE.BufferGeometry();
+  caps.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3));
+  caps.setAttribute('uv', new THREE.Float32BufferAttribute(cu, 2));
+  caps.computeVertexNormals();
+  const tufts = strawTufts(rng, 110, (p, o) => {
+    const a = rng.range(0, 6.283);
+    if (rng.chance(0.45)) {
+      const e = rng.chance(0.5) ? 1 : -1, q = r * Math.sqrt(rng.range(0.1, 0.8));
+      p.set(Math.cos(a) * q, Math.sin(a) * q, e * h);
+      o.set(0, 0, e);
+    } else {
+      p.set(Math.cos(a) * r, Math.sin(a) * r, rng.range(-h, h) * 0.95);
+      o.set(Math.cos(a), Math.sin(a), 0);
+    }
+    if (lying) p.y = Math.max(p.y, -r * 0.8);
+  });
+  return mergeGeometries([side.toNonIndexed(), caps, tufts])!;
+}
+
 /** Big round bale of straw. */
 export function bale(ctx: Ctx, x: number, y: number, z: number, alongX: boolean, up = false) {
-  const { wb, rng } = ctx, r = 0.72, l = 1.25, g = new THREE.CylinderGeometry(r, r, l, 20, 1);
-  if (!up) g.rotateX(Math.PI / 2);
-  if (!up && alongX) g.rotateY(Math.PI / 2);
-  if (!up) g.rotateY(rng.range(-0.08, 0.08));
-  g.translate(x, y + (up ? l / 2 : r) - 0.04, z);
-  wb.mb.add('straw', g);
+  const { wb, rng } = ctx, r = 0.72, l = 1.25, g = baleGeometry(rng, r, l, !up);
+  if (up) g.rotateX(Math.PI / 2);
+  else g.rotateY((alongX ? Math.PI / 2 : 0) + rng.range(-0.08, 0.08));
+  g.translate(x, y + (up ? l / 2 - 0.03 : r * 0.93 - 0.02), z);
+  wb.mb.add('bale', g, { uv: false });
   if (up) wb.collider(x - 0.62, y - 0.3, z - 0.62, x + 0.62, y + l, z + 0.62, 'dirt');
   else {
     const a = alongX ? l / 2 : r, b = alongX ? r : l / 2;

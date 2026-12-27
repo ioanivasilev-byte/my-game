@@ -154,6 +154,7 @@ export function slab(ctx: Ctx, m: string, x0: number, z0: number, x1: number, z1
 
 /** Straight stair run. dir: direction of ascent. */
 export function stairs(ctx: Ctx, m: string, x: number, z: number, dir: 'x+' | 'x-' | 'z+' | 'z-', width: number, y0: number, y1: number, run: number) {
+  ctx.wb.col.stairs.push({ x, z, dir, width, y0, y1, run });
   const rise = y1 - y0;
   const n = Math.max(1, Math.ceil(rise / 0.19));
   const sh = rise / n, sd = run / n;

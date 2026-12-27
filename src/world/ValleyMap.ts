@@ -9,7 +9,7 @@ import { placeCar } from './Vehicles';
 import { farPine, mountainRing } from './Scenery';
 import { mat } from './Materials';
 import { Terrain, drawTerrain, drawWater, groundMaterial, noise2, pad, rectDist } from './Terrain';
-import { Track, alpineHouse, archBridge, bale, dryWall, gableRoof, logPile, railFence, type Box2 } from './Alpine';
+import { Track, alpineHouse, archBridge, bale, strawTufts, dryWall, gableRoof, logPile, railFence, type Box2 } from './Alpine';
 import { blow, leafTree, meadow, rock, sprig, spruce } from './Nature';
 import { Rng, smoothstep } from '../core/math';
 
@@ -135,7 +135,7 @@ function farm(ctx: Ctx, t: Terrain, info: CityInfo) {
   const { wb } = ctx, y = 2;
   // farmhouse
   const H = { x0: -45, z0: -39, x1: -33, z1: -30 };
-  const st: Box2 = { x0: -34.9, z0: -37.4, x1: -33.5, z1: -32.6 };
+  const st: Box2 = { x0: -34.9, z0: -38.5, x1: -33.5, z1: -32.6 };
   wb.solid('fieldstone', H.x0 - 0.12, y - 2.6, H.z0 - 0.12, H.x1 + 0.12, y, H.z1 + 0.12);
   slab(ctx, 'terracottaFloor', H.x0, H.z0, H.x1, H.z1, y + 0.06, 0.1);
   exteriorWalls(ctx, H, y, y + 2.9, 0.45, 'limewash', 'limewash', { s: [door(-41, 1.4, y), win(-44, 1.1, y), win(-37.4, 1.1, y)], n: [win(-43, 1.1, y), door(-38, 1.3, y)], w: [win(-36, 1.1, y)], e: [door(-31.8, 1.2, y)] });
@@ -200,10 +200,47 @@ function hayCart(ctx: Ctx, x: number, y: number, z: number) {
       wb.mb.add('timber', g);
     }
   }
-  const hay = new THREE.SphereGeometry(1, 16, 8, 0, 6.284, 0, Math.PI / 2);
-  hay.scale(1.7, 1.15, 0.95);
-  hay.translate(x, y + 0.95, z);
-  wb.mb.add('straw', hay);
+  // head and tail boards, stakes and the shafts
+  for (const e of [-1, 1]) {
+    wb.visual('timberGrey', x + e * 1.7 - 0.03, y + 0.92, z - 0.85, x + e * 1.7 + 0.03, y + 1.4, z + 0.85);
+    for (const s of [-1, 1]) wb.visual('timber', x + e * 1.62 - 0.04, y + 0.7, z + s * 0.92 - 0.04, x + e * 1.62 + 0.04, y + 1.62, z + s * 0.92 + 0.04);
+  }
+  for (const s of [-1, 1]) {
+    const p = new THREE.CylinderGeometry(0.045, 0.055, 2.3, 7);
+    p.rotateZ(Math.PI / 2 - 0.29);
+    p.translate(x - 2.75, y + 0.5, z + s * 0.4);
+    wb.mb.add('timber', p);
+  }
+  // the load: heaped between the boards, everywhere lower than their edge along the sides
+  const NX = 22, NZ = 12, HX = 1.655, HZ = 0.8, top = (u: number, v: number) => {
+    const c = (1 - Math.abs(u) ** 4) * (1 - Math.abs(v) ** 2.6);
+    return y + 1.24 + c * 0.86 + (0.09 * Math.sin(u * 7 + v * 3) + 0.07 * Math.sin(v * 8 - u * 4 + 1) + 0.04 * Math.sin(u * 19 + v * 11)) * c;
+  };
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= NX; i++) {
+    let run = 0;
+    for (let j = 0; j <= NZ; j++) {
+      const u = (i / NX) * 2 - 1, v = (j / NZ) * 2 - 1, h = top(u, v);
+      if (j) run += Math.hypot((2 * HZ) / NZ, h - top(u, v - 2 / NZ));
+      pos.push(x + u * HX, h, z + v * HZ);
+      uv.push((u * HX) / 1.1, run / 1.1);
+      if (i < NX && j < NZ) {
+        const o = i * (NZ + 1) + j;
+        idx.push(o, o + 1, o + NZ + 1, o + 1, o + NZ + 2, o + NZ + 1);
+      }
+    }
+  }
+  const hay = new THREE.BufferGeometry();
+  hay.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  hay.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  hay.setIndex(idx);
+  hay.computeVertexNormals();
+  wb.mb.add('straw', hay, { uv: false });
+  wb.mb.add('straw', strawTufts(ctx.rng, 260, (p, o) => {
+    const u = ctx.rng.range(-0.93, 0.93), v = ctx.rng.range(-0.88, 0.88);
+    p.set(x + u * HX, top(u, v), z + v * HZ);
+    o.set(u * 0.3, 1, v * 0.8).normalize();
+  }), { uv: false });
   wb.collider(x - 1.4, y + 0.9, z - 0.8, x + 1.4, y + 1.85, z + 0.8, 'dirt');
 }
 
@@ -383,7 +420,7 @@ function south(ctx: Ctx, t: Terrain, info: CityInfo) {
   }
   railFence(ctx, t, [[14.4, 29], [35, 29], [35, 47], [16, 47.4]], 1.05, (x, z) => (z > 36 && z < 39) || (x > 23 && x < 26 && z < 30));
   // bales on the mown meadows
-  for (const [x, z, a] of [[-28, 14, 1], [-24, 17.6, 0], [-14, 14.4, 1], [-31, 19, 0], [52, -8, 0], [48, -13.4, 1], [55, -15, 1], [28, 14.6, 1], [22, 18, 0], [-57, -28, 1], [-56, 26, 0], [14, -22, 0], [18.6, -27, 1], [8, -30, 1], [57, 34, 0]]) bale(ctx, x, t.h(x, z), z, !!a, ctx.rng.chance(0.2));
+  for (const [x, z, a] of [[-28, 14, 1], [-24, 17.6, 0], [-14, 14.4, 1], [-31, 19, 0], [52, -8, 0], [48, -13.4, 1], [55, -15, 1], [28, 14.6, 1], [22, 18, 0], [-57, -28, 1], [-56, 26, 0], [14, -22, 0], [18.6, -27, 1], [8, -30, 1], [57, 34, 0]]) bale(ctx, x, Math.min(...[[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].map(([a, b]) => t.h(x + a, z + b))), z, !!a, ctx.rng.chance(0.2));
   dryWall(ctx, t, [[-14, -20], [-2, -21.6], [10, -19.4]], 0.9, 0.5, 'fieldstone', (x) => x > -4 && x < -1);
   dryWall(ctx, t, [[48, 12], [58, 11]], 0.9);
   dryWall(ctx, t, [[-60, 3], [-52, 6]], 0.9);

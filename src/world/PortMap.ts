@@ -232,8 +232,8 @@ function hold(ctx: Ctx, decor: THREE.Group, info: CityInfo, H: { x0: number; z0:
   }
   for (const z of [H.z0 + 0.2, H.z1 - 0.4]) wb.visual('darkMetal', H.x0, H.ceil - 0.35, z, H.x1, H.ceil - 0.15, z + 0.2, false);
   // stairways: one up to each long edge of the hatch opening
-  stairs(ctx, 'metalPlate', -19.5, -45.3, 'z+', 1.6, H.floor, D, 7.3);
-  stairs(ctx, 'metalPlate', -15, -35.7, 'z-', 1.6, H.floor, D, 7.3);
+  stairs(ctx, 'metalPlate', -19.5, -44.5, 'z+', 1.6, H.floor, D, 6.5);
+  stairs(ctx, 'metalPlate', -15, -36.5, 'z-', 1.6, H.floor, D, 6.5);
   // hatch coaming around the opening, open where the stairs arrive
   const c = 0.3, ch = 0.7;
   wb.solid('rust', O.x0 - c, D, O.z0 - c, O.x0, D + ch, O.z1 + c, 'metal');
