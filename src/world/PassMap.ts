@@ -24,11 +24,11 @@ const PADS: { r: [number, number, number, number]; y: number; e: number }[] = [
   { r: [25, -29, 42, -15], y: 7, e: 6 }, // refuge
   { r: [18, 20, 40, 34], y: 2.8, e: 5 }, // sawmill
   { r: [46, -44, 58, -33], y: 9, e: 6 }, // cable car
-  { r: [-18, -42, -13, -37], y: 6.4, e: 4 }, // lookout
+  { r: [-30.8, -43.4, -20.6, -38.8], y: 5.9, e: 3 }, // lookout
 ];
 
 /** Steps up to the terrace of the mountain hut: height of their foot and length. */
-const HUT = { y: 3, run: 6.4 };
+const HUT = { y: 1.85, run: 7.4 };
 
 /**
  * MOUNTAIN PASS — a gorge with a stream splits the map from north to south.
@@ -60,7 +60,7 @@ export function buildPass(ctx: Ctx, decor: THREE.Group): CityInfo {
     h = road.cut(h, x, z);
     // the bank is dug away under the steps up to the hut's terrace
     const side = Math.abs(x - 32.3) - 1.2;
-    if (side < 1.2 && z > -14.4 && z < -14.4 + HUT.run + 1) h = Math.min(h, 7.06 - ((z + 14.4) / HUT.run) * (7.06 - HUT.y) - 0.25 + Math.max(0, side) * 2.5);
+    if (side < 1.2 && z > -14.4 && z < -14.4 + HUT.run) h = Math.min(h, Math.max(HUT.y, 7.06 - ((z + 14.4) / HUT.run) * (7.06 - HUT.y) - 0.25) + Math.max(0, side) * 2.5);
     // the gorge: sheer in the middle, opening out at both ends where the paths cross
     const g = Math.abs(x - gorgeX(z)), open = Math.max(smoothstep(30, 41, z), smoothstep(-34, -44, z));
     const half = 3.4 + n(z * 0.2, 3) * 1.2 + open * 1.5, rim = half + 5.6 + open * 15;
@@ -140,7 +140,7 @@ function hamlet(ctx: Ctx, t: Terrain, info: CityInfo) {
   slab(ctx, 'timber', A.x0, A.z0, A.x1, A.z1, y + 0.06, 0.1);
   exteriorWalls(ctx, A, y, y + 2.9, 0.5, 'fieldstone', 'limewash', { s: [door(-42, 1.4, y), win(-45.6, 1.1, y), win(-38, 1.1, y)], n: [win(-44, 1, y), door(-37.4, 1.3, y)], w: [win(-16.4, 1.1, y)], e: [win(-18.4, 1.1, y), breach(-14.6, 1.7, y)] });
   partition(ctx, 'z', A.z0 + 0.5, A.z1 - 0.5, -39.6, y + 0.06, y + 2.75, [[-14.4, -13]], 'limewash');
-  const st: Box2 = { x0: -46.4, z0: -18.8, x1: -45, z1: -14 };
+  const st: Box2 = { x0: -46.4, z0: -18.8, x1: -45, z1: -14.5 };
   slab(ctx, 'timber', A.x0, A.z0, A.x1, A.z1, y + 2.9, 0.2, [st]);
   stairs(ctx, 'timber', -45.7, -19.4, 'z+', 1.35, y + 0.06, y + 2.9, 4.9);
   wb.solid('timber', st.x1, y + 2.9, st.z0, st.x1 + 0.08, y + 3.8, st.z1);
@@ -198,7 +198,7 @@ function refuge(ctx: Ctx, t: Terrain, info: CityInfo) {
   slab(ctx, 'timber', B.x0, B.z0, B.x1, B.z1, y + 0.06, 0.1);
   exteriorWalls(ctx, B, y, y + 3, 0.5, 'fieldstone', 'timber', { s: [win(27.4, 1.3, y), door(31.6, 1.8, y), win(35.6, 1.3, y), win(37.8, 1.3, y)], w: [door(-24, 1.4, y), win(-27.4, 1.2, y)], n: [win(28, 1.2, y), door(37.6, 1.3, y)], e: [win(-26.6, 1.3, y), win(-22, 1.3, y)] });
   partition(ctx, 'x', B.x0 + 0.5, 36.4, -23.6, y + 0.06, y + 2.85, [[30, 31.6]], 'timber');
-  const st: Box2 = { x0: 38, z0: -26.6, x1: 39.4, z1: -21.6 };
+  const st: Box2 = { x0: 38, z0: -26.6, x1: 39.4, z1: -22.2 };
   slab(ctx, 'timber', B.x0, B.z0, B.x1, B.z1, y + 3, 0.2, [st]);
   stairs(ctx, 'timber', 38.7, -27.4, 'z+', 1.35, y + 0.06, y + 3, 5.2);
   wb.solid('timber', st.x0 - 0.08, y + 3, st.z0, st.x0, y + 3.9, st.z1);
@@ -210,7 +210,6 @@ function refuge(ctx: Ctx, t: Terrain, info: CityInfo) {
   for (let x = 26.4; x < 41; x += 3.7) wb.solid('fieldstone', x, y - 3, -14.9, x + 0.5, y - 0.1, -14.4);
   for (const [a, b] of [[26, 31], [33.6, 41.5]]) railing(ctx, a, -14.45, b, -14.45, y + 0.06, 1);
   stairs(ctx, 'fieldstone', 32.3, -14.4 + HUT.run, 'z-', 2.4, HUT.y, y + 0.06, HUT.run);
-  wb.solid('fieldstone', 31.1, HUT.y - 0.9, -14.4, 33.5, HUT.y, -14.4 + HUT.run);
   slab(ctx, 'timber', 32, B.z1, 40, B.z1 + 1.5, y + 3, 0.14);
   railing(ctx, 32, B.z1 + 1.45, 40, B.z1 + 1.45, y + 3, 1);
   prop(ctx, 'wooden_picnic_table', 28.6, y + 0.06, -16.3, 0, 1);
@@ -322,16 +321,16 @@ function gallery(ctx: Ctx, t: Terrain, info: CityInfo) {
 }
 
 function lookout(ctx: Ctx, info: CityInfo) {
-  const { wb } = ctx, x = -15.5, z = -39.5, y = 6.4, Y = y + 4.6;
-  for (const a of [-1.5, 1.5]) for (const b of [-1.5, 1.5]) wb.solid('timber', x + a - 0.14, y - 1, z + b - 0.14, x + a + 0.14, Y + 2.7, z + b + 0.14);
+  const { wb } = ctx, x = -23, z = -41, y = 5.9, Y = y + 4.6;
+  for (const a of [-1.5, 1.5]) for (const b of [-1.5, 1.5]) wb.solid('timber', x + a - 0.14, y - 2, z + b - 0.14, x + a + 0.14, Y + 2.7, z + b + 0.14);
   slab(ctx, 'timberGrey', x - 2, z - 2, x + 2, z + 2, Y, 0.2);
   for (const s of [-1, 1]) {
     wb.solid('timberGrey', x - 2, Y, z + s * 1.95 - 0.05, x + 2, Y + 1, z + s * 1.95 + 0.05);
-    if (s < 0) wb.solid('timberGrey', x - 2, Y, z - 2, x - 1.9, Y + 1, z + 2);
-    else wb.solid('timberGrey', x + 1.9, Y, z - 2, x + 2, Y + 1, z + 0.4);
+    if (s < 0) wb.solid('timberGrey', x + 1.9, Y, z - 2, x + 2, Y + 1, z + 2);
+    else wb.solid('timberGrey', x - 2, Y, z - 2, x - 1.9, Y + 1, z + 0.4);
   }
   gableRoof(ctx, { x0: x - 1.7, z0: z - 1.7, x1: x + 1.7, z1: z + 1.7 }, Y + 2.6, 1.1, 'x', 'shingle', 'timberGrey', 0.5);
-  stairs(ctx, 'timberGrey', x + 7.4, z + 1.2, 'x-', 1.1, y - 0.4, Y, 5.4);
+  stairs(ctx, 'timberGrey', x - 7.4, z + 1.2, 'x+', 1.1, y, Y, 5.4);
   info.lamps.push(V(x, Y + 2.3, z));
 }
 
@@ -394,10 +393,10 @@ function layout(ctx: Ctx, t: Terrain, info: CityInfo) {
   info.spawns.red.push(P(58, -14), P(56, 28));
   info.objectives.dom.push(P(-42, -14, 4.06), P(1, 8, 4.45), P(28, 28, 2.88));
   info.objectives.sites.push(P(30, -21.6, 7.06), P(-29.6, 25.8, 2.66));
-  info.objectives.buy.push(P(-56, 2), P(56.6, 1), P(-24, -26, 5.06), P(30, -25.6, 7.06), P(29, 23, 2.88), P(-25, 25, 2.66), P(51, -36, 9.06), P(-15.5, -39.5, 11));
+  info.objectives.buy.push(P(-56, 2), P(56.6, 1), P(-24, -26, 5.06), P(30, -25.6, 7.06), P(29, 23, 2.88), P(-25, 25, 2.66), P(51, -36, 9.06), P(-23, -41, 10.5));
   info.poi.push(
     P(-46, 1), P(-26, 4), P(-14, 9.6, 3.95), P(1, 8, 4.45), P(16, 6.4), P(30, 2), P(45, 6), P(-38, -7.4), P(-42, -13, 6.9), P(-42, -14, 4.06), P(-16, -21.6), P(1.4, -22, 4.45), P(20, -21), P(32, -16, 7.06),
-    P(29, -25, 10), P(51, -36, 9.06), P(44, -20), P(28, 28, 2.88), P(37, 17), P(14, 38.4), P(1, 41), P(-15, 37), P(-29.6, 25.8, 2.66), P(-46, 32), P(0, -44), P(-20, -35), P(21, -36), P(-15.5, -39.5, 11), P(1, 0), P(45, 8, 8.5),
+    P(29, -25, 10), P(51, -36, 9.06), P(44, -20), P(28, 28, 2.88), P(37, 17), P(14, 38.4), P(1, 41), P(-15, 37), P(-29.6, 25.8, 2.66), P(-46, 32), P(0, -44), P(-20, -35), P(21, -36), P(-23, -41, 10.5), P(1, 0), P(45, 8, 8.5),
   );
   sandbags(ctx, -52.4, 7.6, 4, false, 3, t.h(-52.4, 7.6));
   sandbags(ctx, 55.4, -3, 4, false, 3, t.h(55.4, -3));

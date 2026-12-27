@@ -135,7 +135,7 @@ function farm(ctx: Ctx, t: Terrain, info: CityInfo) {
   const { wb } = ctx, y = 2;
   // farmhouse
   const H = { x0: -45, z0: -39, x1: -33, z1: -30 };
-  const st: Box2 = { x0: -34.9, z0: -38.5, x1: -33.5, z1: -32.6 };
+  const st: Box2 = { x0: -34.9, z0: -38.5, x1: -33.5, z1: -33.2 };
   wb.solid('fieldstone', H.x0 - 0.12, y - 2.6, H.z0 - 0.12, H.x1 + 0.12, y, H.z1 + 0.12);
   slab(ctx, 'terracottaFloor', H.x0, H.z0, H.x1, H.z1, y + 0.06, 0.1);
   exteriorWalls(ctx, H, y, y + 2.9, 0.45, 'limewash', 'limewash', { s: [door(-41, 1.4, y), win(-44, 1.1, y), win(-37.4, 1.1, y)], n: [win(-43, 1.1, y), door(-38, 1.3, y)], w: [win(-36, 1.1, y)], e: [door(-31.8, 1.2, y)] });
@@ -249,7 +249,7 @@ function mill(ctx: Ctx, wheel: THREE.Group, info: CityInfo) {
   const { wb } = ctx, y = 1.1, X = 20, zs = riverZ(X) - 7.2, B = { x0: 15, z0: zs - 9, x1: 25, z1: zs };
   wb.solid('fieldstoneDark', B.x0 - 0.15, -3, B.z0 - 0.15, B.x1 + 0.15, y, B.z1 + 0.15);
   slab(ctx, 'timber', B.x0, B.z0, B.x1, B.z1, y + 0.06, 0.1);
-  const m = (B.z0 + B.z1) / 2, st: Box2 = { x0: 15.5, z0: m - 2.4, x1: 16.9, z1: m + 2.4 };
+  const m = (B.z0 + B.z1) / 2, st: Box2 = { x0: 15.5, z0: m - 2.4, x1: 16.9, z1: m + 1.8 };
   exteriorWalls(ctx, B, y, y + 3, 0.5, 'fieldstone', 'limewash', { n: [door(19.2, 1.5, y), win(22.6, 1.1, y)], w: [door(B.z1 - 2, 1.3, y)], e: [door(m - 0.7, 1.4, y)], s: [win(16.4, 1.1, y), win(22.8, 1.1, y)] });
   slab(ctx, 'timber', B.x0, B.z0, B.x1, B.z1, y + 3, 0.2, [st]);
   stairs(ctx, 'timber', 16.2, m - 3.3, 'z+', 1.35, y + 0.06, y + 3, 5.1);
