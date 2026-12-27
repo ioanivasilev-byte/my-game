@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- First-person hands and weapons on a plain backdrop, for looking at one pose at a time: window.shot('carbine', 'r.0.4') -->
+<body style="margin: 0; background: #000">
+<script type="module">
+import * as THREE from 'three';
+import '/src/core/Engine.ts';
+import { ViewModel } from '/src/weapons/ViewModel.ts';
+import { WEAPONS } from '/src/weapons/WeaponData.ts';
+import { assets } from '/src/assets/AssetManager.ts';
+import { myLook } from '/src/systems/Skins.ts';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(innerWidth, innerHeight);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+r.toneMappingExposure = 1.05;
+r.shadowMap.enabled = true;
+r.shadowMap.type = THREE.PCFShadowMap;
+document.body.append(r.domElement);
+await assets.loadAll(r, () => {});
+const vm = new ViewModel(myLook());
+vm.setEnvironment(assets.envMap);
+vm.setShadows(true, 1024);
+vm.setAspect(innerWidth / innerHeight);
+vm.scene.background = new THREE.Color(new URLSearchParams(location.search).get('bg') ?? '#59636b');
+window.vm = vm;
+window.look = (code) => vm.setOperator(code);
+const idle = { ads: 0, sprint: 0, speed: 0, onGround: true, crouch: 0, mouseDX: 0, mouseDY: 0, reload: -1, reloadEmpty: false, shellStage: 'none', shellT: 0, cycle: -1, equip: 1, throwT: -1, melee: -1, empty: false, mag: 1 };
+window.shot = (id, name) => {
+  vm.setWeapon(id);
+  const [k, v] = [name[0], Number(name.slice(2))], dt = 1 / 60;
+  const run = (n, s) => { for (let i = 0; i < n; i++) vm.update(dt, { ...idle, ...(typeof s === 'function' ? s(i / n) : s) }); };
+  run(40, {});
+  if (name === 'ads' || name === 'adsfire') run(40, { ads: 1 });
+  if (name === 'run') run(43, { sprint: 1, speed: 7 });
+  if (name.endsWith('fire')) for (let i = 0; i < 4; i++) { vm.fire(WEAPONS[id]); run(i < 3 ? 5 : 1, { ads: name === 'adsfire' ? 1 : 0 }); }
+  const w = WEAPONS[id];
+  if (name[1] === '.') {
+    const dur = { r: w.reloadTime, e: w.reloadEmpty, k: 0.55, t: 0.95, q: 0.5, c: w.cycle, g: 0.85, s: 0.52 }[k];
+    const st = (t) => ({ r: { reload: t }, e: { reload: t, reloadEmpty: true, empty: t < 0.9 }, k: { melee: t }, t: { melee: t, takedown: true }, q: { equip: t }, c: { cycle: t }, g: { throwT: t }, s: { shellStage: 'shell', shellT: t } })[k];
+    run(Math.max(1, Math.round((dur * v) / dt)), (f) => st(f * v));
+    run(1, st(v));
+  }
+  vm.scene.updateMatrixWorld(true);
+  const t = performance.now();
+  r.render(vm.scene, vm.camera);
+  return { ms: Math.round(performance.now() - t), calls: r.info.render.calls, tris: r.info.render.triangles };
+};
+window.ready = true;
+</script>
+</body>

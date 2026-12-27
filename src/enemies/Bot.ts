@@ -280,7 +280,7 @@ export class Bot implements Combatant {
       this.state = 'dead';
       this.deaths++;
       this.respawnTimer = 4.5;
-      this.model.die(info.direction, info.explosive ? 1 : info.melee ? 0.1 : this.forceFor(info), info.zone);
+      this.model.die(info.direction, info.explosive ? 1 : info.melee ? 0.1 : this.forceFor(info), info.zone, !!info.melee);
       this.onDeath?.(this, info);
     } else if (this.state !== 'cover' && this.health < 55 && Math.random() < 0.6 + (1 - this.skill) * 0.3) {
       this.enterCover();
@@ -523,12 +523,17 @@ export class Bot implements Combatant {
     }
   }
 
-  puppetDie(dir: THREE.Vector3, force: number) {
+  /** Turned by force (seized with the knife). */
+  turnTo(yaw: number) {
+    this.yaw = this.aimYaw = this.model.root.rotation.y = yaw;
+  }
+
+  puppetDie(dir: THREE.Vector3, force: number, knifed = false) {
     if (!this.alive) return;
     this.alive = false;
     this.health = 0;
     this.state = 'dead';
-    this.model.die(dir, force);
+    this.model.die(dir, force, 'chest', knifed);
   }
 
   puppetUpdate(dt: number) {
@@ -945,8 +950,8 @@ export class Bot implements Combatant {
       }
     }
     this.crouch = damp(this.crouch, this.crouchTarget, 8, dt);
-    let speed = this.speedWanted * (this.crouch > 0.5 ? 0.5 : 1) * (this.reloadTimer >= 0 ? 0.7 : 1);
-    if (this.state === 'engage' && this.targetVisible) speed = Math.min(speed, 2.4);
+    let speed = this.speedWanted * PACE * (this.crouch > 0.5 ? 0.5 : 1) * (this.reloadTimer >= 0 ? 0.7 : 1);
+    if (this.state === 'engage' && this.targetVisible) speed = Math.min(speed, 2.7);
     const len = Math.hypot(dx, dz);
     if (len > 1) {
       dx /= len;
@@ -1064,3 +1069,6 @@ const _a = new THREE.Vector3();
 const _eye = new THREE.Vector3();
 const _t = new THREE.Vector3();
 const _d = new THREE.Vector3();
+
+/** Everybody moves a little faster than a drill manual would have it. */
+const PACE = 1.12;

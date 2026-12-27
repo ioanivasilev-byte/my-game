@@ -129,6 +129,7 @@ export class SoldierModel {
   private spring = { x: new THREE.Vector3(), v: new THREE.Vector3(), hx: new THREE.Vector3(), hv: new THREE.Vector3() };
   private kick = 0;
   private doll: Ragdoll | null = null;
+  private knifed: { t: number; dir: THREE.Vector3 } | null = null;
   private drop = new THREE.Vector3();
 
   constructor(readonly look: SoldierLook, weaponId = 'ak') {
@@ -202,8 +203,15 @@ export class SoldierModel {
    * Death: the body goes limp and is pushed along the damage direction.
    * `force` 0..1 (0.15 rifle, 0.5 shotgun, 1 explosion).
    */
-  die(fromDir: THREE.Vector3, force = 0.15, zone: HitZone = 'chest') {
-    if (this.doll) return;
+  die(fromDir: THREE.Vector3, force = 0.15, zone: HitZone = 'chest', knifed = false) {
+    if (this.doll || this.knifed) return;
+    if (knifed && this.prone < 0.3 && this.last.x < 1e8) {
+      // doubles over the blade first, then the legs go
+      this.knifed = { t: 0, dir: fromDir.clone() };
+      this.hit('stomach', fromDir, 1.5);
+      this.buckleSide = Math.random() < 0.5 ? 0 : 1;
+      return;
+    }
     const r = this.root;
     if (this.last.x > 1e8) this.update(0, 0, false, false);
     const yaw = r.rotation.y;
@@ -226,6 +234,7 @@ export class SoldierModel {
 
   revive() {
     this.doll = null;
+    this.knifed = null;
     this.reloadT = -1;
     this.root.rotation.x = this.root.rotation.z = 0;
     this.last.x = 1e9;
@@ -286,6 +295,21 @@ export class SoldierModel {
       this.dropWeapon(dt);
       return;
     }
+    let fold = 0;
+    if (this.knifed) {
+      const k = this.knifed;
+      k.t += dt;
+      if (k.t > 0.62) {
+        this.knifed = null;
+        this.die(k.dir, 0.02, 'stomach');
+        return;
+      }
+      fold = smoothstep(0, 0.22, k.t) * 0.55 + smoothstep(0.3, 0.62, k.t) * 0.35;
+      this.buckle = Math.max(this.buckle, smoothstep(0.12, 0.6, k.t) * 2.6);
+      this.lids(0.6);
+      speed = 0;
+      aiming = sprinting = false;
+    }
     const yaw = R.rotation.y, pos = R.position;
     // --- velocity from the real displacement, so that feet match the ground at any speed
     const jump = this.last.distanceToSquared(pos) > 2.2;
@@ -335,7 +359,7 @@ export class SoldierModel {
     hy += beat * amp * lerp(0.016, -0.035, run) - limpDip * 0.045 - this.buckle * 0.13 + br * 0.002;
     const face = toLocal(_v1.copy(this.vel), yaw);
     const acc = toLocal(_v2.subVectors(this.vel, this.slow), yaw);
-    const lean = lerp(0.05 + aim * 0.09, 0.34 - 0.1 * kneel, crouch) + clamp(-face.z * 0.028, -0.08, 0.16) + sp * 0.12 + clamp(-acc.z * 0.07, -0.16, 0.16) + limp * 0.1;
+    const lean = lerp(0.05 + aim * 0.09, 0.34 - 0.1 * kneel, crouch) + clamp(-face.z * 0.028, -0.08, 0.16) + sp * 0.12 + clamp(-acc.z * 0.07, -0.16, 0.16) + limp * 0.1 + fold;
     const bank = clamp(acc.x * 0.07, -0.14, 0.14) + clamp(face.x * 0.012, -0.05, 0.05);
     const pistol = isSidearm(this.weaponId);
     const blade = lerp(-0.42, -0.12, pistol ? 1 : 0) * (1 - sp) * (1 - pr);

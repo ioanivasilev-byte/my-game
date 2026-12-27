@@ -42,6 +42,26 @@ function plane(root: THREE.Object3D, geo: THREE.BufferGeometry, mat: 'glass' | '
   root.add(m);
 }
 
+/** Engraved markings on the left side of a receiver. */
+export function engraving(root: THREE.Group, lines: string[], x: number, y: number, z: number, w = 0.075) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.textBaseline = 'middle';
+  lines.forEach((t, i) => {
+    g.font = `${i ? 600 : 700} ${i ? 24 : 38}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+    g.fillText(t, 8, 26 + i * 36);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshStandardMaterial({ color: 0xd8d4c8, alphaMap: t, transparent: true, opacity: 0.8, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.position.set(x, y, z);
+  m.rotation.y = -Math.PI / 2;
+  root.add(m);
+}
+
 /** Tube red-dot sight on a rail mount; open all the way through. */
 export function redDot(p: Part, root: THREE.Group, y: number, z: number) {
   p.box('metal', 0.026, 0.012, 0.05, 0, y - 0.029, z, 0, 0, 0, 0.002);
@@ -577,7 +597,8 @@ export function buildGrenade(kind: 'frag' | 'smoke' | 'flash' = 'frag') {
 }
 
 export function shellCasingGeometry() {
-  return new THREE.CylinderGeometry(0.0045, 0.0045, 0.03, 8);
+  const pts = [[0, -0.02], [0.0046, -0.02], [0.0048, -0.0185], [0.0038, -0.0175], [0.0048, -0.0165], [0.0047, 0.009], [0.0031, 0.0135], [0.0031, 0.0195], [0.0024, 0.0195], [0.0024, 0.012]];
+  return new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 12);
 }
 export function brassMaterial() {
   return materials().brass;
@@ -594,26 +615,28 @@ export function buildShell() {
 export function buildKnife() {
   const g = new THREE.Group();
   const m = materials();
-  const blade = new THREE.Shape();
-  blade.moveTo(0, -0.012);
-  blade.lineTo(0.15, -0.01);
-  blade.quadraticCurveTo(0.19, -0.004, 0.205, 0.012);
-  blade.lineTo(0.15, 0.014);
-  blade.lineTo(0, 0.014);
-  blade.closePath();
-  const bg = new THREE.ExtrudeGeometry(blade, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1 });
-  bg.translate(0, 0, -0.002);
-  bg.rotateY(Math.PI / 2);
-  const steel = new THREE.MeshStandardMaterial({ color: 0x8a8d90, metalness: 0.85, roughness: 0.32 });
-  const bm = new THREE.Mesh(bg, steel);
-  bm.position.z = -0.02;
-  g.add(bm);
+  const add = (pts: [number, number][], w: number, bev: number, mat: THREE.Material) => {
+    const e = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))), { depth: w, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 1 });
+    e.translate(0, 0, -w / 2);
+    e.rotateY(Math.PI / 2);
+    const mesh = new THREE.Mesh(e, mat);
+    mesh.position.z = -0.02;
+    g.add(mesh);
+  };
+  // black-coated clip-point blade, ground to bright steel along the edge and the clip
+  const coat = new THREE.MeshStandardMaterial({ color: 0x33363a, map: (m.metal as THREE.MeshStandardMaterial).map, metalness: 0.7, roughness: 0.42 });
+  const bright = new THREE.MeshStandardMaterial({ color: 0xc9ced4, metalness: 0.95, roughness: 0.2 });
+  add([[0, -0.004], [0.142, -0.003], [0.17, 0.002], [0.186, 0.01], [0.15, 0.013], [0.13, 0.017], [0, 0.017]], 0.003, 0.0012, coat);
+  add([[0.012, -0.0135], [0.14, -0.012], [0.17, -0.006], [0.19, 0.004], [0.2, 0.0125], [0.184, 0.0095], [0.168, 0.001], [0.141, -0.004], [0.012, -0.005]], 0.0005, 0.0013, bright);
+  add([[0.02, 0.0075], [0.11, 0.0075], [0.115, 0.009], [0.11, 0.0105], [0.02, 0.0105], [0.015, 0.009]], 0.0052, 0.0001, m.dark);
+  for (let i = 0; i < 7; i++) add([[0.018 + i * 0.0085, 0.017], [0.0225 + i * 0.0085, 0.0215], [0.0265 + i * 0.0085, 0.017]], 0.0022, 0.0004, coat);
   const p = new Part(g, true);
   p.prof('metal', 0.012, [[-0.024, 0.026], [-0.014, 0.028], [-0.014, -0.028], [-0.024, -0.024]], { r: 0.004 });
   p.prof('rubber', 0.024, [[-0.014, 0.013], [0.04, 0.015], [0.09, 0.013], [0.09, -0.013], [0.06, -0.012], [0.035, -0.017], [0.005, -0.012], [-0.014, -0.014]], { r: 0.006, bev: 0.006 });
   for (let z = 0; z < 0.08; z += 0.011) p.box('dark', 0.0246, 0.02, 0.002, 0, 0, z);
   p.prof('metal', 0.018, [[0.088, 0.013], [0.1, 0.01], [0.1, -0.01], [0.088, -0.013]], { r: 0.004 });
-  p.build();
+  p.build(true);
+  g.traverse((o) => (o.castShadow = o.receiveShadow = true));
   return g;
 }
 

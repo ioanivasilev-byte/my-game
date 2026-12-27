@@ -34,6 +34,8 @@ const ZONE_MULT: Record<HitZone, number> = { head: 1, chest: 1, stomach: 0.9, li
 
 /** Hitscan ballistics against the world, breakables and combatant hitboxes. */
 export class Ballistics {
+  /** A round passed close to the listener's head. */
+  onNearMiss: (() => void) | null = null;
   listenerHead: (() => THREE.Vector3 | null) | null = null;
 
   constructor(
@@ -119,7 +121,10 @@ export class Ballistics {
       const t = _v.dot(dir);
       if (t > 3 && t < point.distanceTo(origin)) {
         _v.addScaledVector(dir, -t);
-        if (_v.lengthSq() < 2.5 * 2.5 && Math.random() < 0.6) audio.whiz(head.clone().add(_v.clone().negate().multiplyScalar(0.5)));
+        if (_v.lengthSq() < 2.5 * 2.5 && Math.random() < 0.6) {
+          if (_v.lengthSq() < 1.4 * 1.4) this.onNearMiss?.();
+          audio.whiz(head.clone().add(_v.clone().negate().multiplyScalar(0.5)));
+        }
       }
     }
     return { hit: !!victim, point, victim, zone: vz, killed, damage };

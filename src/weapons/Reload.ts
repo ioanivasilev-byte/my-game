@@ -45,10 +45,12 @@ const STEPS: Record<string, Steps> = {
   magnum: { pose: [[-0.08, 0.155, -0.04], [0.3, 0.24, -0.4]], out: [0, -0.075, 0.019], pouch: [-0.12, 0.05, 0.02], free: true, chamber: { by: 'slide', pose: [[-0.06, 0.06, 0.02], [0.08, 0.3, -0.16]], travel: 0.034 } },
   mpistol: { pose: [[-0.08, 0.17, -0.04], [0.3, 0.24, -0.4]], out: [0, -0.09, 0.022], pouch: [-0.12, 0.05, 0.02], free: true, chamber: { by: 'slide', pose: [[-0.06, 0.06, 0.02], [0.08, 0.3, -0.16]], travel: 0.034 } },
   // a new rocket is walked up to the muzzle and pushed home
-  launcher: { pose: [[-0.03, 0.07, 0.12], [0.12, 0.3, -0.1]], out: [0, 0, -0.17], lug: [0, 0.07, -0.9], pouch: [-0.16, -0.16, 0.05], rocket: true },
+  launcher: { pose: [[-0.05, 0.05, 0.42], [0.12, 0.3, -0.1]], out: [0, 0, -0.17], lug: [0, 0.07, -0.9], pouch: [-0.16, -0.16, 0.05], rocket: true },
 };
 
 export interface ReloadPose {
+  /** How far the gun is up in the reload position. */
+  up: number;
   p: THREE.Vector3;
   r: THREE.Vector3;
   mag: THREE.Vector3;
@@ -77,6 +79,7 @@ export interface ReloadPose {
 }
 
 export const reloadPose = (): ReloadPose => ({
+  up: 0,
   p: new THREE.Vector3(), r: new THREE.Vector3(), mag: new THREE.Vector3(), hand: new THREE.Vector3(), magRx: 0, magVis: true, dropped: false, left: 'fore', right: 'grip',
   boltZ: 0, lift: 0, cover: 0, slide: 0, jolt: 0, magOut: false, magIn: false, back: false, forward: false, coverUp: false, coverDown: false,
 });
@@ -92,12 +95,14 @@ export function reloadAt(id: string, t: number, empty: boolean, o: ReloadPose) {
   const u0 = Math.min(1, t / share), v = ch ? Math.max(0, (t - share) / (1 - share)) : 0;
   // --- the gun
   const up = S(0, 0.13, u0) * (ch ? 1 - S(0, 0.3, v) : 1 - S(0.84, 1, u0));
+  o.up = up;
   o.p.set(...w.pose[0]).multiplyScalar(up);
   o.r.set(...w.pose[1]).multiplyScalar(up);
   if (ch) {
     const k = S(0, 0.3, v) * (1 - S(0.72, 1, v));
     o.p.addScaledVector(_p.set(...ch.pose[0]), k);
     o.r.addScaledVector(_p.set(...ch.pose[1]), k);
+    o.up = Math.max(up, k * (ch.by === 'slide' ? 1.7 : 1));
   }
   o.left = 'fore';
   o.right = 'grip';

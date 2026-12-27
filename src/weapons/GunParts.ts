@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { reticleTexture } from '../assets/ProceduralTextures';
 
 /** Building blocks shared by the firearms, grenades and mines: materials with real surface wear and a mesh accumulator. */
-export type MatKey = 'metal' | 'metalWorn' | 'steel' | 'polymer' | 'polymerTan' | 'olive' | 'wood' | 'glass' | 'brass' | 'rubber' | 'dark' | 'red' | 'grey' | 'white' | 'reticle';
+export type MatKey = 'metal' | 'metalWorn' | 'fde' | 'steel' | 'polymer' | 'polymerTan' | 'olive' | 'wood' | 'glass' | 'brass' | 'rubber' | 'dark' | 'red' | 'grey' | 'white' | 'reticle';
 let mats: Record<MatKey, THREE.Material> | null = null;
 
 function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D, r: () => number) => void, srgb = false) {
@@ -96,6 +96,7 @@ export function materials() {
   mats = {
     metal: std({ color: 0x474a4f, map, roughnessMap: rough, roughness: 0.62, metalness: 0.62, vertexColors: true }),
     metalWorn: std({ color: 0x6d7074, map, roughnessMap: rough, roughness: 0.52, metalness: 0.75, vertexColors: true }),
+    fde: std({ color: 0xa58a62, map, roughnessMap: rough, roughness: 0.66, metalness: 0.3, bumpMap: grain, bumpScale: 0.12, vertexColors: true }),
     steel: std({ color: 0xa3a6a8, map, roughnessMap: rough, roughness: 0.38, metalness: 0.92 }),
     polymer: std({ color: 0x292a2c, bumpMap: grain, bumpScale: 0.35, roughness: 0.74, metalness: 0.03, vertexColors: true }),
     polymerTan: std({ color: 0x8d7c5c, bumpMap: grain, bumpScale: 0.35, roughness: 0.78, metalness: 0.02, vertexColors: true }),
@@ -114,7 +115,7 @@ export function materials() {
 }
 
 /** How much brighter the finish is where it is rubbed off the edges. */
-const WEAR: Partial<Record<MatKey, number>> = { metal: 4.2, metalWorn: 2.6, polymer: 1.7, polymerTan: 1.25, wood: 1.35, olive: 1.6 };
+const WEAR: Partial<Record<MatKey, number>> = { fde: 1.45, metal: 4.2, metalWorn: 2.6, polymer: 1.7, polymerTan: 1.25, wood: 1.35, olive: 1.6 };
 export type P2 = [number, number];
 
 interface ProfileOpts {

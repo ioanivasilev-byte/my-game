@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Part, P2 } from './GunParts';
-import { boxMag, buttPad, redDot, type WeaponModel } from './WeaponModels';
+import { boxMag, buttPad, engraving, redDot, type WeaponModel } from './WeaponModels';
 
 /** What a model is built into: the static parts, the anchors and a way to make moving groups. */
 export interface Bench {
@@ -15,8 +15,8 @@ type Moving = Partial<Pick<WeaponModel, 'mag' | 'bolt' | 'slide'>>;
 /** 5.56 carbine: aluminium receivers, slotted free-float rail, collapsing stock. */
 function carbine({ p, root, a, moving, fine }: Bench): Moving {
   // lower with the magazine well, upper with the port
-  p.prof('metal', 0.034, [[0.062, 0.046], [0.062, 0.018], [0.045, 0.0], [0.03, -0.004], [-0.075, -0.004], [-0.086, -0.012], [-0.094, -0.058], [-0.172, -0.05], [-0.178, 0.0], [-0.205, 0.022], [-0.205, 0.046]], { r: 0.006, bev: 0.004 });
-  p.prof('metal', 0.037, [[0.064, 0.044], [0.064, 0.076], [0.055, 0.086], [-0.21, 0.086], [-0.215, 0.044]], { r: 0.005, bev: 0.005 });
+  p.prof('fde', 0.034, [[0.062, 0.046], [0.062, 0.018], [0.045, 0.0], [0.03, -0.004], [-0.075, -0.004], [-0.086, -0.012], [-0.094, -0.058], [-0.172, -0.05], [-0.178, 0.0], [-0.205, 0.022], [-0.205, 0.046]], { r: 0.006, bev: 0.004 });
+  p.prof('fde', 0.037, [[0.064, 0.044], [0.064, 0.076], [0.055, 0.086], [-0.21, 0.086], [-0.215, 0.044]], { r: 0.005, bev: 0.005 });
   p.pins('metalWorn', 0.0375, 0.0042, [0.045, 0.03], [-0.19, 0.03]).pins('steel', 0.035, 0.0026, [-0.006, 0.018], [-0.034, 0.022]);
   p.box('dark', 0.004, 0.018, 0.062, 0.0175, 0.062, -0.11, 0, 0, 0, 0.002).box('metalWorn', 0.0035, 0.004, 0.066, 0.0195, 0.051, -0.11, 0, 0, 0, 0.001);
   // forward assist, bolt release, selector, magazine button
@@ -24,16 +24,16 @@ function carbine({ p, root, a, moving, fine }: Bench): Moving {
   p.prof('metalWorn', 0.004, [[-0.084, 0.04], [-0.1, 0.042], [-0.1, 0.016], [-0.09, 0.01], [-0.086, 0.024]], { x: -0.0185, r: 0.003, bev: 0.001 });
   for (const s of [-1, 1]) p.cylX('metalWorn', 0.006, 0.003, s * 0.0185, 0.021, 0.022, 14).box('metalWorn', 0.003, 0.006, 0.022, s * 0.0205, 0.021, 0.012, 0, 0, 0, 0.0015);
   p.cylX('metalWorn', 0.0045, 0.004, 0.018, 0.012, -0.075, 12);
-  if (fine) for (let i = 0; i < 5; i++) p.box('metal', 0.0355, 0.0035, 0.05, 0, -0.012 - i * 0.008, -0.134, 0.1, 0, 0, 0.001);
-  p.guard('metal', -0.076, 0.002, -0.002, 0.034);
-  p.grip('polymer', 0.026, 0.004);
+  if (fine) for (let i = 0; i < 5; i++) p.box('fde', 0.0355, 0.0035, 0.05, 0, -0.012 - i * 0.008, -0.134, 0.1, 0, 0, 0.001);
+  p.guard('fde', -0.076, 0.002, -0.002, 0.034);
+  p.grip('polymerTan', 0.026, 0.004);
   // buffer tube, castle nut, stock
   p.turn('metal', 0, 0.062, [[0.24, 0], [0.24, 0.0145], [0.078, 0.0145], [0.076, 0.018], [0.066, 0.018], [0.064, 0.012]], 20);
-  p.prof('polymer', 0.036, [[0.13, 0.082], [0.3, 0.082], [0.308, -0.066], [0.288, -0.07], [0.24, -0.02], [0.2, 0.026], [0.13, 0.04]], { r: 0.008, bev: 0.007, holes: [[[0.235, 0.034], [0.285, 0.034], [0.287, -0.036], [0.258, -0.012]]] });
+  p.prof('polymerTan', 0.036, [[0.13, 0.082], [0.3, 0.082], [0.308, -0.066], [0.288, -0.07], [0.24, -0.02], [0.2, 0.026], [0.13, 0.04]], { r: 0.008, bev: 0.007, holes: [[[0.235, 0.034], [0.285, 0.034], [0.287, -0.036], [0.258, -0.012]]] });
   p.prof('metalWorn', 0.012, [[0.15, 0.04], [0.2, 0.024], [0.2, 0.014], [0.15, 0.028]], { r: 0.002 });
   buttPad(p, [0.3, 0.084], [0.309, -0.07], 0.04);
   // free-float fore-end, eight-sided, slotted
-  p.prof('metal', 0.044, [[-0.214, 0.084], [-0.52, 0.084], [-0.524, 0.03], [-0.515, 0.02], [-0.214, 0.02]], { r: 0.004, bev: 0.012 });
+  p.prof('fde', 0.044, [[-0.214, 0.084], [-0.52, 0.084], [-0.524, 0.03], [-0.515, 0.02], [-0.214, 0.02]], { r: 0.004, bev: 0.012 });
   p.slots(0.0446, 0.009, 0.034, 0.053, -0.255, -0.305, -0.355, -0.405, -0.455, -0.5);
   if (fine) for (let z = -0.5; z < -0.24; z += 0.05) p.box('dark', 0.018, 0.003, 0.034, 0, 0.0195, z, 0, 0, 0, 0.001);
   p.rail(0.09, -0.52, 0.05);
@@ -41,6 +41,16 @@ function carbine({ p, root, a, moving, fine }: Bench): Moving {
   p.slots(0.0232, 0.0032, 0.03, 0.054, -0.688);
   if (fine) p.box('dark', 0.0032, 0.0232, 0.03, 0, 0.054, -0.688);
   p.cylZ('dark', 0.0055, 0.001, 0, 0.054, -0.7126, 12);
+  if (fine) {
+    engraving(root, ['BLACKOUT ARMS', 'CR-556  CAL 5.56 MM', 'SER. NO. B0-41773'], -0.0192, 0.062, -0.05);
+    engraving(root, ['SAFE  SEMI  AUTO'], -0.0177, 0.032, 0.012, 0.04);
+    // stock: storage tubes, adjustment lever, sling loop; heat vents along the top of the fore-end
+    for (const s of [-1, 1]) p.cylZ('polymerTan', 0.0115, 0.13, s * 0.0165, 0.056, 0.232, 16).cylZ('dark', 0.0085, 0.002, s * 0.0165, 0.056, 0.1665, 12).box('metalWorn', 0.004, 0.012, 0.02, s * 0.0185, 0.03, 0.27, 0, 0, 0, 0.001);
+    for (let i = 0; i < 7; i++) p.box('polymerTan', 0.0375, 0.0025, 0.03, 0, -0.012 - i * 0.008, 0.278 + i * 0.002, 0, 0, 0, 0.001);
+    for (const s of [-1, 1]) for (let z = -0.5; z < -0.23; z += 0.05) p.box('dark', 0.011, 0.007, 0.032, s * 0.0172, 0.0785, z, 0, 0, s * -0.785, 0.003);
+    p.turn('metalWorn', 0, 0.062, [[0.066, 0.0185], [0.068, 0.0205], [0.073, 0.0205], [0.075, 0.0185]], 24);
+    p.screws(0.0445, 0.0034, [-0.23, 0.036], [-0.23, 0.066]);
+  }
   // folded front sight and red dot
   p.box('polymer', 0.02, 0.009, 0.036, 0, 0.101, -0.48, 0, 0, 0, 0.003);
   redDot(p, root, 0.133, -0.06);

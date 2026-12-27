@@ -3006,3 +3006,23 @@ html.touch .skin-tabs .seg-btn { font-size: 16px; padding: 10px 2px; letter-spac
 html.touch .intro::before, html.touch .intro::after { display: none; }
 html.touch .intro-cut { left: calc(-1 * var(--edge, 0px)); right: calc(-1 * var(--edge, 0px)); }
 .signin { align-self: center; margin-right: 6px; }
+
+/* medals stack upward from the kill message instead of over it; on phones below the crosshair, clear of the buttons */
+.medals {
+  top: auto;
+  bottom: 70.5%;
+}
+
+html.touch .medals {
+  bottom: auto;
+  top: 60%;
+  gap: 3px;
+}
+
+html.touch .medal {
+  padding: 2px 14px;
+}
+
+html.touch .medal-name {
+  font-size: 15px;
+}

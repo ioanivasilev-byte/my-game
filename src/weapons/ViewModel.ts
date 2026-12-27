@@ -6,9 +6,12 @@ import { audio } from '../audio/AudioEngine';
 import { isSidearm, type WeaponDef } from './WeaponData';
 import type { SoldierLook } from '../enemies/SoldierModel';
 import { FirstPersonArms } from './FirstPersonArms';
-import { ball, fist, gripsFor, overSlide, pinch, pinchLeft } from '../enemies/Grips';
+import { ball, gripsFor, overSlide, pinch, pinchLeft } from '../enemies/Grips';
 import { reloadAt, reloadPose } from './Reload';
 import type { Grip } from '../enemies/SoldierRig';
+import { hammer, knifeAt, knifePose, seizeOpen, seizeShut } from './KnifeWork';
+import { Spring } from './Springs';
+import { IS_TOUCH } from '../core/Device';
 
 export interface VMState {
   ads: number;
@@ -32,7 +35,12 @@ export interface VMState {
   throwT: number;
   /** Knife slash progress 0..1 (or -1). */
   melee: number;
+  /** The knife has found somebody: seize and stab instead of a slash. */
+  takedown?: boolean;
   empty: boolean;
+  /** Sideways speed (right positive) and vertical speed. */
+  strafe?: number;
+  vy?: number;
 }
 
 interface Casing {
@@ -45,20 +53,20 @@ interface Casing {
 }
 
 const HIP: Record<string, [number, number, number]> = {
-  ak: [0.16, -0.18, -0.45],
-  smg: [0.155, -0.18, -0.42],
-  sniper: [0.165, -0.185, -0.45],
-  shotgun: [0.16, -0.18, -0.45],
-  pistol: [0.14, -0.16, -0.42],
-  lmg: [0.17, -0.19, -0.46],
-  dmr: [0.16, -0.18, -0.46],
-  launcher: [0.17, -0.2, -0.32],
-  carbine: [0.16, -0.18, -0.44],
-  bullpup: [0.16, -0.18, -0.42],
-  pdw: [0.155, -0.175, -0.42],
-  autoshot: [0.16, -0.18, -0.45],
-  magnum: [0.14, -0.165, -0.42],
-  mpistol: [0.14, -0.16, -0.42],
+  ak: [0.135, -0.150, -0.375],
+  smg: [0.130, -0.150, -0.345],
+  sniper: [0.140, -0.155, -0.375],
+  shotgun: [0.135, -0.150, -0.375],
+  pistol: [0.1, -0.105, -0.375],
+  lmg: [0.145, -0.160, -0.385],
+  dmr: [0.135, -0.150, -0.385],
+  launcher: [0.170, -0.200, -0.320],
+  carbine: [0.135, -0.150, -0.365],
+  bullpup: [0.135, -0.150, -0.345],
+  pdw: [0.130, -0.145, -0.345],
+  autoshot: [0.135, -0.150, -0.375],
+  magnum: [0.1, -0.11, -0.375],
+  mpistol: [0.1, -0.105, -0.375],
 };
 const EYE: Record<string, number> = { ak: 0.27, smg: 0.24, sniper: 0.12, shotgun: 0.32, pistol: 0.34, lmg: 0.27, dmr: 0.2, launcher: 0.3, carbine: 0.27, bullpup: 0.27, pdw: 0.26, autoshot: 0.27, magnum: 0.35, mpistol: 0.34 };
 
@@ -79,6 +87,7 @@ export class ViewModel {
   private leftCurl: [number, number, number] = [0.6, 0.6, 0.35];
   private rightPos = new THREE.Vector3();
   private rightQ = new THREE.Quaternion();
+  private freeQ = seizeOpen.q.clone();
   private elbowOut = 0;
   private snapHands = true;
   private grenade: THREE.Group;
@@ -92,14 +101,28 @@ export class ViewModel {
   private casings: Casing[] = [];
   private casingPool: THREE.Mesh[] = [];
   // dynamics
-  private swayX = 0;
-  private swayY = 0;
+  private swayX = new Spring(150, 15);
+  private swayY = new Spring(150, 15);
+  private lean = new Spring(90, 12);
+  private heave = new Spring(110, 11);
   private bobPhase = 0;
   private bobAmp = 0;
-  private kickZ = 0;
-  private kickRot = 0;
-  private kickV = 0;
+  /** Recoil: back, muzzle up, twist to the side and roll. */
+  private back = new Spring(300, 19);
+  private climb = new Spring(230, 17);
+  private twist = new Spring(200, 14);
+  private rollKick = new Spring(170, 11);
+  private trigger = 0;
   private sprintBlend = 0;
+  private knifeWork = knifePose();
+  private slashes = 0;
+  private knifing = false;
+  private puffs: THREE.Sprite[] = [];
+  private heat = 0;
+  private puffT = 0;
+  private key: THREE.DirectionalLight;
+  private fill: THREE.HemisphereLight;
+  private rim: THREE.DirectionalLight;
   private slideKick = 0;
   private time = 0;
   private lastEvents = new Set<string>();
@@ -108,12 +131,23 @@ export class ViewModel {
   constructor(look: SoldierLook) {
     this.scene.add(this.holder);
     this.holder.add(this.sway);
-    // lighting for the viewmodel scene (mirrors the world's dusk mood)
-    const key = new THREE.DirectionalLight(0xffc9a0, 1.5);
-    key.position.set(1, 1.5, 0.5);
-    const rim = new THREE.DirectionalLight(0xa8b8d8, 0.9);
-    rim.position.set(-1, 0.5, -1);
-    this.scene.add(key, rim, new THREE.HemisphereLight(0xb4b4b0, 0x3a3028, 0.55));
+    // a hard warm key from the upper right, a cool edge light from the far left, soft bounce from below
+    const key = (this.key = new THREE.DirectionalLight(0xffdfc2, 2.5));
+    key.position.set(0.75, 1.15, 0.55);
+    key.target.position.set(0, -0.12, -0.45);
+    const sh = key.shadow.camera;
+    sh.left = sh.bottom = -0.62;
+    sh.right = sh.top = 0.62;
+    sh.near = 0.2;
+    sh.far = 2.8;
+    key.shadow.mapSize.setScalar(1024);
+    key.shadow.bias = -0.0012;
+    key.shadow.normalBias = 0.0025;
+    key.shadow.radius = 2.5;
+    const rim = (this.rim = new THREE.DirectionalLight(0xcddaf0, 1.5));
+    rim.position.set(-1.1, 0.55, -0.9);
+    this.fill = new THREE.HemisphereLight(0xc6ccd6, 0x54463a, 0.6);
+    this.scene.add(key, key.target, rim, this.fill);
     this.arms = new FirstPersonArms(look);
     this.sway.add(this.arms.root);
     this.grenade = buildGrenade();
@@ -124,11 +158,18 @@ export class ViewModel {
     this.sway.add(this.knife);
     this.flash = new THREE.Mesh(
       new THREE.PlaneGeometry(0.22, 0.22),
-      new THREE.MeshBasicMaterial({ map: muzzleFlashTexture(), color: new THREE.Color(4, 3, 2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ map: muzzleFlashTexture(), color: new THREE.Color(2.4, 1.6, 0.9), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
     );
     this.flash.visible = false;
     this.flashLight = new THREE.PointLight(0xffa050, 0, 2, 2);
     this.scene.add(this.flash, this.flashLight);
+    const soft = puffTexture();
+    for (let i = 0; i < (IS_TOUCH ? 8 : 14); i++) {
+      const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0xc4c6c8, transparent: true, depthWrite: false, opacity: 0 }));
+      q.visible = false;
+      this.scene.add(q);
+      this.puffs.push(q);
+    }
     const cg = shellCasingGeometry();
     for (let i = 0; i < 20; i++) {
       const m = new THREE.Mesh(cg, brassMaterial());
@@ -152,7 +193,27 @@ export class ViewModel {
 
   setEnvironment(env: THREE.Texture | null) {
     this.scene.environment = env;
-    this.scene.environmentIntensity = 0.28;
+    this.scene.environmentIntensity = 0.5 * this.level;
+  }
+
+  private level = 1;
+  /** Follow the light outside: `level` 1 in daylight, `cool` toward moonlight. */
+  setAmbience(level: number, cool: number) {
+    this.level = level;
+    this.key.intensity = 2.5 * level;
+    this.rim.intensity = 1.5 * level;
+    this.fill.intensity = 0.6 * level;
+    this.key.color.setHex(0xffdfc2).lerp(_c.setHex(0xa9c0ee), cool);
+    this.scene.environmentIntensity = 0.5 * level;
+  }
+
+  /** The gun casts its shadow on the hands and on itself. */
+  setShadows(on: boolean, size: number) {
+    this.key.castShadow = on;
+    if (this.key.shadow.mapSize.x === size) return;
+    this.key.shadow.mapSize.setScalar(size);
+    this.key.shadow.map?.dispose();
+    this.key.shadow.map = null;
   }
 
   setAspect(a: number) {
@@ -169,6 +230,10 @@ export class ViewModel {
     if (!m) {
       m = buildWeapon(id, false);
       if (look) dressWeapon(m, id, look);
+      m.root.traverse((o) => {
+        const mm = o as THREE.Mesh;
+        if (mm.isMesh && !(mm.material as THREE.Material).transparent) mm.castShadow = mm.receiveShadow = true;
+      });
       this.models.set(key, m);
     }
     this.current = m;
@@ -180,10 +245,16 @@ export class ViewModel {
     m.root.rotation.set(0, 0, 0);
   }
 
+  private adsNow = 0;
   /** Called on each shot. */
   fire(w: WeaponDef) {
-    this.kickV += 0.05 * w.kick;
-    this.kickRot += 0.06 * w.kick;
+    const k = Math.min(w.kick, 2.6) * (1 - this.adsNow * 0.5), r = () => Math.random() * 2 - 1;
+    this.back.v += 1.75 * k;
+    this.climb.v += (isSidearm(w.id) ? 3.6 : 1.5) * k;
+    this.twist.v += (0.35 + r()) * 0.75 * k;
+    this.rollKick.v += (r() - 0.3) * 1.7 * k;
+    this.trigger = 1;
+    this.heat = Math.min(1, this.heat + 0.07 + 0.12 * w.kick);
     this.flashT = w.suppressed ? 0 : 0.045;
     if (isSidearm(w.id)) this.slideKick = 1;
     if ((w.cycle === 0 && !w.rocket) || w.id === 'shotgun') this.ejectCasing();
@@ -197,7 +268,7 @@ export class ViewModel {
     c.ejector.getWorldPosition(m.position);
     m.visible = true;
     m.rotation.set(Math.random(), Math.random(), Math.PI / 2);
-    this.casings.push({ mesh: m, vel: new THREE.Vector3(1.2 + Math.random() * 0.6, 0.9 + Math.random() * 0.5, 0.2), rot: new THREE.Vector3(10, 4, 8), life: 0.7 });
+    this.casings.push({ mesh: m, vel: new THREE.Vector3(1.0 + Math.random() * 0.8, 1.0 + Math.random() * 0.7, 0.35 - Math.random() * 0.4), rot: new THREE.Vector3(12 + Math.random() * 18, 6 - Math.random() * 12, 0), life: 0.8 });
   }
 
   /** The old magazine leaves the hand (or falls out of the grip) and tumbles out of view. */
@@ -239,22 +310,25 @@ export class ViewModel {
     if (!c) return;
     const id = this.currentId;
     this.holder.visible = !this.hidden;
+    this.adsNow = s.ads;
     // --- sway & bob
     const sw = 1 - s.ads * 0.8;
-    this.swayX = damp(this.swayX, clamp(-s.mouseDX * 0.0009, -0.06, 0.06) * sw, 9, dt);
-    this.swayY = damp(this.swayY, clamp(-s.mouseDY * 0.0009, -0.06, 0.06) * sw, 9, dt);
-    const bobTarget = s.onGround ? clamp(s.speed / 4.6, 0, 1.5) : 0.15;
+    const sx = this.swayX.step(dt, clamp(-s.mouseDX * 0.0011, -0.075, 0.075) * sw), sy = this.swayY.step(dt, clamp(-s.mouseDY * 0.0011, -0.065, 0.065) * sw);
+    const lean = this.lean.step(dt, clamp((s.strafe ?? 0) / 5, -1.2, 1.2) * (1 - s.ads * 0.6)), heave = this.heave.step(dt, clamp(-(s.vy ?? 0) * 0.011, -0.06, 0.07) * (1 - s.ads * 0.7));
+    const bobTarget = s.onGround ? clamp(s.speed / WALK, 0, 1.5) : 0.15;
     this.bobAmp = damp(this.bobAmp, bobTarget, 8, dt);
-    this.bobPhase += dt * (s.sprint > 0.5 ? 13 : 9.5) * (s.speed > 0.3 ? 1 : 0.15);
-    const bob = this.bobAmp * (1 - s.ads * 0.88);
-    const bx = Math.sin(this.bobPhase) * 0.011 * bob;
-    const by = -Math.abs(Math.cos(this.bobPhase)) * 0.012 * bob;
-    const breathe = Math.sin(this.time * 1.6) * 0.0018 * (1 - s.ads * 0.7);
+    this.bobPhase += dt * (s.sprint > 0.5 ? 13.6 : 10.2) * (s.speed > 0.3 ? 1 : 0.15);
+    const bob = this.bobAmp * (1 - s.ads * 0.88), step = Math.sin(this.bobPhase), beat = Math.cos(this.bobPhase * 2);
+    const bx = step * 0.012 * bob;
+    const by = -Math.abs(Math.cos(this.bobPhase)) * 0.013 * bob;
+    const breathe = Math.sin(this.time * 1.6) * 0.0022 * (1 - s.ads * 0.7);
     this.sprintBlend = damp(this.sprintBlend, s.sprint, 10, dt);
-    // --- recoil spring
-    this.kickV = damp(this.kickV, 0, 18, dt);
-    this.kickRot = damp(this.kickRot, 0, 14, dt);
-    this.kickZ = damp(this.kickZ, this.kickV, 40, dt);
+    // --- recoil
+    this.back.step(dt);
+    this.climb.step(dt);
+    this.twist.step(dt);
+    this.rollKick.step(dt);
+    this.trigger = damp(this.trigger, 0, 16, dt);
     // --- base pose: hip vs ADS
     const hip = HIP[id];
     c.sight.updateMatrix();
@@ -265,17 +339,23 @@ export class ViewModel {
     // sprint pose
     const sp = this.sprintBlend * (1 - ads);
     px += -0.06 * sp;
-    py += -0.05 * sp;
-    pz += 0.04 * sp;
+    py += (id === 'launcher' ? 0.07 : 0.03) * sp;
+    pz -= 0.03 * sp;
     rx += -0.25 * sp;
     ry += 0.75 * sp;
     rz += 0.35 * sp;
+    // the gun pumps across the chest with every stride
+    px += step * 0.024 * sp;
+    py += beat * 0.013 * sp;
+    rz += step * 0.07 * sp;
+    rx += beat * 0.045 * sp;
     // crouch tilt
     rz += 0.04 * s.crouch * (1 - ads);
     // equip
     const eq = 1 - smoothstep(0, 1, s.equip);
     py -= eq * 0.3;
     rx -= eq * 0.9;
+    rz += Math.sin(Math.min(1, s.equip) * Math.PI) * 0.22 * (1 - ads);
     // reload choreography
     const grips = gripsFor(id);
     let leftTarget = c.leftHand.position, leftGrip: Grip = grips.left, rightTarget = c.rightHand.position, rightGrip: Grip = grips.right;
@@ -285,6 +365,9 @@ export class ViewModel {
     this.shell.visible = false;
     if (s.reload >= 0 && c.mag) {
       const o = reloadAt(id, s.reload, s.reloadEmpty, this.pose), q = 1 - ads;
+      // held up and a little further out, so that both hands and the magazine are in the picture
+      py += 0.035 * o.up * q;
+      pz -= 0.075 * o.up * q;
       px += o.p.x * q;
       py += o.p.y * q + o.jolt * 0.014;
       pz += o.p.z * q;
@@ -394,30 +477,23 @@ export class ViewModel {
         quick = 45;
       }
     }
-    // knife slash: the weapon dips right, the left hand sweeps the blade across the view
+    // knife: the firearm goes out of the way and the right hand comes back with the blade
     this.knife.visible = false;
-    if (s.melee >= 0) {
-      const t = s.melee;
-      const dip = smoothstep(0, 0.15, t) * (1 - smoothstep(0.7, 1, t));
-      py -= 0.12 * dip;
-      px += 0.05 * dip;
-      rz -= 0.5 * dip;
-      rx -= 0.3 * dip;
-      if (t > 0.04 && t < 0.85) {
-        this.knife.visible = true;
-        const sw = smoothstep(0.12, 0.42, t);
-        const out = smoothstep(0.0, 0.12, t) * (1 - smoothstep(0.6, 0.85, t));
-        this.knife.position.set(lerp(-0.28, 0.16, sw), lerp(-0.12, -0.2, sw) - (1 - out) * 0.2, lerp(-0.32, -0.42, Math.sin(sw * Math.PI)));
-        this.knife.rotation.set(-0.3 + sw * 0.2, lerp(0.9, -0.9, sw), lerp(-1.2, -1.6, sw));
-        this.knife.updateMatrix();
-        free = this.knife;
-        leftGrip = fist;
-        quick = 60;
-      }
+    const kw = s.melee >= 0 ? knifeAt(s.melee, !!s.takedown, this.slashes, this.knifeWork) : null;
+    if (kw) {
+      if (!this.knifing) this.slashes++;
+      px -= 0.1 * kw.stow;
+      py -= 0.42 * kw.stow;
+      rx -= 0.9 * kw.stow;
+      rz += 0.5 * kw.stow;
+      this.knife.visible = kw.stow > 0.45 || s.melee < 0.5 && s.melee > 0.04;
+      this.knife.position.copy(kw.kp);
+      this.knife.quaternion.copy(kw.kq);
     }
+    this.knifing = !!kw;
     // apply
-    c.root.position.set(px + bx + this.swayX * 0.3, py + by + breathe + this.swayY * 0.3, pz + this.kickZ);
-    c.root.rotation.set(rx + this.kickRot + this.swayY * 1.2, ry + this.swayX * 1.5, rz - this.swayX * 0.6);
+    c.root.position.set(px + bx + sx * 0.32 - lean * 0.008, py + by + breathe + sy * 0.3 + heave, pz + this.back.x);
+    c.root.rotation.set(rx + this.climb.x + sy * 1.25 + heave * 0.8 + beat * 0.006 * bob, ry + sx * 1.5 + this.twist.x + step * 0.007 * bob, rz - sx * 1.1 - lean * 0.055 + this.rollKick.x + step * 0.012 * bob);
     this.sway.position.set(0, 0, 0);
     if (c.mag) {
       c.mag.position.set(magX, magY, magZ);
@@ -441,9 +517,7 @@ export class ViewModel {
     const pumpOn = c.pump && leftTarget === c.leftHand.position ? pumpZ : 0;
     if (free) {
       // held in the hand itself: grenade or knife
-      _hand.copy(leftGrip.wrist);
-      if (free === this.knife) _hand.z += 0.05;
-      _hand.applyQuaternion(free.quaternion).add(free.position).sub(c.root.position).applyQuaternion(_iq);
+      _hand.copy(leftGrip.wrist).applyQuaternion(free.quaternion).add(free.position).sub(c.root.position).applyQuaternion(_iq);
       _q.copy(_iq).multiply(free.quaternion).multiply(leftGrip.q);
     } else {
       _hand.copy(leftTarget).add(leftGrip.wrist);
@@ -459,26 +533,61 @@ export class ViewModel {
     this.rightPos.lerp(_hr, kr);
     this.rightQ.slerp(rightGrip.q, kr);
     this.elbowOut = damp(this.elbowOut, elbowOut, 14, dt);
-    const pull = Math.min(0.25, this.kickV * 3);
+    const pull = this.trigger * 0.28;
+    if (kw) {
+      // both hands leave the gun: the right one has the knife, the left one is free
+      const g = kw.holding ? seizeShut : seizeOpen, kk = 1 - Math.exp(-30 * dt);
+      this.arms.reach(1, _hand.copy(hammer.wrist).applyQuaternion(kw.q).add(kw.p), _q.copy(kw.q).multiply(hammer.q), _elbowR.set(0.34, -0.5, 0.2), kw.open ? [hammer.curl[0] * (1 - kw.open * 0.65), hammer.curl[1] * (1 - kw.open * 0.6), hammer.curl[2] * (1 - kw.open * 0.75)] : hammer.curl);
+      for (let i = 0; i < 3; i++) this.leftCurl[i] += (g.curl[i] - this.leftCurl[i]) * kk;
+      this.freeQ.slerp(g.q, kk);
+      this.arms.reach(0, kw.left, this.freeQ, _elbowL.set(-0.42, -0.6, 0.15), this.leftCurl);
+      this.snapHands = true;
+    } else {
     this.arms.reach(1, _hand.copy(this.rightPos).applyQuaternion(c.root.quaternion).add(c.root.position), _q.copy(c.root.quaternion).multiply(this.rightQ), _elbowR.set(0.32, -0.47, 0.25), [rightGrip.curl[0] + pull, rightGrip.curl[1], rightGrip.curl[2]]);
-    this.arms.reach(0, _hand.copy(this.leftPos).applyQuaternion(c.root.quaternion).add(c.root.position), _q.copy(c.root.quaternion).multiply(this.leftQ), _elbowL.set(-0.35 - 0.25 * this.elbowOut, -0.55 + 0.25 * this.elbowOut, 0.05), this.leftCurl);
+    this.arms.reach(0, _hand.copy(this.leftPos).applyQuaternion(c.root.quaternion).add(c.root.position), _q.copy(c.root.quaternion).multiply(this.leftQ), _elbowL.set(-0.35 - 0.3 * this.elbowOut, -0.55 + 0.02 * this.elbowOut, 0.05 - 0.3 * this.elbowOut), this.leftCurl);
+    }
     // --- muzzle flash
     if (this.flashT > 0) {
       this.flashT -= dt;
       c.muzzle.getWorldPosition(this.flash.position);
       this.flash.visible = !this.hidden;
       this.flash.rotation.set(0, 0, Math.random() * Math.PI);
-      this.flash.scale.setScalar(0.7 + Math.random() * 0.6);
+      this.flash.scale.setScalar((0.85 + Math.random() * 0.7) * (1 - s.ads * 0.62));
       this.flashLight.position.copy(this.flash.position);
-      this.flashLight.intensity = 3;
+      this.flashLight.intensity = 2.2 * (1 - s.ads * 0.5);
     } else {
       this.flash.visible = false;
       this.flashLight.intensity = 0;
+    }
+    // --- smoke curls off a hot muzzle
+    this.heat = Math.max(0, this.heat - dt * 0.42);
+    this.puffT -= dt;
+    if (this.heat > 0.12 && this.puffT <= 0 && !this.hidden) {
+      this.puffT = 0.055;
+      const free = this.puffs.find((q) => !q.visible);
+      if (free) {
+        c.muzzle.getWorldPosition(free.position);
+        free.visible = true;
+        free.userData = { t: 0, a: 0.1 + 0.16 * this.heat, w: (Math.random() - 0.5) * 0.12, s: 0.7 + Math.random() * 0.6 };
+        (free.material as THREE.SpriteMaterial).rotation = Math.random() * 6;
+      }
+    }
+    for (const q of this.puffs) {
+      if (!q.visible) continue;
+      const u = q.userData as { t: number; a: number; w: number; s: number };
+      u.t += dt;
+      const f = u.t / 0.85;
+      q.position.x += (u.w + sx * 2) * dt;
+      q.position.y += (0.1 + 0.12 * f) * dt;
+      q.scale.setScalar((0.02 + 0.13 * Math.sqrt(f)) * u.s);
+      q.material.opacity = u.a * Math.min(1, f * 6) * (1 - f) * (1 - s.ads * 0.6);
+      if (f >= 1 || this.hidden) q.visible = false;
     }
     // --- casings
     for (let i = this.casings.length - 1; i >= 0; i--) {
       const k = this.casings[i];
       k.life -= dt;
+      if (!k.once && k.life < 0.22 && k.life + dt >= 0.22) audio.click(null, 4200 + Math.random() * 2600, 0.05 + Math.random() * 0.05);
       k.vel.y -= 9 * dt;
       k.mesh.position.addScaledVector(k.vel, dt);
       k.mesh.rotation.x += k.rot.x * dt;
@@ -492,6 +601,9 @@ export class ViewModel {
   }
 }
 
+/** Walking speed the bob is tuned to. */
+const WALK = 5.2;
+const _c = new THREE.Color();
 const _hand = new THREE.Vector3();
 const _hr = new THREE.Vector3();
 const _iq = new THREE.Quaternion();
@@ -503,3 +615,20 @@ const _q = new THREE.Quaternion();
 const _rt = new THREE.Vector3();
 const _X = new THREE.Vector3(1, 0, 0);
 const _Z = new THREE.Vector3(0, 0, 1);
+
+function puffTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  for (let i = 0; i < 14; i++) {
+    const a = i * 2.4, d = 3 + (i % 5) * 2.6, r = 13 + (i % 4) * 3, x = 32 + Math.cos(a) * d, y = 32 + Math.sin(a) * d;
+    const q = g.createRadialGradient(x, y, 0, x, y, r);
+    q.addColorStop(0, 'rgba(255,255,255,0.2)');
+    q.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = q;
+    g.fillRect(0, 0, 64, 64);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}

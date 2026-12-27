@@ -7,7 +7,7 @@ export interface Grip {
   q: THREE.Quaternion;
   /** Wrist relative to the anchor. */
   wrist: THREE.Vector3;
-  /** Curl of index finger, other fingers, thumb (radians per joint). */
+  /** Curl of index finger, other fingers, thumb (radians per joint). A negative thumb lies forward along the gun. */
   curl: [number, number, number];
 }
 
@@ -217,7 +217,8 @@ export class SoldierRig {
     }
   }
 
-  fingers(side: 0 | 1, [index, rest, thumb]: [number, number, number]) {
+  fingers(side: 0 | 1, [index, rest, laid]: [number, number, number]) {
+    const thumb = Math.abs(laid);
     const key = `${index.toFixed(2)}|${rest.toFixed(2)}|${thumb.toFixed(2)}`;
     if (this.curls[side] === key) return;
     this.curls[side] = key;

@@ -27,6 +27,9 @@ export interface MoveIntent {
   sprinting: boolean;
   speed: number;
   moving: boolean;
+  /** Sideways (right positive) and vertical speed. */
+  strafe?: number;
+  vy?: number;
 }
 
 /** The local player: first-person movement, camera, health/armor. */
@@ -68,6 +71,8 @@ export class Player implements Combatant {
   private bobPhase = 0;
   private bobAmp = 0;
   private landDip = 0;
+  /** The view opens up a little at a run. */
+  private rush = 0;
   private shake = 0;
   recoilPitch = 0;
   recoilYaw = 0;
@@ -84,6 +89,8 @@ export class Player implements Combatant {
   weaponSpeedMult = 1;
   reloading = false;
   invulnerable = 0;
+  /** Velocity imposed for a moment (lunging at a victim). */
+  drive: { x: number; z: number } | null = null;
 
   constructor(private readonly world: CollisionWorld, readonly camera: THREE.PerspectiveCamera) {}
 
@@ -179,7 +186,7 @@ export class Player implements Combatant {
       const hs = Math.hypot(this.velocity.x, this.velocity.z);
       if (hs > 4.5) {
         this.slideT = 0.85;
-        this.slideSpeed = Math.max(hs, 6.9) + 1.9;
+        this.slideSpeed = Math.max(hs, 7.7) + 1.9;
         this.slideDir.set(this.velocity.x / hs, 0, this.velocity.z / hs);
         audio.slide(this.surface);
         this.makeNoise(0.8);
@@ -203,10 +210,10 @@ export class Player implements Combatant {
       fz /= len;
     }
     this.sprinting = wantSprint && fz > 0.5 && this.crouch < 0.3 && this.prone < 0.3 && this.adsAmount < 0.3 && !this.reloading && this.move.onGround && this.slideT <= 0;
-    let maxSpeed = 4.6;
-    if (this.sprinting) maxSpeed = 6.9;
+    let maxSpeed = 5.2;
+    if (this.sprinting) maxSpeed = 7.7;
     else if (this.prone > 0.5) maxSpeed = 1.15;
-    else if (this.crouch > 0.5) maxSpeed = 2.3;
+    else if (this.crouch > 0.5) maxSpeed = 2.6;
     maxSpeed *= this.weaponSpeedMult * (1 - this.adsAmount * 0.42);
     if (fz < 0 && !this.sprinting) maxSpeed *= 0.88;
     if (stick < 1 && !this.sprinting) maxSpeed *= Math.max(0.35, stick);
@@ -228,6 +235,11 @@ export class Player implements Combatant {
       this.velocity.z = damp(this.velocity.z, targetVZ, accel, dt);
     }
 
+    if (this.drive) {
+      // closing in on somebody with the knife: the body follows the arm
+      this.velocity.x = this.drive.x;
+      this.velocity.z = this.drive.z;
+    }
     const wasGround = this.move.onGround;
     const fallSpeed = this.move.vy;
     // jump next to a table, car or low wall: vault over it (or climb onto it)
@@ -254,7 +266,7 @@ export class Player implements Combatant {
     const hspeed = Math.hypot(this.velocity.x, this.velocity.z);
     if (this.move.onGround && hspeed > 0.5) {
       this.stepDist += hspeed * dt;
-      const stride = this.sprinting ? 2.6 : this.crouch > 0.5 ? 1.6 : 2.1;
+      const stride = this.sprinting ? 2.75 : this.crouch > 0.5 ? 1.7 : 2.2;
       if (this.stepDist > stride) {
         this.stepDist = 0;
         this.surface = this.world.surfaceBelow(this.position.x, this.position.y, this.position.z);
@@ -264,9 +276,10 @@ export class Player implements Combatant {
       }
     }
     // camera bob
-    const bobTarget = this.move.onGround ? clamp(hspeed / 4.6, 0, 1.6) : 0;
+    const bobTarget = this.move.onGround ? clamp(hspeed / 5.2, 0, 1.6) : 0;
     this.bobAmp = damp(this.bobAmp, bobTarget, 8, dt);
-    this.bobPhase += dt * (this.sprinting ? 13 : 9.5) * (hspeed > 0.3 ? 1 : 0);
+    this.bobPhase += dt * (this.sprinting ? 13.6 : 10.2) * (hspeed > 0.3 ? 1 : 0);
+    this.rush = damp(this.rush, this.sprinting || this.slideT > 0 ? 1 : 0, 6, dt);
     this.landDip = damp(this.landDip, 0, 7, dt);
     this.shake = Math.max(0, this.shake - dt * 2.5);
     // recoil recovery
@@ -278,7 +291,7 @@ export class Player implements Combatant {
     }
     // crawling: the rifle is carried, not aimed
     const crawling = this.prone > 0.5 && hspeed > 0.4;
-    return { sprinting: this.sprinting || crawling || this.prone > 0.1 && this.prone < 0.9, speed: hspeed, moving: hspeed > 0.5 };
+    return { sprinting: this.sprinting || crawling || this.prone > 0.1 && this.prone < 0.9, speed: hspeed, moving: hspeed > 0.5, strafe: this.velocity.x * cy - this.velocity.z * sy, vy: this.move.onGround ? 0 : this.move.vy };
   }
 
   /**
@@ -430,13 +443,13 @@ export class Player implements Combatant {
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.y = this.yaw + this.recoilYaw + syy;
     this.camera.rotation.x = this.pitch + this.recoilPitch + sx;
-    this.camera.rotation.z = Math.sin(this.bobPhase * 0.5) * 0.004 * bob + sx * 0.5 + (this.slideT > 0 ? 0.05 : 0) + (this.vault ? -0.04 * Math.sin((this.vault.t / this.vault.dur) * Math.PI) : 0);
+    this.camera.rotation.z = Math.sin(this.bobPhase) * (0.0035 + 0.004 * this.rush) * bob + sx * 0.5 + (this.slideT > 0 ? 0.05 : 0) + (this.vault ? -0.04 * Math.sin((this.vault.t / this.vault.dur) * Math.PI) : 0);
     const fb = pref.hitFeedback * pref.cameraShake;
     this.camera.rotation.z += this.roll * 0.045 * fb;
     const aspect = this.camera.aspect;
     // settings FOV is horizontal at 16:9; convert to vertical
     const vfov = (2 * Math.atan(Math.tan((fovBase * Math.PI) / 360) / (16 / 9)) * 180) / Math.PI;
-    const fov = (2 * Math.atan(Math.tan((vfov * Math.PI) / 360) / (zoom * (1 + this.punch * 0.022 * fb))) * 180) / Math.PI;
+    const fov = (2 * Math.atan(Math.tan((vfov * Math.PI) / 360) / (zoom * (1 + this.punch * 0.022 * fb) * (1 - this.rush * 0.085))) * 180) / Math.PI;
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

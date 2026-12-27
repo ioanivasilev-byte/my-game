@@ -53,6 +53,11 @@ export class WeaponSystem {
   onFire: ((origin: THREE.Vector3, dirs: THREE.Vector3[], muzzle: THREE.Vector3, weaponId: string) => void) | null = null;
   /** Performs the knife hit test; returns true when something was hit. */
   onMelee: (() => boolean) | null = null;
+  /** Looks for somebody within reach as the knife comes out; true starts a takedown. */
+  onKnifeOut: (() => boolean) | null = null;
+  takedown = false;
+  private stabs = 0;
+  onStab: (() => void) | null = null;
   private meleeQueued = false;
   private meleeDone = false;
 
@@ -146,7 +151,9 @@ export class WeaponSystem {
     // melee interrupts reloads, cycling and equips immediately
     if (this.meleeQueued && alive && this.state !== 'throw' && this.state !== 'melee') {
       this.meleeQueued = false;
-      this.setState('melee', 0.55);
+      this.takedown = this.onKnifeOut?.() ?? false;
+      this.stabs = 0;
+      this.setState('melee', this.takedown ? 1.05 : 0.58);
       this.meleeDone = false;
       this.ads = 0;
       audio.mechanical('equip');
@@ -210,11 +217,23 @@ export class WeaponSystem {
         }
         break;
       case 'melee':
-        if (!this.meleeDone && this.stateT >= 0.16) {
+        if (!this.meleeDone && this.stateT >= (this.takedown ? 0.295 : 0.16)) {
           this.meleeDone = true;
           const hit = this.onMelee?.() ?? false;
           audio.knife(hit);
-          if (hit) this.player.addShake(0.08);
+          if (hit) {
+            this.player.addShake(this.takedown ? 0.3 : 0.12);
+            this.player.addPunch(0.9, this.takedown ? -0.4 : 0.35);
+          }
+          this.stabs = hit ? 1 : 2;
+        }
+        // the second thrust of a takedown, and the blade coming out
+        if (this.takedown && this.stabs === 1 && this.stateT >= 0.575) {
+          this.stabs = 2;
+          audio.knife(true);
+          this.onStab?.();
+          this.player.addShake(0.22);
+          this.player.addPunch(0.7, 0.4);
         }
         if (this.stateT >= this.stateDur) this.state = 'idle';
         break;
@@ -252,7 +271,7 @@ export class WeaponSystem {
     this.triggerHeld = trigger;
     // spread
     this.bloom = damp(this.bloom, 0, this.time - this.lastShotTime > 0.15 ? 6 : 1.5, dt);
-    const moveK = clamp(move.speed / 4.6, 0, 1.5);
+    const moveK = clamp(move.speed / 5.2, 0, 1.5);
     const air = this.player.move.onGround ? 0 : 3;
     const crouchK = this.player.prone > 0.5 ? 0.55 : this.player.crouch > 0.5 ? 0.75 : 1;
     const hip = (w.hipSpread + w.moveSpread * moveK + air + this.bloom) * crouchK;
@@ -276,6 +295,9 @@ export class WeaponSystem {
       throwT: this.state === 'throw' ? clamp(this.stateT / this.stateDur, 0, 1) : -1,
       melee: this.state === 'melee' ? clamp(this.stateT / this.stateDur, 0, 1) : -1,
       empty: slot.mag === 0,
+      takedown: this.takedown,
+      strafe: move.strafe,
+      vy: move.vy,
     };
     this.vm.hidden = this.scoped || !alive;
     this.vm.update(dt, vs);

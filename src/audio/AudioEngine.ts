@@ -901,6 +901,21 @@ export class AudioEngine {
     }
   }
 
+  /** Two dull beats felt more than heard; `k` 0..1 how badly hurt. */
+  heartbeat(k: number) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime, o = this.out(null, 0.05)!;
+    for (const [at, f, v] of [[0, 62, 0.5], [0.16, 50, 0.36]]) {
+      const s = ctx.createOscillator(), g = ctx.createGain();
+      s.frequency.setValueAtTime(f, t + at);
+      s.frequency.exponentialRampToValueAtTime(f * 0.6, t + at + 0.12);
+      this.env(g, t + at, v * (0.4 + 0.6 * Math.max(0, Math.min(1, k))), 0.008, 0.14);
+      s.connect(g).connect(o[0]);
+      s.start(t + at);
+      s.stop(t + at + 0.2);
+    }
+  }
+
   /** Knife swing (whoosh) and optional flesh impact. */
   knife(hit: boolean) {
     if (!this.ctx) return;

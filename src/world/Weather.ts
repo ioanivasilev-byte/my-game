@@ -68,6 +68,8 @@ export class Weather {
   readonly flashlight: THREE.SpotLight;
   private flashGlow: THREE.Sprite | null = null;
   flashlightOn = false;
+  /** Weapon light held away (hands busy with the knife). */
+  dim = 1;
   private splashTimer = 0;
 
   constructor(
@@ -276,7 +278,7 @@ export class Weather {
     // --- weapon light
     const fl = this.flashlight;
     if (this.flashlightOn) {
-      fl.intensity = 60;
+      fl.intensity = 60 * this.dim;
       fl.position.copy(cam.position);
       cam.getWorldDirection(_dir);
       _right.crossVectors(_dir, cam.up).normalize();

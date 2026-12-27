@@ -6,7 +6,7 @@ import type { Engine } from './Engine';
 import type { Input } from './Input';
 import { MIN_DYN_SCALE, settings, qualityFor, DIFFICULTY } from './Settings';
 import type { Combatant, DamageInfo, Team } from './types';
-import { Rng, clamp, damp, pick, rand } from './math';
+import { Rng, clamp, damp, pick, rand, smoothstep } from './math';
 import { assets } from '../assets/AssetManager';
 import { initMaterials } from '../world/Materials';
 import { CollisionWorld } from '../world/CollisionWorld';
@@ -266,6 +266,7 @@ export class Game {
       if (chest.distanceTo(pos) > reach + 0.4) return;
       this.ballistics.damage(p, { amount: 25, zone: 'chest', attacker: null, weaponName: 'LIVE WIRE', headshot: false, direction: chest.sub(pos).normalize() });
     };
+    this.ballistics.onNearMiss = () => this.nearMiss();
     this.ballistics.listenerHead = () => (this.player.alive ? this.player.eyePosition(new THREE.Vector3()) : null);
     this.grenades = new Grenades(this.world, this.ballistics, this.fx);
     this.rockets = new Rockets(this.world, this.ballistics, this.fx, () => this._combatants);
@@ -293,6 +294,12 @@ export class Game {
       if (!replicated) this.session?.streak(owner, id, target, ang);
     };
     this.weapons.onMelee = () => this.playerMelee();
+    this.weapons.onKnifeOut = () => this.knifeOut();
+    this.weapons.onStab = () => {
+      const c = this.victim?.c;
+      if (c) this.fx.blood(c.position.clone().setY(c.position.y + 1), this.camera.getWorldDirection(new THREE.Vector3()));
+      buzz('hit');
+    };
     this.ballistics.onBoardsBroken = (b) => this.session?.boards(this.brk.boards.indexOf(b));
     this.weapons.onFire = (o, dirs, m, w) => this.session?.shot(o, dirs, w, m);
     this.grenades.onThrow = (owner, from, vel, fuse, kind) => this.session?.nade(owner, from, vel, fuse, kind);
@@ -850,6 +857,8 @@ export class Game {
     this.refreshCombatants();
     this.weather?.dispose();
     this.weather = new Weather(training || film ? 'dusk' : online ? online.weather : pickWeather(s.weather), this.scene, this.world, this.atmosphere, this.engine.renderer, !!this.info.snowy);
+    const wid = this.weather.id;
+    this.vm.setAmbience({ dusk: 1, rain: 0.72, storm: 0.6, night: 0.42, fog: 0.8 }[wid], { dusk: 0, rain: 0.5, storm: 0.7, night: 1, fog: 0.35 }[wid]);
     this.weather.clearAir = training ? 0.35 : film ? 0.5 : 1;
     this.weather.reapplyFog();
     const night = this.weather.id === 'night';
@@ -1196,13 +1205,13 @@ export class Game {
     }
   }
 
-  /** Knife hit test for the local player: nearest enemy in a short cone. */
-  private playerMelee(): boolean {
+  /** Nearest enemy within arm's reach in a cone ahead. */
+  private inReach(reach: number, degrees: number) {
     const eye = this.player.eyePosition(new THREE.Vector3());
     const fwd = this.camera.getWorldDirection(new THREE.Vector3());
     const ce = new THREE.Vector3();
     let best: Combatant | null = null;
-    let bestD = 2.3;
+    let bestD = reach;
     for (const c of this._combatants) {
       if (!c.alive || c.team === this.player.team) continue;
       c.eyePosition(ce);
@@ -1210,11 +1219,61 @@ export class Game {
       const to = ce.clone().sub(eye);
       const d = to.length();
       if (d > bestD) continue;
-      if (to.normalize().dot(fwd) < Math.cos((40 * Math.PI) / 180)) continue;
+      if (to.normalize().dot(fwd) < Math.cos((degrees * Math.PI) / 180)) continue;
       if (!this.world.lineOfSight(eye, ce)) continue;
       best = c;
       bestD = d;
     }
+    return best;
+  }
+
+  /** Whoever is being taken down with the knife, and for how long already. */
+  private victim: { c: Combatant; t: number } | null = null;
+  private knifeOut() {
+    const c = this.player.prone < 0.3 && !this.player.vaulting ? this.inReach(2.7, 38) : null;
+    if (!c || Math.abs(c.position.y - this.player.position.y) > 0.9) {
+      this.victim = null;
+      return false;
+    }
+    this.victim = { c, t: 0 };
+    if (c instanceof Bot) c.blind(0.45);
+    return true;
+  }
+
+  /** The view and the feet follow the victim while the hands are on them. */
+  private updateTakedown(dt: number) {
+    const v = this.victim, p = this.player;
+    p.drive = null;
+    if (this.weather) this.weather.dim += ((v ? 0.12 : 1) - this.weather.dim) * (1 - Math.exp(-10 * dt));
+    if (!v) return;
+    v.t += dt;
+    if (v.t > 0.8 || !p.alive) {
+      this.victim = null;
+      return;
+    }
+    const dx = v.c.position.x - p.position.x, dz = v.c.position.z - p.position.z, d = Math.hypot(dx, dz) || 1;
+    const k = 1 - Math.exp(-13 * dt);
+    const turn = Math.atan2(-dx, -dz) - p.yaw;
+    p.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
+    // down with the body as it sinks
+    p.pitch += (-0.12 - 0.5 * smoothstep(0.5, 0.8, v.t) - p.pitch) * k * 0.7;
+    // spun round to face us, or held from behind
+    if (v.c instanceof Bot && v.t < 0.45) {
+      let to = Math.atan2(dx, dz);
+      if (Math.cos(v.c.yaw - to) < -0.2) to += Math.PI;
+      const a = to - v.c.yaw;
+      v.c.turnTo(v.c.yaw + Math.atan2(Math.sin(a), Math.cos(a)) * k);
+    }
+    const gap = d - 0.92, s = clamp(gap * 11, -2, 7.5) * (v.t < 0.5 ? 1 : 0);
+    p.drive = { x: (dx / d) * s, z: (dz / d) * s };
+  }
+
+  /** Knife hit test for the local player: nearest enemy in a short cone. */
+  private playerMelee(): boolean {
+    const eye = this.player.eyePosition(new THREE.Vector3());
+    const fwd = this.camera.getWorldDirection(new THREE.Vector3());
+    const held = this.victim?.c;
+    const best = held?.alive && held.position.distanceTo(this.player.position) < 3 ? held : this.inReach(2.3, 40);
     if (!best) {
       // knife through boarded doorways
       const wh = this.world.raycast(eye, fwd, 2.3);
@@ -1226,10 +1285,20 @@ export class Game {
       return false;
     }
     const info: DamageInfo = { amount: 200, zone: 'chest', attacker: this.player, weaponName: 'KNIFE', direction: fwd.clone(), headshot: false, melee: true };
+    const at = best.eyePosition(new THREE.Vector3());
+    at.y -= 0.42;
     this.ballistics.damage(best, info);
-    this.fx.blood(ce, fwd);
+    this.fx.blood(at, fwd);
     this.noise(this.player.position, 8, this.player);
     return true;
+  }
+
+  private heartIn = 0;
+  /** Rounds cracking past the head: the picture jumps and the edges close in for a moment. */
+  private suppressed = 0;
+  private nearMiss() {
+    this.suppressed = Math.min(1, this.suppressed + 0.28);
+    this.player.addShake(0.14);
   }
 
   private onPlayerDamaged(info: DamageInfo) {
@@ -1361,6 +1430,7 @@ export class Game {
     const q = qualityFor(settings.get().quality);
     this.atmosphere?.applyQuality(q, this.engine.renderer);
     this.weather?.reapplyFog();
+    this.vm.setShadows(!IS_TOUCH && q.shadows && q.shadowMapSize >= 2048, 1024);
     this.fx.particleScale = q.particlesScale;
     this.camera.far = q.drawDistance;
     this.camera.updateProjectionMatrix();
@@ -1480,6 +1550,7 @@ export class Game {
       }
     }
     input.autoFire = IS_TOUCH && s.autoFire && p.alive && takeInput && !flying && this.touchAim.trigger(this, dt, !!this.aimTarget && this.aimTarget.alive && this.aimTarget.team !== p.team && this.time - this.aimTargetTime < 0.1);
+    this.updateTakedown(dt);
     const move = p.update(dt, p.alive && takeInput && !flying ? input : null);
     this.weapons.update(dt, p.alive && takeInput && !flying ? input : null, move);
     if (flying) this.vm.forceHide();
@@ -1577,7 +1648,15 @@ export class Game {
     // --- post-processing feedback
     const g = this.engine.grade.uniforms;
     this.damagePulse = Math.max(0, this.damagePulse - dt * 1.6);
-    g.uDamage.value = this.damagePulse;
+    g.uDamage.value = Math.max(this.damagePulse, this.suppressed * 0.3);
+    if (p.alive && p.health < 38 && active) {
+      this.heartIn -= dt;
+      if (this.heartIn <= 0) {
+        this.heartIn = 0.5 + p.health / 90;
+        audio.heartbeat(1 - p.health / 45);
+      }
+    }
+    this.suppressed = Math.max(0, this.suppressed - dt * 0.9);
     g.uLowHealth.value = p.alive ? clamp((40 - p.health) / 40, 0, 1) : 0;
     if (this.flashHold > 0) {
       this.flashHold -= dt;

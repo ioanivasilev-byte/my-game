@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { soldierAssets, SOLDIER_JOBS } from '../enemies/SoldierAssets';
+import { handAssets, HAND_JOBS } from '../weapons/HandAssets';
 import { IS_TOUCH } from '../core/Device';
 import { BASE, HDRI, MODELS, TEXTURE_SETS, type ModelId, type TextureSetId } from './manifest';
 
@@ -72,7 +73,7 @@ export class AssetManager {
     const texLoader = new THREE.TextureLoader(manager);
     const gltfLoader = new GLTFLoader(manager);
     const hdrLoader = new HDRLoader();
-    const total = TEXTURE_SETS.length * 3 + MODELS.length + 1 + SOLDIER_JOBS;
+    const total = TEXTURE_SETS.length * 3 + MODELS.length + 1 + SOLDIER_JOBS + HAND_JOBS;
     let done = 0;
     const tick = (label: string) => {
       done++;
@@ -185,7 +186,7 @@ export class AssetManager {
         : fetch(BASE + 'soldier/soldier.bin').then((r) => r.arrayBuffer());
     const soldierJob = soldierAssets.load(BASE, soldierBin, tick, maxAniso);
 
-    await Promise.all([...texJobs, ...modelJobs, hdrJob, soldierJob]);
+    await Promise.all([...texJobs, ...modelJobs, hdrJob, soldierJob, handAssets.load(BASE, tick, maxAniso)]);
     this.loaded = true;
   }
 

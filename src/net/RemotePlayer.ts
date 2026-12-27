@@ -115,11 +115,11 @@ export class RemotePlayer implements Combatant {
   }
 
   /** Killed (reported by the owner). */
-  die(dir: THREE.Vector3, force: number, zone?: DamageInfo['zone']) {
+  die(dir: THREE.Vector3, force: number, zone?: DamageInfo['zone'], knifed = false) {
     if (!this.alive) return;
     this.alive = false;
     this.health = 0;
-    this.model.die(dir, force, zone);
+    this.model.die(dir, force, zone, knifed);
   }
 
   update(dt: number, listener: THREE.Vector3) {
