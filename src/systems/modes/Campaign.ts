@@ -24,6 +24,11 @@ export class Campaign extends GameMode {
   /** Enemies that belong to the current step. */
   private squad = new Set<Bot>();
   private used: boolean[] = [];
+  /** Where the guards of this step belong. */
+  private homes = new Map<Bot, Guard>();
+  /** Deaths in this step: every one makes the enemies a little weaker. */
+  falls = 0;
+  private hintIn = 0;
   private holdT = 0;
   private spawnIn = 0;
   private wasAlive = true;
@@ -88,8 +93,10 @@ export class Campaign extends GameMode {
     this.step = i;
     this.clock = 0;
     this.holdT = 0;
-    this.spawnIn = 2;
+    this.spawnIn = 4;
+    this.falls = 0;
     this.squad.clear();
+    this.homes.clear();
     const s = this.cur;
     this.used = (s.at ?? []).map(() => false);
     if (i > 0) {
@@ -116,8 +123,30 @@ export class Campaign extends GameMode {
     );
   }
 
-  private place(gd: Guard, hunting = false) {
-    const g = this.g, b = this.freeEnemy();
+  /** How strong the enemies are after the deaths in this step. */
+  private get ease() {
+    return Math.max(0.4, 1 - this.falls * 0.15);
+  }
+
+  /** The player is back: whoever stood over the body is gone and the guards are on their posts again. */
+  private regroup() {
+    const g = this.g, p = g.player;
+    p.invulnerable = 3;
+    for (const b of g.bots) {
+      if (b.team !== 'red' || !b.alive || b.benched) continue;
+      const home = this.homes.get(b);
+      if (home) {
+        const health = b.health, armor = b.armor;
+        this.place(home, false, b);
+        b.health = health;
+        b.armor = armor;
+      } else if (b.position.distanceTo(p.position) < 45) g.bench(b, true);
+    }
+    this.spawnIn = 4;
+  }
+
+  private place(gd: Guard, hunting = false, again: Bot | null = null) {
+    const g = this.g, b = again ?? this.freeEnemy();
     if (!b) return;
     const at = this.ground(gd.at), look = gd.faces ? v3(gd.faces) : g.player.position;
     const yaw = Math.atan2(-(look.x - at.x), -(look.z - at.z)), d = g.difficultyMult();
@@ -125,8 +154,10 @@ export class Campaign extends GameMode {
     b.spawn(at, yaw, gd.gun ?? pick(['ak', 'smg', 'carbine']));
     b.escort = false;
     b.post = gd.faces && !hunting ? { at: at.clone(), yaw } : null;
-    b.skill = Math.min(0.95, (gd.boss ? 0.62 : 0.4 + this.mission.n * 0.03) * d.skill);
-    b.damageMult = (gd.boss ? 0.75 : 0.6 + this.mission.n * 0.04) * d.damage;
+    b.skill = Math.min(0.95, (gd.boss ? 0.58 : (hunting ? 0.26 : 0.34) + this.mission.n * 0.03) * d.skill * (0.6 + 0.4 * this.ease));
+    b.damageMult = (gd.boss ? 0.6 : 0.4 + this.mission.n * 0.03) * d.damage * this.ease;
+    // a knife in the back hurts, but is not the end
+    b.blade = 0.45 * d.damage * this.ease;
     if (gd.boss) {
       this.names.set(b, b.name);
       b.name = gd.boss;
@@ -138,8 +169,16 @@ export class Campaign extends GameMode {
       const own = this.names.get(b);
       if (own) b.name = own;
     }
-    if (hunting) b.objective = g.player.position.clone();
+    if (hunting) this.scent(b);
+    else this.homes.set(b, gd);
     this.squad.add(b);
+  }
+
+  /** Reinforcements know roughly where the player is, not exactly: they come close and have to look. */
+  private scent(b: Bot) {
+    const a = rand(0, Math.PI * 2), r = rand(7, 13), p = this.g.player.position;
+    b.objective = this.ground([p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r]);
+    b.objectiveRadius = 5;
   }
 
   // ------------------------------------------------------------------ rules
@@ -158,9 +197,12 @@ export class Campaign extends GameMode {
       if (this.pause <= 0) this.enter(this.step + 1);
       return;
     }
-    // back from the dead: the step's clock starts again, whoever was killed stays killed
+    // back from the dead: whoever was killed stays killed, and the seconds already held count;
+    // only a race against the clock starts again
     if (p.alive && !this.wasAlive) {
-      this.clock = 0;
+      this.falls++;
+      this.regroup();
+      if (s.kind !== 'defend') this.clock = 0;
       this.card = { title: s.title, text: s.text, step: this.step + 1, total: this.mission.steps.length };
       this.cardFor = 8;
     }
@@ -169,16 +211,19 @@ export class Campaign extends GameMode {
     if (!p.alive) return;
     this.clock += dt;
     if (s.kind === 'defend') {
-      const alive = [...this.squad].filter((b) => b.alive).length;
+      const alive = g.bots.filter((b) => b.team === 'red' && b.alive && !b.benched && b.position.distanceTo(p.position) < 60).length;
       this.spawnIn -= dt;
-      if (this.spawnIn <= 0 && alive < (s.atOnce ?? 4) && this.clock < s.seconds! - 6) {
-        this.spawnIn = rand(1.6, 3.2);
+      if (this.spawnIn <= 0 && alive < this.crowd(s) && this.clock < s.seconds! - 6) {
+        this.spawnIn = rand(3, 5.5);
         // the farthest entrances that cannot be seen into
         const eye = p.eyePosition(new THREE.Vector3());
         const free = s.from!.filter((f) => v3(f).distanceTo(p.position) > 16 && !g.world.lineOfSight(eye, v3(f).setY(f[1] + 1.4)));
         this.place({ at: pick(free.length ? free : s.from!) }, true);
       }
-      for (const b of this.squad) if (b.alive && !b.targetVisible) b.objective = p.position.clone();
+      if ((this.hintIn -= dt) <= 0) {
+        this.hintIn = 5;
+        for (const b of this.squad) if (b.alive && !b.targetVisible) this.scent(b);
+      }
       if (this.clock >= s.seconds!) this.stepDone();
       return;
     }
@@ -192,6 +237,13 @@ export class Campaign extends GameMode {
     } else if (s.kind === 'clear') {
       if (![...this.squad].some((b) => b.alive)) this.stepDone();
     } else if (this.used.every(Boolean)) this.stepDone();
+  }
+
+  /** Attackers at a time: fewer at first and after deaths, one more or less by difficulty. */
+  private crowd(s: MissionStep) {
+    const d = this.g.difficultyMult().skill;
+    const n = (s.atOnce ?? 3) + (d > 1 ? 1 : d < 1 ? -1 : 0) - (this.clock < 12 ? 1 : 0) - (this.falls > 1 ? 1 : 0);
+    return Math.max(1, n);
   }
 
   private stepDone() {
@@ -320,8 +372,11 @@ export class Campaign extends GameMode {
       else for (const b of left.slice(0, 3)) out.push({ label: '✖', pos: b.position, team: 'red', progress: -1, alert: false });
       return out;
     }
+    const me = this.g.player.position;
     (s.at ?? []).forEach((a, i) => {
       if (this.used[i]) return;
+      // no sign to follow while standing on the spot to be held
+      if (s.kind === 'defend' && Math.hypot(a[0] - me.x, a[2] - me.z) < 8) return;
       const label = s.kind === 'defend' ? '⛨' : s.at!.length > 1 ? String(i + 1) : '◆';
       out.push({ label, pos: v3(a), team: 'blue', progress: s.kind === 'use' && this.holdT > 0 && this.usable() === i ? this.holdT / s.hold! : -1, alert: !!s.seconds && s.kind === 'go' });
     });
@@ -339,6 +394,7 @@ export class Campaign extends GameMode {
     for (const b of this.g.bots) {
       b.post = null;
       b.escort = b.steady = false;
+      b.blade = 1;
       b.setCaptive(false);
     }
   }

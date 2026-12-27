@@ -174,6 +174,8 @@ export class Bot implements Combatant {
   post: { at: THREE.Vector3; yaw: number } | null = null;
   /** Keeps close to its objective (a friend following the player). */
   escort = false;
+  /** Strength of the knife: 1 kills at once. */
+  blade = 1;
   /** Never breaks off to hide (mission boss). */
   steady = false;
   /** Tied up: neither fights nor is a target. */
@@ -1075,7 +1077,7 @@ export class Bot implements Combatant {
     this.model.hit();
     audio.mechanical('slide', this.position.clone().setY(this.position.y + 1.2));
     const dir = t.position.clone().sub(this.position).setY(0).normalize();
-    const info: DamageInfo = { amount: 100 * (this.w.damageScale?.() ?? 1), zone: 'chest', attacker: this, weaponName: 'KNIFE', direction: dir, headshot: false, melee: true };
+    const info: DamageInfo = { amount: 100 * this.blade * (this.w.damageScale?.() ?? 1), zone: 'chest', attacker: this, weaponName: 'KNIFE', direction: dir, headshot: false, melee: true };
     this.w.ballistics.damage(t, info);
   }
 
