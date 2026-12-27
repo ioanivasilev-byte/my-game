@@ -70,6 +70,13 @@ const HIP: Record<string, [number, number, number]> = {
 };
 const EYE: Record<string, number> = { ak: 0.27, smg: 0.24, sniper: 0.12, shotgun: 0.32, pistol: 0.34, lmg: 0.27, dmr: 0.2, launcher: 0.3, carbine: 0.27, bullpup: 0.27, pdw: 0.26, autoshot: 0.27, magnum: 0.35, mpistol: 0.34 };
 
+/** Carried at a run: how far the gun drops, and how far it turns across the body. Tall sights and long barrels go lower. */
+const CARRY: Record<string, [number, number]> = {
+  ak: [0.02, 0.42], carbine: [0.02, 0.42], autoshot: [0.02, 0.42], shotgun: [0.0, 0.42], bullpup: [0.03, 0.4],
+  smg: [0.035, 0.45], pdw: [0.03, 0.45], dmr: [0.04, 0.36], sniper: [0.06, 0.34], lmg: [0.035, 0.36], launcher: [0.02, 0.34],
+  pistol: [0.0, 0.5], magnum: [0.0, 0.5], mpistol: [0.0, 0.5],
+};
+
 /** First-person arms and weapon rendered in their own scene (no clipping into walls). */
 export class ViewModel {
   readonly scene = new THREE.Scene();
@@ -335,15 +342,22 @@ export class ViewModel {
     const ads = smoothstep(0, 1, s.ads);
     const ax = -c.sight.position.x, ay = -c.sight.position.y, az = -EYE[id] - c.sight.position.z;
     let px = lerp(hip[0], ax, ads), py = lerp(hip[1], ay, ads), pz = lerp(hip[2], az, ads);
+    if (IS_TOUCH) {
+      // the thumbs and buttons already cover much of a phone's picture
+      px += 0.008 * (1 - ads);
+      py -= 0.006 * (1 - ads);
+      pz -= 0.04 * (1 - ads);
+    }
     let rx = 0, ry = 0, rz = 0;
     // sprint pose
     const sp = this.sprintBlend * (1 - ads);
-    px += -0.06 * sp;
-    py += (id === 'launcher' ? 0.07 : 0.03) * sp;
-    pz -= 0.03 * sp;
-    rx += -0.25 * sp;
-    ry += 0.75 * sp;
-    rz += 0.35 * sp;
+    const [drop, turn] = CARRY[id] ?? [0, 0.42];
+    px += 0.01 * sp;
+    py -= drop * sp;
+    pz -= 0.08 * sp;
+    rx -= 0.34 * sp;
+    ry += turn * sp;
+    rz += 0.3 * sp;
     // the gun pumps across the chest with every stride
     px += step * 0.024 * sp;
     py += beat * 0.013 * sp;
