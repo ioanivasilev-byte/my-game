@@ -13,6 +13,7 @@ import { replayUi } from '../systems/Replay';
 import { TouchControls, RotateHint, TouchLayoutEditor, layoutEditor } from './TouchControls';
 import { IS_TOUCH } from '../core/Device';
 import { useUiBox } from './hooks';
+import { ResetOverlay } from './AccountForm';
 import { settings } from '../core/Settings';
 import { ErrorBoundary } from './ErrorBoundary';
 
@@ -53,6 +54,7 @@ export function App() {
       {rp.open && <ReplayOverlay />}
       {IS_TOUCH && st.phase === 'playing' && !editing && <TouchControls />}
       {editing && <TouchLayoutEditor />}
+      <ResetOverlay />
       </ErrorBoundary>
       </div>
       {IS_TOUCH && <RotateHint />}

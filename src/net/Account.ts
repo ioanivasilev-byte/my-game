@@ -63,6 +63,10 @@ const MESSAGES: Record<string, string> = {
   BAD_LOGIN: 'Wrong name, email or password',
   BAD_EMAIL: 'That is not a valid email address',
   EMAIL_TAKEN: 'There is already an account with that email',
+  BAD_LINK: 'This link is no longer valid. Ask for a new one',
+  NO_ACCOUNT: 'There is no player with this email address',
+  MAIL_LIMIT: 'Too many emails right now. Try again in an hour',
+  MAIL_OFF: 'The game cannot send email to this address yet',
   LOCKED: 'Too many wrong passwords. Try again in 5 minutes',
   TRY_LATER: 'Too many sign-ups right now, try later',
   NOT_LOGGED_IN: 'Session expired, log in again',
@@ -80,18 +84,19 @@ const MESSAGES: Record<string, string> = {
 };
 export const errorText = (code: string) => MESSAGES[code] ?? code;
 
-async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+async function rpc<T>(fn: string, args: Record<string, unknown>, bearer = KEY): Promise<T> {
   if (!accountsAvailable) throw new AccountError('NETWORK');
   let res: Response;
   try {
     res = await fetch(`${URL}/rest/v1/rpc/${fn}`, {
       method: 'POST',
-      headers: { apikey: KEY!, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' },
+      headers: { apikey: KEY!, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(args),
     });
   } catch {
     throw new AccountError('NETWORK');
   }
+  if (res.status === 401 && bearer !== KEY) throw new AccountError('BAD_LINK');
   if (!res.ok) throw new AccountError('NETWORK');
   const data = (await res.json()) as T & { error?: string };
   if (data && typeof data === 'object' && !Array.isArray(data) && data.error) {
@@ -202,6 +207,28 @@ export const fetchProgress = () => rpc<{ progress: Record<string, unknown> | nul
 export const storeProgress = (data: Record<string, unknown>) => rpc('lb_progress_set', { p_token: account.get().token, p_data: data });
 export async function login(name: string, pass: string) {
   signedIn(await rpc<{ name: string; token: string }>('lb_login', { p_name: name.trim(), p_pass: pass }));
+}
+/** Emails a link that proves the address is the player's. Never says whether an account with it exists. */
+export async function sendResetLink(email: string) {
+  if (!accountsAvailable) throw new AccountError('NETWORK');
+  let res: Response;
+  try {
+    const back = encodeURIComponent(location.origin + location.pathname);
+    res = await fetch(`${URL}/auth/v1/otp?redirect_to=${back}`, {
+      method: 'POST',
+      headers: { apikey: KEY!, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim().toLowerCase(), create_user: true }),
+    });
+  } catch {
+    throw new AccountError('NETWORK');
+  }
+  if (res.ok) return;
+  const code = ((await res.json().catch(() => ({}))) as { error_code?: string }).error_code ?? '';
+  throw new AccountError(res.status === 429 ? 'MAIL_LIMIT' : code === 'email_address_invalid' || code === 'validation_failed' ? 'BAD_EMAIL' : 'MAIL_OFF');
+}
+/** New password, with the proof from the link. Signs out every other device. */
+export async function resetPassword(proof: string, pass: string) {
+  signedIn(await rpc<{ name: string; token: string }>('lb_reset', { p_pass: pass }, proof));
 }
 export async function logout() {
   const t = account.get().token;

@@ -3072,3 +3072,13 @@ html.touch .camp-item { font-size: 28px; padding: 13px 14px; }
 html.touch .ci-state { font-size: 17px; }
 html.touch .camp-brief p { font-size: 23px; line-height: 1.35; }
 html.touch .camp-brief ul { font-size: 21px; }
+html.touch .camp .seg-btn { font-size: 18px; padding: 11px 4px; }
+
+/* --- forgotten password */
+.lb-link { background: none; border: 0; padding: 8px 0; color: var(--accent); font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; text-align: left; cursor: pointer; }
+.lb-form-title { margin: 0 0 6px; font-family: var(--display); font-size: 26px; letter-spacing: 0.08em; font-weight: 600; }
+.reset-over { position: absolute; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(5, 7, 9, 0.94); pointer-events: auto; }
+.reset-over .lb-card { width: min(460px, 86%); }
+html.touch .lb-link { font-size: 19px; padding: 12px 0; }
+html.touch .lb-form-title { font-size: 32px; }
+html.touch .lb-hint, html.touch .lb-err { font-size: 18px; line-height: 1.35; }
