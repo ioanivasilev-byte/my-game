@@ -106,8 +106,9 @@ export function initTheme(id: ThemeId) {
     const tile = zelligeTexture();
     def('zellige', new THREE.MeshStandardMaterial({ map: tile, roughness: 0.28, metalness: 0 }), 0.9, 'tile');
     def('roofGreen', new THREE.MeshStandardMaterial({ color: 0x2f7a56, roughness: 0.35, metalness: 0 }), 1, 'tile');
-    def('cedar', pbr('old_wood_floor', { color: 0xe0ac80 }), 1.6, 'wood');
+    def('cedar', pbr('old_wood_floor', { color: 0xc4a888 }), 1.6, 'wood');
     (mat('cedar').material as THREE.MeshStandardMaterial).color.multiplyScalar(1.8);
+    (mat('terracotta').material as THREE.MeshStandardMaterial).color.setRGB(1.9, 2.1, 1.7);
   }
   // the wood scan is very dark: in daylight it has to be lifted
   const lift = (keys: string[], k: number) => keys.forEach((q) => (mat(q).material as THREE.MeshStandardMaterial).color.multiplyScalar(k));

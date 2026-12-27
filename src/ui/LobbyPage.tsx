@@ -1,4 +1,4 @@
-import { MAPS } from '../world/Maps';
+import { MAPS, mapInfo } from '../world/Maps';
 import { app } from '../core/Director';
 import { DIFFICULTY, type Difficulty } from '../core/Settings';
 import { audio } from '../audio/AudioEngine';
@@ -7,7 +7,7 @@ import { net } from '../net/Net';
 import { lobby, hostSet, requestTeam, startOnline } from '../net/Lobby';
 import { MODES } from '../systems/modes/GameMode';
 import type { Team } from '../core/types';
-import { WEATHERS } from '../world/Weather';
+import { WEATHERS, weatherInfo } from '../world/Weather';
 import { useEffect, useState } from 'react';
 import { LobbyChat } from './ChatBox';
 import { VoicePanel } from './VoiceUI';
@@ -116,7 +116,7 @@ export function LobbyPage() {
           </div>
           <div className="pp-section">CONDITIONS</div>
           <div className="seg wrap">
-            {[{ id: 'random' as const, name: 'RANDOM' }, ...WEATHERS].map((w) => (
+            {[{ id: 'random' as const, name: 'RANDOM' }, ...WEATHERS.map((w) => weatherInfo(w, mapInfo(l.map).theme))].map((w) => (
               <button key={w.id} className={'seg-btn' + (l.weather === w.id ? ' on' : '')} disabled={!host} onClick={click(() => hostSet({ weather: w.id }))}>
                 {w.name}
               </button>

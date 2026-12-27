@@ -68,13 +68,15 @@ const DAY: Record<ThemeId, Partial<Record<WeatherId, Partial<Look>>>> = {
     dusk: { bg: 0.85, env: 1.15, sun: 5.6, sunColor: 0xffe2ba, hemi: 1.15, hemiSky: 0xb4c4dc, hemiGround: 0xc8a47c, fog: 0xd9c5a8, fogDensity: 0.0085, lamps: 0.6, exposure: 1.15 },
     rain: { bg: 0.45, env: 0.5, sun: 1.6, sunColor: 0xf0c48c, hemi: 0.75, hemiSky: 0xcfae84, hemiGround: 0x8a6844, fog: 0xc09a6c, fogDensity: 0.021, lamps: 0.8, exposure: 0.95, rain: 0, blur: 0.5, sight: 80 },
     storm: { bg: 0.3, env: 0.4, sun: 0.7, sunColor: 0xe0a868, hemi: 0.8, hemiSky: 0xc0935c, hemiGround: 0x75542f, fog: 0xa87c4c, fogDensity: 0.042, lamps: 1.2, exposure: 0.95, rain: 0, blur: -1, sight: 42 },
-    night: { hemiSky: 0x4a5a80, hemiGround: 0x1a1510 },
+    night: { env: 0.2, sun: 1.3, hemi: 0.95, hemiSky: 0x5a6c98, hemiGround: 0x3a3024, fog: 0x141a26, exposure: 1.5 },
     fog: { fog: 0xb8a892, sunColor: 0xe8d8bc, hemiGround: 0x6a543c },
   },
   alpine: {
     dusk: { bg: 1, env: 1.25, sun: 4.8, sunColor: 0xfff0d8, hemi: 1.35, hemiSky: 0xa8c4ec, hemiGround: 0x74805a, fog: 0xa9bccd, fogDensity: 0.0085, lamps: 0.4, exposure: 1.05 },
-    rain: { hemiGround: 0x38402e, fog: 0x6a747c },
-    storm: { hemiGround: 0x282e24 },
+    rain: { env: 0.5, hemi: 0.95, hemiGround: 0x4c5640, fog: 0x6a747c },
+    storm: { env: 0.36, hemi: 0.75, hemiGround: 0x3c4434, fog: 0x3e464c },
+    // open country has few lamps: a bright moon instead
+    night: { env: 0.24, sun: 1.5, hemi: 1.15, hemiSky: 0x5a70a4, hemiGround: 0x2c3828, fog: 0x141c2a, exposure: 1.55 },
     fog: { fog: 0x9aa5ab, hemiGround: 0x4c5640 },
   },
 };

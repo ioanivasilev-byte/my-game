@@ -344,7 +344,7 @@ function caravanserai(ctx: Ctx, cloth: Cloth, info: CityInfo) {
   slab(ctx, 'sandstone', 18.1, 30.4, 20.1, 32, roof, 0.3);
   // a well, a truck and bales in the yard
   const cx = (Y.x0 + Y.x1) / 2, cz = (Y.z0 + Y.z1) / 2;
-  const well = new THREE.LatheGeometry([[0.75, 0], [0.75, 0.75], [0.8, 0.82], [1.05, 0.82], [1.1, 0.75], [1.12, 0]].map(([a, b]) => new THREE.Vector2(a, b)), 16);
+  const well = new THREE.LatheGeometry([[0.75, 0], [0.75, 0.75], [0.8, 0.82], [1.05, 0.82], [1.1, 0.75], [1.12, 0]].reverse().map(([a, b]) => new THREE.Vector2(a, b)), 16);
   wb.mb.addTransformed('sandstone', well, trs(cx + 3.6, 0.12, cz - 3));
   wb.collider(cx + 2.6, 0, cz - 4, cx + 4.6, 0.94, cz - 2, 'concrete');
   for (const s of [-0.95, 0.95]) wb.solid('cedar', cx + 3.6 + s - 0.08, 0.12, cz - 3.08, cx + 3.6 + s + 0.08, 2.5, cz - 2.92);

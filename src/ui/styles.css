@@ -3082,3 +3082,10 @@ html.touch .camp .seg-btn { font-size: 18px; padding: 11px 4px; }
 html.touch .lb-link { font-size: 19px; padding: 12px 0; }
 html.touch .lb-form-title { font-size: 32px; }
 html.touch .lb-hint, html.touch .lb-err { font-size: 18px; line-height: 1.35; }
+
+/* the menu is scaled down on phones: names big enough to read and hit */
+html.touch .play-page .seg button,
+html.touch .lobby .seg button { font-size: 18px; padding: 12px 16px; white-space: nowrap; }
+html.touch .play-page .pp-hint,
+html.touch .play-page .pp-section { font-size: 15px; }
+html.touch .play-page .seg.wrap button { flex: 0 1 auto; }
