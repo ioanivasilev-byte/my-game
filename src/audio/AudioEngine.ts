@@ -916,6 +916,29 @@ export class AudioEngine {
     }
   }
 
+  whoosh() {
+    this.knife(false);
+  }
+
+  /** Stock against a body or a wall: a dull knock with the rattle of the gun. */
+  butt(body: boolean) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime, o = this.out(null, 0.15)!;
+    const n = this.noiseSrc(t, 0.16, this.brown), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    lp.type = 'lowpass';
+    lp.frequency.value = body ? 620 : 1900;
+    this.env(g, t, 2.4, 0.002, 0.13);
+    n.connect(lp).connect(g).connect(o[0]);
+    const k = ctx.createOscillator(), kg = ctx.createGain();
+    k.frequency.setValueAtTime(body ? 130 : 210, t);
+    k.frequency.exponentialRampToValueAtTime(55, t + 0.1);
+    this.env(kg, t, 0.7, 0.002, 0.12);
+    k.connect(kg).connect(o[0]);
+    k.start(t);
+    k.stop(t + 0.2);
+    this.click(null, 1500, 0.35);
+  }
+
   /** Knife swing (whoosh) and optional flesh impact. */
   knife(hit: boolean) {
     if (!this.ctx) return;

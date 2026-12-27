@@ -39,6 +39,7 @@ import { Player } from '../player/Player';
 import { ViewModel } from '../weapons/ViewModel';
 import { WeaponSystem } from '../weapons/WeaponSystem';
 import { WEAPONS } from '../weapons/WeaponData';
+import type { KnifeStyle } from '../weapons/KnifeWork';
 import { SoldierModel } from '../enemies/SoldierModel';
 import { Bot, TeamBrain, type BotWorld } from '../enemies/Bot';
 import { createMode, type GameMode, type MatchResult } from '../systems/modes';
@@ -295,6 +296,7 @@ export class Game {
     };
     this.weapons.onMelee = () => this.playerMelee();
     this.weapons.onKnifeOut = () => this.knifeOut();
+    this.weapons.onButt = () => this.buttStrike();
     this.weapons.onStab = () => {
       const c = this.victim?.c;
       if (c) this.fx.blood(c.position.clone().setY(c.position.y + 1), this.camera.getWorldDirection(new THREE.Vector3()));
@@ -1228,15 +1230,38 @@ export class Game {
   }
 
   /** Whoever is being taken down with the knife, and for how long already. */
-  private victim: { c: Combatant; t: number } | null = null;
-  private knifeOut() {
+  private victim: { c: Combatant; t: number; low: boolean } | null = null;
+  private knifeOut(): KnifeStyle {
     const c = this.player.prone < 0.3 && !this.player.vaulting ? this.inReach(2.7, 38) : null;
     if (!c || Math.abs(c.position.y - this.player.position.y) > 0.9) {
       this.victim = null;
-      return false;
+      return 'slash';
     }
-    this.victim = { c, t: 0 };
+    const low = this.player.crouch > 0.5;
+    this.victim = { c, t: 0, low };
     if (c instanceof Bot) c.blind(0.45);
+    if (low) return 'low';
+    // looking away from us: from behind
+    const yaw = (c as { yaw?: number }).yaw ?? 0;
+    return Math.cos(yaw - Math.atan2(c.position.x - this.player.position.x, c.position.z - this.player.position.z)) < -0.2 ? 'back' : 'front';
+  }
+
+  /** The butt of the gun: hurts, and leaves whoever it hits reeling. A second one kills. */
+  private buttStrike(): boolean {
+    const eye = this.player.eyePosition(new THREE.Vector3()), fwd = this.camera.getWorldDirection(new THREE.Vector3());
+    const c = this.inReach(2.4, 42);
+    if (!c) {
+      const wh = this.world.raycast(eye, fwd, 2.2), tag = wh?.box.tag as { kind?: string } | undefined;
+      if (!wh) return false;
+      audio.butt(false);
+      if (tag?.kind === 'boards') this.ballistics.hitBoards(tag as BoardedGap, 70, wh.point, wh.normal);
+      return true;
+    }
+    audio.butt(true);
+    if (c instanceof Bot) c.blind(1.1);
+    this.ballistics.damage(c, { amount: 95, zone: 'chest', attacker: this.player, weaponName: 'GUN BUTT', direction: fwd.clone(), headshot: false });
+    this.fx.blood(c.eyePosition(new THREE.Vector3()), fwd);
+    this.noise(this.player.position, 8, this.player);
     return true;
   }
 
@@ -1256,7 +1281,7 @@ export class Game {
     const turn = Math.atan2(-dx, -dz) - p.yaw;
     p.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
     // down with the body as it sinks
-    p.pitch += (-0.12 - 0.5 * smoothstep(0.5, 0.8, v.t) - p.pitch) * k * 0.7;
+    p.pitch += ((v.low ? 0.16 : -0.12) - (v.low ? 0.45 : 0.5) * smoothstep(0.5, 0.8, v.t) - p.pitch) * k * 0.7;
     // spun round to face us, or held from behind
     if (v.c instanceof Bot && v.t < 0.45) {
       let to = Math.atan2(dx, dz);

@@ -9,7 +9,7 @@ import { FirstPersonArms } from './FirstPersonArms';
 import { ball, gripsFor, overSlide, pinch, pinchLeft } from '../enemies/Grips';
 import { reloadAt, reloadPose } from './Reload';
 import type { Grip } from '../enemies/SoldierRig';
-import { hammer, knifeAt, knifePose, seizeOpen, seizeShut } from './KnifeWork';
+import { gunMove, gunMoveAt, hammer, knifeAt, knifePose, plant, seizeOpen, seizeShut, type KnifeStyle } from './KnifeWork';
 import { Spring } from './Springs';
 import { IS_TOUCH } from '../core/Device';
 
@@ -36,7 +36,13 @@ export interface VMState {
   /** Knife slash progress 0..1 (or -1). */
   melee: number;
   /** The knife has found somebody: seize and stab instead of a slash. */
-  takedown?: boolean;
+  style?: KnifeStyle;
+  /** Blow with the butt 0..1 (or -1). */
+  butt?: number;
+  /** Looking the weapon over 0..1 (or -1). */
+  inspect?: number;
+  /** Going over an obstacle 0..1 (or -1). */
+  vault?: number;
   empty: boolean;
   /** Sideways speed (right positive) and vertical speed. */
   strafe?: number;
@@ -123,6 +129,10 @@ export class ViewModel {
   private sprintBlend = 0;
   private knifeWork = knifePose();
   private slashes = 0;
+  private move = gunMove();
+  private looking = 0;
+  private lookT = 0;
+  private planted = false;
   private knifing = false;
   private puffs: THREE.Sprite[] = [];
   private heat = 0;
@@ -370,6 +380,20 @@ export class ViewModel {
     py -= eq * 0.3;
     rx -= eq * 0.9;
     rz += Math.sin(Math.min(1, s.equip) * Math.PI) * 0.22 * (1 - ads);
+    // blow with the butt, and looking the weapon over: broken off softly by anything else
+    if ((s.butt ?? -1) >= 0) {
+      const o = gunMoveAt('butt', s.butt!, this.move);
+      px += o.p.x; py += o.p.y; pz += o.p.z;
+      rx += o.r.x; ry += o.r.y; rz += o.r.z;
+    }
+    const looks = (s.inspect ?? -1) >= 0;
+    this.looking = damp(this.looking, looks ? 1 : 0, looks ? 30 : 11, dt);
+    if (looks) this.lookT = s.inspect!;
+    if (this.looking > 0.004) {
+      const o = gunMoveAt('look', this.lookT, this.move), q = this.looking * (1 - ads), side = isSidearm(id) ? 0.55 : 1;
+      px += o.p.x * q * side; py += o.p.y * q; pz += (o.p.z - 0.05 * smoothstep(0, 0.13, this.lookT) * (1 - smoothstep(0.82, 1, this.lookT))) * q;
+      rx += o.r.x * q; ry += o.r.y * q; rz += o.r.z * q;
+    }
     // reload choreography
     const grips = gripsFor(id);
     let leftTarget = c.leftHand.position, leftGrip: Grip = grips.left, rightTarget = c.rightHand.position, rightGrip: Grip = grips.right;
@@ -427,6 +451,14 @@ export class ViewModel {
     } else {
       for (const k of ['magOut', 'magDrop', 'magIn', 'coverUp', 'coverDown', 'boltBack', 'boltFwd']) this.lastEvents.delete(k);
     }
+    // a tap on the magazine while the gun is being looked over
+    if (looks && c.mag && id !== 'launcher' && s.inspect! > 0.55 && s.inspect! < 0.77) {
+      const tap = Math.sin(clamp((s.inspect! - 0.63) / 0.07, 0, 1) * Math.PI);
+      leftTarget = _lt.copy(c.magWell.position).add(_lt2.set(0, -0.02 - 0.035 * (1 - tap) * (1 - smoothstep(0.68, 0.7, s.inspect!)), 0));
+      leftGrip = grips.mag;
+      quick = 16;
+      this.emit('lookTap', s.inspect! > 0.665, () => audio.click(null, 1300, 0.3));
+    } else this.lastEvents.delete('lookTap');
     if (s.shellStage !== 'none') {
       // the gun is rolled to show its loading port; each shell is thumbed in from below
       const tiltIn = (s.shellStage === 'start' ? smoothstep(0, 1, s.shellT) : s.shellStage === 'end' ? 1 - smoothstep(0, 1, s.shellT) : 1) * (1 - ads);
@@ -493,7 +525,7 @@ export class ViewModel {
     }
     // knife: the firearm goes out of the way and the right hand comes back with the blade
     this.knife.visible = false;
-    const kw = s.melee >= 0 ? knifeAt(s.melee, !!s.takedown, this.slashes, this.knifeWork) : null;
+    const kw = s.melee >= 0 ? knifeAt(s.melee, s.style ?? 'slash', this.slashes, this.knifeWork) : null;
     if (kw) {
       if (!this.knifing) this.slashes++;
       px -= 0.1 * kw.stow;
@@ -557,9 +589,19 @@ export class ViewModel {
       this.arms.reach(0, kw.left, this.freeQ, _elbowL.set(-0.42, -0.6, 0.15), this.leftCurl);
       this.snapHands = true;
     } else {
+    const over = s.vault ?? -1, plants = over >= 0 && over < 0.82;
     this.arms.reach(1, _hand.copy(this.rightPos).applyQuaternion(c.root.quaternion).add(c.root.position), _q.copy(c.root.quaternion).multiply(this.rightQ), _elbowR.set(0.32, -0.47, 0.25), [rightGrip.curl[0] + pull, rightGrip.curl[1], rightGrip.curl[2]]);
-    this.arms.reach(0, _hand.copy(this.leftPos).applyQuaternion(c.root.quaternion).add(c.root.position), _q.copy(c.root.quaternion).multiply(this.leftQ), _elbowL.set(-0.35 - 0.3 * this.elbowOut, -0.55 + 0.02 * this.elbowOut, 0.05 - 0.3 * this.elbowOut), this.leftCurl);
+    if (plants) {
+      // the free hand goes flat onto the obstacle and is left behind as the body passes over it
+      const out = smoothstep(0, 0.26, over), by = smoothstep(0.34, 0.8, over), kk = 1 - Math.exp(-26 * dt);
+      if (!this.planted) this.freeQ.copy(plant.q);
+      this.freeQ.slerp(plant.q, kk);
+      for (let i = 0; i < 3; i++) this.leftCurl[i] += (plant.curl[i] - this.leftCurl[i]) * kk;
+      this.arms.reach(0, _hand.set(-0.25 + 0.1 * out - 0.1 * by, -0.44 + 0.32 * out - 0.13 * by, -0.2 - 0.28 * out + 0.2 * by), this.freeQ, _elbowL.set(-0.46, -0.42, 0.12), this.leftCurl);
+      this.snapHands = over > 0.7;
+    } else this.arms.reach(0, _hand.copy(this.leftPos).applyQuaternion(c.root.quaternion).add(c.root.position), _q.copy(c.root.quaternion).multiply(this.leftQ), _elbowL.set(-0.35 - 0.3 * this.elbowOut, -0.55 + 0.02 * this.elbowOut, 0.05 - 0.3 * this.elbowOut), this.leftCurl);
     }
+    this.planted = (s.vault ?? -1) >= 0;
     // --- muzzle flash
     if (this.flashT > 0) {
       this.flashT -= dt;

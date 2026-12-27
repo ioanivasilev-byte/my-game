@@ -38,6 +38,7 @@ export const KEY_GROUPS: { title: string; actions: KeyAction[] }[] = [
       { code: 'KeyV', name: 'KNIFE' },
       { code: 'KeyG', name: 'LETHAL', alt: ['Digit3'] },
       { code: 'KeyH', name: 'TACTICAL' },
+      { code: 'KeyI', name: 'INSPECT WEAPON' },
     ],
   },
   {

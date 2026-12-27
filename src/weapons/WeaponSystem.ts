@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WEAPONS, GRENADE, type WeaponDef } from './WeaponData';
 import type { ViewModel, VMState } from './ViewModel';
+import type { KnifeStyle } from './KnifeWork';
 import type { Player, MoveIntent } from '../player/Player';
 import type { Input } from '../core/Input';
 import type { Ballistics, ShotResult } from '../combat/Ballistics';
@@ -16,7 +17,7 @@ interface Slot {
   reserve: number;
 }
 
-type State = 'idle' | 'reload' | 'shellStart' | 'shell' | 'shellEnd' | 'cycle' | 'equip' | 'throw' | 'melee';
+type State = 'idle' | 'reload' | 'shellStart' | 'shell' | 'shellEnd' | 'cycle' | 'equip' | 'throw' | 'melee' | 'butt';
 
 /** Player inventory and firing logic: 1 = primary, 2 = secondary, 3 = frag grenade. */
 export class WeaponSystem {
@@ -53,8 +54,12 @@ export class WeaponSystem {
   onFire: ((origin: THREE.Vector3, dirs: THREE.Vector3[], muzzle: THREE.Vector3, weaponId: string) => void) | null = null;
   /** Performs the knife hit test; returns true when something was hit. */
   onMelee: (() => boolean) | null = null;
-  /** Looks for somebody within reach as the knife comes out; true starts a takedown. */
-  onKnifeOut: (() => boolean) | null = null;
+  /** Looks for somebody within reach as the knife comes out: how to take them down, or a slash. */
+  onKnifeOut: (() => KnifeStyle) | null = null;
+  /** Blow with the butt of the gun; true when it landed. */
+  onButt: (() => boolean) | null = null;
+  private style: KnifeStyle = 'slash';
+  private inspectT = -1;
   takedown = false;
   private stabs = 0;
   onStab: (() => void) | null = null;
@@ -149,14 +154,23 @@ export class WeaponSystem {
       if (input.justPressed('KeyV') && this.state !== 'melee' && this.state !== 'throw') this.meleeQueued = true;
     }
     // melee interrupts reloads, cycling and equips immediately
-    if (this.meleeQueued && alive && this.state !== 'throw' && this.state !== 'melee') {
+    if (this.meleeQueued && alive && this.state !== 'throw' && this.state !== 'melee' && this.state !== 'butt') {
       this.meleeQueued = false;
-      this.takedown = this.onKnifeOut?.() ?? false;
+      if (this.ads > 0.35) {
+        // from the shoulder there is no time for the knife: the butt goes in
+        this.setState('butt', 0.52);
+        this.meleeDone = false;
+        this.ads = 0;
+        audio.whoosh();
+      } else {
+      this.style = this.onKnifeOut?.() ?? 'slash';
+      this.takedown = this.style !== 'slash';
       this.stabs = 0;
       this.setState('melee', this.takedown ? 1.05 : 0.58);
       this.meleeDone = false;
       this.ads = 0;
       audio.mechanical('equip');
+      }
     }
     // ---------------------------------------------------------------- state machine
     switch (this.state) {
@@ -237,6 +251,16 @@ export class WeaponSystem {
         }
         if (this.stateT >= this.stateDur) this.state = 'idle';
         break;
+      case 'butt':
+        if (!this.meleeDone && this.stateT >= 0.2) {
+          this.meleeDone = true;
+          if (this.onButt?.()) {
+            this.player.addShake(0.24);
+            this.player.addPunch(0.9, -0.5);
+          }
+        }
+        if (this.stateT >= this.stateDur) this.state = 'idle';
+        break;
       case 'idle':
         if (this.pendingSlot >= 0) {
           this.doSwitch(this.pendingSlot);
@@ -246,6 +270,12 @@ export class WeaponSystem {
           audio.mechanical('pin');
         } else if (slot.mag === 0 && slot.reserve > 0 && !this.triggerHeld) this.tryReload();
         break;
+    }
+    // ---------------------------------------------------------------- looking the weapon over
+    if (input?.justPressed('KeyI') && this.state === 'idle' && this.inspectT < 0) this.inspectT = 0;
+    if (this.inspectT >= 0) {
+      this.inspectT += dt / 3.4;
+      if (this.inspectT >= 1 || this.state !== 'idle' || trigger || wantAds || move.sprinting || !alive) this.inspectT = -1;
     }
     // ---------------------------------------------------------------- ADS
     const canAds = (this.state === 'idle' || this.state === 'cycle' || this.state === 'equip' || this.state === 'reload') && !move.sprinting && alive;
@@ -295,7 +325,10 @@ export class WeaponSystem {
       throwT: this.state === 'throw' ? clamp(this.stateT / this.stateDur, 0, 1) : -1,
       melee: this.state === 'melee' ? clamp(this.stateT / this.stateDur, 0, 1) : -1,
       empty: slot.mag === 0,
-      takedown: this.takedown,
+      style: this.style,
+      butt: this.state === 'butt' ? clamp(this.stateT / this.stateDur, 0, 1) : -1,
+      inspect: this.inspectT,
+      vault: this.player.vaultT,
       strafe: move.strafe,
       vy: move.vy,
     };

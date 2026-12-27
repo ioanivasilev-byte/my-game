@@ -14,6 +14,7 @@ import * as THREE from 'three';
 const _m = new THREE.Vector3();
 import { IS_TOUCH as IS_TOUCH_UI } from '../core/Device';
 import { useFrame, useStore, uiZoom } from './hooks';
+import { layoutStyle } from './TouchControls';
 import { edgeInset, frameInset } from '../core/ScreenEdge';
 
 const blips: MinimapBlip[] = [];
@@ -49,6 +50,8 @@ export function HUD() {
   const markers = mode.markers();
   // in the edge-to-edge picture the HUD box is narrower than the screen: keep markers out of the margins too
   const side = 4 + ((edgeInset() - frameInset()) / director.engine.width) * 100;
+  // on a phone every block sits where the player put it in the layout editor
+  const at = (k: string) => (IS_TOUCH ? layoutStyle(s.touchLayout, k) : undefined);
   const tgt = g.aimTarget ? (g.aimTarget.team === p.team ? 'on-friend' : 'on-enemy') : '';
   return (
     <div className={'hud' + (st.phase === 'paused' ? ' dim' : '')}>
@@ -71,7 +74,7 @@ export function HUD() {
       </div>
 
       {/* minimap */}
-      <div className={'minimap' + (s.minimap ? '' : ' off')}>
+      <div className={'minimap' + (s.minimap ? '' : ' off')} style={at('h-map')}>
         <canvas ref={mm} width={220} height={220} />
         <div className="mm-north" style={{ transform: `rotate(${(-yaw * 180) / Math.PI}deg)` }}>
           <span>N</span>
@@ -86,8 +89,8 @@ export function HUD() {
       <VoiceHud />
 
       {/* kill feed */}
-      <div className="killfeed" style={{ display: s.showKillfeed ? undefined : 'none' }}>
-        {g.killFeed.map((k) => (
+      <div className="killfeed" style={{ ...at('h-feed'), display: s.showKillfeed ? undefined : 'none' }}>
+        {(IS_TOUCH ? g.killFeed.slice(-3) : g.killFeed).map((k) => (
           <div key={k.id} className={'kf' + (k.killerIsPlayer || k.victimIsPlayer ? ' me' : '')} style={{ opacity: Math.min(1, (7 - (t - k.time)) * 1.5) }}>
             {k.killer && <span className={'kf-name ' + (k.killerTeam ?? '')}>{k.killer}</span>}
             {k.notice ? (
@@ -253,7 +256,7 @@ export function HUD() {
       )}
 
       {/* vitals */}
-      <div className="vitals">
+      <div className="vitals" style={at('h-vitals')}>
         <div className="vital hp">
           <span className="v-icon">✚</span>
           <span className="v-num">{Math.ceil(p.health)}</span>
@@ -267,7 +270,7 @@ export function HUD() {
       </div>
 
       {/* weapon */}
-      <div className="weapon">
+      <div className="weapon" style={at('h-ammo')}>
         <div className="w-name">{w.name}</div>
         <div className="w-ammo">
           <span className={'w-mag' + (lowAmmo ? ' low' : '')}>{slot.mag}</span>
@@ -322,7 +325,7 @@ export function HUD() {
       )}
 
       {showBoard && <Scoreboard />}
-      {s.showFps && <div className="fps">{g.fps} FPS · {Math.round(director.engine.renderScale * 100)}%</div>}
+      {s.showFps && <div className="fps" style={at('h-fps')}>{g.fps} FPS · {Math.round(director.engine.renderScale * 100)}%</div>}
     </div>
   );
 }
@@ -496,6 +499,7 @@ const EQUIP_NAME: Record<string, string> = { frag: 'FRAG', c4: 'C4', claymore: '
 function nameTags(g: GameRef, mates: boolean) {
   const p = g.player;
   const out: ReactElement[] = [];
+  const names: [number, number][] = [];
   for (const c of g.combatants) {
     if (c === p || !c.alive) continue;
     const friend = c.team === p.team;
@@ -511,10 +515,14 @@ function nameTags(g: GameRef, mates: boolean) {
     _m.project(g.camera);
     if (_m.z > 1 || Math.abs(_m.x) > 1.05 || Math.abs(_m.y) > 1.05) continue;
     const x = `${(_m.x * 0.5 + 0.5) * 100}%`, y = `${(-_m.y * 0.5 + 0.5) * 100}%`;
+    // one name per spot: when soldiers stand together the others keep only their arrow
+    const w = director.engine.width / uiZoom(), h = screenH() / uiZoom(), sx = _m.x * 0.5 * w, sy = _m.y * 0.5 * h;
+    const named = aimed || (dist < 45 && !names.some((n) => Math.abs(n[0] - sx) < 96 && Math.abs(n[1] - sy) < 19));
+    if (named) names.push([sx, sy]);
     const fade = aimed ? 1 : Math.max(0.35, 1 - Math.max(0, dist - 25) / 115);
     out.push(
       <div key={c.id} className={'name-tag ' + c.team + (friend ? ' friend' : ' enemy') + (aimed ? ' aimed' : '') + (marked && !aimed ? ' marked' : '')} style={{ left: x, top: y, opacity: fade }}>
-        {(aimed || dist < 45) && <span className="nt-name">{c.name}</span>}
+        {named && <span className="nt-name">{c.name}</span>}
         <svg viewBox="0 0 16 10" className="nt-chev"><path d="M1 1 L8 8 L15 1" /></svg>
       </div>,
     );

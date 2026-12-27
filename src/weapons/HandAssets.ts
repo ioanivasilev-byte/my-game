@@ -65,6 +65,21 @@ class HandAssets {
     };
     this.skin = cut(...h.parts.skin);
     this.cloth = cut(h.parts.sleeve[0], h.parts.sleeve[1] + h.parts.cuff[1]);
+    this.closeSleeve(index.subarray(h.parts.sleeve[0], h.parts.sleeve[0] + h.parts.sleeve[1]));
+  }
+
+  /** The model's sleeve goes round the bent elbow and ends in a cut: past the elbow it is drawn in to a rounded end, where the upper arm starts. */
+  private closeSleeve(index: Uint16Array) {
+    const p = this.cloth.attributes.position, k = this.head.scale, axis = new THREE.Vector3(...this.head.axis), v = new THREE.Vector3(), from = 0.222, len = 0.052;
+    for (const i of new Set(index)) {
+      v.fromBufferAttribute(p, i).multiplyScalar(k);
+      const d = v.dot(axis);
+      if (d <= from) continue;
+      v.addScaledVector(axis, -d);
+      const r = v.length(), f = 1 - Math.exp(-(d - from) / 0.035);
+      v.multiplyScalar((Math.min(r, 0.078) * Math.sqrt(1 - f * f)) / Math.max(r, 1e-5)).addScaledVector(axis, from + len * f).divideScalar(k);
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
   }
 
   /** Skin: light bleeds through at the edge of the shade, and the folds between the fingers are darker and redder. */

@@ -34,8 +34,8 @@ window.shot = (id, name) => {
   if (name.endsWith('fire')) for (let i = 0; i < 4; i++) { vm.fire(WEAPONS[id]); run(i < 3 ? 5 : 1, { ads: name === 'adsfire' ? 1 : 0 }); }
   const w = WEAPONS[id];
   if (name[1] === '.') {
-    const dur = { r: w.reloadTime, e: w.reloadEmpty, k: 0.55, t: 0.95, q: 0.5, c: w.cycle, g: 0.85, s: 0.52 }[k];
-    const st = (t) => ({ r: { reload: t }, e: { reload: t, reloadEmpty: true, empty: t < 0.9 }, k: { melee: t }, t: { melee: t, takedown: true }, q: { equip: t }, c: { cycle: t }, g: { throwT: t }, s: { shellStage: 'shell', shellT: t } })[k];
+    const dur = { r: w.reloadTime, e: w.reloadEmpty, k: 0.55, t: 0.95, q: 0.5, c: w.cycle, g: 0.85, s: 0.52, b: 0.52, i: 3.4, v: 0.65, B: 1.05, L: 1.05 }[k];
+    const st = (t) => ({ r: { reload: t }, e: { reload: t, reloadEmpty: true, empty: t < 0.9 }, k: { melee: t }, t: { melee: t, style: 'front' }, B: { melee: t, style: 'back' }, L: { melee: t, style: 'low' }, b: { butt: t }, i: { inspect: t }, v: { vault: t, sprint: 1, speed: 4 }, q: { equip: t }, c: { cycle: t }, g: { throwT: t }, s: { shellStage: 'shell', shellT: t } })[k];
     run(Math.max(1, Math.round((dur * v) / dt)), (f) => st(f * v));
     run(1, st(v));
   }

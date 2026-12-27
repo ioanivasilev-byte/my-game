@@ -2334,10 +2334,35 @@ html.touch .w-slots,
 html.touch .w-hint {
   display: none;
 }
+/* phones: ammunition at the bottom in the middle, kill feed beside SCORE, frame rate beside the map: no button is ever there by default */
 html.touch .weapon {
-  bottom: auto;
-  top: 236px;
+  right: auto;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  flex-direction: row;
+  align-items: baseline;
+  gap: 14px;
+  padding: 2px 18px 4px;
+  background: linear-gradient(90deg, transparent, rgba(6, 8, 10, 0.55) 18%, rgba(6, 8, 10, 0.55) 82%, transparent);
+  text-shadow: 0 1px 3px #000;
+  white-space: nowrap;
 }
+html.touch .weapon .w-name { font-size: 18px; color: var(--fg); }
+html.touch .weapon .w-mag { font-size: 46px; }
+html.touch .killfeed { right: 282px; top: 20px; }
+html.touch .hud-top .bar { width: 34px; }
+html.touch .hud-top { gap: 12px; }
+html.touch .score { min-width: 128px; }
+html.touch .vital { grid-template-columns: 22px 54px 110px; }
+html.touch .tc-row { max-width: min(990px, calc(100% - 300px)); }
+html.touch .kf { font-size: 14px; gap: 7px; padding: 3px 8px; white-space: nowrap; }
+html.touch .fps { right: auto; left: 256px; top: 20px; font-size: 14px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.layout-editor .le-block { pointer-events: auto; cursor: grab; touch-action: none; }
+.layout-editor .le-block > * { pointer-events: none; }
+.layout-editor .le-block.editing { outline: 2px dashed rgba(255, 200, 110, 0.95); outline-offset: 4px; }
+.le-map { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.3); background: rgba(10, 12, 16, 0.5); letter-spacing: 0.2em; }
+.le-box { padding: 10px 18px; background: rgba(8, 10, 12, 0.6); font-size: 24px; font-weight: 600; white-space: nowrap; }
 
 /* portrait: ask for landscape */
 .rotate-hint {

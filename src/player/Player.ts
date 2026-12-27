@@ -64,6 +64,10 @@ export class Player implements Combatant {
   get vaulting() {
     return !!this.vault;
   }
+  /** 0..1 through a vault, or -1. */
+  get vaultT() {
+    return this.vault ? Math.min(1, this.vault.t / this.vault.dur) : -1;
+  }
   get sliding() {
     return this.slideT > 0;
   }

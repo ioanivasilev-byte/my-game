@@ -12,21 +12,24 @@ import { open as openChat } from './ChatBox';
 
 /** Buttons whose place and size the player can change. */
 /** Every piece of the on-screen controls that can be moved and resized on its own. */
-export const LAYOUT_KEYS = ['stick', 'fire', 'ads', 'jump', 'crouch', 'prone', 'reload', 'b-swap', 'b-lethal', 'b-tactical', 'b-drone', 'b-knife', 'b-use', 'b-light', 'b-nvg'] as const;
+export const LAYOUT_KEYS = ['stick', 'fire', 'ads', 'jump', 'crouch', 'prone', 'reload', 'b-swap', 'b-lethal', 'b-tactical', 'b-drone', 'b-knife', 'b-use', 'b-light', 'b-nvg', 'b-look', 'h-ammo', 'h-feed', 'h-top', 'h-map', 'h-vitals', 'h-fps'] as const;
 const LAYOUT_NAMES: Record<string, string> = {
   stick: 'MOVE STICK', fire: 'FIRE', ads: 'AIM', jump: 'JUMP', crouch: 'CROUCH', prone: 'PRONE', reload: 'RELOAD',
-  'b-swap': 'SWAP', 'b-lethal': 'GRENADE', 'b-tactical': 'SMOKE / FLASH', 'b-drone': 'DRONE', 'b-knife': 'KNIFE', 'b-use': 'USE', 'b-light': 'LIGHT', 'b-nvg': 'NVG',
+  'b-swap': 'SWAP', 'b-lethal': 'GRENADE', 'b-tactical': 'SMOKE / FLASH', 'b-drone': 'DRONE', 'b-knife': 'KNIFE', 'b-use': 'USE', 'b-light': 'LIGHT', 'b-nvg': 'NVG', 'b-look': 'INSPECT',
+  'h-ammo': 'AMMO', 'h-feed': 'KILL FEED', 'h-top': 'SCORE / PAUSE', 'h-map': 'MINIMAP', 'h-vitals': 'HEALTH', 'h-fps': 'FPS',
 };
 /** The small buttons, in their default order along the top-right row. */
-const SMALL_KEYS = ['b-swap', 'b-lethal', 'b-tactical', 'b-drone', 'b-knife', 'b-use', 'b-light', 'b-nvg'] as const;
+const SMALL_KEYS = ['b-swap', 'b-lethal', 'b-tactical', 'b-drone', 'b-knife', 'b-use', 'b-light', 'b-nvg', 'b-look'] as const;
 type LayoutKey = (typeof LAYOUT_KEYS)[number];
 
 /** Opens the on-screen button editor (from the settings). */
 export const layoutEditor = new Store<{ open: boolean }>({ open: false });
 
-function layoutStyle(lay: Record<string, { x: number; y: number; s: number }>, key: string): React.CSSProperties | undefined {
+export function layoutStyle(lay: Record<string, { x: number; y: number; s: number }>, key: string): React.CSSProperties | undefined {
   const l = lay[key];
   if (!l) return undefined;
+  // HUD blocks carry the player's HUD size as well, and the drag is in unscaled interface pixels
+  if (key[0] === 'h' && key !== 'h-top') return { transform: `${key === 'h-ammo' ? 'translateX(-50%) ' : ''}translate(calc(${l.x}px / var(--hud-scale, 1)), calc(${l.y}px / var(--hud-scale, 1))) scale(${l.s})` };
   return { transform: `translate(${l.x}px, ${l.y}px) scale(${l.s})` };
 }
 
@@ -289,6 +292,7 @@ export function TouchControls() {
             {holdBtn('small', 'USE', 'KeyF', 'b-use')}
             {g?.weather ? tapBtn('small', 'LIGHT', () => input.tap('KeyT'), 'Flashlight', 'b-light') : slot('b-light')}
             {g?.nvgAvailable ? tapBtn('small' + (g.nvg ? ' on' : ''), 'NVG', () => input.tap('KeyN'), 'Night vision', 'b-nvg') : slot('b-nvg')}
+            {tapBtn('small', 'INSPECT', () => input.tap('KeyI'), 'Look at the weapon', 'b-look')}
           </div>
           {act && holdBtn('tc-act', act.replace('[F] ', ''), 'KeyF')}
           {g?.drone.active && (
@@ -305,7 +309,7 @@ export function TouchControls() {
         </>
       )}
       {!alive && g?.spectating && !g.ended && tapBtn('small tc-spec', 'NEXT TEAMMATE ›', () => g.spectateNext(1))}
-      <div className="tc-top">
+      <div className="tc-top" style={layoutStyle(lay, 'h-top')}>
         {holdBtn('small', 'SCORE', 'Tab')}
         {net.inRoom && tapBtn('small', 'CHAT', () => openChat(), 'Chat')}
         <TouchMic />
@@ -354,13 +358,18 @@ export function TouchLayoutEditor() {
       {label}
     </button>
   );
+  const block = (k: LayoutKey, cls: string, body: React.ReactNode) => (
+    <div className={cls + ' le-block' + (sel === k ? ' editing' : '')} style={layoutStyle(lay, k)} onPointerDown={down(k)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      {body}
+    </div>
+  );
   const close = () => {
     audio.ui('back');
     layoutEditor.set({ open: false });
   };
   const size = sel ? get(sel).s : 1;
   return (
-    <div ref={layer} className="touch-layer layout-editor">
+    <div ref={layer} className="touch-layer layout-editor hud">
       <div style={{ opacity: s.touchOpacity }}>
         <div className={'tc-stick idle home' + (sel === 'stick' ? ' editing' : '')} style={layoutStyle(lay, 'stick')} onPointerDown={down('stick')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <div className="tc-knob" />
@@ -374,6 +383,13 @@ export function TouchLayoutEditor() {
         <div className="tc-row" style={layoutStyle(lay, 'row')}>
           {SMALL_KEYS.map((k) => mock(k, 'small', LAYOUT_NAMES[k].split(' ')[0]))}
         </div>
+        {/* the read-outs, drawn as they look in a match */}
+        {block('h-map', 'minimap', <div className="le-map">MAP</div>)}
+        {block('h-vitals', 'vitals', <div className="le-box">✚ 100 &nbsp; ⛉ 100</div>)}
+        {block('h-ammo', 'weapon', <><div className="w-name">KV-12</div><div className="w-ammo"><span className="w-mag">30</span><span className="w-res">/ 90</span></div></>)}
+        {block('h-feed', 'killfeed', ['VOLK', 'RAVEN'].map((n) => <div key={n} className="kf"><span className="kf-name blue">{n}</span><span className="kf-weapon">KV-12</span><span className="kf-name red">ENEMY</span></div>))}
+        {block('h-fps', 'fps', '60 FPS')}
+        {block('h-top', 'tc-top', <><span className="tc-btn small">SCORE</span><span className="tc-btn small">II</span></>)}
       </div>
       {folded ? (
         <button className="btn le-unfold" onClick={() => setFolded(false)}>
@@ -387,7 +403,7 @@ export function TouchLayoutEditor() {
             ▴ HIDE
           </button>
         </div>
-        <div className="le-hint">Drag any button or the move stick to put it where you want. The one you touched last can be resized.</div>
+        <div className="le-hint">Drag any button, the stick, the ammo, kill feed or map to where you want it. The one you touched last can be resized.</div>
         <Slider label={'SIZE · ' + (sel ? LAYOUT_NAMES[sel] : '—')} value={size} min={0.6} max={1.6} step={0.05} fmt={(v) => `${Math.round(v * 100)}%`} onChange={(v) => sel && put(sel, { ...get(sel), s: v })} />
         <Slider label="OPACITY" value={s.touchOpacity} min={0.3} max={1} step={0.05} fmt={(v) => `${Math.round(v * 100)}%`} onChange={(v) => settings.set({ touchOpacity: v })} />
         <div className="le-buttons">
