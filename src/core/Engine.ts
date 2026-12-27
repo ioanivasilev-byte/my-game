@@ -223,7 +223,7 @@ export class Engine {
       const ao = new GTAOPass(this.sceneRef!, this.cameraRef as THREE.PerspectiveCamera, w, h);
       ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.5, scale: 1.2, samples: 10 });
       ao.blendIntensity = 0.85;
-      // glow sprites and see-through effects must not occlude: hide them from the AO depth/normal pass
+      // glow sprites, see-through effects and cut-out leaves (whole cards in that pass) must not occlude: hide them from the AO depth/normal pass
       const scene = this.sceneRef!;
       const aoInternal = ao as unknown as { _overrideVisibility: () => void; _visibilityCache: THREE.Object3D[] };
       const base = aoInternal._overrideVisibility.bind(ao);
@@ -231,7 +231,7 @@ export class Engine {
         base();
         scene.traverseVisible((o) => {
           const mt = (o as THREE.Mesh).material as THREE.Material | undefined;
-          if ((o as THREE.Sprite).isSprite || ((o as THREE.Mesh).isMesh && mt && !Array.isArray(mt) && mt.transparent && !mt.depthWrite)) aoInternal._visibilityCache.push(o);
+          if ((o as THREE.Sprite).isSprite || ((o as THREE.Mesh).isMesh && mt && !Array.isArray(mt) && ((mt.transparent && !mt.depthWrite) || mt.alphaTest > 0))) aoInternal._visibilityCache.push(o);
         });
         for (const o of aoInternal._visibilityCache) o.visible = false;
       };
