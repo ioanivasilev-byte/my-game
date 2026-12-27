@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- A gun close up on a plain backdrop: window.look('ak', yaw, zoom, z, 'gold'); ?plain shows the model without the Blender work -->
+<body style="margin: 0; background: #000">
+<script type="module">
+import * as THREE from 'three';
+import '/src/core/Engine.ts';
+import { assets } from '/src/assets/AssetManager.ts';
+import { gunAssets } from '/src/weapons/GunAssets.ts';
+import { buildWeapon, dressWeapon } from '/src/weapons/WeaponModels.ts';
+import { WEAPONS } from '/src/weapons/WeaponData.ts';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(innerWidth, innerHeight);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.append(r.domElement);
+await assets.loadAll(r, () => {});
+gunAssets.init('/assets/', 4);
+if (!location.search.includes('plain')) await gunAssets.loadQuietly(Object.keys(WEAPONS));
+const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.01, 10);
+s.background = new THREE.Color('#4b525a');
+s.environment = assets.envMap;
+s.environmentIntensity = 0.7;
+const sun = new THREE.DirectionalLight(0xfff0dd, 2.2);
+s.add(sun);
+let cur;
+window.look = (id, yaw = 0, zoom = 1, z = null, camo = 'none') => {
+  if (cur) s.remove(cur);
+  const w = buildWeapon(id, true, true);
+  if (camo !== 'none') dressWeapon(w, id, { att: [], camo }, true);
+  cur = w.root;
+  s.add(cur);
+  const b = new THREE.Box3().setFromObject(cur), c = b.getCenter(new THREE.Vector3()), l = b.getSize(new THREE.Vector3()).z;
+  if (z !== null) c.z = z;
+  const d = (l * 1.12) / (2 * Math.tan((14 * Math.PI) / 180) * cam.aspect) / zoom, a = (yaw * Math.PI) / 180;
+  cam.position.set(c.x - Math.cos(a) * d, c.y + d * 0.22, c.z + Math.sin(a) * d);
+  cam.lookAt(c);
+  sun.position.set(-1.2, 2, 0.8);
+  r.render(s, cam);
+};
+window.ready = true;
+</script>
+</body>

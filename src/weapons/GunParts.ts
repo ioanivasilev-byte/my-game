@@ -145,11 +145,16 @@ function outline<T extends THREE.Path>(path: T, pts: P2[], r: number): T {
 
 /** Accumulates geometry per material and emits merged meshes. `fine` adds the detail only seen up close. */
 export class Part {
+  /** Set by tools/weapons/export.html to read every single shape a gun is made of. */
+  static tap: ((group: THREE.Object3D, m: MatKey, g: THREE.BufferGeometry) => void) | null = null;
+  /** Leave the shapes out: the finished model from Blender stands in for them. */
+  skip = false;
   private geos = new Map<MatKey, THREE.BufferGeometry[]>();
   constructor(readonly group: THREE.Object3D = new THREE.Group(), readonly fine = true) {}
 
   /** Add any geometry, already placed; edges are rubbed and the texture laid on at real-world scale. */
   add(m: MatKey, src: THREE.BufferGeometry, crease = 0.7) {
+    if (this.skip) return this;
     const g = src.index ? src.toNonIndexed() : src;
     for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a);
     const P = g.attributes.position as THREE.BufferAttribute, n = P.count;
@@ -165,6 +170,7 @@ export class Part {
       }
     }
     out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    Part.tap?.(this.group, m, out);
     let arr = this.geos.get(m);
     if (!arr) this.geos.set(m, (arr = []));
     arr.push(out);

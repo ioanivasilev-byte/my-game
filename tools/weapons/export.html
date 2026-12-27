@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Every shape of every gun, one by one, for tools/weapons/bake.py: window.dump('ak') -->
+<script type="module">
+import '/src/core/Engine.ts';
+import { Part } from '/src/weapons/GunParts.ts';
+import { buildWeapon } from '/src/weapons/WeaponModels.ts';
+import { WEAPONS } from '/src/weapons/WeaponData.ts';
+const b64 = (a) => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
+window.ids = Object.keys(WEAPONS);
+window.dump = (id) => {
+  const got = [];
+  Part.tap = (group, m, g) => got.push([group, m, Float32Array.from(g.attributes.position.array)]);
+  const w = buildWeapon(id, false, true);
+  Part.tap = null;
+  const name = (o) => ['mag', 'bolt', 'slide', 'pump', 'cover'].find((k) => w[k] === o) ?? 'body';
+  return got.map(([o, mat, p]) => ({ part: name(o), at: o.position.toArray(), mat, p: b64(p) }));
+};
+window.ready = true;
+</script>

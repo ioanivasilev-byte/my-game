@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gunAssets } from './GunAssets';
 import { dressWeapon, buildWeapon, buildGrenade, buildKnife, buildShell, shellCasingGeometry, brassMaterial, type WeaponModel } from './WeaponModels';
 import { muzzleFlashTexture } from '../assets/ProceduralTextures';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
@@ -242,6 +243,16 @@ export class ViewModel {
     const key = look ? `${id}|${look.att.slice().sort().join(',')}|${look.camo}` : id;
     if (key === this.currentKey) return;
     this.currentKey = key;
+    gunAssets.inHand(id);
+    // not here yet: the plain model until the detailed one has arrived
+    if (!gunAssets.ready(id))
+      void gunAssets.load(id).then(() => {
+        if (!gunAssets.ready(id)) return;
+        for (const k of this.models.keys()) if (k.split('|')[0] === id) this.models.delete(k);
+        if (this.currentKey !== key) return;
+        this.currentKey = '';
+        this.setWeapon(id, look);
+      });
     if (this.current) this.sway.remove(this.current.root);
     let m = this.models.get(key);
     if (!m) {

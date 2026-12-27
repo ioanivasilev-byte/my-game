@@ -5,6 +5,7 @@ import { mat } from '../world/Materials';
 import { SoldierModel } from '../enemies/SoldierModel';
 import { soldierAssets } from '../enemies/SoldierAssets';
 import { lookFromCode } from '../systems/Skins';
+import { gunAssets } from '../weapons/GunAssets';
 import { buildWeapon, dressWeapon } from '../weapons/WeaponModels';
 import { buildEquipment } from '../combat/EquipmentModels';
 import type { GrenadeKind } from '../combat/Grenades';
@@ -258,6 +259,13 @@ export class MenuScene {
       return;
     }
     if (what.kind === 'weapon') {
+      gunAssets.inHand(what.id);
+      if (!gunAssets.ready(what.id))
+        void gunAssets.load(what.id).then(() => {
+          if (this.showcase !== what || !gunAssets.ready(what.id)) return;
+          this.showKey = '';
+          this.show(what);
+        });
       const w = buildWeapon(what.id, true, true);
       dressWeapon(w, what.id, what.look, true);
       model = w.root;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Part, materials, type P2 } from './GunParts';
+import { Part, materials, type MatKey, type P2 } from './GunParts';
+import { gunAssets } from './GunAssets';
 import { MORE } from './MoreWeapons';
 import { isSidearm } from './WeaponData';
 
@@ -124,6 +125,8 @@ export function buildWeapon(id: string, world = false, fine = !world): WeaponMod
   const root = new THREE.Group();
   root.name = 'weapon:' + id;
   const p = new Part(new THREE.Group(), fine);
+  const made = fine && !Part.tap && gunAssets.ready(id);
+  p.skip = made;
   root.add(p.group);
   let mag: THREE.Group | null = null, bolt: THREE.Group | null = null, slide: THREE.Group | null = null, pump: THREE.Group | null = null, cover: THREE.Group | null = null;
   const muzzle = anchor(root, 0, 0, 0);
@@ -138,6 +141,7 @@ export function buildWeapon(id: string, world = false, fine = !world): WeaponMod
     const g = new THREE.Group();
     g.position.y = y;
     const q = new Part(g, fine);
+    q.skip = made;
     make(q);
     q.build(world);
     root.add(g);
@@ -553,8 +557,28 @@ export function buildWeapon(id: string, world = false, fine = !world): WeaponMod
     rightHand.position.set(0, -0.05, 0.026);
   }
   p.build(world);
+  if (made) {
+    const home: Record<string, THREE.Object3D | null> = { body: p.group, mag, bolt, slide, pump, cover };
+    for (const g of gunAssets.meshes(id)) {
+      const mesh = new THREE.Mesh(g.geo, gunMaterial(id, g.mat));
+      mesh.castShadow = world;
+      home[g.part]?.add(mesh);
+    }
+  }
   root.updateMatrixWorld(true);
   return { root, mag, bolt, slide, pump, cover, muzzle, ejector, sight, leftHand, rightHand, magWell, boltHandle };
+}
+
+const gunMats = new Map<string, THREE.MeshStandardMaterial>();
+/** A finish with this gun's own shade, wear and dirt. */
+function gunMaterial(id: string, key: MatKey) {
+  let m = gunMats.get(id + key);
+  if (!m) {
+    gunMats.set(id + key, (m = gunAssets.finish((materials()[key] as THREE.MeshStandardMaterial).clone(), id, key)));
+    // the painted-on edge highlights used to carry part of the brightness of dark finishes
+    if (key === 'metal' || key === 'metalWorn' || key === 'polymer') m.color.multiplyScalar(1.3);
+  }
+  return m;
 }
 
 /** Hand grenades: fragmentation body, smoke canister or flashbang. Upright, about their real size. */
@@ -762,7 +786,7 @@ function camoMaterial(camo: string, base: THREE.MeshStandardMaterial) {
   let m = camoMats.get(key);
   if (m) return m;
   if (camo === 'gold') {
-    m = new THREE.MeshStandardMaterial({ color: 0xd8aa3c, roughness: 0.42, metalness: 1, roughnessMap: base.roughnessMap, bumpMap: base === materials().wood ? null : base.bumpMap, bumpScale: base.bumpScale, vertexColors: false });
+    m = new THREE.MeshStandardMaterial({ color: 0xd8aa3c, roughness: 0.42, metalness: 1, roughnessMap: base.roughnessMap, bumpMap: base === materials().wood || base.userData.key === 'wood' ? null : base.bumpMap, bumpScale: base.bumpScale, vertexColors: false });
   } else {
     const [rough, metal] = camo === 'damascus' ? [0.42, 0.9] : camo === 'carbon' ? [0.34, 0.3] : [Math.max(0.55, base.roughness), Math.min(0.25, base.metalness)];
     // real paint gives back half of the light at most; the swatch colours would glare like lamps
@@ -773,6 +797,7 @@ function camoMaterial(camo: string, base: THREE.MeshStandardMaterial) {
     m.emissiveMap = camoTexture(camo);
     m.emissiveIntensity = 0.3;
   }
+  if (base.userData.gun) gunAssets.finish(m, base.userData.gun, base.userData.key, camo === 'gold');
   camoMats.set(key, m);
   return m;
 }
@@ -781,10 +806,10 @@ function camoMaterial(camo: string, base: THREE.MeshStandardMaterial) {
 export function dressWeapon(m: WeaponModel, id: string, look: Look, world = false) {
   const M = materials();
   if (look.camo !== 'none') {
-    const painted = new Set<THREE.Material>([M.metal, M.metalWorn, M.polymer, M.polymerTan, M.wood, M.olive, M.fde]);
+    const keys = ['metal', 'metalWorn', 'polymer', 'polymerTan', 'wood', 'olive', 'fde'] as const, painted = new Set<THREE.Material>(keys.map((k) => M[k]));
     m.root.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (mesh.isMesh && painted.has(mesh.material as THREE.Material)) mesh.material = camoMaterial(look.camo, mesh.material as THREE.MeshStandardMaterial);
+      if (mesh.isMesh && (painted.has(mesh.material as THREE.Material) || keys.includes((mesh.material as THREE.Material).userData.key))) mesh.material = camoMaterial(look.camo, mesh.material as THREE.MeshStandardMaterial);
     });
   }
   const pistol = isSidearm(id);

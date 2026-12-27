@@ -12,6 +12,8 @@ import { settings, qualityFor } from './Settings';
 import { Game, type EndStats } from './Game';
 import { assets } from '../assets/AssetManager';
 import { audio } from '../audio/AudioEngine';
+import { gunAssets } from '../weapons/GunAssets';
+import { WEAPONS } from '../weapons/WeaponData';
 import { MenuScene } from '../ui/MenuScene';
 import * as THREE from 'three';
 import { net } from '../net/Net';
@@ -61,6 +63,9 @@ class DirectorImpl {
       this.input.onLockChange = (locked) => this.onLockChange(locked);
       const set = (p: number, label: string) => app.set({ loadProgress: p, loadLabel: label });
       await assets.loadAll(this.engine.renderer, (p, label) => set(p * 0.6, label));
+      const own = settings.get();
+      gunAssets.init(import.meta.env.BASE_URL + 'assets/', this.engine.renderer.capabilities.getMaxAnisotropy());
+      await Promise.all([gunAssets.load(own.primary), gunAssets.load(own.secondary)]);
       this.game = new Game(this.engine, this.input);
       await this.game.build((p, label) => set(0.6 + p * 0.38, label));
       this.game.onMatchEnd = (s) => this.onMatchEnd(s);
@@ -72,6 +77,7 @@ class DirectorImpl {
       this.engine.renderer.compile(this.menu.scene, this.menu.camera);
       set(1, 'Ready');
       app.set({ phase: 'ready' });
+      void gunAssets.loadQuietly(Object.keys(WEAPONS));
       this.useMenuPipeline();
       let prevQuality = s.quality;
       let prevSaver = s.memorySaver;
