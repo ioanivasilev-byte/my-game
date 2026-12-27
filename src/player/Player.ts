@@ -21,6 +21,7 @@ interface Vault {
   w: number[];
   dir: THREE.Vector3;
   climb: boolean;
+  over: boolean;
 }
 
 export interface MoveIntent {
@@ -354,7 +355,18 @@ export class Player implements Combatant {
     const rise = top - y0;
     let climb = false;
     if (drop > 0) {
-      if (top - dropY > 3.2) return this.fail('longFall'); // not over a ledge into a long fall
+      const fall = top - dropY;
+      if (fall > 1.9) {
+        // a balcony or a bridge parapet: over the rail, then a real fall to the ground below, unless it would kill
+        const out = drop + 0.42, gx = p.x + dir.x * (drop + 1.1), gz = p.z + dir.z * (drop + 1.1);
+        const gy = this.world.floorHeight(gx, gz, 0.25, top + 0.05);
+        if (gy === -Infinity) return this.fail('noGround');
+        const hurt = (Math.sqrt(44 * Math.max(0, top - Math.min(gy, dropY))) - 13) * 9;
+        if (fall > 9 || hurt >= this.health) return this.fail('longFall');
+        if (!this.world.capsuleFree(p.x + dir.x * out, top + 0.03, p.z + dir.z * out, RADIUS * 0.9, CROUCH_H)) return this.fail('landBlocked');
+        pts.push(at(front - 0.15, top + 0.18), at(drop, top + 0.2), at(out, top + 0.05));
+        return this.startVault(pts, rise, dir, false, true);
+      }
       const land = drop + 0.45;
       const lx = p.x + dir.x * land, lz = p.z + dir.z * land;
       const ly = Math.max(this.world.floorHeight(lx, lz, 0.25, top + 0.05), dropY);
@@ -367,11 +379,16 @@ export class Player implements Combatant {
       pts.push(at(front - 0.2, top + 0.1), at(land, top));
       climb = true;
     }
+    return this.startVault(pts, rise, dir, climb, false);
+  }
+
+  /** `over`: lets go beyond a rail high above the ground and falls from there. */
+  private startVault(pts: THREE.Vector3[], rise: number, dir: THREE.Vector3, climb: boolean, over: boolean) {
     // segment timing weighted by length; higher obstacles take longer
     const lens = pts.slice(1).map((q, i) => q.distanceTo(pts[i]));
     const total = lens.reduce((a, b) => a + b, 0);
     const dur = 0.32 + rise * 0.22 + total * 0.07 + (climb ? 0.15 : 0);
-    this.vault = { t: 0, dur, pts, w: lens.map((l) => l / total), dir, climb };
+    this.vault = { t: 0, dur, pts, w: lens.map((l) => l / total), dir, climb, over };
     this.slideT = 0;
     this.crouchTarget = 1;
     audio.vault(this.surface, climb);
@@ -402,11 +419,14 @@ export class Player implements Combatant {
     this.bobAmp = damp(this.bobAmp, 0, 8, dt);
     if (v.t >= v.dur) {
       this.vault = null;
-      this.velocity.set(v.dir.x * (v.climb ? 1.5 : 4.2), 0, v.dir.z * (v.climb ? 1.5 : 4.2));
+      const go = v.climb ? 1.5 : v.over ? 2.6 : 4.2;
+      this.velocity.set(v.dir.x * go, 0, v.dir.z * go);
       this.move.vy = 0;
       this.move.onGround = false;
-      this.landDip = 0.06;
-      audio.footstep(this.surface, null, 1.0);
+      if (!v.over) {
+        this.landDip = 0.06;
+        audio.footstep(this.surface, null, 1.0);
+      }
     }
     // weapon held low while vaulting
     return { sprinting: true, speed: 4, moving: true };

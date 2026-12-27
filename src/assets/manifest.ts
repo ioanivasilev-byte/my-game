@@ -32,6 +32,7 @@ const EXTRA_SETS = [
   'rustic_stone_wall',
   'forest_ground_04',
   'clay_roof_tiles_02',
+  'bark_brown_02',
 ] as const;
 export type TextureSetId = (typeof TEXTURE_SETS)[number] | (typeof EXTRA_SETS)[number];
 
@@ -84,7 +85,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     sun: [0.764, 0.328, 0.556],
   },
   alpine: {
-    textures: ['leafy_grass', 'rocky_trail', 'rock_face_03', 'ganges_river_pebbles', 'rustic_stone_wall', 'forest_ground_04', 'clay_roof_tiles_02'],
+    textures: ['leafy_grass', 'rocky_trail', 'rock_face_03', 'ganges_river_pebbles', 'rustic_stone_wall', 'forest_ground_04', 'clay_roof_tiles_02', 'bark_brown_02'],
     models: ['rock_07', 'rock_09', 'namaqualand_boulder_02', 'namaqualand_boulder_05', 'fern_02', 'tree_stump_01', 'wooden_picnic_table', 'wooden_bucket_01', 'dead_tree_trunk_02', 'wooden_table_02', 'wooden_stool_01'],
     hdri: 'kloofendal_48d_partly_cloudy_puresky_1k.hdr',
     sun: [0.553, 0.743, 0.377],

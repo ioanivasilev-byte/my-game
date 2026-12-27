@@ -178,7 +178,7 @@ function farm(ctx: Ctx, t: Terrain, info: CityInfo) {
   dryWall(ctx, t, [[-48, -21], [-31, -20.4]], 0.95, 0.5, 'fieldstone', (x) => x > -41 && x < -37.6);
   dryWall(ctx, t, [[-48, -21], [-48.6, -40]], 0.95);
   railFence(ctx, t, [[-18, -22], [-10, -24], [-6, -36], [-12, -45]], 1.05, (x) => x > -9 && x < -7);
-  logPile(ctx, -46.6, y - 0.05, -26, 1.1, 5, 6, false);
+  logPile(ctx, t, -46.6, -26, 0.55, 5, 1.6, false, 0.095);
   placeCar(ctx.brk.group, wb.col, -30.6, -21.6 - 0.6, 1.5, { color: 0x7a3a2a, style: 'offroad', y });
   info.lamps.push(V(-40, y + 2.7, -29.4), V(-24.5, y + 4, -24.4));
 }
@@ -375,7 +375,7 @@ function south(ctx: Ctx, t: Terrain, info: CityInfo) {
   prop(ctx, 'wooden_table_02', 38.8, y + 0.06, 30.2, 1.57, 1);
   info.interiorLights.push(V(41, y + 2.5, 28.5));
   info.lamps.push(V(41, y + 2.5, 24.4), V(4, 3.4, -10.6));
-  logPile(ctx, 46.4, y - 0.05, 28, 1, 4, 5, false);
+  logPile(ctx, t, 46.4, 28, 0.55, 4, 1.4, true, 0.095);
   // orchard in rows behind it
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
     const x = 17 + i * 5.2, z = 32 + j * 5.4;

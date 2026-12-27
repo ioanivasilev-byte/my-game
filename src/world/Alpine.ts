@@ -292,38 +292,217 @@ export function bale(ctx: Ctx, x: number, y: number, z: number, alongX: boolean,
   }
 }
 
-/** Stack of cut logs, ends showing. */
-export function logPile(ctx: Ctx, x: number, y: number, z: number, len: number, wide: number, rows: number, alongX: boolean, r = 0.17) {
-  const { inst, rng, wb } = ctx;
-  if (!inst.has('log')) {
-    const g = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true);
-    g.rotateX(Math.PI / 2);
-    inst.register('log', g, new THREE.MeshStandardMaterial({ color: 0x8d7660, map: mat('timber').material instanceof THREE.MeshStandardMaterial ? (mat('timber').material as THREE.MeshStandardMaterial).map : null, roughness: 1 }), true);
-    const e = new THREE.CylinderGeometry(0.97, 0.97, 0.99, 10, 1), c = document.createElement('canvas');
-    e.rotateX(Math.PI / 2);
-    c.width = c.height = 64;
-    const q = c.getContext('2d')!;
-    q.fillStyle = '#d9b98a';
-    q.fillRect(0, 0, 64, 64);
-    q.strokeStyle = 'rgba(120,80,40,0.55)';
-    for (let i = 3; i < 32; i += 3.4) {
-      q.beginPath();
-      q.arc(32, 32, i, 0, 7);
-      q.stroke();
+/** Cut faces of logs: left half the end grain (rings, heartwood, drying cracks, bark rim), right half split wood along the grain. */
+function cutWoodTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const q = c.getContext('2d')!;
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  q.fillStyle = '#4a3828';
+  q.fillRect(0, 0, 256, 256);
+  const ring = (r: number, k: number) => {
+    q.beginPath();
+    for (let i = 0; i <= 72; i++) {
+      const a = (i / 72) * Math.PI * 2, d = r * (1 + 0.035 * Math.sin(a * 2 + 0.6) + 0.02 * Math.sin(a * 5 + k * 0.03));
+      q.lineTo(120 + (8 * r) / 128 + Math.cos(a) * d, 132 - (4 * r) / 128 + Math.sin(a) * d);
     }
-    const tx = new THREE.CanvasTexture(c);
-    tx.colorSpace = THREE.SRGBColorSpace;
-    inst.register('logEnd', e, new THREE.MeshStandardMaterial({ map: tx, roughness: 1 }), false);
+    q.closePath();
+  };
+  ring(118, 0);
+  q.fillStyle = '#c9a676';
+  q.fill();
+  ring(74, 0);
+  q.fillStyle = 'rgba(150,98,54,0.5)';
+  q.fill();
+  for (let r = 3, k = 0; r < 116; r += 2.2 + rnd() * 3.4, k++) {
+    ring(r, k);
+    q.strokeStyle = `rgba(96,60,30,${0.18 + rnd() * 0.4})`;
+    q.lineWidth = 0.7 + rnd() * 1.3;
+    q.stroke();
   }
-  const n = Math.floor(wide / (r * 2));
-  for (let j = 0; j < rows; j++)
-    for (let i = 0; i < n - (j % 2); i++) {
-      const o = (i - (n - 1 - (j % 2)) / 2) * r * 2, k = r * rng.range(0.9, 1.08), m = trs(x + (alongX ? 0 : o), y + r + j * r * 1.74, z + (alongX ? o : 0), (alongX ? Math.PI / 2 : 0) + rng.range(-0.01, 0.01), 1, 0, rng.range(0, 6)).scale(V(k, k, len * rng.range(0.96, 1.02)));
-      inst.add('log', m, new THREE.Color().setScalar(rng.range(0.7, 1.05)));
-      inst.add('logEnd', m, new THREE.Color().setScalar(rng.range(0.75, 1)));
+  // drying cracks from the heart outwards
+  for (let i = 0; i < 9; i++) {
+    let a = rnd() * 6.28;
+    const from = i < 4 ? 2 : 30 + rnd() * 40, to = from + 25 + rnd() * 60;
+    q.strokeStyle = 'rgba(48,28,14,0.75)';
+    q.lineWidth = i < 4 ? 2.2 : 1.1;
+    q.beginPath();
+    for (let r = from; r < to; r += 6) {
+      q.lineTo(126 + Math.cos(a) * r, 129 + Math.sin(a) * r);
+      a += (rnd() - 0.5) * 0.09;
     }
-  const hx = alongX ? len / 2 : wide / 2, hz = alongX ? wide / 2 : len / 2;
-  wb.collider(x - hx, y - 0.4, z - hz, x + hx, y + r * 2 + (rows - 1) * r * 1.74, z + hz, 'wood');
+    q.stroke();
+  }
+  // saw marks and weathering
+  for (let i = 0; i < 90; i++) {
+    q.fillStyle = `rgba(${rnd() < 0.5 ? '70,60,50' : '235,215,180'},${rnd() * 0.07})`;
+    q.fillRect(0, rnd() * 256, 256, 1 + rnd() * 3);
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * 256, y = rnd() * 256, g = q.createRadialGradient(x, y, 0, x, y, 20 + rnd() * 40);
+    g.addColorStop(0, `rgba(80,74,64,${rnd() * 0.2})`);
+    g.addColorStop(1, 'rgba(80,74,64,0)');
+    q.fillStyle = g;
+    q.fillRect(0, 0, 256, 256);
+  }
+  q.fillStyle = '#c49c68';
+  q.fillRect(256, 0, 256, 256);
+  for (let i = 0; i < 230; i++) {
+    const y = rnd() * 256, d = rnd() < 0.55;
+    q.strokeStyle = d ? `rgba(104,66,34,${rnd() * 0.4})` : `rgba(238,208,160,${rnd() * 0.4})`;
+    q.lineWidth = 0.6 + rnd() * 2.4;
+    q.beginPath();
+    for (let x = 256; x <= 512; x += 32) q.lineTo(x, y + Math.sin(x * 0.02 + y * 0.08) * 5);
+    q.stroke();
+  }
+  const tx = new THREE.CanvasTexture(c);
+  tx.colorSpace = THREE.SRGBColorSpace;
+  tx.anisotropy = 4;
+  return tx;
+}
+
+/** Log of radius 1 along z (length 1): uneven round bark, or a split quarter of one. Returns the bark and the cut faces. */
+function logGeometry(split: boolean, uRep: number, vRep: number) {
+  const R = split ? Math.SQRT2 : 1, off = split ? -1 : 0, a0 = split ? Math.PI / 4 : 0, a1 = split ? (Math.PI * 3) / 4 : Math.PI * 2;
+  const seg = split ? 4 : 13, rows = split ? 1 : 3;
+  const rad = (a: number, k: number) => R * (1 + (split ? 0 : 0.05 * Math.sin(a * 3 + k * 1.3) + 0.025 * Math.sin(a * 5 + 2)) - 0.05 * k);
+  const at = (i: number, k: number) => {
+    const a = a0 + ((a1 - a0) * (i % (split ? 99 : seg))) / seg, r = rad(a, k);
+    return [Math.cos(a) * r, Math.sin(a) * r + off] as const;
+  };
+  const make = (pos: number[], uv: number[], idx: number[]) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  const bp: number[] = [], bu: number[] = [], bi: number[] = [];
+  for (let j = 0; j <= rows; j++)
+    for (let i = 0; i <= seg; i++) {
+      const k = j / rows, [x, y] = at(i, k);
+      bp.push(x, y, k - 0.5);
+      bu.push((i / seg) * uRep, k * vRep);
+      if (j < rows && i < seg) {
+        const v = j * (seg + 1) + i, w = v + seg + 1;
+        bi.push(v, v + 1, w, v + 1, w + 1, w);
+      }
+    }
+  const bark = make(bp, bu, bi);
+  if (!split) {
+    // the seam: same normal on both sides
+    const n = bark.attributes.normal as THREE.BufferAttribute;
+    for (let j = 0; j <= rows; j++) {
+      const p = j * (seg + 1), e = p + seg, v = V(n.getX(p) + n.getX(e), n.getY(p) + n.getY(e), n.getZ(p) + n.getZ(e)).normalize();
+      n.setXYZ(p, v.x, v.y, v.z);
+      n.setXYZ(e, v.x, v.y, v.z);
+    }
+  }
+  const cp: number[] = [], cu: number[] = [], ci: number[] = [];
+  for (const k of [0, 1]) {
+    const c = cp.length / 3, z = k - 0.5;
+    cp.push(0, off, z);
+    cu.push(0.25, 0.5);
+    for (let i = 0; i <= seg; i++) {
+      const [x, y] = at(i, k);
+      cp.push(x, y, z);
+      cu.push(0.25 + ((x / R) * 0.47) / 2, 0.5 + ((y - off) / R) * 0.47);
+      if (i < seg) k ? ci.push(c, c + 1 + i, c + 2 + i) : ci.push(c, c + 2 + i, c + 1 + i);
+    }
+  }
+  if (split)
+    for (const [i, flip] of [[0, 0], [seg, 1]]) {
+      const c = cp.length / 3;
+      for (const k of [0, 1]) {
+        const [x, y] = at(i, k);
+        cp.push(0, off, k - 0.5, x, y, k - 0.5);
+        cu.push(0.51 + k * 0.48, 0.1 + flip * 0.4, 0.51 + k * 0.48, 0.5 + flip * 0.4);
+      }
+      flip ? ci.push(c, c + 2, c + 1, c + 1, c + 2, c + 3) : ci.push(c, c + 1, c + 2, c + 1, c + 3, c + 2);
+    }
+  return { bark, cut: make(cp, cu, ci) };
+}
+
+/**
+ * Pile of cut wood on the ground: each piece rests on the ones below it and the lowest on the land, whatever its slope.
+ * `r` up to 0.15 m: firewood, partly split, between stakes. Thicker: felled trunks in a heap held by short stakes.
+ */
+export function logPile(ctx: Ctx, t: Terrain, x: number, z: number, len: number, wide: number, high: number, alongX: boolean, r: number) {
+  const { inst, rng, wb } = ctx, fire = r <= 0.15;
+  if (!inst.has('trunkBark')) {
+    const bark = mat('bark').material;
+    const cut = new THREE.MeshStandardMaterial({ map: cutWoodTexture(), roughness: 0.95, metalness: 0 });
+    for (const [n, g] of [['trunk', logGeometry(false, 1, 3)], ['round', logGeometry(false, 0.5, 0.5)], ['split', logGeometry(true, 0.25, 0.5)]] as const) {
+      inst.register(n + 'Bark', g.bark, bark, true);
+      inst.register(n + 'Cut', g.cut, cut, n === 'split');
+    }
+  }
+  // along the logs the pile follows the slope; across, every column has its own ground
+  const dx = alongX ? 1 : 0, dz = 1 - dx, H = (u: number, s: number) => t.h(x + dx * s + dz * u, z + dz * s + dx * u);
+  const pitch = Math.max(-0.35, Math.min(0.35, (H(0, len / 2) - H(0, -len / 2)) / len));
+  const floor = (u: number) => Math.min(...[-1, -0.5, 0, 0.5, 1].map((k) => H(u, (k * len) / 2) - (pitch * k * len) / 2)) - 0.025;
+  const cs: { u: number; y: number; r: number }[] = [], step = r * 0.12, N = Math.floor(wide / step);
+  const fl = Array.from({ length: N + 1 }, (_, i) => floor(-wide / 2 + i * step));
+  for (let guard = 0; guard < 400; guard++) {
+    const q = r * rng.range(fire ? 0.72 : 0.82, 1.22), ys = new Float64Array(N + 1);
+    for (let i = 0; i <= N; i++) {
+      const u = -wide / 2 + i * step;
+      let y = fl[i] + q;
+      for (const c of cs) {
+        const d = Math.abs(c.u - u), R = c.r + q;
+        if (d < R) y = Math.max(y, c.y + Math.sqrt(R * R - d * d));
+      }
+      ys[i] = y;
+    }
+    // the lowest place where it lies still
+    let best = -1, low = Infinity;
+    const m = Math.ceil(q / step);
+    for (let i = m; i <= N - m; i++) {
+      const h = ys[i] - fl[i], u = -wide / 2 + i * step, still = ys[i] <= ys[i - 1] + 1e-6 && ys[i] <= ys[i + 1] + 1e-6;
+      if (!still && h > q + 0.01 && !(fire && (i === m || i === N - m))) continue;
+      if (!fire && Math.abs(u) > wide / 2 - q - (h - q) * 0.5) continue;
+      if (h < low) {
+        low = h;
+        best = i;
+      }
+    }
+    if (best < 0 || low + q > high) break;
+    cs.push({ u: -wide / 2 + best * step, y: ys[best], r: q });
+  }
+  const m4 = new THREE.Matrix4(), X = V(dz, 0, dx), Z = V(0, 0, 0), Y = V(0, 0, 0);
+  for (const c of cs) {
+    const flip = rng.next() < 0.5 ? 1 : -1, s = rng.range(-0.03, 0.03) * (fire ? 1 : 4), kind = !fire ? 'trunk' : rng.next() < 0.4 ? 'round' : 'split';
+    Z.set(dx, pitch, dz).normalize().multiplyScalar(flip);
+    Y.crossVectors(Z, X).normalize();
+    m4.makeBasis(V(0, 0, 0).crossVectors(Y, Z), Y.clone(), Z.clone()).setPosition(x + dx * s + dz * c.u, c.y + pitch * s, z + dz * s + dx * c.u);
+    m4.multiply(new THREE.Matrix4().makeRotationZ(rng.range(0, 6.28)));
+    const k = c.r * (kind === 'split' ? 1.12 : 1);
+    m4.scale(V(k, k, len * rng.range(0.95, 1.02)));
+    inst.add(kind + 'Bark', m4, new THREE.Color().setScalar(rng.range(0.72, 1.1)));
+    const w = rng.range(0.72, 1);
+    inst.add(kind + 'Cut', m4, new THREE.Color(w, w * rng.range(0.94, 1), w * rng.range(0.86, 1)));
+  }
+  // stakes at both ends: thin poles with the bark on
+  const w = fire ? 0.035 : 0.06, tall = fire ? high + 0.15 : 0.7;
+  for (const e of [-1, 1])
+    for (const k of [-0.3, 0.3]) {
+      const u = e * (wide / 2 + w + 0.01), s = k * len, sx = x + dx * s + dz * u, sz = z + dz * s + dx * u;
+      m4.makeRotationFromEuler(new THREE.Euler(-Math.PI / 2 + rng.range(-0.04, 0.04), rng.range(-0.04, 0.04), rng.range(0, 6))).setPosition(sx, t.h(sx, sz) + tall / 2 - 0.15, sz);
+      m4.scale(V(w, w, tall + 0.3));
+      inst.add('roundBark', m4);
+      inst.add('roundCut', m4);
+    }
+  // solid in columns, so that a pile on a slope has no invisible corners
+  const n = Math.max(1, Math.round(wide / 0.9));
+  for (let i = 0; i < n; i++) {
+    const a = -wide / 2 + (wide * i) / n, b = a + wide / n, f = floor((a + b) / 2), lift = Math.abs(pitch) * len * 0.25;
+    let top = -Infinity;
+    for (const c of cs) if (c.u > a - 0.04 && c.u < b + 0.04) top = Math.max(top, c.y + c.r * 0.9);
+    if (top > f) wb.collider(x + (alongX ? -len / 2 : a), f - 0.6, z + (alongX ? a : -len / 2), x + (alongX ? len / 2 : b), top + lift * 0.5, z + (alongX ? b : len / 2), 'wood');
+  }
 }
 
 /** Hanging footbridge of planks with rope sides; sags in the middle. */

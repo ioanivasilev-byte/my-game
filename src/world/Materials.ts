@@ -123,6 +123,7 @@ export function initTheme(id: ThemeId) {
     def('rope', new THREE.MeshStandardMaterial({ color: 0x9a8258, roughness: 1, metalness: 0 }), 1, 'wood');
     def('concretePale', pbr('concrete_wall_008', { color: 0xe4e2dc }), 3, 'concrete');
     def('terracottaFloor', pbr('concrete_pavers_02', { color: 0xd8a080 }), 2, 'tile');
+    def('bark', pbr('bark_brown_02', { color: 0xfff0e0 }), 1, 'wood');
     def('straw', new THREE.MeshStandardMaterial({ map: strawTexture(), roughness: 1, metalness: 0 }), 1.2, 'dirt');
     def('shingle', pbr('old_wood_floor', { color: 0xa8a8a4 }), 1.1, 'wood');
     lift(['timber', 'timberGrey', 'shingle', 'shutterGreen'], 2.2);

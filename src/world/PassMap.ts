@@ -175,7 +175,8 @@ function hamlet(ctx: Ctx, t: Terrain, info: CityInfo) {
   // shepherd's hut
   alpineHouse(ctx, { x0: -51, z0: 21, x1: -45, z1: 27, y: 2.4, h: 2.6, wall: 'fieldstoneDark', roof: 'shingle', ridge: 'z', rise: 1.7, ops: { n: [door(-48.8, 1.3, 2.4)], e: [win(23.4, 1.1, 2.4)], w: [win(23.4, 1.1, 2.4)] } });
   // yard: wood, water trough, walls and fences
-  logPile(ctx, -48.6, t.h(-48.6, -7) - 0.05, -7, 1.1, 4.6, 6, false);
+  logPile(ctx, t, -43.9, -10.56, 0.5, 2, 1.5, false, 0.085);
+  logPile(ctx, t, -39.9, -10.56, 0.5, 2.3, 1.3, false, 0.085);
   wb.solid('fieldstoneDark', -37, 3.1, -5.4, -34.4, 4.2, -4.5);
   wb.visual('water', -36.8, 4.05, -5.25, -34.6, 4.12, -4.65, false);
   dryWall(ctx, t, [[-54, -12], [-54, -24], [-32, -25]], 1, 0.5, 'fieldstone', (x) => x > -47 && x < -44);
@@ -219,7 +220,7 @@ function refuge(ctx: Ctx, t: Terrain, info: CityInfo) {
   info.smoke.push(V(27.1, y + 10.2, -21.7));
   info.interiorLights.push(V(31, y + 2.6, -21), V(31, y + 2.6, -26), V(30, y + 5.4, -23.4));
   info.lamps.push(V(32.5, y + 2.7, -17.4));
-  logPile(ctx, 24.6, t.h(24.6, -26) - 0.05, -26, 1.1, 4, 5, false);
+  logPile(ctx, t, 25.5, -25.75, 0.5, 2, 1.45, true, 0.085);
 }
 
 function sawmill(ctx: Ctx, t: Terrain, info: CityInfo) {
@@ -238,9 +239,9 @@ function sawmill(ctx: Ctx, t: Terrain, info: CityInfo) {
   wb.visual('timber', 23.6, y + 0.87, 25.9, 26.5, y + 1.05, 26.3);
   for (const [x, z, h] of [[33, 27.6, 1.3], [33, 23.4, 0.9], [21.8, 28.4, 1]]) for (let i = 0; i < h / 0.15; i++) wb.visual(i % 2 ? 'timber' : 'timberGrey', x - 1.2, y + 0.08 + i * 0.15, z - 0.7, x + 1.2, y + 0.19 + i * 0.15, z + 0.7);
   for (const [x, z, h] of [[33, 27.6, 1.3], [33, 23.4, 0.9], [21.8, 28.4, 1]]) wb.collider(x - 1.2, y, z - 0.7, x + 1.2, y + h, z + 0.7, 'wood');
-  logPile(ctx, 38.6, y - 0.05, 24, 4.6, 2.6, 5, false, 0.24);
-  logPile(ctx, 27, t.h(27, 17.4) - 0.05, 17.4, 5, 2.4, 4, true, 0.24);
-  logPile(ctx, 24, y - 0.05, 33, 4.2, 2, 4, true, 0.22);
+  logPile(ctx, t, 38.6, 24, 4.6, 3, 1.5, false, 0.22);
+  logPile(ctx, t, 43, 24.6, 4.8, 2.7, 1.3, false, 0.21);
+  logPile(ctx, t, 29.4, 34, 4.2, 2.4, 1.2, true, 0.2);
   armyTruck(ctx.brk.group, 38.2, y, 30.6, 0);
   wb.collider(36.95, y - 0.3, 27, 39.45, y + 2.6, 34.2, 'metal');
   info.interiorLights.push(V(27.5, y + 3.6, 25.5));
@@ -372,8 +373,8 @@ function nature(ctx: Ctx, t: Terrain, info: CityInfo, clear: (x: number, z: numb
     for (let j = 0; j < 2; j++) sprig(ctx, t, 'fern_02', x + r.range(-1.6, 1.6), z + r.range(-1.6, 1.6), r.range(0.8, 1.3), r.range(0, 6));
   }
   for (const [x, z] of [[-20, 13.6], [18, -14], [44, 14], [-52, -5]]) if (free(x, z, 0.5)) prop(ctx, 'tree_stump_01', x, t.h(x, z) - 0.05, z, r.range(0, 6), 1.2);
-  prop(ctx, 'dead_tree_trunk_02', -8.4, t.h(-8.4, 34) + 0.1, 34, 0.1, 1);
-  prop(ctx, 'dead_tree_trunk_02', 46, t.h(46, 20) + 0.1, 20, 0.05, 1);
+  prop(ctx, 'dead_tree_trunk_02', -8.4, t.h(-8.4, 27) - 0.1, 27, 0.1, 1);
+  prop(ctx, 'dead_tree_trunk_02', 46, t.h(46, 20) - 0.12, 20, 0.05, 1);
 }
 
 function layout(ctx: Ctx, t: Terrain, info: CityInfo) {
