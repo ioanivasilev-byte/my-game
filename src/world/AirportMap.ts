@@ -104,7 +104,7 @@ function terminal(ctx: Ctx, info: CityInfo) {
   railing(ctx, VOID.x1, VOID.z0, VOID.x1, VOID.z1, U, 1.05);
   railing(ctx, -62, -4, -62, 3.5, U, 1.05);
   // main stair from the hall up to the lounge, and the back stair
-  stairs(ctx, 'concrete', -42, 5, 'z-', 1.8, 0.17, U, 6);
+  stairs(ctx, 'concrete', -42, 5, 'z-', 1.8, 0.17, U, 6, { style: 'station' });
   stairs(ctx, 'concrete', -63, -3.5, 'z+', 1.5, 0.17, U, 7);
   // roof and parapet
   slab(ctx, 'concreteDark', B.x0, B.z0, B.x1, B.z1, H + 0.3, 0.3);
@@ -303,11 +303,6 @@ function airStairs(ctx: Ctx, x: number, z: number, dir: 'z+' | 'z-') {
   for (const side of [-1, 1]) {
     const rx = x + side * (w / 2 + 0.05);
     wb.collider(rx - 0.05, 0, Math.min(z, zTop), rx + 0.05, FLOOR + 1.1, Math.max(z, zTop), 'metal').penetrable = true;
-    for (let k = 0; k <= 4; k++) {
-      const zz = z + s * (run * k) / 4;
-      const base = (FLOOR * k) / 4;
-      wb.visual('rail', rx - 0.03, base, zz - 0.03, rx + 0.03, base + 1.05, zz + 0.03, false);
-    }
     wb.visual('frameWhite', rx - 0.06, 0, Math.min(z, zTop), rx + 0.06, 0.35, Math.max(z, zTop), false);
   }
   // the truck cab
@@ -348,7 +343,7 @@ function tower(ctx: Ctx, info: CityInfo) {
   slab(ctx, 'floorConcrete', IN.x0, IN.z0, IN.x1, IN.z1, L1, 0.25, [F1]);
   slab(ctx, 'floorConcrete', IN.x0, IN.z0, IN.x1, IN.z1, L2, 0.25, [F2]);
   stairs(ctx, 'concrete', -1.5, F1.z0, 'z+', 1.5, F, L1, 5.4);
-  stairs(ctx, 'concrete', 1.5, F2.z1, 'z-', 1.5, L1, L2, 5.4);
+  stairs(ctx, 'concrete', 1.5, F2.z1, 'z-', 1.5, L1, L2, 5.4, { style: 'broken' });
   stairs(ctx, 'concrete', -1.5, F1.z0, 'z+', 1.5, L2, L3, 5.4);
   // railings stop short of the stair heads so the landings stay open
   railing(ctx, -0.7, F1.z0, -0.7, F1.z1 - 1.2, L1, 1.0);

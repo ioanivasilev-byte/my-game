@@ -232,7 +232,7 @@ function hold(ctx: Ctx, decor: THREE.Group, info: CityInfo, H: { x0: number; z0:
   }
   for (const z of [H.z0 + 0.2, H.z1 - 0.4]) wb.visual('darkMetal', H.x0, H.ceil - 0.35, z, H.x1, H.ceil - 0.15, z + 0.2, false);
   // stairways: one up to each long edge of the hatch opening
-  stairs(ctx, 'metalPlate', -19.5, -44.5, 'z+', 1.6, H.floor, D, 6.5);
+  stairs(ctx, 'metalPlate', -19.5, -44.5, 'z+', 1.6, H.floor, D, 6.5, { rust: true });
   stairs(ctx, 'metalPlate', -15, -36.5, 'z-', 1.6, H.floor, D, 6.5);
   // hatch coaming around the opening, open where the stairs arrive
   const c = 0.3, ch = 0.7;
@@ -260,7 +260,7 @@ function hold(ctx: Ctx, decor: THREE.Group, info: CityInfo, H: { x0: number; z0:
     decor.add(m);
   }
   wb.collider(-23.9, H.floor, -40.1, -20.8, H.floor + 0.85, -38.4, 'metal');
-  for (let x = -22; x <= -14; x += 4) info.interiorLights.push(V(x, H.ceil - 0.4, -40.5));
+  for (const x of [-22.4, -13.6]) info.interiorLights.push(V(x, H.ceil - 0.4, -40.5));
   info.poi.push(V(-18, H.floor, -40.5), V(-23, H.floor, -44));
 }
 
@@ -393,8 +393,7 @@ function crane(ctx: Ctx, decor: THREE.Group) {
   slab(ctx, 'metalPlate', x - 4.6, -30.2, x + 4.6, -27.0, 8, 0.2);
   railing(ctx, x - 4.6, -30.2, x + 4.6, -30.2, 8, 1.1);
   railing(ctx, x - 4.6, -27.0, x - 1, -27.0, 8, 1.1);
-  stairs(ctx, 'metalPlate', x + 3.2, -14.1, 'z-', 1.4, 0, 8, 12.9);
-  railing(ctx, x + 2.5, -26.1, x + 2.5, -14.1, 0, 1, false);
+  stairs(ctx, 'metalPlate', x + 3.2, -14.1, 'z-', 1.4, 0, 8, 12.9, { rust: true });
 }
 
 /** Container stacks forming lanes across the centre. */
@@ -415,7 +414,7 @@ function containers(ctx: Ctx, info: CityInfo) {
   }
   // stairs onto a couple of stacks: elevated lanes
   stairs(ctx, 'metalPlate', -36, -7.2, 'z-', 1.4, 0, 2.59 * 2, 5.5);
-  stairs(ctx, 'metalPlate', 26, 6.7, 'z-', 1.4, 0, 2.59 * 2, 5.5);
+  stairs(ctx, 'metalPlate', 26, 6.7, 'z-', 1.4, 0, 2.59 * 2, 5.5, { rust: true });
   // reefer generator sets and pallets between stacks
   for (const [x, z] of [[-31, -8], [3, 4], [30, -14], [-2, -18], [40, 14]] as const) prop(ctx, 'wooden_crate_01', x, 0.02, z, rng.range(0, 3), 1.5);
   for (const [x, z] of [[-22, -4], [2, 8], [34, 2]] as const) prop(ctx, 'old_military_crate', x, 0.02, z, rng.range(0, 3), 1.3);
@@ -486,7 +485,7 @@ function office(ctx: Ctx, info: CityInfo) {
   });
   partition(ctx, 'x', B.x0 + t, B.x1 - t, 10, 0.15, F2, [[-58, -56.6]], 'plaster');
   slab(ctx, 'wood', B.x0, B.z0, B.x1, B.z1, F2, 0.25, [{ x0: B.x0 + t, z0: B.z0 + t, x1: B.x0 + 2.2, z1: B.z0 + 6 }]);
-  stairs(ctx, 'wood', B.x0 + 1.25, B.z0 + 6, 'z-', 1.8, 0.15, F2, 5.4);
+  stairs(ctx, 'wood', B.x0 + 1.25, B.z0 + 6, 'z-', 1.8, 0.15, F2, 5.4, { style: 'cottage' });
   exteriorWalls(ctx, B, F2, F2 + 3, t, 'plasterBlue', 'plaster', {
     e: [win(4, 2, F2), win(8, 2, F2, 0.9, 1.5, true), win(13, 2, F2)],
     n: [win(-60, 2, F2), win(-55, 2, F2)],

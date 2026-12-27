@@ -31,9 +31,28 @@ const ORIGIN = -160;
 const DIM = 40; // covers -160..160
 
 /** Axis aligned box world with a uniform XZ grid for fast ray casts and character movement. */
+export type StairStyle = 'concrete' | 'broken' | 'station' | 'steel' | 'wood' | 'cottage' | 'stone' | 'moorish';
+
+export interface StairFlight {
+  x: number;
+  z: number;
+  dir: 'x+' | 'x-' | 'z+' | 'z-';
+  width: number;
+  y0: number;
+  y1: number;
+  run: number;
+  m: string;
+  style: StairStyle;
+  n: number;
+  /** Lowest point the body reaches (below uneven ground). */
+  base: number;
+  rust: boolean;
+  rails: boolean;
+}
+
 export class CollisionWorld {
-  /** Every flight of stairs, for checking that people fit on it. */
-  readonly stairs: { x: number; z: number; dir: string; width: number; y0: number; y1: number; run: number }[] = [];
+  /** Every flight of stairs. */
+  readonly stairs: StairFlight[] = [];
   readonly boxes: CBox[] = [];
   private cells: number[][] = [];
   private stamp: Uint32Array = new Uint32Array(1024);

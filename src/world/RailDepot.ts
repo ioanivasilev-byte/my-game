@@ -180,9 +180,7 @@ function footbridge(ctx: Ctx) {
   // side plates give partial cover up top
   for (const x of [X0 - 0.04, X1 - 0.02]) wb.visual('paintedMetal', x, Y, -28, x + 0.06, Y + 0.55, 18, false);
   stairs(ctx, 'metalPlate', 22, -38, 'z+', 2.6, 0, Y, 10);
-  stairs(ctx, 'metalPlate', 22, 28, 'z-', 2.6, 0, Y, 10);
-  railing(ctx, X0, -38, X0, -28, 1.0, 1.0, false);
-  railing(ctx, X1, 18, X1, 28, 1.0, 1.0, false);
+  stairs(ctx, 'metalPlate', 22, 28, 'z-', 2.6, 0, Y, 10, { rust: true });
 }
 
 /** Two-storey signal box overlooking the yard. */
@@ -206,7 +204,7 @@ function signalBox(ctx: Ctx, info: CityInfo) {
     w: [big(18, 4, true)],
   });
   wb.solid('metalPlate', B.x0 - 0.4, 6.4, B.z0 - 0.4, B.x1 + 0.4, 6.65, B.z1 + 0.4);
-  stairs(ctx, 'wood', B.x0 + t, 22.1, 'x+', 1.3, 0.15, 3.5, 4.6);
+  stairs(ctx, 'wood', B.x0 + t, 22.1, 'x+', 1.3, 0.15, 3.5, 4.6, { style: 'cottage' });
   wb.solid('darkMetal', -12.8, 3.5, 17.4, -8, 4.4, 18.2, 'metal'); // lever frame
   info.interiorLights.push(V(-10, 6.0, 20));
 }
@@ -253,7 +251,7 @@ function shed(ctx: Ctx, info: CityInfo) {
   wb.solid('metalPlate', B.x0 + t, GY, 50.5, B.x1 - t, GY + 0.2, B.z1 - t, 'metal');
   for (let x = B.x0 + 2; x < B.x1; x += 6) wb.solid('darkMetal', x - 0.12, 0.15, 50.6, x + 0.12, GY, 50.84, 'metal');
   railing(ctx, B.x0 + t, 50.5, 3.4, 50.5, GY + 0.2);
-  stairs(ctx, 'metalPlate', 4.2, 44, 'z+', 1.4, 0.15, GY + 0.2, 6.5);
+  stairs(ctx, 'metalPlate', 4.2, 44, 'z+', 1.4, 0.15, GY + 0.2, 6.5, { rust: true });
   info.smoke.push(V(-30, H + 3, 52));
 }
 
@@ -278,7 +276,7 @@ function warehouse(ctx: Ctx, info: CityInfo) {
   for (let x = B.x0 + 2; x < B.x1; x += 5) wb.visual('rubber', x, 0.3, B.z1 + 4, x + 0.6, 1.0, B.z1 + 4.2, false);
   stairs(ctx, 'concrete', B.x0 - 2.5, -34, 'x+', 3, 0, F, 2.5);
   stairs(ctx, 'concrete', B.x1 + 2.5, -34, 'x-', 3, 0, F, 2.5);
-  stairs(ctx, 'concrete', B.x0 - 2.5, -47.2, 'x+', 1.6, 0, F, 2.5);
+  stairs(ctx, 'concrete', B.x0 - 2.5, -47.2, 'x+', 1.6, 0, F, 2.5, { style: 'broken' });
   const doors = [-27, -13, 1].map((x) => hole(x, x + 4.5, F, 5));
   exteriorWalls(ctx, B, 0, H, t, 'corrugated', 'concrete', {
     s: doors,

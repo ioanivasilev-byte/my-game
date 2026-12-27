@@ -9,6 +9,7 @@ import { prop, tree, container, dumpster, kiosk, pole, cable, fence, rubble, pla
 import { signTexture, graffitiTexture, grimeTexture } from '../assets/ProceduralTextures';
 import { assets } from '../assets/AssetManager';
 import { mat } from './Materials';
+import type { Lamp } from './Lamps';
 import type { ThemeId } from '../assets/manifest';
 
 export interface CityInfo {
@@ -23,6 +24,8 @@ export interface CityInfo {
   fires: THREE.Vector3[];
   /** Interior fluorescent lights. */
   interiorLights: THREE.Vector3[];
+  /** The lights above with their fittings (filled in after the map is built). */
+  fittings?: Lamp[];
   /** Smoke columns. */
   smoke: THREE.Vector3[];
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -221,20 +224,20 @@ function underpass(ctx: Ctx, info: CityInfo) {
   wb.solid('concreteDark', -2.5, F, -21.3, 2.5, 0, -21, 'concrete');
   wb.solid('concreteDark', -2.5, F, 21, 2.5, 0, 21.3, 'concrete');
   // stairs
-  stairs(ctx, 'concrete', 0, -15, 'z-', 5, F, 0.15, 6);
-  stairs(ctx, 'concrete', 0, 15, 'z+', 5, F, 0.15, 6);
+  stairs(ctx, 'concrete', 0, -15, 'z-', 5, F, 0.15, 6, { style: 'broken' });
+  stairs(ctx, 'concrete', 0, 15, 'z+', 5, F, 0.15, 6, { style: 'station' });
   // ceiling lining + light fixtures
-  wb.visual('concreteDark', -2.5, -0.45, -15, 8, -0.4, 15, false);
+  wb.solid('concreteDark', -2.5, -0.45, -15, 8, -0.4, 15, 'concrete', false);
   for (const z of [-11, -3, 5, 12]) {
-    wb.visual('frameWhite', -0.6, -0.5, z - 0.08, 0.6, -0.42, z + 0.08, false);
     info.interiorLights.push(V(0, -0.7, z));
   }
   // railings around stairwells at street level
   for (const s of [STAIR_N, STAIR_S]) {
     railing(ctx, s.x0, s.z0, s.x0, s.z1, 0.15);
     railing(ctx, s.x1, s.z0, s.x1, s.z1, 0.15);
-    const far = s === STAIR_N ? s.z0 : s.z1;
-    railing(ctx, s.x0, far, s.x1, far, 0.15);
+    // above the mouth of the tunnel; the other end is the way out
+    const over = s === STAIR_N ? s.z1 : s.z0;
+    railing(ctx, s.x0, over, s.x1, over, 0.15);
     // concrete parapet frame
     wb.visual('concrete', s.x0 - 0.25, 0, s.z0, s.x0, 0.3, s.z1);
     wb.visual('concrete', s.x1, 0, s.z0, s.x1 + 0.25, 0.3, s.z1);
@@ -300,7 +303,7 @@ function apartmentC(ctx: Ctx, info: CityInfo) {
   partition(ctx, 'z', iz0, iz1, 30, 0.15, 3.2, [[-26.4, -25.2], [-38.7, -37.5]], 'plaster');
   partition(ctx, 'x', ix0, 24, -31, 0.15, 3.2, [[19, 20.1]], 'plasterBlue');
   partition(ctx, 'x', 30, ix1, -31, 0.15, 3.2, [[33, 34.1]], 'plasterYellow');
-  stairs(ctx, 'concrete', 28.95, -30, 'z-', 1.8, 0.15, 3.35, 5.4);
+  stairs(ctx, 'concrete', 28.95, -30, 'z-', 1.8, 0.15, 3.35, 5.4, { style: 'broken' });
   // ---- first floor slab with stair opening and a collapsed hole
   const holes = [{ x0: 28.0, z0: -35.6, x1: 29.95, z1: -29.8 }, { x0: 18, z0: -28, x1: 21, z1: -25 }];
   slab(ctx, 'plaster', ix0, iz0, ix1, iz1, 3.32, 0.17, holes);
@@ -505,10 +508,9 @@ function warehouse(ctx: Ctx, info: CityInfo) {
   const MZ = { x0: B.x0 + t, z0: B.z0 + t, x1: 62, z1: -48 };
   wb.solid('metalPlate', MZ.x0, 3.3, MZ.z0, MZ.x1, 3.5, MZ.z1, 'metal');
   for (const [px, pz] of [[MZ.x1 - 0.2, MZ.z1 - 0.2], [56, MZ.z1 - 0.2], [MZ.x1 - 0.2, -53]]) wb.solid('darkMetal', px - 0.15, 0.15, pz - 0.15, px + 0.15, 3.3, pz + 0.15, 'metal');
-  stairs(ctx, 'metalPlate', 61, -42, 'z-', 1.4, 0.15, 3.5, 6);
+  stairs(ctx, 'metalPlate', 61, -42, 'z-', 1.4, 0.15, 3.5, 6, { rust: true });
   railing(ctx, MZ.x0, MZ.z1, 60.25, MZ.z1, 3.5);
   railing(ctx, MZ.x1, MZ.z0, MZ.x1, MZ.z1, 3.5);
-  railing(ctx, 60.25, -48, 60.25, -42, 0.15 + 1.2, 1.0, false);
   partition(ctx, 'z', MZ.z0, -50.5, 57, 3.5, 6.2, [[-53, -51.9]], 'plasterBlue', 0.12);
   wall(ctx, { axis: 'x', a0: MZ.x0, a1: 57, c: -50.5, y0: 3.5, y1: 6.2, t: 0.12, outMat: 'plasterBlue', openings: [win(51.5, 2, 3.5, 0.9, 1.3, true), win(54.5, 1.8, 3.5, 0.9, 1.3)] });
   wb.solid('plaster', MZ.x0, 6.2, MZ.z0, 57.06, 6.3, -50.44);

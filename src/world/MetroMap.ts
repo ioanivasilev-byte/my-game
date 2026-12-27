@@ -272,7 +272,7 @@ function tunnels(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
   }
   // emergency stairs: west tunnel → north street, east tunnel → south street
   stairs(ctx, 'concrete', -60, TRENCH.z1, 'z+', 3, BED, ST, SHAFT_W.z1 - SHAFT_W.z0);
-  stairs(ctx, 'concrete', 60, TRENCH.z0, 'z-', 3, BED, ST, SHAFT_E.z1 - SHAFT_E.z0);
+  stairs(ctx, 'concrete', 60, TRENCH.z0, 'z-', 3, BED, ST, SHAFT_E.z1 - SHAFT_E.z0, { style: 'broken' });
   // exit huts over the shafts
   for (const [s, open] of [[SHAFT_W, 'n'], [SHAFT_E, 's']] as const) {
     const B = { x0: s.x0 - 0.3, z0: s.z0, x1: s.x1 + 0.3, z1: s.z1 };
@@ -388,7 +388,7 @@ function buildings(ctx: Ctx, info: CityInfo) {
     });
     partition(ctx, 'z', B.z0 + t, B.z1 - t, -14, ST + 0.15, F2, [[38, 39.4]], 'plasterYellow');
     slab(ctx, 'wood', B.x0, B.z0, B.x1, B.z1, F2, 0.25, [{ x0: B.x0 + t, z0: B.z1 - 2.2, x1: B.x0 + 6, z1: B.z1 - t }]);
-    stairs(ctx, 'wood', B.x0 + 6, B.z1 - 1.25, 'x-', 1.8, ST + 0.15, F2, 5.6);
+    stairs(ctx, 'wood', B.x0 + 6, B.z1 - 1.25, 'x-', 1.8, ST + 0.15, F2, 5.6, { style: 'cottage' });
     exteriorWalls(ctx, B, F2, F2 + 3.2, t, 'brick', 'plaster', {
       n: [win(-28, 1.6, F2), win(-24, 1.6, F2, 0.9, 1.5, true), win(-19, 1.6, F2), win(-13, 1.6, F2), win(-8, 1.6, F2, 0.9, 1.5, true), win(-3, 1.6, F2)],
       e: [win(38, 1.6, F2)],
@@ -412,7 +412,7 @@ function buildings(ctx: Ctx, info: CityInfo) {
     });
     partition(ctx, 'x', B.x0 + t, B.x1 - t, -40, ST + 0.15, F2, [[14, 15.4], [26, 27.4]], 'plaster');
     slab(ctx, 'floorConcrete', B.x0, B.z0, B.x1, B.z1, F2, 0.25, [{ x0: B.x1 - 6, z0: B.z0 + t, x1: B.x1 - t, z1: B.z0 + 2.2 }]);
-    stairs(ctx, 'concrete', B.x1 - 6, B.z0 + 1.25, 'x+', 1.8, ST + 0.15, F2, 5.5);
+    stairs(ctx, 'concrete', B.x1 - 6, B.z0 + 1.25, 'x+', 1.8, ST + 0.15, F2, 5.5, { style: 'broken' });
     exteriorWalls(ctx, B, F2, F2 + 3, t, 'panelGrey', 'plaster', {
       s: [win(8, 2, F2, 0.9, 1.4), win(13, 2, F2, 0.9, 1.4, true), win(18, 2, F2, 0.9, 1.4), win(23, 2, F2, 0.9, 1.4), win(28, 2, F2, 0.9, 1.4, true)],
       w: [win(-42, 2, F2, 0.9, 1.4)],

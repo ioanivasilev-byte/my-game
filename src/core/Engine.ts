@@ -20,6 +20,13 @@ import { MAX_DPR, MIN_DYN_SCALE, qualityFor, settings, type QualityProfile } fro
   if (cut > 0) C.lights_fragment_begin = C.lights_fragment_begin.slice(0, cut).replaceAll(call, 'if ( directLight.visible ) ' + call) + C.lights_fragment_begin.slice(cut);
 }
 
+// light falls off with the square of the distance; right beside a street lamp or a wall lamp that blows out to
+// white, so world lights (long reach) stop growing at arm's length
+{
+  const C = THREE.ShaderChunk as Record<string, string>;
+  C.lights_pars_begin = C.lights_pars_begin.replace('pow( lightDistance, decayExponent ), 0.01 )', 'pow( lightDistance, decayExponent ), cutoffDistance > 10.0 ? 0.6 : 0.01 )');
+}
+
 /** Cinematic grade: vignette, film grain, chromatic aberration, damage pulse, flash-bang white-out. */
 const GradeShader = {
   uniforms: {
@@ -261,6 +268,11 @@ export class Engine {
       composer.addPass(this.smaaPass);
     }
     this.composer = composer;
+  }
+
+  /** Scales the glow around bright spots. */
+  set bloom(k: number) {
+    if (this.bloomPass) this.bloomPass.strength = (IS_TOUCH ? 0.3 : 0.17) * k;
   }
 
   /** Render the gameplay frame. */

@@ -130,7 +130,7 @@ function bunker(ctx: Ctx, info: CityInfo) {
   // sloped snow berm around the roof (climbable: a raised fighting position)
   wb.solid('snow', B.x0 - 0.6, H + 0.8, B.z0 - 0.6, B.x1 + 0.6, H + 1.1, B.z1 + 0.6, 'dirt');
   // stairs up onto the roof on the north side
-  stairs(ctx, 'concrete', 6, B.z0 - 6.2, 'z+', 1.6, 0, H + 1.1, 5.6);
+  stairs(ctx, 'concrete', 6, B.z0 - 6.2, 'z+', 1.6, 0, H + 1.1, 5.6, { style: 'steel' });
   sandbags(ctx, 0, B.z0 - 8, 5, true, 3);
   // command room: map table, radio racks
   wb.solid('wood', -2, 0.1, -1, 2, 1.0, 1);
@@ -149,7 +149,7 @@ function radarHill(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   slab(ctx, 'snow', P.x0, P.z0, P.x1, P.z1, Y + 0.05, 0.05, [], false, false);
   // stairs: front centre and both sides
   stairs(ctx, 'concrete', 0, P.z0 - 8, 'z+', 3.2, 0, Y, 8);
-  stairs(ctx, 'concrete', P.x0 - 7, 44, 'x+', 1.8, 0, Y, 7);
+  stairs(ctx, 'concrete', P.x0 - 7, 44, 'x+', 1.8, 0, Y, 7, { style: 'broken' });
   stairs(ctx, 'concrete', P.x1 + 7, 44, 'x-', 1.8, 0, Y, 7);
   railing(ctx, P.x0, P.z0, -1.6, P.z0, Y, 1.1);
   railing(ctx, 1.6, P.z0, P.x1, P.z0, Y, 1.1);

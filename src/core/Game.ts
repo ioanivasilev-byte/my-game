@@ -1,3 +1,5 @@
+import { finishStairs } from '../world/Stairs';
+import { placeLamps } from '../world/Lamps';
 import { buzz } from './Haptics';
 import { TouchAim } from '../player/TouchAim';
 import { gyro } from '../player/Gyro';
@@ -404,10 +406,12 @@ export class Game {
     placedCars.length = 0;
     resetSurfaces();
     this.info = def.build(ctx, decor);
+    finishStairs(ctx);
     if (def.theme) {
       this.info.theme = def.theme;
       if (!assets.sky(def.theme).sun) this.info.theme = undefined;
     }
+    this.info.fittings = placeLamps(ctx, this.info);
     this.vm.setEnvironment(assets.sky(this.info.theme).env);
     // parked vehicles join the static scenery (cars are found again through their vertex ranges)
     adoptVehicles(this.brk.group, decor);

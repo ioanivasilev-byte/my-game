@@ -124,11 +124,10 @@ function bridges(ctx: Ctx, t: Terrain, info: CityInfo) {
   ropeBridge(ctx, -11, 13.6, -22, 5.25, 5.4, 0.9);
   sandbags(ctx, -14.5, 5.8, 2.6, false, 4, 3.92);
   sandbags(ctx, 16.5, 10.2, 2.6, false, 4, 3.92);
-  info.lamps.push(V(-13, 6.6, 4.6), V(15, 6.6, 11.4));
+  info.lamps.push(V(-12.7, 6.3, 4.6), V(14.7, 6.3, 11.4));
   for (const [x, z] of [[-13, 4.6], [15, 11.4]]) {
     const y = t.h(x, z);
     ctx.wb.solid('timber', x - 0.08, y - 0.5, z - 0.08, x + 0.08, 6.7, z + 0.08);
-    ctx.wb.visual('timber', x - 0.4, 6.55, z - 0.05, x + 0.4, 6.65, z + 0.05, false);
   }
 }
 
@@ -142,7 +141,7 @@ function hamlet(ctx: Ctx, t: Terrain, info: CityInfo) {
   partition(ctx, 'z', A.z0 + 0.5, A.z1 - 0.5, -39.6, y + 0.06, y + 2.75, [[-14.4, -13]], 'limewash');
   const st: Box2 = { x0: -46.4, z0: -18.8, x1: -45, z1: -14.5 };
   slab(ctx, 'timber', A.x0, A.z0, A.x1, A.z1, y + 2.9, 0.2, [st]);
-  stairs(ctx, 'timber', -45.7, -19.4, 'z+', 1.35, y + 0.06, y + 2.9, 4.9);
+  stairs(ctx, 'timber', -45.7, -19.4, 'z+', 1.35, y + 0.06, y + 2.9, 4.9, { style: 'cottage' });
   wb.solid('timber', st.x1, y + 2.9, st.z0, st.x1 + 0.08, y + 3.8, st.z1);
   exteriorWalls(ctx, A, y + 2.9, y + 5.6, 0.3, 'timber', 'timber', { s: [win(-45, 1.2, y + 2.9), door(-41.4, 1.3, y + 2.9), win(-37.6, 1.2, y + 2.9)], n: [win(-43, 1.2, y + 2.9), win(-37.6, 1.2, y + 2.9)], w: [win(-16.4, 1.1, y + 2.9)], e: [door(-15.4, 1.3, y + 2.9), win(-18.6, 1.1, y + 2.9)] });
   gableRoof(ctx, A, y + 5.6, 3, 'x', 'shingle', 'timber', 0.9);
@@ -200,7 +199,7 @@ function refuge(ctx: Ctx, t: Terrain, info: CityInfo) {
   partition(ctx, 'x', B.x0 + 0.5, 36.4, -23.6, y + 0.06, y + 2.85, [[30, 31.6]], 'timber');
   const st: Box2 = { x0: 38, z0: -26.6, x1: 39.4, z1: -22.2 };
   slab(ctx, 'timber', B.x0, B.z0, B.x1, B.z1, y + 3, 0.2, [st]);
-  stairs(ctx, 'timber', 38.7, -27.4, 'z+', 1.35, y + 0.06, y + 3, 5.2);
+  stairs(ctx, 'timber', 38.7, -27.4, 'z+', 1.35, y + 0.06, y + 3, 5.2, { style: 'cottage' });
   wb.solid('timber', st.x0 - 0.08, y + 3, st.z0, st.x0, y + 3.9, st.z1);
   exteriorWalls(ctx, B, y + 3, y + 5.8, 0.3, 'timber', 'timber', { s: [win(27.6, 1.3, y + 3), win(31.4, 1.3, y + 3), door(35.4, 1.4, y + 3)], w: [win(-26.4, 1.2, y + 3), win(-21.6, 1.2, y + 3)], n: [win(29, 1.2, y + 3), win(33.6, 1.2, y + 3)], e: [win(-24.6, 1.2, y + 3)] });
   partition(ctx, 'z', B.z0 + 0.3, B.z1 - 0.3, 33.4, y + 3, y + 5.8, [[-24.4, -23]], 'timber');
@@ -314,7 +313,7 @@ function gallery(ctx: Ctx, t: Terrain, info: CityInfo) {
   wb.solid('concrete', x0, R + 0.5, z1 + 0.2, x1, R + 1.1, z1 + 0.5);
   // way up to the roof from the slope behind
   const y = t.h(46, -4);
-  stairs(ctx, 'concrete', 46, -0.6 - 6.4, 'z+', 2, Math.min(y, 5.4) - 0.3, R + 0.5, 6.4);
+  stairs(ctx, 'concrete', 46, -0.6 - 6.4, 'z+', 2, Math.min(y, 5.4) - 0.3, R + 0.5, 6.4, { style: 'broken' });
   for (const x of [41, 50]) info.interiorLights.push(V(x, R - 0.3, 5));
   sandbags(ctx, 39.6, 7.6, 3, false, 4, t.h(39.6, 7.6));
   placeCar(ctx.brk.group, wb.col, 47, 3.2, 1.35, { color: 0x8a3428, style: 'wagon', y: t.h(47, 3.2) });

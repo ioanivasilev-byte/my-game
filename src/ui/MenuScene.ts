@@ -37,6 +37,9 @@ export class MenuScene {
   private rainPos: Float32Array;
   private lamp: THREE.SpotLight;
   private lampGlow: THREE.Sprite;
+  private key: THREE.PointLight;
+  /** How far the glow of bright spots is on: none around an exhibit. */
+  glow = 1;
   private rim: THREE.DirectionalLight;
   private sky: THREE.PointLight;
   private sign: THREE.Mesh;
@@ -121,7 +124,7 @@ export class MenuScene {
 
     // --- lighting
     s.add(new THREE.HemisphereLight(0x3d5070, 0x0d0a08, 0.9));
-    const key = new THREE.PointLight(0xffc48a, 14, 9, 1.6);
+    const key = (this.key = new THREE.PointLight(0xffc48a, 14, 9, 1.6));
     key.position.set(2.2, 2.4, 3.2);
     s.add(key);
     this.lamp = new THREE.SpotLight(0xffa452, 260, 22, 0.75, 0.55, 1.6);
@@ -295,7 +298,9 @@ export class MenuScene {
     cam.lookAt(_to.lerp(_v.set(SHOW_AT.x, y, SHOW_AT.z), f));
     if (f > 0) cam.setViewOffset(cam.aspect, 1, (0.5 - r.x) * cam.aspect * f, (0.5 - r.y) * f, cam.aspect, 1);
     else if (cam.view?.enabled) cam.clearViewOffset();
-    this.showLight.intensity = (!item ? 11 : this.showcase.kind === 'weapon' && this.itemSize.z > 0.4 ? 60 : 24) * f;
+    // bare black steel needs a strong light to be seen at all, painted guns a gentle one
+    const long = this.showcase.kind === 'weapon' && this.itemSize.z > 0.4, painted = this.showcase.kind === 'weapon' && this.showcase.look.camo !== 'none';
+    this.showLight.intensity = (!item ? 11 : long ? (painted ? 24 : 52) : painted ? 14 : 24) * f;
     // the rain stays out of the way of a small exhibit
     (this.rain.material as THREE.LineBasicMaterial).opacity = 0.32 - (item ? 0.24 : 0.12) * f;
     if (item) {
@@ -309,12 +314,15 @@ export class MenuScene {
     // flickering sodium lamp
     const flick = f > 0.5 ? 1 : Math.sin(t * 13) > 0.97 || (Math.sin(t * 0.7) > 0.985 && Math.random() < 0.5) ? 0.25 : 1;
     const base = 1 + Math.sin(t * 50) * 0.02;
-    this.lamp.intensity = 260 * flick * base;
+    // the street lamp behind the exhibit steps back too, or bright paint and brass flare up
+    this.lamp.intensity = 260 * flick * base * (item ? 1 - 0.92 * f : 1);
     (this.beam.material as THREE.ShaderMaterial).uniforms.uI.value = flick * base * (1 - f);
     this.lampGlow.material.opacity = 0.9 * flick * (1 - f);
     // on the operator and weapon pages the back light comes from the side: from behind it glares off the wet ground
     this.rim.position.set(4 + 5 * f, 5, -10 + 8 * f);
-    this.rim.intensity = 3.2 - 1.4 * f;
+    this.key.intensity = 14 * (item ? 1 - 0.85 * f : 1);
+    this.glow = 1 - f;
+    this.rim.intensity = 3.2 - (painted ? 2.7 : 1.4) * f;
     this.sky.intensity = 20 * (1 - f);
     this.sign.visible = f < 0.5;
     // rain

@@ -60,6 +60,8 @@ export function initMaterials() {
   def('tiles', pbr('dirty_tiles', {}), 1.6, 'tile');
   def('shutter', pbr('painted_metal_shutter', { color: 0xbbbbbb }), 3, 'metal');
   def('metalPlate', pbr('metal_plate', { color: 0x9a9a9a }), 2, 'metal');
+  def('safety', pbr('metal_plate', { color: 0xc9971c }), 2, 'metal');
+  def('steelBlue', pbr('metal_plate', { color: 0x4c5f70 }), 2, 'metal');
   def('gravel', pbr('gravel_floor', { color: 0xa09a90 }), 3, 'gravel');
   // clean snow: the relief of the scan without its dirty patches
   const snow = pbr('snow_02', { color: 0xdfe6ee, roughness: 0.82 }) as THREE.MeshStandardMaterial;

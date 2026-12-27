@@ -141,7 +141,7 @@ function farm(ctx: Ctx, t: Terrain, info: CityInfo) {
   exteriorWalls(ctx, H, y, y + 2.9, 0.45, 'limewash', 'limewash', { s: [door(-41, 1.4, y), win(-44, 1.1, y), win(-37.4, 1.1, y)], n: [win(-43, 1.1, y), door(-38, 1.3, y)], w: [win(-36, 1.1, y)], e: [door(-31.8, 1.2, y)] });
   partition(ctx, 'z', H.z0 + 0.45, H.z1 - 0.45, -39, y + 0.06, y + 2.75, [[-34, -32.6]], 'limewash');
   slab(ctx, 'timber', H.x0, H.z0, H.x1, H.z1, y + 2.9, 0.2, [st]);
-  stairs(ctx, 'timber', -34.2, -38.2, 'z+', 1.35, y + 0.06, y + 2.9, 5);
+  stairs(ctx, 'timber', -34.2, -38.2, 'z+', 1.35, y + 0.06, y + 2.9, 5, { style: 'cottage' });
   wb.solid('timber', st.x0 - 0.08, y + 2.9, st.z0, st.x0, y + 3.8, st.z1);
   exteriorWalls(ctx, H, y + 2.9, y + 5.4, 0.35, 'limewash', 'limewash', { s: [win(-44, 1.1, y + 2.9, 0.8, 1.3), win(-40.4, 1.1, y + 2.9, 0.8, 1.3), win(-37, 1.1, y + 2.9, 0.8, 1.3)], n: [win(-42, 1.1, y + 2.9, 0.8, 1.3), win(-37.6, 1.1, y + 2.9, 0.8, 1.3)], w: [win(-35, 1.1, y + 2.9, 0.8, 1.3)], e: [win(-35.6, 1.1, y + 2.9, 0.8, 1.3)] });
   partition(ctx, 'z', H.z0 + 0.35, H.z1 - 0.35, -39.4, y + 2.9, y + 5.4, [[-33.4, -32]], 'limewash');
@@ -252,7 +252,7 @@ function mill(ctx: Ctx, wheel: THREE.Group, info: CityInfo) {
   const m = (B.z0 + B.z1) / 2, st: Box2 = { x0: 15.5, z0: m - 2.4, x1: 16.9, z1: m + 1.8 };
   exteriorWalls(ctx, B, y, y + 3, 0.5, 'fieldstone', 'limewash', { n: [door(19.2, 1.5, y), win(22.6, 1.1, y)], w: [door(B.z1 - 2, 1.3, y)], e: [door(m - 0.7, 1.4, y)], s: [win(16.4, 1.1, y), win(22.8, 1.1, y)] });
   slab(ctx, 'timber', B.x0, B.z0, B.x1, B.z1, y + 3, 0.2, [st]);
-  stairs(ctx, 'timber', 16.2, m - 3.3, 'z+', 1.35, y + 0.06, y + 3, 5.1);
+  stairs(ctx, 'timber', 16.2, m - 3.3, 'z+', 1.35, y + 0.06, y + 3, 5.1, { style: 'cottage' });
   wb.solid('timber', st.x1, y + 3, st.z0, st.x1 + 0.08, y + 3.9, st.z1);
   exteriorWalls(ctx, B, y + 3, y + 5.6, 0.3, 'timber', 'timber', { n: [win(17, 1.2, y + 3), win(21.4, 1.2, y + 3)], s: [win(16.4, 1.2, y + 3), win(21.6, 1.2, y + 3)], w: [win(B.z0 + 1.6, 1.2, y + 3)], e: [hole(m - 0.8, m + 0.8, y + 3, y + 5.1)] });
   gableRoof(ctx, B, y + 5.6, 3, 'x', 'shingle', 'timber', 0.7);
@@ -390,7 +390,7 @@ function castle(ctx: Ctx, t: Terrain, info: CityInfo) {
     wb.mb.add('fieldstoneDark', s);
   }
   prop(ctx, 'old_military_crate', -9.4, y, 44.4, 0.2, 1.3);
-  info.lamps.push(V(-6.5, y + 2.6, 42));
+  info.lamps.push(V(-8.4, y + 2.6, 40.2));
 }
 
 function south(ctx: Ctx, t: Terrain, info: CityInfo) {
@@ -411,7 +411,7 @@ function south(ctx: Ctx, t: Terrain, info: CityInfo) {
   alpineHouse(ctx, { x0: 37, z0: 25, x1: 45, z1: 32, y, h: 2.8, wall: 'fieldstone', inner: 'limewash', roof: 'roofTile', gable: 'timber', ridge: 'x', rise: 2.4, ceiling: true, ops: { n: [door(40.4, 1.4, y), win(37.8, 1.1, y), win(43, 1.1, y)], s: [win(38.4, 1.1, y), door(42, 1.3, y)], w: [win(28, 1.1, y)], e: [win(28, 1.1, y)] } });
   prop(ctx, 'wooden_table_02', 38.8, y + 0.06, 30.2, 1.57, 1);
   info.interiorLights.push(V(41, y + 2.5, 28.5));
-  info.lamps.push(V(41, y + 2.5, 24.4), V(4, 3.4, -10.6));
+  info.lamps.push(V(41, y + 2.5, 24.4), V(5.6, 3.4, -11.8));
   logPile(ctx, t, 46.4, 28, 0.55, 4, 1.4, true, 0.095);
   // orchard in rows behind it
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {

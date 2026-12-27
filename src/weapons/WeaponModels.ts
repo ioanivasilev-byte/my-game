@@ -754,20 +754,24 @@ function camoTexture(camo: string) {
 /** The pattern itself, for the buttons in the armory. */
 export const camoSwatch = (camo: string) => `url(${(camoTexture(camo).image as HTMLCanvasElement).toDataURL()})`;
 
+/** How much the paint gives back of its swatch colour. */
+const PAINT: Record<string, number> = { ghost: 0.36, arctic: 0.4, sand: 0.52, urban: 0.5, champion: 0.5, damascus: 0.7, carbon: 1, hex: 0.85 };
+
 function camoMaterial(camo: string, base: THREE.MeshStandardMaterial) {
   const key = camo + ':' + base.uuid;
   let m = camoMats.get(key);
   if (m) return m;
   if (camo === 'gold') {
-    m = new THREE.MeshStandardMaterial({ color: 0xd8aa3c, roughness: 0.24, metalness: 1, roughnessMap: base.roughnessMap, bumpMap: base === materials().wood ? null : base.bumpMap, bumpScale: base.bumpScale, vertexColors: false });
+    m = new THREE.MeshStandardMaterial({ color: 0xd8aa3c, roughness: 0.42, metalness: 1, roughnessMap: base.roughnessMap, bumpMap: base === materials().wood ? null : base.bumpMap, bumpScale: base.bumpScale, vertexColors: false });
   } else {
-    const [rough, metal] = camo === 'damascus' ? [0.3, 0.95] : camo === 'carbon' ? [0.34, 0.3] : [Math.max(0.55, base.roughness), Math.min(0.25, base.metalness)];
-    m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: camoTexture(camo), roughness: rough, metalness: metal, roughnessMap: base.roughnessMap, bumpMap: base.bumpMap, bumpScale: base.bumpScale, vertexColors: true });
+    const [rough, metal] = camo === 'damascus' ? [0.42, 0.9] : camo === 'carbon' ? [0.34, 0.3] : [Math.max(0.55, base.roughness), Math.min(0.25, base.metalness)];
+    // real paint gives back half of the light at most; the swatch colours would glare like lamps
+    m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setScalar(PAINT[camo] ?? 0.62), map: camoTexture(camo), roughness: rough, metalness: metal, roughnessMap: base.roughnessMap, bumpMap: base.bumpMap, bumpScale: base.bumpScale, vertexColors: true });
   }
   if (camo === 'lava') {
     m.emissive.setHex(0xffffff);
     m.emissiveMap = camoTexture(camo);
-    m.emissiveIntensity = 0.55;
+    m.emissiveIntensity = 0.3;
   }
   camoMats.set(key, m);
   return m;

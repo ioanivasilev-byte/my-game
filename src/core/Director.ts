@@ -345,6 +345,7 @@ class DirectorImpl {
       this.game.render();
     } else {
       this.menu.update(dt);
+      this.engine.bloom = this.menu.glow;
       this.engine.renderGame(now / 1000);
     }
     this.input.endFrame();

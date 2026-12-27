@@ -125,7 +125,7 @@ function square(ctx: Ctx, cloth: Cloth, info: CityInfo) {
     for (let x = -10; x < 14; x += 4) lantern(ctx, x, 3.45, z - s * 1.6);
   }
   for (const [x, z] of [[-11.5, -11.4], [12.6, 11.4], [-11.8, 11.2], [12.4, -11]]) prop(ctx, 'planter_pot_clay', x, 0, z, 0.4, 2.2);
-  info.lamps.push(V(-6, 3.2, -11.5), V(7, 3.2, 11.5), V(0, 3.5, 0));
+  info.lamps.push(V(-6, 3.2, -15.2), V(6, 3.2, 15.2), V(5.2, 3.3, 4.8), V(-5.4, 3.3, -4.6));
 }
 
 /** Covered market street west of the square: open-fronted shops both sides, awnings and lattice overhead. */
@@ -328,7 +328,7 @@ function kasbah(ctx: Ctx, cloth: Cloth, info: CityInfo) {
   sandbags(ctx, 34, -21.6, 5, true, 4);
   stall(ctx, cloth, 40.5, -22, false, [0xb8281e, 0xf0e4cc], 'pots');
   info.interiorLights.push(V(34, 3, -30), V(22.5, 3.3, -28), V(45.6, 3.3, -22));
-  info.lamps.push(V(34, 4.2, -13.8), V(34, 3, -23.4));
+  info.lamps.push(V(34, 4.2, -13.8), V(30.6, 3, -23.4));
   for (const x of [31.6, 36.4]) lantern(ctx, x, 4.2, -14.5, 0.4);
 }
 
@@ -390,7 +390,7 @@ function northQuarter(ctx: Ctx, cloth: Cloth, decor: THREE.Group, info: CityInfo
   wb.solid('cedar', 2, 0.12, -30.6, 8, 1.15, -30);
   for (let i = 0; i < 7; i++) prop(ctx, 'ceramic_vase_01', 2.4 + i * 0.85, 1.15, -30.3, i, 0.75, false);
   info.interiorLights.push(V(5, 3, -23.5), V(6, 3, -30), V(6, 6.4, -23), V(6, 6.4, -30));
-  info.lamps.push(V(-3, 3.4, -28), V(-2, 3.6, -36));
+  info.lamps.push(V(-3, 3.4, -28), V(-0.4, 3.6, -36));
   // pots with plants along the blue lane, cloth overhead
   for (let i = 0; i < 5; i++) prop(ctx, 'planter_pot_clay', -3.5, 0, -30.4 + i * 2, i, 1.3, false);
   for (let i = 0; i < 3; i++) cloth.add(V(-4, 5.6, -31 + i * 3), V(-4, 5.6, -29.4 + i * 3), V(0, 5.4, -29.4 + i * 3), V(0, 5.4, -31 + i * 3), 0.5, [PAINT[i], 0xf0e4cc], 4);

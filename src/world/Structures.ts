@@ -152,32 +152,7 @@ export function slab(ctx: Ctx, m: string, x0: number, z0: number, x1: number, z1
   }
 }
 
-/** Straight stair run. dir: direction of ascent. */
-export function stairs(ctx: Ctx, m: string, x: number, z: number, dir: 'x+' | 'x-' | 'z+' | 'z-', width: number, y0: number, y1: number, run: number) {
-  ctx.wb.col.stairs.push({ x, z, dir, width, y0, y1, run });
-  const rise = y1 - y0;
-  const n = Math.max(1, Math.ceil(rise / 0.19));
-  const sh = rise / n, sd = run / n;
-  // on uneven ground the whole flight reaches down into the soil
-  const T = ctx.wb.col.terrain;
-  let base = y0;
-  if (T)
-    for (let k = 0; k <= run; k += 0.5)
-      for (const o of [-0.5, 0, 0.5]) {
-        const e = k * (dir[1] === '+' ? 1 : -1), h = dir[0] === 'x' ? T.h(x + e, z + o * width) : T.h(x + o * width, z + e);
-        if (y0 - h < 1.2) base = Math.min(base, h - 0.12);
-      }
-  for (let i = 0; i < n; i++) {
-    const top = y0 + sh * (i + 1);
-    const a = i * sd, b = (i + 1) * sd;
-    let bx0: number, bx1: number, bz0: number, bz1: number;
-    if (dir === 'x+') { bx0 = x + a; bx1 = x + b; bz0 = z - width / 2; bz1 = z + width / 2; }
-    else if (dir === 'x-') { bx0 = x - b; bx1 = x - a; bz0 = z - width / 2; bz1 = z + width / 2; }
-    else if (dir === 'z+') { bz0 = z + a; bz1 = z + b; bx0 = x - width / 2; bx1 = x + width / 2; }
-    else { bz0 = z - b; bz1 = z - a; bx0 = x - width / 2; bx1 = x + width / 2; }
-    ctx.wb.solid(m, bx0, base, bz0, bx1, top, bz1);
-  }
-}
+export { stairs } from './Stairs';
 
 /** Metal railing between two points (visual posts + rail, thin collider). */
 export function railing(ctx: Ctx, x0: number, z0: number, x1: number, z1: number, y: number, h = 1.0, collide = true) {

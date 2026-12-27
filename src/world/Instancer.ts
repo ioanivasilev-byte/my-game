@@ -112,6 +112,11 @@ export class Instancer {
     return this.batches.has(name);
   }
 
+  /** Where copies of a batch stand. */
+  placed(name: string) {
+    return this.batches.get(name)?.matrices ?? [];
+  }
+
   add(name: string, m: THREE.Matrix4, color?: THREE.Color) {
     const b = this.batches.get(name);
     if (!b) throw new Error('Unknown instance batch ' + name);
