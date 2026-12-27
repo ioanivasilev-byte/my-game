@@ -30,15 +30,19 @@ export class Atmosphere {
   private dustTimer = 0;
   /** Street/interior light brightness multiplier (weather). */
   lampScale = 1;
+  private readonly hilly: boolean;
 
   constructor(private readonly scene: THREE.Scene, info: CityInfo) {
-    if (assets.hdr) {
-      scene.background = assets.hdr;
+    this.hilly = !!info.theme;
+    const sky = assets.sky(info.theme);
+    if (sky.sun) this.sunDir.set(...sky.sun).normalize();
+    if (sky.hdr) {
+      scene.background = sky.hdr;
       scene.backgroundIntensity = 0.55;
       scene.backgroundBlurriness = 0.02;
     } else scene.background = new THREE.Color(0x56606c);
-    if (assets.envMap) {
-      scene.environment = assets.envMap;
+    if (sky.env) {
+      scene.environment = sky.env;
       scene.environmentIntensity = 0.55;
     }
     scene.fog = new THREE.FogExp2(0x6d6f73, 0.0105);
@@ -126,8 +130,10 @@ export class Atmosphere {
     // shadow camera follows the player, snapped to texels to avoid shimmering
     const texel = (this.shadowDist * 2) / this.sun.shadow.mapSize.x;
     const cx = Math.round(camPos.x / texel) * texel, cz = Math.round(camPos.z / texel) * texel;
-    this.sun.target.position.set(cx, 0, cz);
-    this.sun.position.set(cx + this.sunDir.x * 120, this.sunDir.y * 120, cz + this.sunDir.z * 120);
+    // on hilly maps the middle of the shadowed box rises and falls with the player
+    const cy = this.hilly ? Math.round(camPos.y / 4) * 4 : 0;
+    this.sun.target.position.set(cx, cy, cz);
+    this.sun.position.set(cx + this.sunDir.x * 120, cy + this.sunDir.y * 120, cz + this.sunDir.z * 120);
     this.sun.target.updateMatrixWorld();
 
     // assign nearest sources to pooled lights

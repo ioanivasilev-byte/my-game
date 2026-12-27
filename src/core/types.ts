@@ -11,6 +11,7 @@ export type Surface =
   | 'tile'
   | 'glass'
   | 'dirt'
+  | 'water'
   | 'flesh';
 
 export type HitZone = 'head' | 'chest' | 'stomach' | 'limb';

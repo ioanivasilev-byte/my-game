@@ -110,7 +110,13 @@ export class Ballistics {
       audio.impact(victim.dummy ? 'metal' : 'flesh', point);
     } else if (wh) {
       point.copy(wh.point);
-      this.surfaceHit(wh.box, wh.point, wh.normal, dir, w, shooter);
+      // a shot into the river strikes its surface first
+      const wet = this.world.terrain?.water ?? null;
+      if (wet !== null && wh.box.id < 0 && wh.point.y < wet - 0.05 && dir.y < 0 && origin.y > wet) {
+        point.copy(origin).addScaledVector(dir, (wet - origin.y) / dir.y);
+        this.fx.impact(point, UP, 'water');
+        audio.footstep('water', point, 0.9);
+      } else this.surfaceHit(wh.box, wh.point, wh.normal, dir, w, shooter);
     } else point.copy(origin).addScaledVector(dir, maxDist);
     if (tracer) this.fx.tracer(muzzle, point);
     // near-miss crack for the player
@@ -367,5 +373,6 @@ export class Ballistics {
   }
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();

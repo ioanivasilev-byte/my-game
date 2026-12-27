@@ -5,7 +5,7 @@ import { audio } from '../audio/AudioEngine';
 import { useStore } from './hooks';
 import { MODES } from '../systems/modes/GameMode';
 import { OnlinePanel } from './OnlinePanel';
-import { WEATHERS } from '../world/Weather';
+import { WEATHERS, weatherInfo } from '../world/Weather';
 
 /** Mode / difficulty selection and deploy. */
 export function PlayPage() {
@@ -77,7 +77,7 @@ export function PlayPage() {
         <div>
           <div className="pp-section">CONDITIONS</div>
           <div className="seg">
-            {[{ id: 'random' as const, name: 'RANDOM', desc: 'A different sky every match.' }, ...WEATHERS].map((w) => (
+            {[{ id: 'random' as const, name: 'RANDOM', desc: 'A different sky every match.' }, ...WEATHERS.map((w) => weatherInfo(w, mapInfo(s.map).theme))].map((w) => (
               <button
                 key={w.id}
                 className={'seg-btn' + (s.weather === w.id ? ' on' : '')}
@@ -91,7 +91,7 @@ export function PlayPage() {
               </button>
             ))}
           </div>
-          <div className="pp-hint">{[{ id: 'random', desc: 'A different sky every match.' }, ...WEATHERS].find((w) => w.id === s.weather)?.desc}</div>
+          <div className="pp-hint">{[{ id: 'random', desc: 'A different sky every match.' }, ...WEATHERS.map((w) => weatherInfo(w, mapInfo(s.map).theme))].find((w) => w.id === s.weather)?.desc}</div>
         </div>
         <button
           className="btn primary deploy-btn"

@@ -167,6 +167,7 @@ export class Effects {
   impact(point: THREE.Vector3, normal: THREE.Vector3, surface: Surface) {
     const k = this.particleScale;
     const n = normal;
+    if (surface === 'water') return this.splash(point, 1);
     const sparks = surface === 'metal' ? 10 : surface === 'concrete' || surface === 'asphalt' ? 3 : 0;
     for (let i = 0; i < sparks * k; i++) {
       this.additive.spawn({
@@ -195,6 +196,19 @@ export class Effects {
         x: point.x, y: point.y, z: point.z,
         vx: n.x * rand(2, 5) + rand(-2, 2), vy: rand(1, 4), vz: n.z * rand(2, 5) + rand(-2, 2),
         life: rand(0.4, 0.8), size0: 0.035, size1: 0.03, r: col[0] * 0.6, g: col[1] * 0.6, b: col[2] * 0.6, gravity: 14,
+      });
+    }
+  }
+
+  /** Water thrown up by a bullet, a boot (small) or a blast (big). */
+  splash(p: THREE.Vector3, size: number) {
+    const k = Math.max(0.5, this.particleScale);
+    for (let i = 0; i < 12 * k * Math.min(3, size); i++) {
+      const s = Math.sqrt(size);
+      this.dust.spawn({
+        x: p.x + rand(-0.06, 0.06) * size, y: p.y, z: p.z + rand(-0.06, 0.06) * size,
+        vx: rand(-0.9, 0.9) * s, vy: rand(1.2, 4.6) * s, vz: rand(-0.9, 0.9) * s,
+        life: rand(0.3, 0.75), size0: 0.05 * s, size1: rand(0.04, 0.2) * s, r: 0.78, g: 0.84, b: 0.88, alpha: 0.6, gravity: 11, drag: 0.6,
       });
     }
   }

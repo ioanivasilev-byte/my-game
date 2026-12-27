@@ -93,6 +93,8 @@ export class Player implements Combatant {
   weaponSpeedMult = 1;
   reloading = false;
   invulnerable = 0;
+  /** Depth of the water around the legs. */
+  wading = 0;
   /** Velocity imposed for a moment (lunging at a victim). */
   drive: { x: number; z: number } | null = null;
 
@@ -218,6 +220,10 @@ export class Player implements Combatant {
     if (this.sprinting) maxSpeed = 7.7;
     else if (this.prone > 0.5) maxSpeed = 1.15;
     else if (this.crouch > 0.5) maxSpeed = 2.6;
+    // wading: the deeper, the slower, and nobody sprints in it
+    this.wading = this.move.onGround ? this.world.wading(this.position) : 0;
+    if (this.wading > 0.3) this.sprinting = false;
+    maxSpeed = this.wading > 0.3 ? Math.min(maxSpeed, 5.2) * (1 - Math.min(0.5, this.wading * 0.5)) : maxSpeed;
     maxSpeed *= this.weaponSpeedMult * (1 - this.adsAmount * 0.42);
     if (fz < 0 && !this.sprinting) maxSpeed *= 0.88;
     if (stick < 1 && !this.sprinting) maxSpeed *= Math.max(0.35, stick);

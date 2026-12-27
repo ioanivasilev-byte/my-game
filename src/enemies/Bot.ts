@@ -993,6 +993,7 @@ export class Bot implements Combatant {
     this.crouch = damp(this.crouch, this.crouchTarget, 8, dt);
     let speed = this.speedWanted * PACE * (this.crouch > 0.5 ? 0.5 : 1) * (this.reloadTimer >= 0 ? 0.7 : 1);
     if (this.state === 'engage' && this.targetVisible) speed = Math.min(speed, 2.7);
+    speed *= 1 - Math.min(0.45, this.w.world.wading(this.position) * 0.5);
     const len = Math.hypot(dx, dz);
     if (len > 1) {
       dx /= len;

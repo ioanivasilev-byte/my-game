@@ -40,7 +40,13 @@ export class InstanceLod {
   constructor(readonly chunks: Chunk[]) {}
   /** Distance (m) under which full detail is shown. */
   distance = 28;
+  /** Grass and the like: not drawn at all beyond a distance. */
+  foliage: { mesh: THREE.InstancedMesh; far: number }[] = [];
   update(cam: THREE.Vector3) {
+    for (const f of this.foliage) {
+      const s = f.mesh.boundingSphere!;
+      f.mesh.visible = s.center.distanceTo(cam) - s.radius < f.far;
+    }
     for (const c of this.chunks) {
       if (!c.lo) continue;
       const near = c.center.distanceTo(cam) - c.radius < this.distance;

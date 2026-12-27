@@ -9,6 +9,7 @@ import { prop, tree, container, dumpster, kiosk, pole, cable, fence, rubble, pla
 import { signTexture, graffitiTexture, grimeTexture } from '../assets/ProceduralTextures';
 import { assets } from '../assets/AssetManager';
 import { mat } from './Materials';
+import type { ThemeId } from '../assets/manifest';
 
 export interface CityInfo {
   spawns: { blue: THREE.Vector3[]; red: THREE.Vector3[] };
@@ -29,6 +30,16 @@ export interface CityInfo {
   minimapRoads?: { x0: number; z0: number; x1: number; z1: number }[];
   /** Snow-covered map: falling snow instead of rain. */
   snowy?: boolean;
+  /** Landscape map: its daytime sky, and dust instead of rain in the desert. */
+  theme?: ThemeId;
+  /** Haze compared with the city (1). */
+  haze?: number;
+  /** Trees and grass that are not drawn from far away. */
+  foliage?: { mesh: THREE.InstancedMesh; far: number }[];
+  /** Moving scenery (mill wheels, flags). */
+  animate?: (time: number, dt: number) => void;
+  /** Colours of the land on the minimap. */
+  mapTint?: (x: number, z: number) => [number, number, number];
   /** Training ground: no match dressing (cover walls, rubble), clear air. */
   training?: boolean;
   /** Torn live cables that arc now and then. */

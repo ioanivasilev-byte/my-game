@@ -395,6 +395,20 @@ export class AudioEngine {
     osc.connect(og).connect(dst);
     osc.start(t);
     osc.stop(t + 0.1);
+    if (surface === 'water') {
+      // a leg pushed through water: a swelling rush, then drops falling back
+      for (const [dt, len, fr, k] of [[0, 0.24, 700, 0.9], [0.05, 0.2, 1900, 0.5], [0.17, 0.12, 3400, 0.16]] as const) {
+        const n = this.noiseSrc(t + dt, len);
+        const f = ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.frequency.setValueAtTime(fr * rand(0.8, 1.1), t + dt);
+        f.frequency.linearRampToValueAtTime(fr * 1.7, t + dt + len);
+        const g = ctx.createGain();
+        this.env(g, t + dt, v * k, 0.03, len * 0.8);
+        n.connect(f).connect(g).connect(dst);
+      }
+      return;
+    }
     // surface texture
     const grains = surface === 'gravel' || surface === 'dirt' ? 5 : 1;
     for (let i = 0; i < grains; i++) {

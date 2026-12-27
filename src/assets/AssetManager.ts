@@ -4,7 +4,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { soldierAssets, SOLDIER_JOBS } from '../enemies/SoldierAssets';
 import { handAssets, HAND_JOBS } from '../weapons/HandAssets';
 import { IS_TOUCH } from '../core/Device';
-import { BASE, HDRI, MODELS, TEXTURE_SETS, type ModelId, type TextureSetId } from './manifest';
+import { BASE, HDRI, MODELS, TEXTURE_SETS, THEMES, type ModelId, type TextureSetId, type ThemeId } from './manifest';
 
 export interface TextureSet {
   map: THREE.Texture;
@@ -54,6 +54,11 @@ function toGlb(gltf: { buffers?: { uri?: string; byteLength: number }[] }, bin: 
   return out;
 }
 
+interface Sky {
+  hdr: THREE.DataTexture;
+  env: THREE.Texture;
+}
+
 /** Loads and caches all external assets, reporting progress. */
 export class AssetManager {
   readonly textures = new Map<TextureSetId, TextureSet>();
@@ -67,18 +72,36 @@ export class AssetManager {
       onProgress(1, 'Ready');
       return;
     }
-    // phones: relief and gloss maps at half size (a quarter of the memory); colour maps stay full size
-    const manager = new THREE.LoadingManager();
-    if (IS_TOUCH) manager.setURLModifier((u) => u.replace(/\/(nor|arm)\.jpg$/, '/$1_512.jpg').replace(/_(nor_gl|arm)_1k\.jpg$/, '_$1_512.jpg'));
-    const texLoader = new THREE.TextureLoader(manager);
-    const gltfLoader = new GLTFLoader(manager);
-    const hdrLoader = new HDRLoader();
     const total = TEXTURE_SETS.length * 3 + MODELS.length + 1 + SOLDIER_JOBS + HAND_JOBS;
     let done = 0;
     const tick = (label: string) => {
       done++;
       onProgress(done / total, label);
     };
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const { texJobs, modelJobs, sky } = this.fetchSet(renderer, TEXTURE_SETS, MODELS, HDRI, tick);
+    const hdrJob = sky.then((k) => {
+      if (k) [this.hdr, this.envMap] = [k.hdr, k.env];
+    });
+
+    const soldierBin = () =>
+      PACKED
+        ? fetch(BASE + 'soldier/soldier.pack.json').then((r) => r.json()).then((pk: { bin: string }) => b64ToBuffer(pk.bin))
+        : fetch(BASE + 'soldier/soldier.bin').then((r) => r.arrayBuffer());
+    const soldierJob = soldierAssets.load(BASE, soldierBin, tick, maxAniso);
+
+    await Promise.all([...texJobs, ...modelJobs, hdrJob, soldierJob, handAssets.load(BASE, tick, maxAniso)]);
+    this.loaded = true;
+  }
+
+  /** Start fetching surfaces, models and a sky. */
+  private fetchSet(renderer: THREE.WebGLRenderer, sets: readonly TextureSetId[], models: readonly ModelId[], hdri: string, tick: (label: string) => void) {
+    // phones: relief and gloss maps at half size (a quarter of the memory); colour maps stay full size
+    const manager = new THREE.LoadingManager();
+    if (IS_TOUCH) manager.setURLModifier((u) => u.replace(/\/(nor|arm)\.jpg$/, '/$1_512.jpg').replace(/_(nor_gl|arm)_1k\.jpg$/, '_$1_512.jpg'));
+    const texLoader = new THREE.TextureLoader(manager);
+    const gltfLoader = new GLTFLoader(manager);
+    const hdrLoader = new HDRLoader();
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
     const loadTex = (url: string, srgb: boolean, label: string) =>
@@ -104,7 +127,7 @@ export class AssetManager {
         );
       });
 
-    const texJobs = TEXTURE_SETS.map(async (id) => {
+    const texJobs = sets.map(async (id) => {
       const dir = `${BASE}textures/${id}/`;
       const [map, normal, arm] = await Promise.all([
         loadTex(dir + 'diff.jpg', true, `Texture ${id}`),
@@ -114,7 +137,7 @@ export class AssetManager {
       this.textures.set(id, { map, normal, arm });
     });
 
-    const modelJobs = MODELS.map(
+    const modelJobs = models.map(
       (id) =>
         new Promise<void>((resolve) => {
           const dir = `${BASE}models/${id}/`;
@@ -147,22 +170,21 @@ export class AssetManager {
         }),
     );
 
-    const hdrJob = new Promise<void>((resolve) => {
+    const sky = new Promise<Sky | null>((resolve) => {
       const onHdr = (t: THREE.DataTexture) => {
           t.mapping = THREE.EquirectangularReflectionMapping;
-          this.hdr = t;
           const pmrem = new THREE.PMREMGenerator(renderer);
-          this.envMap = pmrem.fromEquirectangular(t).texture;
+          const env = pmrem.fromEquirectangular(t).texture;
           pmrem.dispose();
           tick('Environment lighting');
-          resolve();
+          resolve({ hdr: t, env });
       };
       const onHdrError = () => {
         tick('Environment lighting (missing)');
-        resolve();
+        resolve(null);
       };
       if (PACKED) {
-        fetch(BASE + 'hdri/' + HDRI + '.pack.json')
+        fetch(BASE + 'hdri/' + hdri + '.pack.json')
           .then((r) => r.json())
           .then((pk: { hdr: string }) => {
             const d = hdrLoader.parse(b64ToBuffer(pk.hdr));
@@ -176,18 +198,30 @@ export class AssetManager {
           })
           .catch(onHdrError);
       } else {
-        hdrLoader.load(BASE + 'hdri/' + HDRI, onHdr, undefined, onHdrError);
+        hdrLoader.load(BASE + 'hdri/' + hdri, onHdr, undefined, onHdrError);
       }
     });
 
-    const soldierBin = () =>
-      PACKED
-        ? fetch(BASE + 'soldier/soldier.pack.json').then((r) => r.json()).then((pk: { bin: string }) => b64ToBuffer(pk.bin))
-        : fetch(BASE + 'soldier/soldier.bin').then((r) => r.arrayBuffer());
-    const soldierJob = soldierAssets.load(BASE, soldierBin, tick, maxAniso);
+    return { texJobs, modelJobs, sky };
+  }
 
-    await Promise.all([...texJobs, ...modelJobs, hdrJob, soldierJob, handAssets.load(BASE, tick, maxAniso)]);
-    this.loaded = true;
+  private readonly skies = new Map<ThemeId, Sky>();
+  /** Fetch what a landscape needs, once. */
+  async loadTheme(id: ThemeId, renderer: THREE.WebGLRenderer, onProgress: (p: number, label: string) => void) {
+    if (this.skies.has(id)) return;
+    const T = THEMES[id];
+    const sets = T.textures.filter((t) => !this.textures.has(t)), models = T.models.filter((m) => !this.models.has(m));
+    const total = sets.length * 3 + models.length + 1;
+    let done = 0;
+    const { texJobs, modelJobs, sky } = this.fetchSet(renderer, sets, models, T.hdri, (l) => onProgress(++done / total, l));
+    const [k] = await Promise.all([sky, ...texJobs, ...modelJobs]);
+    // without a network the evening sky stands in; the fetch is tried again next time
+    if (k) this.skies.set(id, k as Sky);
+  }
+  /** Sky, its reflections and the direction of its sun. */
+  sky(id?: ThemeId) {
+    const k = id && this.skies.get(id);
+    return k ? { ...k, sun: THEMES[id].sun } : { hdr: this.hdr, env: this.envMap, sun: null };
   }
 
   tex(id: TextureSetId) {

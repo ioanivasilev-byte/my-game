@@ -8,7 +8,7 @@ import { MIN_DYN_SCALE, settings, qualityFor, DIFFICULTY } from './Settings';
 import type { Combatant, DamageInfo, Team } from './types';
 import { Rng, clamp, damp, pick, rand, smoothstep } from './math';
 import { assets } from '../assets/AssetManager';
-import { initMaterials } from '../world/Materials';
+import { initMaterials, initTheme } from '../world/Materials';
 import { CollisionWorld } from '../world/CollisionWorld';
 import { Damage, resetSurfaces } from '../world/Damage';
 import { Collapsibles, placeCoverWalls } from '../world/Collapse';
@@ -373,6 +373,10 @@ export class Game {
     const def = mapInfo(id);
     progress(0.05, 'Constructing ' + def.name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()));
     await tick();
+    if (def.theme) {
+      await assets.loadTheme(def.theme, this.engine.renderer, (p, l) => progress(0.05 + p * 0.1, l));
+      initTheme(def.theme);
+    }
     if (this.statics) {
       this.scene.remove(this.statics);
       this.statics.traverse((o) => {
@@ -400,6 +404,11 @@ export class Game {
     placedCars.length = 0;
     resetSurfaces();
     this.info = def.build(ctx, decor);
+    if (def.theme) {
+      this.info.theme = def.theme;
+      if (!assets.sky(def.theme).sun) this.info.theme = undefined;
+    }
+    this.vm.setEnvironment(assets.sky(this.info.theme).env);
     // parked vehicles join the static scenery (cars are found again through their vertex ranges)
     adoptVehicles(this.brk.group, decor);
     mergeStatic(decor);
@@ -413,6 +422,7 @@ export class Game {
     mb.build(statics);
     await lodReady;
     this.lod = inst.build(statics);
+    this.lod.foliage = this.info.foliage ?? [];
     this.applyLodDistance();
     statics.add(decor);
     this.scene.add(statics);
@@ -424,7 +434,7 @@ export class Game {
     statics.updateMatrixWorld(true);
     this.statics = statics;
     // freestanding walls that explosives tear apart (before the nav mesh, so bots walk around them)
-    placeCoverWalls(this.world, this.info, this.collapse, 9100 + def.id.charCodeAt(0) * 31 + def.id.length, this.info.training ? 0 : 9);
+    placeCoverWalls(this.world, this.info, this.collapse, 9100 + def.id.charCodeAt(0) * 31 + def.id.length, this.info.training || this.info.theme ? 0 : 9);
     progress(0.55, 'Generating navigation mesh');
     await tick();
     this.nav.build(this.info.bounds);
@@ -754,6 +764,20 @@ export class Game {
     g.fillStyle = '#1b1f23';
     g.fillRect(0, 0, W, H);
     // roads
+    // hills, shaded from the north-west, and the water between them
+    const T = this.world.terrain;
+    if (T) {
+      const img = g.createImageData(W, H), tint = this.info.mapTint;
+      for (let j = 0; j < H; j++)
+        for (let i = 0; i < W; i++) {
+          const x = b.minX + i / s, z = b.minZ + j / s, wet = T.depth(x, z);
+          let c: [number, number, number] = tint?.(x, z) ?? [40, 45, 48];
+          if (wet > 0) c = [38, 70 - Math.min(18, wet * 14), 92 - Math.min(20, wet * 14)];
+          const l = wet > 0 ? 1 : Math.max(0.55, Math.min(1.7, 1 + (T.h(x + 1, z + 1) - T.h(x - 1, z - 1)) * 0.28));
+          img.data.set([c[0] * l, c[1] * l, c[2] * l, 255], (j * W + i) * 4);
+        }
+      g.putImageData(img, 0, 0);
+    }
     g.fillStyle = '#262b30';
     for (const r of this.info.minimapRoads ?? []) {
       const x0 = Math.max(r.x0, b.minX), x1 = Math.min(r.x1, b.maxX);
@@ -762,12 +786,13 @@ export class Game {
     const sorted = [...this.world.boxes].filter((bx) => bx.surface !== 'glass' && bx.maxX - bx.minX < 120 && bx.maxZ - bx.minZ < 120).sort((a, c2) => a.maxY - c2.maxY);
     for (const bx of sorted) {
       const h = bx.maxY - bx.minY;
-      if (bx.maxY < 0.4 && h < 0.5) continue;
       if (bx.maxY > 30) continue; // invisible boundary walls
+      const top = bx.maxY - (T ? T.h((bx.minX + bx.maxX) / 2, (bx.minZ + bx.maxZ) / 2) : 0);
+      if (top < 0.4 && h < 0.5) continue;
       let col: string;
       if (bx.minY < -1) col = '#2f363c';
-      else if (bx.maxY > 6) col = '#4b535b';
-      else if (bx.maxY > 2.2) col = '#414950';
+      else if (top > 6) col = '#4b535b';
+      else if (top > 2.2) col = '#414950';
       else col = '#363d43';
       g.fillStyle = col;
       g.fillRect((bx.minX - b.minX) * s, (bx.minZ - b.minZ) * s, Math.max(1, (bx.maxX - bx.minX) * s), Math.max(1, (bx.maxZ - bx.minZ) * s));
@@ -780,6 +805,19 @@ export class Game {
       g.strokeRect((bx.minX - b.minX) * s + 0.5, (bx.minZ - b.minZ) * s + 0.5, (bx.maxX - bx.minX) * s - 1, (bx.maxZ - bx.minZ) * s - 1);
     }
     this.minimap = c;
+  }
+
+  /** Water thrown up by everybody walking through it. */
+  private wadeIn = 0;
+  private wade(dt: number) {
+    const T = this.world.terrain;
+    if (!T || T.water === null || (this.wadeIn -= dt) > 0) return;
+    this.wadeIn = 0.13;
+    for (const c of this._combatants) {
+      if (!c.alive || this.world.wading(c.position) < 0.1 || c.position.distanceToSquared(this.camera.position) > 1600) continue;
+      const v = (c as { velocity?: THREE.Vector3 }).velocity;
+      if (v && Math.hypot(v.x, v.z) > 0.8) this.fx.splash(_splash.set(c.position.x + v.x * 0.06, T.water, c.position.z + v.z * 0.06), 0.45);
+    }
   }
 
   /** Positions to draw on the minimap: allies always, enemies only when firing or spotted. */
@@ -865,10 +903,10 @@ export class Game {
     }
     this.refreshCombatants();
     this.weather?.dispose();
-    this.weather = new Weather(mission ? mission.weather : training || film ? 'dusk' : online ? online.weather : pickWeather(s.weather), this.scene, this.world, this.atmosphere, this.engine.renderer, !!this.info.snowy);
+    this.weather = new Weather(mission ? mission.weather : training || film ? 'dusk' : online ? online.weather : pickWeather(s.weather), this.scene, this.world, this.atmosphere, this.engine.renderer, !!this.info.snowy, this.info.theme);
     const wid = this.weather.id;
     this.vm.setAmbience({ dusk: 1, rain: 0.72, storm: 0.6, night: 0.42, fog: 0.8 }[wid], { dusk: 0, rain: 0.5, storm: 0.7, night: 1, fog: 0.35 }[wid]);
-    this.weather.clearAir = training ? 0.35 : film ? 0.5 : 1;
+    this.weather.clearAir = training ? 0.35 : film ? 0.5 : (this.info.haze ?? 1);
     this.weather.reapplyFog();
     const night = this.weather.id === 'night';
     for (const b of this.bots) {
@@ -936,7 +974,7 @@ export class Game {
       rp.kills = rp.deaths = 0;
       if (this.session?.role === 'host') this.spawnRemote(rp, used);
     }
-    this.centerMessage = { text: this.mode.info.name, sub: this.mode.info.desc.toUpperCase() + ' · ' + weatherName(this.weather.id), time: 0 };
+    this.centerMessage = { text: this.mode.info.name, sub: this.mode.info.desc.toUpperCase() + ' · ' + weatherName(this.weather.id, this.info.theme), time: 0 };
     if (training) this.centerMessage = null;
     if (mission) this.centerMessage = { text: mission.name, sub: mission.time, time: 0 };
     this.mode.begin();
@@ -1653,6 +1691,8 @@ export class Game {
     // --- world systems
     this.ballistics.updateBarrels(dt);
     this.sparks.update(dt, this.camera.position);
+    this.info.animate?.(this.time, dt);
+    this.wade(dt);
     this.collapse.update(dt, (x, z, y) => this.world.floorHeight(x, z, 0.05, y));
     this.grenades.update(dt);
     this.rockets.update(dt);
@@ -1839,3 +1879,5 @@ export class Game {
 }
 
 const _aimDir = new THREE.Vector3();
+
+const _splash = new THREE.Vector3();

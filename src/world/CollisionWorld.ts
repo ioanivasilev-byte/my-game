@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Surface } from '../core/types';
+import type { Terrain } from './Terrain';
 
 export interface CBox {
   id: number;
@@ -35,6 +36,10 @@ export class CollisionWorld {
   private cells: number[][] = [];
   private stamp: Uint32Array = new Uint32Array(1024);
   private stampId = 1;
+  /** Rolling ground under the boxes (outdoor maps). */
+  terrain: Terrain | null = null;
+  /** Stands for the ground in ray hits. */
+  private readonly soil: CBox = { id: -1, minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0, surface: 'dirt', enabled: true };
 
   constructor() {
     for (let i = 0; i < DIM * DIM; i++) this.cells.push([]);
@@ -43,6 +48,7 @@ export class CollisionWorld {
   /** Remove every box (map change). */
   clear() {
     this.boxes.length = 0;
+    this.terrain = null;
     for (const c of this.cells) c.length = 0;
   }
 
@@ -166,6 +172,20 @@ export class CollisionWorld {
       // allow rays that start outside the grid to still travel
       if ((cx < -2 || cx > DIM + 1) && (cz < -2 || cz > DIM + 1)) break;
     }
+    const T = this.terrain;
+    if (T && (!filter || filter(this.soil))) {
+      const g = T.ray(o, d, best);
+      if (g >= 0 && g < best) {
+        const hit = out ?? { dist: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), box: this.soil };
+        hit.dist = g;
+        hit.box = this.soil;
+        hit.point.copy(o).addScaledVector(d, g);
+        T.grad(hit.point.x, hit.point.z, _s);
+        hit.normal.set(-_s.x, 1, -_s.z).normalize();
+        this.soil.surface = T.surface(hit.point.x, hit.point.z);
+        return hit;
+      }
+    }
     if (!bestBox) return null;
     const hit = out ?? { dist: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), box: bestBox };
     hit.dist = best;
@@ -191,6 +211,10 @@ export class CollisionWorld {
   /** Highest walkable surface top below maxY within a circle. -Infinity if none. */
   floorHeight(x: number, z: number, r: number, maxY: number) {
     let best = -Infinity;
+    if (this.terrain) {
+      const h = this.terrain.h(x, z);
+      if (h <= maxY) best = h;
+    }
     this.query(x - r, z - r, x + r, z + r, (b) => {
       if (b.maxY > maxY || b.maxY <= best) return;
       if (circleRect(x, z, r, b) >= r * r) return;
@@ -202,6 +226,7 @@ export class CollisionWorld {
   /** Is a vertical capsule free of solid boxes? */
   capsuleFree(x: number, y: number, z: number, r: number, h: number) {
     let free = true;
+    if (this.terrain && this.terrain.h(x, z) > y + 0.25) return false;
     this.query(x - r, z - r, x + r, z + r, (b) => {
       if (!free) return;
       if (b.maxY <= y + 0.01 || b.minY >= y + h) return;
@@ -217,9 +242,21 @@ export class CollisionWorld {
     // Horizontal in sub-steps to avoid tunnelling
     const dist = Math.hypot(dx, dz);
     const n = Math.max(1, Math.ceil(dist / (r * 0.8)));
+    const T = this.terrain;
     for (let i = 0; i < n; i++) {
       pos.x += dx / n;
       pos.z += dz / n;
+      if (T && T.h(pos.x, pos.z) > pos.y + 0.01) {
+        // too steep to climb: only along the slope or down it
+        const k = T.grad(pos.x, pos.z, _s);
+        if (k > MAX_SLOPE) {
+          const up = (dx * _s.x + dz * _s.z) / n / (k * k);
+          if (up > 0) {
+            pos.x -= _s.x * up * 1.02;
+            pos.z -= _s.z * up * 1.02;
+          }
+        }
+      }
       for (let it = 0; it < 3; it++) this.resolveXZ(pos, r, h, stepH);
     }
     // Vertical
@@ -239,7 +276,8 @@ export class CollisionWorld {
     }
 
     const top = Math.max(prevY, pos.y) + stepH;
-    const ground = this.floorHeight(pos.x, pos.z, r * 0.75, top);
+    // the ground never lets anybody through, however fast it rises
+    const ground = T ? Math.max(this.floorHeight(pos.x, pos.z, r * 0.75, top), T.h(pos.x, pos.z)) : this.floorHeight(pos.x, pos.z, r * 0.75, top);
     const snap = s.onGround && s.vy <= 0 ? 0.35 : 0;
     if (ground > -Infinity && pos.y <= ground + snap) {
       pos.y = ground;
@@ -281,10 +319,24 @@ export class CollisionWorld {
     });
   }
 
+  /** Depth of open water around somebody's legs. */
+  wading(p: THREE.Vector3) {
+    const T = this.terrain;
+    return T && T.water !== null && p.y < T.water ? Math.min(T.water - p.y, T.depth(p.x, p.z)) : 0;
+  }
+
   /** Surface type directly below a point. */
   surfaceBelow(x: number, y: number, z: number): import('../core/types').Surface {
     let best = -Infinity;
     let surf: import('../core/types').Surface = 'concrete';
+    const T = this.terrain;
+    if (T) {
+      const h = T.h(x, z);
+      if (h <= y + 0.1) {
+        best = h;
+        surf = T.water !== null && T.water - h > 0.08 ? 'water' : T.surface(x, z);
+      }
+    }
     this.query(x - 0.1, z - 0.1, x + 0.1, z + 0.1, (b) => {
       if (b.maxY > y + 0.1 || b.maxY < best) return;
       if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return;
@@ -302,4 +354,7 @@ function circleRect(x: number, z: number, _r: number, b: CBox) {
   return ex * ex + ez * ez;
 }
 
+/** Steepest ground anybody can walk up (rise over run). */
+export const MAX_SLOPE = 1.1;
+const _s = { x: 0, z: 0 };
 const _d = new THREE.Vector3();

@@ -6,6 +6,7 @@ import type { Ctx } from './Structures';
 import type { CityInfo } from './CityMap';
 import { trs } from './Instancer';
 import { mat } from './Materials';
+import { noise2 } from './Terrain';
 import { assets } from '../assets/AssetManager';
 
 /**
@@ -16,7 +17,7 @@ import { assets } from '../assets/AssetManager';
 // ---------------------------------------------------------------------------
 // small helpers
 // ---------------------------------------------------------------------------
-function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, repeat = false) {
+export function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, repeat = false) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -29,7 +30,7 @@ function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void
 }
 
 /** Scenery far beyond the playable area keeps more of its shape in the haze than the exact fog would leave. */
-function farFog<T extends THREE.Material>(m: T, k: number): T {
+export function farFog<T extends THREE.Material>(m: T, k: number): T {
   m.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('fogDensity * fogDensity', `fogDensity * fogDensity * ${(k * k).toFixed(4)}`));
   };
@@ -38,7 +39,7 @@ function farFog<T extends THREE.Material>(m: T, k: number): T {
 }
 
 const kept = new Map<string, unknown>();
-function once<T>(key: string, make: () => T): T {
+export function once<T>(key: string, make: () => T): T {
   if (!kept.has(key)) kept.set(key, make());
   return kept.get(key) as T;
 }
@@ -319,13 +320,13 @@ export function skyline(ctx: Ctx, decor: THREE.Group, o: SkylineOptions) {
 // plants
 // ---------------------------------------------------------------------------
 /** Cut-out foliage: soft light from all round, no hard back faces. */
-function leafMaterial(map: THREE.Texture, alphaTest = 0.4, far = 1) {
+export function leafMaterial(map: THREE.Texture, alphaTest = 0.4, far = 1) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest, side: THREE.DoubleSide, roughness: 0.95, metalness: 0 });
   return far < 1 ? farFog(m, far) : m;
 }
 
 /** Fine twigs fanning out from the bottom middle, with the last leaves of autumn. */
-function twigTexture(leaves: number, seed: number, tones: string[], bark = '#4b4037') {
+export function twigTexture(leaves: number, seed: number, tones: string[], bark = '#4b4037') {
   return paint(256, 256, (c) => {
     const r = new Rng(seed);
     c.lineCap = 'round';
@@ -358,7 +359,7 @@ function twigTexture(leaves: number, seed: number, tones: string[], bark = '#4b4
 }
 
 /** `n` upright cards through the same axis. */
-function crossed(n: number, w: number, h: number, y = 0, lean = 0) {
+export function crossed(n: number, w: number, h: number, y = 0, lean = 0) {
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < n; i++) {
     const g = new THREE.PlaneGeometry(w, h);
@@ -373,7 +374,7 @@ function crossed(n: number, w: number, h: number, y = 0, lean = 0) {
 }
 
 /** Light foliage as one soft volume: normals lean outwards and up instead of along each card. */
-function skyNormals(g: THREE.BufferGeometry, up: number) {
+export function skyNormals(g: THREE.BufferGeometry, up: number) {
   const p = g.getAttribute('position'), n = g.getAttribute('normal');
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -388,8 +389,8 @@ function skyNormals(g: THREE.BufferGeometry, up: number) {
 
 const AUTUMN = ['#8a5a2c', '#a8742f', '#6d4a28', '#7c6a34'];
 
-/** Bare tree: tapering limbs, with the finest branches as cards of twigs. */
-function treeParts(seed: number) {
+/** Tree: tapering limbs, with the finest branches as cards of twigs or leaves (`leafy` times larger). */
+export function treeParts(seed: number, leafy = 1) {
   const rng = new Rng(seed);
   const limbs: THREE.BufferGeometry[] = [], twigs: THREE.BufferGeometry[] = [];
   const up = new THREE.Vector3(0, 1, 0);
@@ -409,7 +410,7 @@ function treeParts(seed: number) {
     limbs.push(g);
     const end = start.clone().addScaledVector(dir, len);
     if (depth <= 1) {
-      twig(start.clone().lerp(end, 0.55), dir, rng.range(1.3, 1.9));
+      twig(start.clone().lerp(end, 0.55), dir, rng.range(1.3, 1.9) * leafy);
       return;
     }
     const kids = rng.int(3, 4);
@@ -524,7 +525,9 @@ export function undergrowth(ctx: Ctx, info: CityInfo, seed: number, amount = 1, 
 function drawFir(c: CanvasRenderingContext2D, r: Rng, W: number, H: number, snow: number) {
   const mid = H / 2;
   c.lineCap = 'round';
-  const tones = ['#1a2f22', '#243f2a', '#1e372a', '#2e4b2e', '#38562f'];
+  // without snow the needles themselves carry the picture: finer and sunlit
+  const bare = snow === 0;
+  const tones = bare ? ['#3c5228', '#4c6530', '#33491f', '#5e7838', '#718a44'] : ['#1a2f22', '#243f2a', '#1e372a', '#2e4b2e', '#38562f'];
   const twig = (x0: number, y0: number, x1: number, y1: number, l: number) => {
     const a0 = Math.atan2(y1 - y0, x1 - x0), len = Math.hypot(x1 - x0, y1 - y0);
     c.strokeStyle = '#3b2c20';
@@ -533,13 +536,13 @@ function drawFir(c: CanvasRenderingContext2D, r: Rng, W: number, H: number, snow
     c.moveTo(x0, y0);
     c.lineTo(x1, y1);
     c.stroke();
-    const n = Math.max(4, Math.round(len / 2.6));
+    const n = Math.max(4, Math.round(len / (bare ? 1.7 : 2.6)));
     for (let k = 0; k <= n; k++) {
       const u = k / n, px = x0 + (x1 - x0) * u, py = y0 + (y1 - y0) * u, q = l * (1 - u * 0.45);
       for (const s of [-1, 1]) {
         const a = a0 + s * r.range(0.6, 1.05);
         c.strokeStyle = r.pick(tones);
-        c.lineWidth = 1.5;
+        c.lineWidth = bare ? 0.75 : 1.5;
         c.beginPath();
         c.moveTo(px, py);
         c.lineTo(px + Math.cos(a) * q, py + Math.sin(a) * q);
@@ -605,66 +608,74 @@ function pineGeometry() {
   return g;
 }
 
-function registerPines(ctx: Ctx) {
+function registerPines(ctx: Ctx, snow = 1) {
   const { inst } = ctx;
-  if (inst.has('pine')) return;
+  const id = snow ? '' : 'Green';
+  if (inst.has('pine' + id)) return;
   const trunk = new THREE.CylinderGeometry(0.05, 0.2, 7.2, 7, 1, true);
   trunk.translate(0, 3.5, 0);
-  inst.register('pineTrunk', trunk, once('pineBark', () => new THREE.MeshStandardMaterial({ color: 0x4a382b, roughness: 1, metalness: 0 })), true);
-  inst.register('pine', pineGeometry(), once('pineMat', () => leafMaterial(paint(256, 160, (c) => drawFir(c, new Rng(3), 256, 160, 1)), 0.3)), true);
+  inst.register('pineTrunk' + id, trunk, once('pineBark', () => new THREE.MeshStandardMaterial({ color: 0x6a5444, roughness: 1, metalness: 0 })), true);
+  inst.register('pine' + id, pineGeometry(), once('pineMat' + id, () => leafMaterial(snow ? paint(256, 160, (c) => drawFir(c, new Rng(3), 256, 160, snow)) : paint(768, 480, (c) => (c.scale(3, 3), drawFir(c, new Rng(3), 256, 160, 0))), 0.3)), true);
   // a whole tree on cards for the forest behind the fence
-  const card = once('pineFar', () =>
+  const card = once('pineFar' + id, () =>
     leafMaterial(
       paint(256, 512, (c) => {
         const r = new Rng(17);
         c.fillStyle = '#3b2c22';
         c.fillRect(124, 60, 8, 452);
-        for (let l = 0; l < 25; l++) {
-          const t = l / 24, y = 452 - t * 428, len = 118 * (1 - t) ** 0.9 + 8;
+        const N = snow ? 24 : 17;
+        // a few branches drawn once and stamped: thousands of needles per branch are far too slow to redraw
+        const twigs = [0, 1, 2].map(() => {
+          const e = document.createElement('canvas');
+          e.width = 256;
+          e.height = 120;
+          drawFir(e.getContext('2d')!, r, 256, 120, snow * 0.6);
+          return e;
+        });
+        for (let l = 0; l <= N; l++) {
+          const t = l / N, y = 452 - t * 428, len = 118 * (1 - t) ** 0.9 + 8;
           for (const s of [-1, 1])
             for (let k = 0; k < 3; k++) {
               c.save();
               c.translate(128, y + r.range(-6, 6));
               c.scale(s, 1);
               c.rotate(0.36 - t * 0.3 + r.range(-0.18, 0.18));
-              const L = len * r.range(0.72, 1.06) * (1 - k * 0.12);
-              c.scale(L / 256, Math.max(0.16, (L / 256) * 0.62));
+              const L = len * r.range(snow ? 0.72 : 0.5, 1.06) * (1 - k * 0.12);
+              c.scale(L / 256, Math.max(snow ? 0.16 : 0.1, (L / 256) * (snow ? 0.62 : 0.42)));
               c.translate(0, -60);
-              drawFir(c, r, 256, 120, 0.6);
+              c.drawImage(twigs[(l + k) % twigs.length], 0, 0);
               c.restore();
             }
+        }
+        if (snow) return;
+        // each layer of branches lies in the shade of the one above it
+        c.globalCompositeOperation = 'source-atop';
+        for (let l = 0; l <= N; l++) {
+          const y = 452 - (l / N) * 428, g = c.createLinearGradient(0, y - 12, 0, y + 16);
+          g.addColorStop(0, 'rgba(10,18,6,0.62)');
+          g.addColorStop(1, 'rgba(150,170,80,0.22)');
+          c.fillStyle = g;
+          c.fillRect(0, y - 12, 256, 28);
         }
       }),
       0.3,
       0.75,
     ),
   );
-  inst.register('pineFar', crossed(2, 4.9, 8.2), card, false);
+  inst.register('pineFar' + id, crossed(2, 4.9, 8.2), card, false);
 }
 
-export function pine(ctx: Ctx, x: number, z: number, scale: number, rng: Rng) {
-  registerPines(ctx);
-  const m = trs(x, 0, z, rng.range(0, 6.28), scale);
-  ctx.inst.add('pine', m);
-  ctx.inst.add('pineTrunk', m);
+export function pine(ctx: Ctx, x: number, z: number, scale: number, rng: Rng, y = 0, snow = 1) {
+  registerPines(ctx, snow);
+  const m = trs(x, y, z, rng.range(0, 6.28), scale), id = snow ? '' : 'Green';
+  const c = snow ? undefined : new THREE.Color(1.15, 1.12, 0.8).multiplyScalar(rng.range(0.85, 1.25));
+  ctx.inst.add('pine' + id, m, c);
+  ctx.inst.add('pineTrunk' + id, m);
 }
 
-export function farPine(ctx: Ctx, x: number, z: number, scale: number, rng: Rng) {
-  registerPines(ctx);
-  ctx.inst.add('pineFar', trs(x, 0, z, rng.range(0, 3), scale));
-}
-
-function noise2(seed: number) {
-  const g = new Float32Array(65536);
-  const r = new Rng(seed);
-  for (let i = 0; i < g.length; i++) g[i] = r.next();
-  const at = (x: number, y: number) => g[((y & 255) << 8) | (x & 255)];
-  return (x: number, y: number) => {
-    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
-    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-    const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1);
-    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-  };
+export function farPine(ctx: Ctx, x: number, z: number, scale: number, rng: Rng, y = 0, snow = 1) {
+  registerPines(ctx, snow);
+  ctx.inst.add('pineFar' + (snow ? '' : 'Green'), trs(x, y, z, rng.range(0, 3), scale));
 }
 
 /** Fresh snow: almost white, soft hollows, a fine sparkle. World-scaled UVs. */
@@ -755,11 +766,22 @@ export function boulder(decor: THREE.Group, x: number, z: number, sx: number, sy
   decor.add(m);
 }
 
-/** A ring of mountains: one height field with ridges, rock on the steep faces and snow on the rest. */
-export function mountainRing(decor: THREE.Group, seed: number) {
+export interface MountainLook {
+  /** Height above which snow lies (metres). */
+  snow: number;
+  /** Trees or scrub on the lower slopes: colour and how high they reach. */
+  wood: [number, number, number];
+  treeline: number;
+  rock: [number, number, number];
+  height: number;
+  near?: number;
+  low?: number;
+}
+/** A ring of mountains: one height field with ridges, rock on the steep faces and snow or grass on the rest. */
+export function mountainRing(decor: THREE.Group, seed: number, look?: MountainLook) {
   const n = noise2(seed);
-  const A = IS_TOUCH ? 128 : 192, R = IS_TOUCH ? 12 : 16;
-  const r0 = 118, r1 = 300;
+  const A = (IS_TOUCH ? 128 : 192) * (look ? 1.5 : 1), R = (IS_TOUCH ? 12 : 16) * (look ? 2 : 1);
+  const r0 = look?.near ?? 118, r1 = look ? 420 : 300;
   const ridge = (x: number, z: number) => {
     let v = 0, a = 0.55, f = 0.011;
     for (let o = 0; o < 4; o++) {
@@ -776,7 +798,7 @@ export function mountainRing(decor: THREE.Group, seed: number) {
       const ca = Math.cos(a), sa = Math.sin(a), x = ca * d, z = sa * d;
       // sampled on the unit circle so the seam at i = A closes
       const rise = smoothstep(0, 0.75, t);
-      const h = rise * (18 + ridge(x, z) * 118) - 4;
+      const h = look ? rise * ((look.low ?? 14) + ridge(x, z) * look.height) - 6 : rise * (18 + ridge(x, z) * 118) - 4;
       pos.push(x, h, z);
       if (i < A && j < R) {
         const k = j * (A + 1) + i;
@@ -798,7 +820,29 @@ export function mountainRing(decor: THREE.Group, seed: number) {
     const c = [rock * 1.0, rock * 1.02, rock * 1.08].map((v, k) => v + ([0.86, 0.9, 0.96][k] - v) * snow);
     [0.1, 0.15, 0.13].forEach((w, k) => (col[i * 3 + k] = c[k] + (w - c[k]) * wood));
   }
+  if (look)
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), up = nor.getY(i), e = n(x * 0.06, z * 0.06), f = n(x * 0.31, z * 0.31);
+      const snow = smoothstep(look.snow - 12, look.snow + 12, y + (e - 0.5) * 36) * smoothstep(0.42, 0.66, up + (f - 0.5) * 0.3);
+      const wood = (1 - smoothstep(look.treeline - 14, look.treeline + 10, y + (e - 0.5) * 30)) * smoothstep(0.45, 0.62, up + (f - 0.5) * 0.25);
+      const k = 0.72 + f * 0.5;
+      for (let c = 0; c < 3; c++) {
+        const rock = look.rock[c] * k, green = look.wood[c] * (0.7 + f * 0.6);
+        const v = rock + (green - rock) * wood;
+        col[i * 3 + c] = v + ([0.7, 0.74, 0.8][c] - v) * snow;
+      }
+    }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (look) {
+    const uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) uv.set([(p.getX(i) + p.getY(i) * 0.6) / 46, (p.getZ(i) + p.getY(i) * 0.6) / 46], i * 2);
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const m = new THREE.Mesh(g, once('mountainRock', () => farFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, normalMap: assets.tex('rock_face_03').normal, normalScale: new THREE.Vector2(1.5, 1.5) }), 0.42)));
+    m.userData.keep = true;
+    m.name = 'mountains';
+    decor.add(m);
+    return;
+  }
   const m = new THREE.Mesh(g, once('mountainMat', () => farFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }), 0.5)));
   m.userData.keep = true;
   m.name = 'mountains';

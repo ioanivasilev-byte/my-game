@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CollisionWorld } from './CollisionWorld';
+import { MAX_SLOPE, type CollisionWorld } from './CollisionWorld';
 
 export interface NavNode {
   id: number;
@@ -48,8 +48,10 @@ export class NavGraph {
       for (let ix = 0; ix < this.cols; ix++) {
         const x = this.minX + ix * SPACING, z = this.minZ + iz * SPACING;
         const tops: number[] = [];
+        const T = col.terrain, soil = T ? T.h(x, z) : -Infinity;
+        if (T && T.slope(x, z) < MAX_SLOPE * 0.85 && T.depth(x, z) < 1.25) tops.push(soil);
         col.query(x - 0.05, z - 0.05, x + 0.05, z + 0.05, (b) => {
-          if (b.maxY < -6 || b.maxY > 14) return;
+          if (b.maxY < -6 || b.maxY > (T ? T.max + 9 : 14) || b.maxY < soil - 0.02) return;
           if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return;
           if (b.surface === 'glass' || b.penetrable) return;
           tops.push(b.maxY);
@@ -139,6 +141,7 @@ export class NavGraph {
       const fy = this.col.floorHeight(x, z, 0.15, prevY + 0.5);
       if (!isFinite(fy)) return false;
       if (fy - prevY > 0.5 || prevY - fy > 0.6) return false;
+      if (this.col.terrain && this.col.terrain.h(x, z) > fy - 0.02 && this.col.terrain.slope(x, z) > MAX_SLOPE) return false;
       if (!this.col.capsuleFree(x, fy + 0.45, z, R * 0.85, H - 0.45)) return false;
       prevY = fy;
     }

@@ -5,6 +5,7 @@ import type { Atmosphere } from './Atmosphere';
 import { audio } from '../audio/AudioEngine';
 import { rand } from '../core/math';
 import { settings } from '../core/Settings';
+import type { ThemeId } from '../assets/manifest';
 
 export type WeatherId = 'dusk' | 'rain' | 'storm' | 'night' | 'fog';
 /** Strength of the light on soldiers in each weather. */
@@ -16,7 +17,18 @@ export const WEATHERS: { id: WeatherId; name: string; desc: string }[] = [
   { id: 'night', name: 'NIGHT', desc: 'Darkness. Night vision [N] and weapon light [T]. Enemies see less far.' },
   { id: 'fog', name: 'FOG', desc: 'Dense fog: close-quarters fights, short sight lines.' },
 ];
-export const weatherName = (w: WeatherId) => WEATHERS.find((x) => x.id === w)?.name ?? w;
+/** The same weathers under the names that fit a landscape. */
+const NAMES: Record<ThemeId, Partial<Record<WeatherId, { name: string; desc: string }>>> = {
+  desert: {
+    dusk: { name: 'AFTERNOON', desc: 'Hard light, long shadows, clear air.' },
+    rain: { name: 'DUSTY WIND', desc: 'Sand in the air takes the edge off long shots.' },
+    storm: { name: 'SANDSTORM', desc: 'A wall of sand: close fights, short sight lines.' },
+    fog: { name: 'HAZE', desc: 'Dense haze: close-quarters fights, short sight lines.' },
+  },
+  alpine: { dusk: { name: 'SUNNY', desc: 'High sun, white clouds, clear mountain air.' } },
+};
+export const weatherInfo = (w: { id: WeatherId; name: string; desc: string }, theme?: ThemeId) => ({ ...w, ...(theme && NAMES[theme][w.id]) });
+export const weatherName = (w: WeatherId, theme?: ThemeId) => (theme && NAMES[theme][w]?.name) || (WEATHERS.find((x) => x.id === w)?.name ?? w);
 export function pickWeather(choice: WeatherId | 'random'): WeatherId {
   if (choice !== 'random') return choice;
   const r = Math.random();
@@ -50,6 +62,23 @@ const LOOKS: Record<WeatherId, Look> = {
   fog: { bg: 0.3, env: 0.42, sun: 0.8, sunColor: 0xd8d4cc, hemi: 0.7, hemiSky: 0x9aa0a8, hemiGround: 0x3a3936, fog: 0x7d8186, fogDensity: 0.045, lamps: 1.1, exposure: 1.05, sight: 34, rain: 0, blur: -1 },
 };
 
+/** Daytime of the landscape maps, by theme: what differs from the city's evening. */
+const DAY: Record<ThemeId, Partial<Record<WeatherId, Partial<Look>>>> = {
+  desert: {
+    dusk: { bg: 0.85, env: 1.15, sun: 5.6, sunColor: 0xffe2ba, hemi: 1.15, hemiSky: 0xb4c4dc, hemiGround: 0xc8a47c, fog: 0xd9c5a8, fogDensity: 0.0085, lamps: 0.6, exposure: 1.15 },
+    rain: { bg: 0.45, env: 0.5, sun: 1.6, sunColor: 0xf0c48c, hemi: 0.75, hemiSky: 0xcfae84, hemiGround: 0x8a6844, fog: 0xc09a6c, fogDensity: 0.021, lamps: 0.8, exposure: 0.95, rain: 0, blur: 0.5, sight: 80 },
+    storm: { bg: 0.3, env: 0.4, sun: 0.7, sunColor: 0xe0a868, hemi: 0.8, hemiSky: 0xc0935c, hemiGround: 0x75542f, fog: 0xa87c4c, fogDensity: 0.042, lamps: 1.2, exposure: 0.95, rain: 0, blur: -1, sight: 42 },
+    night: { hemiSky: 0x4a5a80, hemiGround: 0x1a1510 },
+    fog: { fog: 0xb8a892, sunColor: 0xe8d8bc, hemiGround: 0x6a543c },
+  },
+  alpine: {
+    dusk: { bg: 1, env: 1.25, sun: 4.8, sunColor: 0xfff0d8, hemi: 1.35, hemiSky: 0xa8c4ec, hemiGround: 0x74805a, fog: 0xa9bccd, fogDensity: 0.0085, lamps: 0.4, exposure: 1.05 },
+    rain: { hemiGround: 0x38402e, fog: 0x6a747c },
+    storm: { hemiGround: 0x282e24 },
+    fog: { fog: 0x9aa5ab, hemiGround: 0x4c5640 },
+  },
+};
+
 const N_DROPS = 2400;
 const BOX = 22;
 const TOP = 16;
@@ -80,10 +109,13 @@ export class Weather {
     private readonly renderer: THREE.WebGLRenderer,
     /** Snow-covered map: rain becomes snowfall, and it snows lightly in any weather. */
     readonly snowy = false,
+    private readonly theme?: ThemeId,
   ) {
     this.id = id;
     this.look = snowy ? { ...LOOKS[id], hemiGround: id === 'night' ? 0x2a3040 : 0x8a9098, fog: id === 'rain' || id === 'storm' ? 0x9aa2ac : LOOKS[id].fog, rain: 0 } : LOOKS[id];
+    if (theme) this.look = { ...this.look, ...DAY[theme][id] };
     this.apply();
+    if (theme === 'desert' && (id === 'rain' || id === 'storm')) this.buildSnow(id === 'storm' ? 1.4 : 0.8);
     if (this.look.rain > 0) this.buildRain();
     if (snowy) this.buildSnow(LOOKS[id].rain > 0 ? LOOKS[id].rain : 0.45);
     this.flashlight = new THREE.SpotLight(0xfff2dc, 0, 42, 0.36, 0.55, 1.6);
@@ -161,7 +193,7 @@ export class Weather {
     grd.addColorStop(1, 'rgba(255,255,255,0)');
     x.fillStyle = grd;
     x.fillRect(0, 0, 32, 32);
-    const m = new THREE.PointsMaterial({ color: 0xffffff, size: 0.07, map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.9, depthWrite: false, fog: true });
+    const m = new THREE.PointsMaterial({ color: this.theme === 'desert' ? 0xd8a468 : 0xffffff, size: this.theme === 'desert' ? 0.045 : 0.07, map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.9, depthWrite: false, fog: true });
     this.snow = new THREE.Points(g, m);
     this.snow.frustumCulled = false;
     this.snow.renderOrder = 2;
@@ -172,8 +204,10 @@ export class Weather {
     const p = this.flakes!;
     const n = p.length / 3;
     const t = performance.now() * 0.001;
-    const fall = (this.id === 'storm' ? 2.6 : 1.3) * dt;
-    const wind = (this.id === 'storm' ? 2.4 : 0.5) * dt;
+    // sand flies almost level
+    const dust = this.theme === 'desert';
+    const fall = (dust ? 0.5 : this.id === 'storm' ? 2.6 : 1.3) * dt;
+    const wind = (dust ? (this.id === 'storm' ? 15 : 8) : this.id === 'storm' ? 2.4 : 0.5) * dt;
     if (!this.snowInit) {
       for (let i = 0; i < n; i++) {
         p[i * 3] = cam.x + rand(-SNOW_BOX, SNOW_BOX);
@@ -255,7 +289,7 @@ export class Weather {
     }
 
     // --- lightning
-    if (this.id === 'storm') {
+    if (this.id === 'storm' && this.theme !== 'desert') {
       this.lightningTimer -= dt;
       if (this.lightningTimer <= 0) {
         this.lightningTimer = rand(7, 18);

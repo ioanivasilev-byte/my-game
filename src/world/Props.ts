@@ -273,7 +273,7 @@ export function bench(ctx: Ctx, x: number, z: number, alongX: boolean) {
 }
 
 /** Pile of sandbags forming a defensive wall. */
-export function sandbags(ctx: Ctx, x: number, z: number, length: number, alongX: boolean, rows = 3) {
+export function sandbags(ctx: Ctx, x: number, z: number, length: number, alongX: boolean, rows = 3, y = 0) {
   if (!ctx.inst.has('sandbag')) {
     const g = new THREE.CapsuleGeometry(0.16, 0.42, 4, 8);
     g.rotateZ(Math.PI / 2);
@@ -287,8 +287,8 @@ export function sandbags(ctx: Ctx, x: number, z: number, length: number, alongX:
       const o = -length / 2 + 0.31 + i * 0.62 + (r % 2 ? 0.31 : 0);
       if (o > length / 2 - 0.2) continue;
       const px = alongX ? x + o : x, pz = alongX ? z : z + o;
-      ctx.inst.add('sandbag', trs(px, 0.09 + r * 0.19, pz, (alongX ? 0 : Math.PI / 2) + ctx.rng.range(-0.08, 0.08)), new THREE.Color().setScalar(ctx.rng.range(0.8, 1.05)));
+      ctx.inst.add('sandbag', trs(px, y + 0.09 + r * 0.19, pz, (alongX ? 0 : Math.PI / 2) + ctx.rng.range(-0.08, 0.08)), new THREE.Color().setScalar(ctx.rng.range(0.8, 1.05)));
     }
   const hx = alongX ? length / 2 : 0.28, hz = alongX ? 0.28 : length / 2;
-  ctx.wb.collider(x - hx, 0, z - hz, x + hx, rows * 0.19 + 0.02, z + hz, 'dirt');
+  ctx.wb.collider(x - hx, y - 0.3, z - hz, x + hx, y + rows * 0.19 + 0.02, z + hz, 'dirt');
 }

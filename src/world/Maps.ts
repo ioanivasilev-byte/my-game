@@ -7,10 +7,14 @@ import { buildPort } from './PortMap';
 import { buildWinter } from './WinterMap';
 import { buildAirport } from './AirportMap';
 import { buildRange } from './RangeMap';
+import { buildMedina } from './MedinaMap';
+import { buildPass } from './PassMap';
+import { buildValley } from './ValleyMap';
+import type { ThemeId } from '../assets/manifest';
 
-export type MapId = 'city' | 'depot' | 'metro' | 'port' | 'winter' | 'airport' | 'range';
+export type MapId = 'city' | 'depot' | 'metro' | 'port' | 'winter' | 'airport' | 'medina' | 'pass' | 'valley' | 'range';
 
-interface MapDef { id: MapId; name: string; desc: string; build: (ctx: Ctx, decor: THREE.Group) => CityInfo }
+interface MapDef { theme?: ThemeId; id: MapId; name: string; desc: string; build: (ctx: Ctx, decor: THREE.Group) => CityInfo }
 
 export const MAPS: MapDef[] = [
   { id: 'city', name: 'ABANDONED CITY', desc: 'Panel blocks, a boulevard, an underpass and a factory district. Large, many routes.', build: buildCity },
@@ -19,6 +23,9 @@ export const MAPS: MapDef[] = [
   { id: 'port', name: 'PORT', desc: 'Cargo harbour: a moored ship with a playable deck and bridge, a gantry crane, container lanes and a warehouse.', build: buildPort },
   { id: 'winter', name: 'WINTER BASE', desc: 'Snowed-in mountain radar station: barracks, a command bunker, the radar hill and a vehicle hangar. Falling snow.', build: buildWinter },
   { id: 'airport', name: 'OLD AIRPORT', desc: 'Closed regional airport: a two-storey terminal, a stranded airliner you can board and cross, the control tower and a hangar.', build: buildAirport },
+  { id: 'medina', name: 'MEDINA', theme: 'desert', desc: 'Moroccan old town in the desert: a souk under awnings, courtyard houses with roof terraces, a dye works, a kasbah and an oasis.', build: buildMedina },
+  { id: 'pass', name: 'MOUNTAIN PASS', theme: 'alpine', desc: 'High pass with real slopes: a gorge with two bridges, a stone hamlet, a mountain hut, a sawmill and pine woods.', build: buildPass },
+  { id: 'valley', name: 'RIVER VALLEY', theme: 'alpine', desc: 'Meadows on both sides of a river you can wade: an old stone bridge, a water mill, a farm and a castle ruin.', build: buildValley },
 ];
 /** The training ground: only reached from the TRAINING page. */
 export const TRAINING_MAP: MapDef = { id: 'range', name: 'TRAINING GROUND', desc: 'Firing line and obstacle lane.', build: buildRange };
