@@ -91,7 +91,7 @@ class Arm {
     _a.copy(this.axis).applyQuaternion(_f).multiplyScalar(0.235).add(_w);
     _d.set(0.22, -0.34, 0.16).sub(_a);
     const len = _d.length();
-    this.upper.visible = _w.z < -0.66;
+    this.upper.visible = _a.z < -0.3;
     this.upper.position.copy(_a);
     this.upper.quaternion.setFromUnitVectors(_Y, _d.divideScalar(len));
     this.upper.scale.set(1, len / 0.3, 1);
@@ -130,13 +130,17 @@ export class FirstPersonArms {
   constructor(look: SoldierLook) {
     const m = handAssets.skinMaterial(false);
     this.arms = [new Arm(0, m), new Arm(1, m)];
-    this.arms[0].twist.add(buildWatch());
     this.root.add(this.arms[0].group, this.arms[1].group);
     this.setLook(look);
   }
 
+  private watch: THREE.Object3D | null = null;
   setLook(look: SoldierLook) {
-    const skin = handAssets.skinMaterial(DARK.has(look.person)), cloth = soldierAssets.bodyMaterial(look.scheme, look.armband, true);
+    const h = look.hands ?? { gloves: 'none', watch: 'field', sleeve: 'rolled' };
+    if (this.watch) this.arms[0].twist.remove(this.watch);
+    this.watch = h.watch === 'none' ? null : buildWatch(h.watch);
+    if (this.watch) this.arms[0].twist.add(this.watch);
+    const skin = handAssets.skinMaterial(DARK.has(look.person), h.gloves, h.sleeve, look.camo), cloth = soldierAssets.bodyMaterial(look.scheme, look.armband, true);
     for (const a of this.arms) {
       a.skin.material = skin;
       a.cloth.material = a.upper.material = cloth;

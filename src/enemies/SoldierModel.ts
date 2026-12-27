@@ -23,6 +23,8 @@ export interface SoldierLook {
   mask?: boolean;
   pattern?: Pattern;
   armband: number;
+  /** Gloves, watch and sleeves, seen in first person. */
+  hands?: { gloves: string; watch: string; sleeve: string };
 }
 export type Gear = 'helmet1' | 'helmet2' | 'nvg' | 'headset' | 'strap' | 'glasses' | 'goggles' | 'balaclava' | 'gaiter' | 'scarf' | 'admin' | 'radio' | 'pack' | 'holster' | 'dump' | 'knees';
 

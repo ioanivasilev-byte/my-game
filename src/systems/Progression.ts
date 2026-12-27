@@ -8,7 +8,7 @@ import { WEAPONS, type WeaponDef } from '../weapons/WeaponData';
  */
 
 export type AttachmentId = 'suppressor' | 'extmag' | 'grip' | 'laser';
-export type CamoId = 'none' | 'woodland' | 'digital' | 'urban' | 'tiger' | 'gold' | 'arctic' | 'crimson' | 'champion';
+export type CamoId = 'none' | 'woodland' | 'digital' | 'urban' | 'tiger' | 'gold' | 'arctic' | 'crimson' | 'champion' | 'sand' | 'hex' | 'topo' | 'carbon' | 'lava' | 'damascus' | 'ghost';
 
 export interface WeaponLook {
   att: AttachmentId[];
@@ -22,13 +22,20 @@ export const ATTACHMENTS: { id: AttachmentId; name: string; desc: string; kills:
   { id: 'laser', name: 'TACTICAL LASER', desc: '−35% hip-fire spread.', kills: 50 },
 ];
 
-export const CAMOS: { id: CamoId; name: string; desc: string; kills: number; headshots: number; dailies?: number; season?: boolean }[] = [
+export const CAMOS: { id: CamoId; name: string; desc: string; kills: number; headshots: number; dailies?: number; season?: boolean; missions?: number }[] = [
   { id: 'none', name: 'FACTORY', desc: 'Standard finish.', kills: 0, headshots: 0 },
   { id: 'woodland', name: 'WOODLAND', desc: '25 kills with this weapon.', kills: 25, headshots: 0 },
   { id: 'urban', name: 'URBAN', desc: '15 headshots with this weapon.', kills: 0, headshots: 15 },
   { id: 'digital', name: 'DIGITAL', desc: '75 kills with this weapon.', kills: 75, headshots: 0 },
   { id: 'tiger', name: 'TIGER', desc: '40 headshots with this weapon.', kills: 0, headshots: 40 },
   { id: 'gold', name: 'GOLD', desc: '150 kills and 60 headshots with this weapon.', kills: 150, headshots: 60 },
+  { id: 'sand', name: 'DUNE', desc: '10 kills with this weapon.', kills: 10, headshots: 0 },
+  { id: 'hex', name: 'HEXAGON', desc: '50 kills with this weapon.', kills: 50, headshots: 0 },
+  { id: 'carbon', name: 'CARBON', desc: '100 kills with this weapon.', kills: 100, headshots: 0 },
+  { id: 'lava', name: 'MAGMA', desc: '25 headshots with this weapon.', kills: 0, headshots: 25 },
+  { id: 'damascus', name: 'DAMASCUS', desc: '200 kills with this weapon.', kills: 200, headshots: 0 },
+  { id: 'topo', name: 'CONTOUR', desc: 'Finish 3 campaign missions (all weapons).', kills: 0, headshots: 0, missions: 3 },
+  { id: 'ghost', name: 'GHOST', desc: 'Finish the campaign (all weapons).', kills: 0, headshots: 0, missions: 5 },
   { id: 'arctic', name: 'ARCTIC', desc: 'Complete 5 daily challenges (all weapons).', kills: 0, headshots: 0, dailies: 5 },
   { id: 'crimson', name: 'CRIMSON', desc: 'Complete 15 daily challenges (all weapons).', kills: 0, headshots: 0, dailies: 15 },
   { id: 'champion', name: 'CHAMPION', desc: 'Finish a season in the top 10 of the leaderboard (all weapons).', kills: 0, headshots: 0, season: true },
@@ -68,10 +75,12 @@ export interface Profile {
   done: string[];
   modes: string[];
   daily: DailyState;
+  /** Campaign missions finished. */
+  missions: string[];
 }
 
 const KEY = 'blackout.profile.v1';
-export const blankProfile = (): Profile => ({ xp: 0, counters: {}, weaponKills: {}, weaponHeadshots: {}, looks: {}, done: [], modes: [], daily: { day: '', progress: {}, claimed: [], sweep: false } });
+export const blankProfile = (): Profile => ({ xp: 0, counters: {}, weaponKills: {}, weaponHeadshots: {}, looks: {}, done: [], modes: [], daily: { day: '', progress: {}, claimed: [], sweep: false }, missions: [] });
 
 function load(): Profile {
   try {
@@ -113,6 +122,7 @@ export function camoUnlocked(wid: string, c: CamoId) {
   if (!def) return false;
   if (def.season) return account.get().awards.length > 0;
   const p = profile.get();
+  if (def.missions) return (p.missions ?? []).length >= def.missions;
   if (def.dailies) return (p.counters.dailies ?? 0) >= def.dailies;
   return (p.weaponKills[wid] ?? 0) >= def.kills && (p.weaponHeadshots[wid] ?? 0) >= def.headshots;
 }
@@ -240,7 +250,7 @@ export function newUnlockFor(weaponId: string, headshot: boolean): string | null
   const hs = p.weaponHeadshots[weaponId] ?? 0;
   const a = ATTACHMENTS.find((x) => x.kills === k);
   if (a) return `${a.name} UNLOCKED`;
-  const c = CAMOS.find((x) => x.id !== 'none' && ((x.kills === k && hs >= x.headshots) || (headshot && x.headshots === hs && x.headshots > 0 && k >= x.kills)));
+  const c = CAMOS.find((x) => x.id !== 'none' && !x.dailies && !x.season && !x.missions && ((x.kills === k && hs >= x.headshots) || (headshot && x.headshots === hs && x.headshots > 0 && k >= x.kills)));
   return c ? `${c.name} CAMO UNLOCKED` : null;
 }
 

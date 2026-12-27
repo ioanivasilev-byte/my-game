@@ -1,3 +1,4 @@
+import { camoSwatch } from '../weapons/WeaponModels';
 import { keyName } from '../core/Keys';
 import { IS_TOUCH } from '../core/Device';
 import { useState } from 'react';
@@ -41,7 +42,7 @@ const EQUIP: Record<string, [string, string]> = {
   smoke: ['SMOKE GRENADE ×1', 'THICK SCREEN FOR 17 S'],
   flash: ['FLASHBANG ×2', 'BLINDS AND DEAFENS EVERYONE LOOKING AT IT'],
 };
-const CAMO_SWATCH: Record<CamoId, string> = {
+const CAMO_SWATCH: Partial<Record<CamoId, string>> = {
   arctic: 'radial-gradient(circle at 30% 35%,#9aa3ab 20%,transparent 22%),radial-gradient(circle at 70% 65%,#6a737b 16%,transparent 18%),#d8dde2',
   champion: 'radial-gradient(circle at 30% 35%,#b8862b 20%,transparent 22%),radial-gradient(circle at 70% 65%,#e9c46a 16%,transparent 18%),#0d0d0f',
   crimson: 'radial-gradient(circle at 30% 35%,#7a1a1e 20%,transparent 22%),radial-gradient(circle at 70% 65%,#a32a2a 16%,transparent 18%),#1c0a0b',
@@ -225,7 +226,7 @@ function Weapons() {
             const un = camoUnlocked(base.id, c.id);
             return (
               <button key={c.id} className={'camo' + (look.camo === c.id ? ' on' : '') + (un ? '' : ' locked')} title={c.desc} onClick={() => pickCamo(c.id)} onMouseEnter={() => audio.ui('hover')}>
-                <span className="camo-swatch" style={{ background: CAMO_SWATCH[c.id] }} />
+                <span className="camo-swatch" style={{ background: (CAMO_SWATCH[c.id] ??= `${camoSwatch(c.id)} 0 0 / 90px`) }} />
                 <span className="camo-name">{c.name}</span>
                 {!un && <span className="camo-req">{c.desc}</span>}
               </button>

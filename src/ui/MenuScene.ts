@@ -1,3 +1,4 @@
+import { FirstPersonArms } from '../weapons/FirstPersonArms';
 import * as THREE from 'three';
 import { assets } from '../assets/AssetManager';
 import { mat } from '../world/Materials';
@@ -10,7 +11,7 @@ import type { GrenadeKind } from '../combat/Grenades';
 import { graffitiTexture, signTexture, softParticle } from '../assets/ProceduralTextures';
 
 /** What the operators and armory pages put on show. */
-export type Showcase = { kind: 'operator' } | { kind: 'weapon'; id: string; look: { att: string[]; camo: string } } | { kind: 'equipment'; id: GrenadeKind };
+export type Showcase = { kind: 'operator' } | { kind: 'hands'; code: string } | { kind: 'weapon'; id: string; look: { att: string[]; camo: string } } | { kind: 'equipment'; id: GrenadeKind };
 /** Free part of the screen next to the lists, as fractions of the window (centre and size). */
 export interface StageRect {
   x: number;
@@ -238,6 +239,21 @@ export class MenuScene {
     this.item = null;
     if (what.kind === 'operator') return;
     let model: THREE.Object3D;
+    if (what.kind === 'hands') {
+      // both forearms side by side, fingers up: the left one shows its watch
+      const arms = new FirstPersonArms(lookFromCode(what.code)), q = new THREE.Quaternion();
+      for (const side of [0, 1] as const) {
+        const m = side ? 1 : -1;
+        q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0.25, 0, m * 0.97).normalize(), new THREE.Vector3(0, -1, 0), new THREE.Vector3(m * 0.97, 0, -0.25).normalize()));
+        arms.reach(side, _v.set(m * 0.085, 0.02, 0), q, _to.set(m * 0.1, -0.4, 0.02), [0.32, 0.36, 0.25]);
+      }
+      this.itemSize.set(0.3, 0.3, 0.12);
+      this.item = new THREE.Group();
+      this.item.add(arms.root);
+      this.item.position.copy(SHOW_AT);
+      this.scene.add(this.item);
+      return;
+    }
     if (what.kind === 'weapon') {
       const w = buildWeapon(what.id, true, true);
       dressWeapon(w, what.id, what.look, true);
@@ -284,7 +300,7 @@ export class MenuScene {
     (this.rain.material as THREE.LineBasicMaterial).opacity = 0.32 - (item ? 0.24 : 0.12) * f;
     if (item) {
       // muzzle to the left, slowly showing both the side and the front
-      item.rotation.set(0.06, (this.showcase.kind === 'weapon' ? Math.PI / 2 : 0.5) + Math.sin(t * 0.45) * 0.38 + this.spinS, 0);
+      item.rotation.set(0.06, (this.showcase.kind === 'weapon' ? Math.PI / 2 : this.showcase.kind === 'hands' ? 0 : 0.5) + Math.sin(t * 0.45) * 0.38 + this.spinS, 0);
     }
     if (this.soldier) {
       this.soldier.root.visible = !item;

@@ -58,12 +58,49 @@ export const EXTRAS: Item<ExtraId>[] = [
   { id: 'knees', name: 'KNEE PADS', level: 1 },
 ];
 
+export type GloveId = 'none' | 'tactical' | 'coyote' | 'half' | 'crimson' | 'winter' | 'goldline';
+export const GLOVES: Item<GloveId>[] = [
+  { id: 'none', name: 'BARE HANDS', level: 1 },
+  { id: 'tactical', name: 'TACTICAL', level: 1 },
+  { id: 'half', name: 'HALF-FINGER', level: 1 },
+  { id: 'coyote', name: 'COYOTE', level: 2 },
+  { id: 'winter', name: 'WINTER', level: 4 },
+  { id: 'crimson', name: 'CRIMSON', level: 8 },
+  { id: 'goldline', name: 'BLACK GOLD', level: 14 },
+];
+export type WatchId = 'field' | 'digital' | 'diver' | 'pilot' | 'gold' | 'none';
+export const WATCHES: Item<WatchId>[] = [
+  { id: 'field', name: 'FIELD', level: 1 },
+  { id: 'digital', name: 'DIGITAL', level: 1 },
+  { id: 'pilot', name: 'PILOT', level: 3 },
+  { id: 'diver', name: 'DIVER', level: 5 },
+  { id: 'gold', name: 'GOLD', level: 12 },
+  { id: 'none', name: 'NO WATCH', level: 1 },
+];
+export type SleeveId = 'rolled' | 'long' | 'tight' | 'ink';
+export const SLEEVES: Item<SleeveId>[] = [
+  { id: 'rolled', name: 'ROLLED UP', level: 1 },
+  { id: 'long', name: 'FULL LENGTH', level: 1 },
+  { id: 'tight', name: 'BLACK BASE LAYER', level: 1 },
+  { id: 'ink', name: 'TATTOOED ARMS', level: 6 },
+];
+/** What each operator has on the hands and wrists out of the box. */
+const HANDS: Record<string, { gloves: GloveId; watch: WatchId; sleeve: SleeveId }> = {
+  wraith: { gloves: 'none', watch: 'field', sleeve: 'rolled' },
+  nomad: { gloves: 'half', watch: 'field', sleeve: 'long' },
+  viper: { gloves: 'tactical', watch: 'digital', sleeve: 'rolled' },
+  atlas: { gloves: 'tactical', watch: 'field', sleeve: 'tight' },
+};
+
 export interface Skin {
   outfit: OutfitId;
   head: HeadId;
   face: FaceId;
   eyes: EyesId;
   extras: ExtraId[];
+  gloves: GloveId;
+  watch: WatchId;
+  sleeve: SleeveId;
 }
 
 const hasShell = (h: HeadId) => h === 'helmet1' || h === 'helmet2' || h === 'visor';
@@ -78,7 +115,7 @@ export function clash(s: Skin, kind: 'eyes' | 'extras', id: string): string | nu
 /** What the operator wears out of the box. */
 export function ownSkin(op: OperatorDef): Skin {
   const g = op.look.gear, pick = <T extends string>(list: Item<T>[], or: T) => list.find((i) => i.id !== 'none' && g.includes(i.id as Gear))?.id ?? or;
-  return { outfit: 'own', head: pick(HEADS, 'helmet1'), face: pick(FACES, 'none'), eyes: pick(EYES, 'none'), extras: EXTRAS.filter((e) => g.includes(e.id)).map((e) => e.id) };
+  return { outfit: 'own', head: pick(HEADS, 'helmet1'), face: pick(FACES, 'none'), eyes: pick(EYES, 'none'), extras: EXTRAS.filter((e) => g.includes(e.id)).map((e) => e.id), ...(HANDS[op.id] ?? HANDS.wraith) };
 }
 const has = <T extends string>(list: Item<T>[], id: unknown, or: T) => (list.some((i) => i.id === id) ? (id as T) : or);
 /** Saved data and data from other players both pass through here. */
@@ -88,6 +125,7 @@ function clean(op: OperatorDef, s: Partial<Record<keyof Skin, unknown>> | undefi
   return {
     outfit: has(OUTFITS, s.outfit, o.outfit), head: has(HEADS, s.head, o.head), face: has(FACES, s.face, o.face), eyes: has(EYES, s.eyes, o.eyes),
     extras: Array.isArray(s.extras) ? EXTRAS.filter((e) => (s.extras as unknown[]).includes(e.id)).map((e) => e.id) : o.extras,
+    gloves: has(GLOVES, s.gloves, o.gloves), watch: has(WATCHES, s.watch, o.watch), sleeve: has(SLEEVES, s.sleeve, o.sleeve),
   };
 }
 export const skinOf = (id: string) => clean(operatorById(id), settings.get().skins[id] as Partial<Skin> | undefined);
@@ -112,17 +150,17 @@ export function dressed(op: OperatorDef, s: Skin): SoldierLook {
   else if (s.face !== 'none') gear.push(s.face);
   if (s.eyes !== 'none' && !clash(s, 'eyes', s.eyes)) gear.push(s.eyes);
   for (const e of s.extras) if (!clash(s, 'extras', e)) gear.push(e);
-  return { ...op.look, gear, hat, mask: s.face === 'gasmask', scheme: s.outfit === 'own' ? op.look.scheme : s.outfit, camo: s.outfit === 'own' ? op.look.camo : out.camo, pattern: out.pattern };
+  return { ...op.look, gear, hat, mask: s.face === 'gasmask', scheme: s.outfit === 'own' ? op.look.scheme : s.outfit, camo: s.outfit === 'own' ? op.look.camo : out.camo, pattern: out.pattern, hands: { gloves: s.gloves, watch: s.watch, sleeve: s.sleeve } };
 }
 
 /** One string for the operator and the skin, as sent to the other players. */
 export function myOperatorCode() {
   const id = settings.get().operator, s = skinOf(id);
-  return [id, s.outfit, s.head, s.face, s.eyes, s.extras.join('.')].join('~');
+  return [id, s.outfit, s.head, s.face, s.eyes, s.extras.join('.'), s.gloves, s.watch, s.sleeve].join('~');
 }
 export function lookFromCode(code: unknown): SoldierLook {
-  const [id, outfit, head, face, eyes, extras] = String(code ?? '').slice(0, 200).split('~');
+  const [id, outfit, head, face, eyes, extras, gloves, watch, sleeve] = String(code ?? '').slice(0, 200).split('~');
   const op = OPERATORS.find((o) => o.id === id) ?? OPERATORS[0];
-  return dressed(op, clean(op, outfit ? { outfit, head, face, eyes, extras: (extras ?? '').split('.') } : undefined));
+  return dressed(op, clean(op, outfit ? { outfit, head, face, eyes, extras: (extras ?? '').split('.'), gloves, watch, sleeve } : undefined));
 }
 export const myLook = () => lookFromCode(myOperatorCode());

@@ -661,6 +661,13 @@ function camoTexture(camo: string) {
     arctic: ['#d8dde2', '#9aa3ab', '#6a737b', '#f2f4f6'],
     crimson: ['#1c0a0b', '#7a1a1e', '#3a0e10', '#a32a2a'],
     champion: ['#0d0d0f', '#b8862b', '#1e1a12', '#e9c46a'],
+    sand: ['#c0a273', '#9c7d50', '#d6bf94', '#7b6140'],
+    hex: ['#2b3138', '#3d464f', '#1c2025', '#5b6873'],
+    topo: ['#1d2a2b', '#6fae9c', '#24383a', '#6fae9c'],
+    carbon: ['#17181a', '#2c2e31', '#0e0f10', '#3a3d41'],
+    lava: ['#120c0a', '#ff6a1a', '#2a1510', '#ffb347'],
+    damascus: ['#8d9298', '#4b4f55', '#b9bec4', '#33363b'],
+    ghost: ['#e6e9ec', '#c4cad0', '#f6f8f9', '#8f979f'],
   };
   const cols = pal[camo] ?? pal.woodland;
   g.fillStyle = cols[0];
@@ -671,6 +678,51 @@ function camoTexture(camo: string) {
       const s = 8;
       g.fillRect(Math.floor(r() * 32) * s, Math.floor(r() * 32) * s, s * (1 + Math.floor(r() * 3)), s * (1 + Math.floor(r() * 2)));
     }
+  } else if (camo === 'hex' || camo === 'ghost') {
+    // honeycomb; rows and columns close on themselves at the edge of the tile
+    const R = 128 / 9, W = 256 / 10, H = 256 / 12;
+    for (let j = -1; j < 13; j++)
+      for (let i = -1; i < 11; i++) {
+        const n = (((i + 10) % 10) * 7 + ((j + 12) % 12) * 13) % 11;
+        g.fillStyle = cols[n < 5 ? 0 : n < 8 ? 1 : n < 10 ? 2 : 3];
+        g.beginPath();
+        for (let a = 0; a < 6; a++) g.lineTo((i + (j & 1 ? 0.5 : 0)) * W + Math.sin((a * Math.PI) / 3) * R * 0.95, j * H + Math.cos((a * Math.PI) / 3) * R * 0.95);
+        g.fill();
+      }
+  } else if (camo === 'carbon') {
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < 32; x++) {
+        const up = (x + y) % 4 < 2, l = g.createLinearGradient(x * 8, y * 8, x * 8 + (up ? 0 : 8), y * 8 + (up ? 8 : 0));
+        l.addColorStop(0, cols[2]);
+        l.addColorStop(0.5, up ? cols[3] : cols[1]);
+        l.addColorStop(1, cols[2]);
+        g.fillStyle = l;
+        g.fillRect(x * 8, y * 8, 8, 8);
+      }
+  } else if (camo === 'topo' || camo === 'lava' || camo === 'damascus') {
+    // lines of equal height on a wavy ground that repeats seamlessly
+    const im = g.getImageData(0, 0, 256, 256), d = im.data, w = (Math.PI * 2) / 256;
+    const rgb = cols.map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
+    const waves = Array.from({ length: 9 }, () => [Math.round(r() * 6 - 3), Math.round(r() * 6 - 3), r() * 6.28, 0.5 + r()]);
+    for (let y = 0; y < 256; y++)
+      for (let x = 0; x < 256; x++) {
+        let h = 0;
+        for (const [a, b, c, k] of waves) h += Math.sin((x * a + y * b) * w + c + Math.sin((y * b - x) * w) * 0.8) * k;
+        let c = rgb[0], k = 0, e = rgb[1];
+        if (camo === 'lava') {
+          k = Math.max(0, 1 - Math.abs(h) * 2.6);
+          e = k > 0.72 ? rgb[3] : rgb[1];
+          c = Math.sin(h * 5) > 0.3 ? rgb[2] : rgb[0];
+        } else {
+          const f = Math.abs(((h * (camo === 'topo' ? 1.5 : 2.4)) % 1 + 1) % 1 - 0.5) * 2;
+          k = camo === 'topo' ? Math.min(0.85, Math.max(0, (f - 0.72) * 6)) : f;
+          if (camo === 'damascus') c = Math.sin(h * 1.7) > 0 ? rgb[0] : rgb[2];
+          else if (h > 0) c = rgb[2];
+        }
+        const o = (y * 256 + x) * 4;
+        for (let i = 0; i < 3; i++) d[o + i] = c[i] + (e[i] - c[i]) * k;
+      }
+    g.putImageData(im, 0, 0);
   } else if (camo === 'tiger') {
     g.fillStyle = cols[1];
     for (let i = 0; i < 26; i++) {
@@ -699,6 +751,9 @@ function camoTexture(camo: string) {
   return t;
 }
 
+/** The pattern itself, for the buttons in the armory. */
+export const camoSwatch = (camo: string) => `url(${(camoTexture(camo).image as HTMLCanvasElement).toDataURL()})`;
+
 function camoMaterial(camo: string, base: THREE.MeshStandardMaterial) {
   const key = camo + ':' + base.uuid;
   let m = camoMats.get(key);
@@ -706,7 +761,13 @@ function camoMaterial(camo: string, base: THREE.MeshStandardMaterial) {
   if (camo === 'gold') {
     m = new THREE.MeshStandardMaterial({ color: 0xd8aa3c, roughness: 0.24, metalness: 1, roughnessMap: base.roughnessMap, bumpMap: base === materials().wood ? null : base.bumpMap, bumpScale: base.bumpScale, vertexColors: false });
   } else {
-    m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: camoTexture(camo), roughness: Math.max(0.55, base.roughness), metalness: Math.min(0.25, base.metalness), roughnessMap: base.roughnessMap, bumpMap: base.bumpMap, bumpScale: base.bumpScale, vertexColors: true });
+    const [rough, metal] = camo === 'damascus' ? [0.3, 0.95] : camo === 'carbon' ? [0.34, 0.3] : [Math.max(0.55, base.roughness), Math.min(0.25, base.metalness)];
+    m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: camoTexture(camo), roughness: rough, metalness: metal, roughnessMap: base.roughnessMap, bumpMap: base.bumpMap, bumpScale: base.bumpScale, vertexColors: true });
+  }
+  if (camo === 'lava') {
+    m.emissive.setHex(0xffffff);
+    m.emissiveMap = camoTexture(camo);
+    m.emissiveIntensity = 0.55;
   }
   camoMats.set(key, m);
   return m;
@@ -716,7 +777,7 @@ function camoMaterial(camo: string, base: THREE.MeshStandardMaterial) {
 export function dressWeapon(m: WeaponModel, id: string, look: Look, world = false) {
   const M = materials();
   if (look.camo !== 'none') {
-    const painted = new Set<THREE.Material>([M.metal, M.metalWorn, M.polymer, M.polymerTan, M.wood, M.olive]);
+    const painted = new Set<THREE.Material>([M.metal, M.metalWorn, M.polymer, M.polymerTan, M.wood, M.olive, M.fde]);
     m.root.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh && painted.has(mesh.material as THREE.Material)) mesh.material = camoMaterial(look.camo, mesh.material as THREE.MeshStandardMaterial);
