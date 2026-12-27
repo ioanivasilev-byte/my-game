@@ -20,10 +20,11 @@ import { invitedRoom } from '../net/Chat';
 import { account, accountsAvailable } from '../net/Account';
 import { markSeen, seenBefore } from './FirstVisit';
 import { startProgressSync } from '../net/ProgressSync';
+import { missionById } from '../systems/campaign/Missions';
 import type { MatchConfig } from '../net/Session';
 
 export type Phase = 'loading' | 'ready' | 'intro' | 'welcome' | 'menu' | 'deploying' | 'playing' | 'paused' | 'ended';
-export type MenuPage = 'home' | 'play' | 'lobby' | 'operators' | 'armory' | 'settings' | 'leaderboard' | 'training' | 'exit' | 'closed';
+export type MenuPage = 'home' | 'play' | 'lobby' | 'operators' | 'armory' | 'settings' | 'leaderboard' | 'training' | 'campaign' | 'exit' | 'closed';
 
 export interface AppState {
   phase: Phase;
@@ -187,15 +188,20 @@ class DirectorImpl {
   /** What the running session is, so RESTART repeats it. */
   training: 'range' | 'tutorial' | null = null;
   restart() {
-    return this.deploy(null, this.training);
+    return this.deploy(null, this.training, this.mission);
   }
-  async deploy(online: MatchConfig | null = null, training: 'range' | 'tutorial' | null = null) {
+  mission: string | null = null;
+  playMission(id: string) {
+    return this.deploy(null, null, id);
+  }
+  async deploy(online: MatchConfig | null = null, training: 'range' | 'tutorial' | null = null, mission: string | null = null) {
     if (this.deploying) return;
     this.training = training;
+    this.mission = mission;
     this.deploying = true;
     audio.init();
     audio.stopMenuMusic();
-    const map = mapInfo(training ? 'range' : (online?.map ?? settings.get().map));
+    const map = mapInfo(training ? 'range' : missionById(mission)?.map ?? (online?.map ?? settings.get().map));
     app.set({ phase: 'deploying', end: null, mapName: map.name });
     try {
       await this.game.loadMap(map.id);
@@ -206,7 +212,7 @@ class DirectorImpl {
     }
     matchRunning(true);
     this.useGamePipeline();
-    this.game.startMatch(online, training);
+    this.game.startMatch(online, training, false, mission);
     // render one frame immediately so the deploy screen fades into the world
     this.game.update(0.016);
     this.input.enabled = true;

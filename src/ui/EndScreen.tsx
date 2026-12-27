@@ -1,3 +1,4 @@
+import { MISSIONS } from '../systems/campaign/Missions';
 import { director } from '../core/Director';
 import type { EndStats } from '../core/Game';
 import { audio } from '../audio/AudioEngine';
@@ -12,14 +13,15 @@ export function EndScreen({ stats }: { stats: EndStats }) {
   const cls = r.winner === 'draw' ? 'draw' : stats.playerWon ? 'win' : 'lose';
   const board = director.game.scoreboard();
   const kd = stats.deaths ? (stats.kills / stats.deaths).toFixed(2) : stats.kills.toFixed(2);
+  const mi = MISSIONS.findIndex((m) => m.id === director.mission), mission = MISSIONS[mi], next = mission && MISSIONS[mi + 1];
   return (
     <div className={'end ' + cls}>
       <div className="end-inner">
         <div className="end-kicker">
-          {director.game.mode.info.name} · {r.reason}
+          {director.game.mode.info.name} · {mission ? `MISSION ${mission.n} OF ${MISSIONS.length}` : r.reason}
         </div>
-        <h1 className="end-title">{title}</h1>
-        <div className="end-score">
+        <h1 className="end-title">{mission ? mission.name + ' ✓' : title}</h1>
+        <div className="end-score" style={{ display: mission ? 'none' : undefined }}>
           <span className="blue">{r.blue}</span>
           <span className="sep">—</span>
           <span className="red">{r.red}</span>
@@ -40,7 +42,7 @@ export function EndScreen({ stats }: { stats: EndStats }) {
           {stats.xp ? ` · +${stats.xp} XP` : ''}
         </div>
         {stats.award && <Award a={stats.award} />}
-        <RankedLine />
+        {!mission && <RankedLine />}
         </div>
         <div className="end-board">
           {(['blue', 'red'] as const).map((t) => (
@@ -94,6 +96,20 @@ export function EndScreen({ stats }: { stats: EndStats }) {
               </button>
             ) : (
               <span className="end-wait">WAITING FOR THE HOST…</span>
+            )}
+          </div>
+        ) : mission ? (
+          <div className="modal-actions">
+            <button className="btn" onMouseEnter={() => audio.ui('hover')} onClick={() => (audio.ui('click'), director.quitToMenu())}>
+              MAIN MENU
+            </button>
+            <button className={'btn' + (next ? '' : ' primary')} onMouseEnter={() => audio.ui('hover')} onClick={() => (audio.ui('click'), void director.restart())}>
+              PLAY AGAIN
+            </button>
+            {next && (
+              <button className="btn primary" onMouseEnter={() => audio.ui('hover')} onClick={() => (audio.ui('click'), void director.playMission(next.id))}>
+                NEXT · {next.name}
+              </button>
             )}
           </div>
         ) : (

@@ -48,6 +48,7 @@ import { myLook } from '../systems/Skins';
 import { IntroFilm } from '../systems/IntroFilm';
 import { audio } from '../audio/AudioEngine';
 import { Killstreaks, STREAKS, type StreakId } from '../combat/Killstreaks';
+import { missionById } from '../systems/campaign/Missions';
 import { MedalTracker } from '../systems/Medals';
 import type { CalloutKind } from '../enemies/Bot';
 import type { RemotePlayer } from '../net/RemotePlayer';
@@ -825,8 +826,14 @@ export class Game {
     this.crash.clear();
   }
 
-  startMatch(online: MatchConfig | null = null, training: 'range' | 'tutorial' | null = null, film = false) {
+  /** The campaign mission being played, if any. */
+  missionId: string | null = null;
+  startMatch(online: MatchConfig | null = null, training: 'range' | 'tutorial' | null = null, film = false, missionId: string | null = null) {
     this.film = null;
+    this.missionId = missionId;
+    const mission = missionById(missionId);
+    this.fight = 0;
+    audio.restartMatchMusic();
     const s = settings.get();
     this.stopReplay();
     this.mode.dispose();
@@ -858,7 +865,7 @@ export class Game {
     }
     this.refreshCombatants();
     this.weather?.dispose();
-    this.weather = new Weather(training || film ? 'dusk' : online ? online.weather : pickWeather(s.weather), this.scene, this.world, this.atmosphere, this.engine.renderer, !!this.info.snowy);
+    this.weather = new Weather(mission ? mission.weather : training || film ? 'dusk' : online ? online.weather : pickWeather(s.weather), this.scene, this.world, this.atmosphere, this.engine.renderer, !!this.info.snowy);
     const wid = this.weather.id;
     this.vm.setAmbience({ dusk: 1, rain: 0.72, storm: 0.6, night: 0.42, fog: 0.8 }[wid], { dusk: 0, rain: 0.5, storm: 0.7, night: 1, fog: 0.35 }[wid]);
     this.weather.clearAir = training ? 0.35 : film ? 0.5 : 1;
@@ -868,8 +875,8 @@ export class Game {
       b.lit = night;
       b.model.setLight(night);
     }
-    this.mode = createMode(training ?? (online ? online.mode : film ? 'tdm' : s.mode), this);
-    if (training || film) matchAbandoned();
+    this.mode = createMode(mission ? 'campaign' : training ?? (online ? online.mode : film ? 'tdm' : s.mode), this);
+    if (training || film || mission) matchAbandoned();
     else matchStarted(this.mode.info.id, this.mapId);
     this.mode.reset();
     this.ended = false;
@@ -931,9 +938,10 @@ export class Game {
     }
     this.centerMessage = { text: this.mode.info.name, sub: this.mode.info.desc.toUpperCase() + ' · ' + weatherName(this.weather.id), time: 0 };
     if (training) this.centerMessage = null;
+    if (mission) this.centerMessage = { text: mission.name, sub: mission.time, time: 0 };
     this.mode.begin();
     this.spectating = null;
-    if (training) this.recorder.stop();
+    if (training || mission) this.recorder.stop();
     else this.recorder.start(this.recordables(), this.mapId, this.mode.info.id);
     audio.startAmbience();
     audio.setMuffled(false);
@@ -975,7 +983,7 @@ export class Game {
         best = c;
       }
     }
-    if (best && this.world.raycast(o, _aimDir, bestD - 0.2)) best = null;
+    if (best && this.world.raycast(o, _aimDir, bestD - 0.2, (b) => b.surface !== 'glass' && !b.penetrable)) best = null;
     if (best) {
       this.aimTarget = best;
       this.aimTargetTime = this.time;
@@ -985,7 +993,7 @@ export class Game {
   spawnPlayer(used?: Set<THREE.Vector3>, fresh = false) {
     const side = this.mode.spawnSide(this.player.team);
     const p = this.mode.spawnPos?.clone() ?? this.pickSpawn(side, used ?? new Set());
-    this.player.spawn(p, side === 'blue' ? -Math.PI / 2 : Math.PI / 2);
+    this.player.spawn(p, this.mode.spawnYaw ?? (side === 'blue' ? -Math.PI / 2 : Math.PI / 2));
     const s = settings.get();
     const lo = this.mode.loadout(this.player);
     const keep = this.mode.keepLoadout && !fresh && this.weapons.slots.length > 0;
@@ -1425,7 +1433,7 @@ export class Game {
     this.lastRecording = this.recorder.stop();
     this.endStats.award = bankMatch(this.xp, this.endStats.playerWon, this.mode.info.id);
     const wave = (this.mode as { wave?: number }).wave;
-    void matchFinished({
+    if (!this.missionId) void matchFinished({
       kills: this.endStats.kills,
       deaths: this.endStats.deaths,
       headshots: this.endStats.headshots,
@@ -1669,6 +1677,7 @@ export class Game {
     this.fx.update(dt);
     audio.updateListener(this.camera);
     audio.updateAmbience(dt);
+    this.updateMusic(dt);
 
     // --- post-processing feedback
     const g = this.engine.grade.uniforms;
@@ -1700,6 +1709,26 @@ export class Game {
     while (this.damagePopups.length && this.time - this.damagePopups[0].time > 0.9) this.damagePopups.shift();
     while (this.killFeed.length && this.time - this.killFeed[0].time > 7) this.killFeed.shift();
     while (this.medalPopups.length && this.time - this.medalPopups[0].time > 2.6) this.medalPopups.shift();
+  }
+
+  /** How hot the fight is, 0..1: rises with shots, hits and wounds and cools down on its own. */
+  private fight = 0;
+  private lastShots = 0;
+  private lastScore = 0;
+  private updateMusic(dt: number) {
+    if (this.mode.training || this.film) return;
+    const p = this.player, near = this.bots.some((b) => b.alive && b.team !== p.team && b.target === p && b.targetVisible && b.position.distanceToSquared(p.position) < 60 * 60);
+    if (this.stats.shots > this.lastShots) this.fight += 0.07;
+    this.lastShots = this.stats.shots;
+    if (p.kills > this.lastScore) this.fight += 0.15;
+    this.lastScore = p.kills;
+    this.fight += (near ? 0.3 : 0) * dt + this.damagePulse * 0.8 * dt + this.suppressed * 0.6 * dt;
+    this.fight = clamp(this.fight - 0.075 * dt, 0, 1);
+    const bar = this.mode.topBar(), t = this.mode.timeLeft, closing = Math.max(bar.leftFill, bar.rightFill);
+    // the last minute and the last few points never go quiet
+    const floor = !this.missionId && (t > 0 && t < 60 ? 0.55 : closing > 0.85 && closing < 1.01 && this.mode.id !== 'survival' ? 0.5 : 0) || (bar.warn ? 0.7 : 0);
+    const hurt = p.alive && p.health < 38 ? 0.2 : 0;
+    audio.matchMusic(dt, this.ended ? 0 : clamp(Math.max(floor, 0.06 + this.fight * 0.9) + hurt, 0, 1));
   }
 
   /** Orbit the last victim in slow motion. */

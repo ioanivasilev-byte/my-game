@@ -3,7 +3,7 @@ import type { Combatant, DamageInfo, Team } from '../../core/types';
 import type { Game } from '../../core/Game';
 import type { Bot } from '../../enemies/Bot';
 
-export type ModeId = 'tdm' | 'kc' | 'dom' | 'snd' | 'survival' | 'gungame' | 'range' | 'tutorial';
+export type ModeId = 'tdm' | 'kc' | 'dom' | 'snd' | 'survival' | 'gungame' | 'range' | 'tutorial' | 'campaign';
 
 export interface MatchResult {
   winner: Team | 'draw';
@@ -63,6 +63,8 @@ export const TRAINING: ModeInfo[] = [
   { id: 'range', name: 'SHOOTING RANGE', short: 'FREE', desc: 'Every weapon, endless ammunition, still and moving targets from 10 to 150 m, a wall for recoil patterns and a timed drill.', rules: ['All weapons', '10–150 m', 'Timed drill'] },
 ];
 
+export const CAMPAIGN: ModeInfo = { id: 'campaign', name: 'CAMPAIGN', short: 'SOLO', desc: 'Five missions.', rules: [] };
+
 /** Instruction card on the HUD. */
 export interface ModeCard {
   title: string;
@@ -83,6 +85,7 @@ export abstract class GameMode {
   readonly training: boolean = false;
   /** Fixed spawn place of the player (training). */
   spawnPos: THREE.Vector3 | null = null;
+  spawnYaw: number | null = null;
   card: ModeCard | null = null;
   /** On-screen button to light up (training). */
   hint: string | null = null;
@@ -99,7 +102,7 @@ export abstract class GameMode {
   constructor(protected readonly g: Game) {}
 
   get info() {
-    return (MODES.find((m) => m.id === this.id) ?? TRAINING.find((m) => m.id === this.id))!;
+    return (MODES.find((m) => m.id === this.id) ?? TRAINING.find((m) => m.id === this.id) ?? CAMPAIGN)!;
   }
 
   reset() {

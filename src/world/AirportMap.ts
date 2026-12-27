@@ -302,7 +302,7 @@ function airStairs(ctx: Ctx, x: number, z: number, dir: 'z+' | 'z-') {
   const zTop = z + s * run;
   for (const side of [-1, 1]) {
     const rx = x + side * (w / 2 + 0.05);
-    wb.collider(rx - 0.05, 0, Math.min(z, zTop), rx + 0.05, FLOOR + 1.1, Math.max(z, zTop), 'metal');
+    wb.collider(rx - 0.05, 0, Math.min(z, zTop), rx + 0.05, FLOOR + 1.1, Math.max(z, zTop), 'metal').penetrable = true;
     for (let k = 0; k <= 4; k++) {
       const zz = z + s * (run * k) / 4;
       const base = (FLOOR * k) / 4;

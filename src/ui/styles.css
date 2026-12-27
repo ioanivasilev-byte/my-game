@@ -3051,3 +3051,24 @@ html.touch .medal {
 html.touch .medal-name {
   font-size: 15px;
 }
+
+/* --- campaign */
+.camp { display: grid; grid-template-columns: 300px 1fr; gap: 22px; max-width: 1100px; }
+.camp-list { display: flex; flex-direction: column; gap: 8px; }
+.camp-item { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 8px; padding: 14px 16px; text-align: left; color: var(--fg); background: var(--panel); border: 1px solid var(--line); cursor: pointer; font-family: var(--display); font-size: 24px; letter-spacing: 0.06em; }
+.camp-item.on { border-color: var(--accent); border-left: 3px solid var(--accent); }
+.camp-item.locked { opacity: 0.5; cursor: default; }
+.ci-n { color: var(--accent); }
+.ci-state { font-family: var(--mono); font-size: 13px; color: var(--accent); }
+.camp-brief { padding: 22px 26px; background: var(--panel); border: 1px solid var(--line); }
+.camp-brief h2 { margin: 4px 0 8px; font-family: var(--display); font-size: 40px; letter-spacing: 0.08em; font-weight: 600; }
+.camp-brief p { margin: 0 0 12px; font-size: 18px; line-height: 1.45; color: var(--fg); }
+.camp-brief ul { margin: 0 0 18px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--fg-dim); font-size: 16px; }
+.camp-brief li::before { content: '◆ '; color: var(--accent); }
+.camp-go { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.camp-go .seg { flex: 1; min-width: 280px; }
+html.touch .camp { max-width: none; }
+html.touch .camp-item { font-size: 28px; padding: 13px 14px; }
+html.touch .ci-state { font-size: 17px; }
+html.touch .camp-brief p { font-size: 23px; line-height: 1.35; }
+html.touch .camp-brief ul { font-size: 21px; }

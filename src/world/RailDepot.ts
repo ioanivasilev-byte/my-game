@@ -295,8 +295,8 @@ function warehouse(ctx: Ctx, info: CityInfo) {
   for (const rx of [-24, -4]) {
     for (let z = -53; z <= -45; z += 4) {
       wb.solid('paintedMetal', rx, F, z - 0.05, rx + 6, F + 0.1, z + 0.05, 'metal');
-      wb.collider(rx, F, z - 0.6, rx + 6, F + 2.2, z + 0.6, 'wood');
-      for (let x = rx + 0.8; x < rx + 6; x += 1.6) prop(ctx, ctx.rng.chance(0.5) ? 'cardboard_box_01' : 'wooden_crate_01', x, F + 0.1, z, ctx.rng.range(-0.3, 0.3), 1.2, false);
+      wb.collider(rx, F, z - 0.6, rx + 6, F + 2.2, z + 0.6, 'wood').penetrable = true;
+      for (let x = rx + 0.8; x < rx + 6; x += 1.6) prop(ctx, ctx.rng.chance(0.5) ? 'cardboard_box_01' : 'wooden_crate_01', x, F + 0.1, z, ctx.rng.range(-0.3, 0.3), 1.2);
     }
   }
   prop(ctx, 'old_military_crate', -15, F, -42, 0.2, 1.3);

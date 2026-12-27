@@ -11,6 +11,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { OperatorsPage } from './OperatorsPage';
 import { ArmoryPage } from './ArmoryPage';
 import { PlayPage } from './PlayPage';
+import { CampaignPage } from './CampaignPage';
 import { TrainingPage } from './TrainingPage';
 import { LobbyPage } from './LobbyPage';
 import { LeaderboardPage } from './LeaderboardPage';
@@ -23,6 +24,7 @@ import { WEAPONS } from '../weapons/WeaponData';
 
 const ITEMS: { id: MenuPage; label: string; hint: string }[] = [
   { id: 'play', label: 'PLAY', hint: 'Modes, difficulty & online' },
+  { id: 'campaign', label: 'CAMPAIGN', hint: 'Five solo missions' },
   { id: 'training', label: 'TRAINING', hint: 'Basics & shooting range' },
   { id: 'operators', label: 'OPERATORS', hint: 'Choose your operator' },
   { id: 'armory', label: 'ARMORY', hint: 'Configure your loadout' },
@@ -142,6 +144,11 @@ export function MainMenu() {
       {page === 'play' && (
         <Page title="PLAY" onBack={back} wide>
           <PlayPage />
+        </Page>
+      )}
+      {page === 'campaign' && (
+        <Page title="CAMPAIGN" onBack={back} wide>
+          <CampaignPage />
         </Page>
       )}
       {page === 'training' && (

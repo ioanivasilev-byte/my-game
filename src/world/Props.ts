@@ -242,8 +242,8 @@ export function playground(ctx: Ctx, x: number, z: number) {
   wb.visual('rail', x - 0.5, 0.95, z - 0.01, x - 0.48, 2.45, z + 0.01, false);
   wb.visual('rail', x + 0.48, 0.95, z - 0.01, x + 0.5, 2.45, z + 0.01, false);
   wb.visual('wood', x - 0.55, 0.9, z - 0.2, x + 0.55, 0.95, z + 0.2);
-  wb.collider(x - 1.7, 0, z - 0.85, x - 1.5, 2.5, z + 0.85, 'metal');
-  wb.collider(x + 1.5, 0, z - 0.85, x + 1.7, 2.5, z + 0.85, 'metal');
+  wb.collider(x - 1.7, 0, z - 0.85, x - 1.5, 2.5, z + 0.85, 'metal').penetrable = true;
+  wb.collider(x + 1.5, 0, z - 0.85, x + 1.7, 2.5, z + 0.85, 'metal').penetrable = true;
   // dome climber
   const cx = x + 5, cz = z;
   for (let i = 0; i < 6; i++) {

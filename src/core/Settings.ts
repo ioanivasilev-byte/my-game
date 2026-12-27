@@ -20,6 +20,8 @@ export interface GameSettings {
   masterVolume: number;
   sfxVolume: number;
   musicVolume: number;
+  /** Score during a match, 0 = off. */
+  matchMusic: number;
   showFps: boolean;
   /** Lower the resolution automatically to hold the frame rate. */
   dynamicRes: boolean;
@@ -110,6 +112,7 @@ const DEFAULTS: GameSettings = {
   masterVolume: 0.8,
   sfxVolume: 0.9,
   musicVolume: 0.55,
+  matchMusic: 0.6,
   showFps: false,
   dynamicRes: true,
   memorySaver: false,

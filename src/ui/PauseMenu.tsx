@@ -18,7 +18,7 @@ export function PauseMenu() {
   return (
     <div className={'pause' + (view === 'settings' ? ' in-settings' : '')}>
       <div className="pause-panel">
-        <div className="pause-kicker">{director.online ? 'ONLINE MATCH · STILL RUNNING' : director.training ? 'TRAINING PAUSED' : 'MATCH PAUSED'}</div>
+        <div className="pause-kicker">{director.online ? 'ONLINE MATCH · STILL RUNNING' : director.training ? 'TRAINING PAUSED' : director.mission ? 'MISSION PAUSED' : 'MATCH PAUSED'}</div>
         {view === 'main' && (
           <nav className="pause-nav">
             <button className="menu-item primary" onMouseEnter={() => audio.ui('hover')} onClick={click(() => director.resume())}>
@@ -29,7 +29,7 @@ export function PauseMenu() {
             </button>
             {(!director.online || net.isHost) && (
               <button className="menu-item" onMouseEnter={() => audio.ui('hover')} onClick={click(() => setView('confirm-restart'))}>
-                <span className="mi-label">{director.online ? 'RESTART FOR EVERYONE' : director.training ? 'START OVER' : 'RESTART MATCH'}</span>
+                <span className="mi-label">{director.online ? 'RESTART FOR EVERYONE' : director.training ? 'START OVER' : director.mission ? 'RESTART MISSION' : 'RESTART MATCH'}</span>
               </button>
             )}
             {director.training === 'tutorial' && (

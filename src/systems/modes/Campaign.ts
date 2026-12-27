@@ -1,0 +1,347 @@
+import * as THREE from 'three';
+import { audio } from '../../audio/AudioEngine';
+import { pick, rand } from '../../core/math';
+import type { Game } from '../../core/Game';
+import type { Combatant, DamageInfo } from '../../core/types';
+import type { Bot } from '../../enemies/Bot';
+import { MISSIONS, type Guard, type Mission, type MissionStep, type P3 } from '../campaign/Missions';
+import { profile } from '../Progression';
+import { fmtClock, GameMode, type ObjectiveMarker, type TopBar } from './GameMode';
+
+const MAX_ENEMIES = 9;
+const v3 = (p: P3) => new THREE.Vector3(...p);
+
+/** A story mission: steps in order, guards on their posts, a checkpoint at every step. */
+export class Campaign extends GameMode {
+  readonly id = 'campaign' as const;
+  allowStreaks = false;
+  keepLoadout = true;
+  private step = 0;
+  private clock = 0;
+  private cardFor = 0;
+  /** Seconds between a finished step and the next one. */
+  private pause = 0;
+  /** Enemies that belong to the current step. */
+  private squad = new Set<Bot>();
+  private used: boolean[] = [];
+  private holdT = 0;
+  private spawnIn = 0;
+  private wasAlive = true;
+  private captive: Bot | null = null;
+  private allies: Bot[] = [];
+  private blasts: { t: number; p: THREE.Vector3; real: boolean }[] = [];
+  private rumble = 0;
+  private finishIn = -1;
+  private readonly names = new Map<Bot, string>();
+
+  constructor(g: Game, readonly mission: Mission) {
+    super(g);
+  }
+
+  private get cur(): MissionStep {
+    return this.mission.steps[Math.min(this.step, this.mission.steps.length - 1)];
+  }
+
+  private ground(p: P3) {
+    const n = this.g.nav.nearest(v3(p), 5);
+    return n && Math.abs(n.y - p[1]) < 1.2 ? new THREE.Vector3(n.x, n.y + 0.02, n.z) : v3(p);
+  }
+
+  reset() {
+    super.reset();
+    this.spawnPos = this.ground(this.mission.start);
+    this.spawnYaw = this.mission.yaw;
+    this.timeLeft = 0;
+  }
+
+  begin() {
+    const g = this.g;
+    g.ensureBots('red', MAX_ENEMIES);
+    for (const b of g.bots) {
+      b.leader = null;
+      g.bench(b, true);
+    }
+    const blue = g.bots.filter((b) => b.team === 'blue');
+    // ORION first: he is the one the story is about
+    blue.sort((a, b) => Number(b.name === 'ORION') - Number(a.name === 'ORION'));
+    for (let i = 0; i < this.mission.allies; i++) this.enlist(blue[i], this.spawnPos!.clone().add(new THREE.Vector3(rand(-2, 2), 0, 1.6 + i * 1.4)));
+    if (this.mission.captive) {
+      const c = (this.captive = blue[0]);
+      g.bench(c, false);
+      c.spawn(this.ground(this.mission.captive), Math.PI, 'pistol');
+      c.setCaptive(true);
+    }
+    this.enter(0);
+  }
+
+  /** A friend who stays close to the player and shares the work. */
+  private enlist(b: Bot, at: THREE.Vector3) {
+    this.g.bench(b, false);
+    b.spawn(this.ground([at.x, at.y, at.z]), this.mission.yaw, b.name === 'HAWK' ? 'dmr' : 'carbine');
+    b.escort = true;
+    b.skill = 0.5;
+    b.damageMult = 0.6;
+    if (!this.allies.includes(b)) this.allies.push(b);
+  }
+
+  private enter(i: number) {
+    this.step = i;
+    this.clock = 0;
+    this.holdT = 0;
+    this.spawnIn = 2;
+    this.squad.clear();
+    const s = this.cur;
+    this.used = (s.at ?? []).map(() => false);
+    if (i > 0) {
+      const n = this.g.nav.nearest(this.g.player.position, 5);
+      if (n) this.spawnPos = new THREE.Vector3(n.x, n.y + 0.02, n.z);
+      this.spawnYaw = this.g.player.yaw;
+    }
+    for (const gd of s.guards ?? []) this.place(gd);
+    this.card = { title: s.title, text: s.text, step: i + 1, total: this.mission.steps.length };
+    this.cardFor = 11;
+    this.rumble = s.onStart === 'collapse' ? 1.2 : 0;
+    audio.sting('objective');
+  }
+
+  private freeEnemy() {
+    const red = this.g.bots.filter((b) => b.team === 'red');
+    const p = this.g.player.position;
+    return (
+      red.find((b) => b.benched) ??
+      red.find((b) => !b.alive && b.respawnTimer <= 0) ??
+      // someone left behind far away moves up to where the story is
+      red.filter((b) => b.alive && !this.squad.has(b) && !b.targetVisible).sort((a, b) => b.position.distanceTo(p) - a.position.distanceTo(p))[0] ??
+      red.find((b) => !b.alive)
+    );
+  }
+
+  private place(gd: Guard, hunting = false) {
+    const g = this.g, b = this.freeEnemy();
+    if (!b) return;
+    const at = this.ground(gd.at), look = gd.faces ? v3(gd.faces) : g.player.position;
+    const yaw = Math.atan2(-(look.x - at.x), -(look.z - at.z)), d = g.difficultyMult();
+    g.bench(b, false);
+    b.spawn(at, yaw, gd.gun ?? pick(['ak', 'smg', 'carbine']));
+    b.escort = false;
+    b.post = gd.faces && !hunting ? { at: at.clone(), yaw } : null;
+    b.skill = Math.min(0.95, (gd.boss ? 0.62 : 0.4 + this.mission.n * 0.03) * d.skill);
+    b.damageMult = (gd.boss ? 0.75 : 0.6 + this.mission.n * 0.04) * d.damage;
+    if (gd.boss) {
+      this.names.set(b, b.name);
+      b.name = gd.boss;
+      b.health = 420;
+      b.armor = 100;
+      b.steady = true;
+    } else {
+      b.steady = false;
+      const own = this.names.get(b);
+      if (own) b.name = own;
+    }
+    if (hunting) b.objective = g.player.position.clone();
+    this.squad.add(b);
+  }
+
+  // ------------------------------------------------------------------ rules
+  update(dt: number) {
+    super.update(dt);
+    const g = this.g, p = g.player, s = this.cur;
+    if (this.cardFor > 0 && (this.cardFor -= dt) <= 0) this.card = null;
+    this.stage(dt);
+    if (this.finishIn >= 0) {
+      this.finishIn -= dt;
+      if (this.finishIn < 0) this.complete();
+      return;
+    }
+    if (this.pause > 0) {
+      this.pause -= dt;
+      if (this.pause <= 0) this.enter(this.step + 1);
+      return;
+    }
+    // back from the dead: the step's clock starts again, whoever was killed stays killed
+    if (p.alive && !this.wasAlive) {
+      this.clock = 0;
+      this.card = { title: s.title, text: s.text, step: this.step + 1, total: this.mission.steps.length };
+      this.cardFor = 8;
+    }
+    this.wasAlive = p.alive;
+    this.reviveAllies();
+    if (!p.alive) return;
+    this.clock += dt;
+    if (s.kind === 'defend') {
+      const alive = [...this.squad].filter((b) => b.alive).length;
+      this.spawnIn -= dt;
+      if (this.spawnIn <= 0 && alive < (s.atOnce ?? 4) && this.clock < s.seconds! - 6) {
+        this.spawnIn = rand(1.6, 3.2);
+        // the farthest entrances that cannot be seen into
+        const eye = p.eyePosition(new THREE.Vector3());
+        const free = s.from!.filter((f) => v3(f).distanceTo(p.position) > 16 && !g.world.lineOfSight(eye, v3(f).setY(f[1] + 1.4)));
+        this.place({ at: pick(free.length ? free : s.from!) }, true);
+      }
+      for (const b of this.squad) if (b.alive && !b.targetVisible) b.objective = p.position.clone();
+      if (this.clock >= s.seconds!) this.stepDone();
+      return;
+    }
+    if (s.seconds && this.clock >= s.seconds) {
+      p.applyDamage({ amount: 9999, zone: 'chest', attacker: null, weaponName: 'OUT OF TIME', direction: new THREE.Vector3(0, -1, 0), headshot: false, explosive: true });
+      return;
+    }
+    if (s.kind === 'go') {
+      const at = s.at![0];
+      if (Math.hypot(p.position.x - at[0], p.position.z - at[2]) < (s.near ?? 5) && Math.abs(p.position.y - at[1]) < 2.4) this.stepDone();
+    } else if (s.kind === 'clear') {
+      if (![...this.squad].some((b) => b.alive)) this.stepDone();
+    } else if (this.used.every(Boolean)) this.stepDone();
+  }
+
+  private stepDone() {
+    const s = this.cur;
+    if (s.onDone === 'free' && this.captive) {
+      this.captive.setCaptive(false);
+      this.enlist(this.captive, this.captive.position.clone());
+      this.captive = null;
+    }
+    if (s.onDone === 'sink') this.sink();
+    this.card = null;
+    this.prompt = null;
+    this.holdProgress = -1;
+    if (this.step >= this.mission.steps.length - 1) {
+      this.g.message('MISSION COMPLETE', this.mission.name, 'streak');
+      this.finishIn = s.onDone === 'sink' ? 6.5 : 2.6;
+      return;
+    }
+    if (s.radio) this.g.message(s.title + ' ✓', s.radio, 'objective');
+    this.g.medal('OBJECTIVE', 150);
+    this.pause = 1.6;
+  }
+
+  private complete() {
+    const have = profile.get().missions ?? [], first = !have.includes(this.mission.id);
+    if (first) profile.set({ missions: [...have, this.mission.id] });
+    if (first) this.g.medal('MISSION BONUS', 1000);
+    this.finish('MISSION COMPLETE', 'blue', { playerWon: true, summary: this.mission.end });
+  }
+
+  /** The freighter goes up behind the player. */
+  private sink() {
+    for (let i = 0; i < 9; i++) this.blasts.push({ t: 0.5 + i * 0.55, p: new THREE.Vector3(rand(-48, 10), 4.4, rand(-44, -36)), real: false });
+    for (const [t, x] of [[1.2, -18], [2.6, -44], [3.9, 4]] as const) this.blasts.push({ t, p: new THREE.Vector3(x, 5, -40), real: false });
+  }
+
+  /** Explosions of the story: seen, heard and felt, but they never hurt anyone. */
+  private stage(dt: number) {
+    const g = this.g, p = g.player;
+    if (this.rumble > 0 && p.alive && this.pause <= 0) {
+      this.rumble -= dt;
+      if (this.rumble <= 0) {
+        this.rumble = rand(1.6, 3);
+        const back = p.forward(new THREE.Vector3()).setY(0).normalize().multiplyScalar(-rand(10, 18));
+        this.blasts.push({ t: 0, p: p.position.clone().add(back).add(new THREE.Vector3(rand(-3, 3), 2.5, rand(-3, 3))), real: false });
+        p.addShake(0.7);
+      }
+    }
+    for (const b of this.blasts) {
+      b.t -= dt;
+      if (b.t > 0) continue;
+      g.fx.explosion(b.p);
+      audio.explosion(b.p);
+      p.addShake(Math.max(0.15, 0.9 - b.p.distanceTo(p.position) / 80));
+    }
+    this.blasts = this.blasts.filter((b) => b.t > 0);
+  }
+
+  private reviveAllies() {
+    const p = this.g.player;
+    for (const b of this.allies) {
+      if (b.alive || b.respawnTimer > 0 || !p.alive) continue;
+      // back on his feet somewhere behind the player
+      const back = p.forward(new THREE.Vector3()).setY(0).normalize().multiplyScalar(-9).add(p.position);
+      const n = this.g.nav.nearest(back, 7);
+      if (n && Math.abs(n.y - p.position.y) < 2) this.enlist(b, new THREE.Vector3(n.x, n.y, n.z));
+    }
+  }
+
+  protected assignObjective(b: Bot) {
+    if (b.escort) {
+      b.objective = this.g.player.position.clone();
+      b.objectiveRadius = 4;
+    } else if (!this.squad.has(b) || this.cur.kind !== 'defend') b.objective = null;
+  }
+
+  canRespawn(c: Combatant) {
+    return c.isPlayer;
+  }
+  respawnDelay(c: Combatant) {
+    return c.isPlayer ? 3 : this.allies.includes(c as Bot) ? 14 : 1.5;
+  }
+  respawnText() {
+    return `LAST CHECKPOINT IN ${Math.max(0, Math.ceil(this.g.respawnIn))}`;
+  }
+
+  onKill(_a: Combatant | null, victim: Combatant, _i: DamageInfo) {
+    if (victim.team === 'red') this.score.blue++;
+    else if (victim.isPlayer) this.score.red++;
+  }
+
+  // ------------------------------------------------------------------ places to use
+  private usable() {
+    const s = this.cur, p = this.g.player.position;
+    if (s.kind !== 'use' || this.pause > 0 || this.finishIn >= 0) return -1;
+    return s.at!.findIndex((a, i) => !this.used[i] && Math.hypot(a[0] - p.x, a[2] - p.z) < (s.near ?? 2.2) && Math.abs(a[1] - p.y) < 1.8);
+  }
+
+  localPrompt(held: boolean, dt: number) {
+    const s = this.cur, i = this.g.player.alive ? this.usable() : -1;
+    if (i < 0) {
+      this.prompt = null;
+      this.holdProgress = -1;
+      this.holdT = 0;
+      return;
+    }
+    this.prompt = '[F] ' + s.label;
+    this.holdT = held ? this.holdT + dt : Math.max(0, this.holdT - dt * 2);
+    this.holdProgress = this.holdT > 0 ? this.holdT / s.hold! : -1;
+    if (this.holdT < s.hold!) return;
+    this.holdT = 0;
+    this.used[i] = true;
+    audio.mechanical('equip');
+    const left = this.used.filter((u) => !u).length;
+    if (left) this.g.message(`${left} LEFT`, s.title, 'objective');
+  }
+
+  markers(): ObjectiveMarker[] {
+    if (this.pause > 0 || this.finishIn >= 0) return [];
+    const s = this.cur, out: ObjectiveMarker[] = [];
+    if (s.kind === 'clear') {
+      // the last ones are easier to find
+      const left = [...this.squad].filter((b) => b.alive);
+      const boss = left.find((b) => this.names.has(b));
+      if (boss) out.push({ label: '✖', pos: boss.position, team: 'red', progress: boss.health / 420, alert: false });
+      else for (const b of left.slice(0, 3)) out.push({ label: '✖', pos: b.position, team: 'red', progress: -1, alert: false });
+      return out;
+    }
+    (s.at ?? []).forEach((a, i) => {
+      if (this.used[i]) return;
+      const label = s.kind === 'defend' ? '⛨' : s.at!.length > 1 ? String(i + 1) : '◆';
+      out.push({ label, pos: v3(a), team: 'blue', progress: s.kind === 'use' && this.holdT > 0 && this.usable() === i ? this.holdT / s.hold! : -1, alert: !!s.seconds && s.kind === 'go' });
+    });
+    return out;
+  }
+
+  topBar(): TopBar {
+    const n = this.mission.steps.length, s = this.cur, limit = s.seconds, foes = this.g.bots.filter((b) => b.team === 'red' && b.alive).length;
+    const left = limit ? Math.max(0, limit - this.clock) : 0;
+    return { leftLabel: 'STEP', rightLabel: 'HOSTILES', left: `${Math.min(n, this.step + 1)}/${n}`, right: foes, leftFill: this.step / n, rightFill: foes / MAX_ENEMIES, center: limit ? fmtClock(left) : this.mission.name, sub: s.title, warn: !!limit && s.kind !== 'defend' && left < 25 };
+  }
+
+  dispose() {
+    for (const [b, name] of this.names) b.name = name;
+    for (const b of this.g.bots) {
+      b.post = null;
+      b.escort = b.steady = false;
+      b.setCaptive(false);
+    }
+  }
+}
+
+export const createCampaign = (g: Game) => new Campaign(g, MISSIONS.find((m) => m.id === g.missionId) ?? MISSIONS[0]);

@@ -131,7 +131,7 @@ function ship(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
     const half = half0 * (1 - Math.pow(t + 1 / 6, 1.8) * 0.9);
     wb.collider(S.x1 + i * 1.4, WATER - 3, zc - half, S.x1 + (i + 1) * 1.4, D, zc + half, 'metal');
     // bow bulwark edges
-    for (const sgn of [-1, 1]) wb.collider(S.x1 + i * 1.4, D, zc + sgn * half - 0.12, S.x1 + (i + 1) * 1.4, D + 2.6, zc + sgn * half + 0.12, 'metal');
+    for (const sgn of [-1, 1]) edge(wb, S.x1 + i * 1.4, D, zc + sgn * half - 0.12, S.x1 + (i + 1) * 1.4, D + 1.0, zc + sgn * half + 0.12);
   }
   deckPlate(decor, bowPts, D + 0.002);
   bulwark(decor, bowPts, D, 1.0, 0x22303a);
@@ -307,18 +307,18 @@ function tug(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
     const t = (i + 1) / 4;
     const h = hw * (1 - t * t * 0.85);
     wb.collider(X1 - 4 + i, WATER - 2, zc - h, X1 - 3 + i, DK, zc + h, 'metal');
-    for (const sg of [-1, 1]) wb.collider(X1 - 4 + i, DK, zc + sg * h - 0.12, X1 - 3 + i, DK + 2.4, zc + sg * h + 0.12, 'metal');
+    for (const sg of [-1, 1]) edge(wb, X1 - 4 + i, DK, zc + sg * h - 0.12, X1 - 3 + i, DK + 0.9, zc + sg * h + 0.12);
   }
   // bulwark collision and an invisible rail so nobody falls in the harbour
-  wb.collider(X0, DK, Z0 - 0.1, X1, DK + 2.4, Z0 + 0.1);
-  wb.collider(X0, DK, Z1 - 0.1, PL0, DK + 2.4, Z1 + 0.1);
-  wb.collider(PL1, DK, Z1 - 0.1, X1, DK + 2.4, Z1 + 0.1);
-  wb.collider(X0 - 0.1, DK, Z0, X0 + 0.1, DK + 2.4, Z1);
-  wb.collider(X1 - 0.1, DK, Z0, X1 + 0.1, DK + 2.4, Z1);
+  edge(wb, X0, DK, Z0 - 0.1, X1, DK + 0.9, Z0 + 0.1);
+  edge(wb, X0, DK, Z1 - 0.1, PL0, DK + 0.9, Z1 + 0.1);
+  edge(wb, PL1, DK, Z1 - 0.1, X1, DK + 0.9, Z1 + 0.1);
+  edge(wb, X0 - 0.1, DK, Z0, X0 + 0.1, DK + 0.9, Z1);
+  edge(wb, X1 - 0.1, DK, Z0, X1 + 0.1, DK + 0.9, Z1);
   // the plank from the quay
   wb.solid('wood', PL0, DK, Z1 - 0.2, PL1, DK + 0.12, QUAY - 0.6);
-  wb.collider(PL0 - 0.1, DK, Z1, PL0, DK + 2.4, QUAY);
-  wb.collider(PL1, DK, Z1, PL1 + 0.1, DK + 2.4, QUAY);
+  wb.collider(PL0 - 0.1, DK, Z1, PL0, DK + 2.4, QUAY).penetrable = true;
+  wb.collider(PL1, DK, Z1, PL1 + 0.1, DK + 2.4, QUAY).penetrable = true;
   // deckhouse (enterable: doors both sides) with the wheelhouse on top
   const Hs = { x0: 36, z0: zc - 1.9, x1: 42, z1: zc + 1.9 };
   const h1 = DK + 2.4;
@@ -364,6 +364,12 @@ function tug(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   ]);
   info.smoke.push(V(42.8, h1 + 2.2, zc));
   info.poi.push(V(39, DK, zc), V(38.9, h1 + 0.15, zc), V(34, DK, zc + 1.6));
+}
+
+/** Edge of a deck: the bulwark stops everything up to its top; above it only people are kept in. */
+function edge(wb: Ctx['wb'], x0: number, y0: number, z0: number, x1: number, top: number, z1: number) {
+  wb.collider(x0, y0, z0, x1, top, z1, 'metal');
+  wb.collider(x0, top, z0, x1, y0 + 2.5, z1).penetrable = true;
 }
 
 /** Gantry crane straddling the quay rails. */
@@ -456,8 +462,9 @@ function warehouse(ctx: Ctx, info: CityInfo) {
   for (const rz of [30, 37]) {
     for (let x = -18; x < 2; x += 6) {
       wb.solid('paintedMetal', x, 0.15, rz - 0.6, x + 5, 0.25, rz + 0.6, 'metal');
-      wb.collider(x, 0.15, rz - 0.6, x + 5, 2.4, rz + 0.6, 'wood');
-      for (let k = x + 0.8; k < x + 5; k += 1.6) prop(ctx, ctx.rng.chance(0.5) ? 'cardboard_box_01' : 'wooden_crate_01', k, 0.25, rz, ctx.rng.range(-0.3, 0.3), 1.2, false);
+      // people walk around the rack, bullets are stopped only by what lies on it
+      wb.collider(x, 0.15, rz - 0.6, x + 5, 2.4, rz + 0.6, 'wood').penetrable = true;
+      for (let k = x + 0.8; k < x + 5; k += 1.6) prop(ctx, ctx.rng.chance(0.5) ? 'cardboard_box_01' : 'wooden_crate_01', k, 0.25, rz, ctx.rng.range(-0.3, 0.3), 1.2);
     }
   }
   wb.collider(-22, 0.15, 26.5, -19.5, 1.8, 28, 'metal');
@@ -574,21 +581,21 @@ function boundary(ctx: Ctx) {
   // the quay edge: an invisible rail keeps players out of the water (except onto the gangways)
   let a = MAP.x0;
   for (const [g0, g1] of [[-38, -35], [2, 5], [37.0, 39.2]]) {
-    wb.collider(a, 0, QUAY - 0.9, g0, 2.2, QUAY - 0.7);
+    wb.collider(a, 0, QUAY - 0.9, g0, 2.2, QUAY - 0.7).penetrable = true;
     a = g1;
   }
-  wb.collider(a, 0, QUAY - 0.9, MAP.x1, 2.2, QUAY - 0.7);
+  wb.collider(a, 0, QUAY - 0.9, MAP.x1, 2.2, QUAY - 0.7).penetrable = true;
   // around the ship: nobody walks off the deck into the sea
-  wb.collider(SHIP.x0 - 1, 0, SHIP.z0 - 1.2, SHIP.x1 + 10, 30, SHIP.z0 - 0.2);
-  wb.collider(SHIP.x0 - 1.2, 0, SHIP.z0 - 1, SHIP.x0 - 0.2, 30, QUAY);
-  wb.collider(SHIP.x1 + 8.6, 0, SHIP.z0 - 1, SHIP.x1 + 9.6, 30, QUAY);
+  wb.collider(SHIP.x0 - 1, 0, SHIP.z0 - 1.2, SHIP.x1 + 10, 30, SHIP.z0 - 0.2).penetrable = true;
+  wb.collider(SHIP.x0 - 1.2, 0, SHIP.z0 - 1, SHIP.x0 - 0.2, 30, QUAY).penetrable = true;
+  wb.collider(SHIP.x1 + 8.6, 0, SHIP.z0 - 1, SHIP.x1 + 9.6, 30, QUAY).penetrable = true;
   // invisible rail along the quay side of the deck, open at the gangways
   let b = SHIP.x0;
   for (const [g0, g1] of [[-38, -35], [2, 5]]) {
-    wb.collider(b, SHIP.deck, SHIP.z1 - 0.05, g0, SHIP.deck + 2.6, SHIP.z1 + 0.15);
+    wb.collider(b, SHIP.deck, SHIP.z1 - 0.05, g0, SHIP.deck + 2.6, SHIP.z1 + 0.15).penetrable = true;
     b = g1;
   }
-  wb.collider(b, SHIP.deck, SHIP.z1 - 0.05, SHIP.x1 + 9, SHIP.deck + 2.6, SHIP.z1 + 0.15);
+  wb.collider(b, SHIP.deck, SHIP.z1 - 0.05, SHIP.x1 + 9, SHIP.deck + 2.6, SHIP.z1 + 0.15).penetrable = true;
   fence(ctx, 30, 44, 30, 26, 2.4, true);
 }
 

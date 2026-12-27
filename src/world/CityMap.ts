@@ -476,16 +476,16 @@ function warehouse(ctx: Ctx, info: CityInfo) {
       for (let z = z0; z <= z1 + 0.01; z += (z1 - z0) / 3) {
         wb.visual('paintedMetal', rx, 0.15, z - 0.05, rx + 0.1, 4.6, z + 0.05);
         wb.visual('paintedMetal', rx + 1.3, 0.15, z - 0.05, rx + 1.4, 4.6, z + 0.05);
-        wb.collider(rx, 0.15, z - 0.05, rx + 1.4, 4.6, z + 0.05, 'metal');
+        wb.collider(rx, 0.15, z - 0.05, rx + 1.4, 4.6, z + 0.05, 'metal').penetrable = true;
       }
       for (const y of [0.25, 1.6, 3.0, 4.4]) {
         wb.solid('corrugatedRed', rx, y, z0, rx + 1.4, y + 0.1, z1, 'metal');
       }
-      wb.collider(rx, 0.15, z0, rx + 1.4, 1.6, z1, 'wood');
+      wb.collider(rx, 0.15, z0, rx + 1.4, 1.6, z1, 'wood').penetrable = true;
       for (let z = z0 + 0.8; z < z1 - 0.5; z += 1.6) {
         for (const y of [0.35, 1.7, 3.1]) {
           if (ctx.rng.chance(0.3)) continue;
-          prop(ctx, ctx.rng.chance(0.5) ? 'cardboard_box_01' : 'wooden_crate_01', rx + 0.7, y, z, ctx.rng.range(-0.3, 0.3), ctx.rng.range(1.0, 1.4), false);
+          prop(ctx, ctx.rng.chance(0.5) ? 'cardboard_box_01' : 'wooden_crate_01', rx + 0.7, y, z, ctx.rng.range(-0.3, 0.3), ctx.rng.range(1.0, 1.4));
         }
       }
     }

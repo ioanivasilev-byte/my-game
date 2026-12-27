@@ -170,7 +170,21 @@ export class Bot implements Combatant {
   private lastHitboxUpdate = -1;
   onDeath: ((b: Bot, info: DamageInfo) => void) | null = null;
 
-  constructor(readonly name: string, readonly team: Team, private readonly w: BotWorld, weaponId: string, skill: number, outfit = 0) {
+  /** On guard: stays here, looking this way, until something is seen or heard. */
+  post: { at: THREE.Vector3; yaw: number } | null = null;
+  /** Keeps close to its objective (a friend following the player). */
+  escort = false;
+  /** Never breaks off to hide (mission boss). */
+  steady = false;
+  /** Tied up: neither fights nor is a target. */
+  captive = false;
+  setCaptive(on: boolean) {
+    this.captive = on;
+    this.model.disarm(on);
+    if (on) this.crouch = this.crouchTarget = 1;
+  }
+
+  constructor(public name: string, readonly team: Team, private readonly w: BotWorld, weaponId: string, skill: number, outfit = 0) {
     this.weapon = WEAPONS[weaponId];
     this.mag = this.weapon.magSize;
     this.skill = skill;
@@ -248,7 +262,7 @@ export class Bot implements Combatant {
   }
 
   applyDamage(info: DamageInfo) {
-    if (!this.alive) return;
+    if (!this.alive || this.captive) return;
     if (this.remote) {
       // online client: the host owns this bot; the hit is forwarded over the network
       this.model.hit(info.zone, info.direction, Math.min(1.5, info.amount / 35));
@@ -282,7 +296,7 @@ export class Bot implements Combatant {
       this.respawnTimer = 4.5;
       this.model.die(info.direction, info.explosive ? 1 : info.melee ? 0.1 : this.forceFor(info), info.zone, !!info.melee);
       this.onDeath?.(this, info);
-    } else if (this.state !== 'cover' && this.health < 55 && Math.random() < 0.6 + (1 - this.skill) * 0.3) {
+    } else if (this.state !== 'cover' && !this.steady && this.health < 55 && Math.random() < 0.6 + (1 - this.skill) * 0.3) {
       this.enterCover();
     }
   }
@@ -422,7 +436,7 @@ export class Bot implements Combatant {
     let bestTarget: Combatant | null = null;
     let bestScore = Infinity;
     for (const e of this.w.combatants()) {
-      if (e.team === this.team || !e.alive) continue;
+      if (e.team === this.team || !e.alive || (e as Bot).captive) continue;
       const d = e.position.distanceTo(this.position);
       const range = this.w.sightRange ? this.w.sightRange(e) : 110;
       if (d > Math.max(range, 110)) {
@@ -580,6 +594,13 @@ export class Bot implements Combatant {
       this.respawnTimer -= dt;
       return;
     }
+    if (this.captive) {
+      this.model.crouch = 1;
+      this.model.root.position.copy(this.position);
+      this.model.root.rotation.y = this.yaw;
+      this.model.update(dt, 0, false, false);
+      return;
+    }
     this.stateTimer += dt;
     this.fireCooldown -= dt;
     this.grenadeCooldown -= dt;
@@ -651,7 +672,25 @@ export class Bot implements Combatant {
           this.goTo(intel.pos);
           break;
         }
-        if (!this.path.length || this.pathIdx >= this.path.length) this.pickPatrolGoal();
+        const idle = !this.path.length || this.pathIdx >= this.path.length;
+        if (this.post) {
+          const far = Math.hypot(this.post.at.x - this.position.x, this.post.at.z - this.position.z) > 1.6;
+          if (far && idle) this.goTo(this.post.at);
+          else if (idle) {
+            this.speedWanted = 0;
+            this.aimYaw += angleDiff(this.aimYaw, this.post.yaw + Math.sin(this.time * 0.45 + this.id) * 0.5) * Math.min(1, dt * 2);
+          }
+          break;
+        }
+        if (this.escort && this.objective) {
+          const gap = this.objective.distanceTo(this.position);
+          this.speedWanted = gap > 14 ? 5.6 : gap > 6 ? 4.4 : 3;
+          this.sprinting = gap > 14;
+          if (gap > 6 && (idle || !this.goal || this.goal.distanceTo(this.objective) > 7)) this.goTo(this.objective);
+          else if (idle) this.speedWanted = 0;
+          break;
+        }
+        if (idle) this.pickPatrolGoal();
         break;
       }
       case 'investigate': {
@@ -707,7 +746,7 @@ export class Bot implements Combatant {
           else this.path = [];
         }
         this.speedWanted = this.path.length ? 3.2 : this.crouchTarget ? 0 : 2.0;
-        if (this.stateTimer > 4 && this.health < 60 && Math.random() < dt * 0.5) this.enterCover();
+        if (this.stateTimer > 4 && !this.steady && this.health < 60 && Math.random() < dt * 0.5) this.enterCover();
         break;
       }
       case 'cover': {

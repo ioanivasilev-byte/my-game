@@ -204,7 +204,8 @@ export function SettingsPanel() {
               <h3>VOLUME</h3>
               <Slider label="MASTER" value={s.masterVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ masterVolume: v })} />
               <Slider label="EFFECTS" value={s.sfxVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ sfxVolume: v })} />
-              <Slider label="MUSIC" value={s.musicVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ musicVolume: v })} />
+              <Slider label="MENU MUSIC" value={s.musicVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ musicVolume: v })} />
+              <Slider label="MATCH MUSIC" value={s.matchMusic} min={0} max={1} step={0.01} fmt={(v) => (v ? pct(v) : 'OFF')} onChange={(v) => set({ matchMusic: v })} />
               <Slider label="TEAM VOICE CHAT" value={s.voiceVolume} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ voiceVolume: v })} />
             </section>
             <section>

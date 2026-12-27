@@ -178,6 +178,11 @@ export class SoldierModel {
     this.light.visible = on;
   }
 
+  /** Empty hands (a captive). */
+  disarm(on: boolean) {
+    this.weaponMount.visible = !on;
+  }
+
   setWeapon(id: string) {
     if (id === this.weaponId) return;
     this.weaponId = id;

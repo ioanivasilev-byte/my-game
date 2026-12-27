@@ -6,6 +6,7 @@ import { Domination } from './Domination';
 import { SearchDestroy } from './SearchDestroy';
 import { Survival } from './Survival';
 import { GunGame } from './GunGame';
+import { createCampaign } from './Campaign';
 import { ShootingRange, Tutorial } from './Training';
 
 export * from './GameMode';
@@ -22,6 +23,8 @@ export function createMode(id: ModeId, g: Game): GameMode {
       return new Survival(g);
     case 'gungame':
       return new GunGame(g);
+    case 'campaign':
+      return createCampaign(g);
     case 'range':
       return new ShootingRange(g);
     case 'tutorial':

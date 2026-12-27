@@ -183,7 +183,8 @@ export function railing(ctx: Ctx, x0: number, z0: number, x1: number, z1: number
   const pad = 0.03;
   ctx.wb.visual('rail', ax - pad, y + h - 0.05, az - pad, bx + pad, y + h, bz + pad, false);
   ctx.wb.visual('rail', ax - 0.015, y + h * 0.5 - 0.02, az - 0.015, bx + 0.015, y + h * 0.5, bz + 0.015, false);
-  if (collide) ctx.wb.collider(ax - 0.05, y, az - 0.05, bx + 0.05, y + h, bz + 0.05, 'metal');
+  // stops people, not bullets: they go between the bars
+  if (collide) ctx.wb.collider(ax - 0.05, y, az - 0.05, bx + 0.05, y + h, bz + 0.05, 'metal').penetrable = true;
 }
 
 // ---------------------------------------------------------------------------

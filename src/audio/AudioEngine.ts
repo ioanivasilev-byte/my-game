@@ -1,3 +1,4 @@
+import { MatchMusic } from './MatchMusic';
 import * as THREE from 'three';
 import { settings } from '../core/Settings';
 import type { Surface } from '../core/types';
@@ -36,6 +37,7 @@ export class AudioEngine {
   private ambienceNodes: AudioNode[] = [];
   private ambientTimer = 0;
   private musicPlayer: MenuMusic | null = null;
+  private score: MatchMusic | null = null;
 
   /** Must be called from a user gesture. */
   init() {
@@ -76,6 +78,7 @@ export class AudioEngine {
     this.master.gain.value = s.masterVolume;
     this.sfx.gain.value = s.sfxVolume;
     this.music.gain.value = s.musicVolume * 0.7;
+    if (this.score) this.score.volume = s.matchMusic;
   }
 
   private makeNoise(seconds: number, brown: boolean) {
@@ -1136,6 +1139,22 @@ export class AudioEngine {
     if (!this.ctx) return;
     if (!this.musicPlayer) this.musicPlayer = new MenuMusic(this.ctx, this.music, this.reverbSend, this.noise);
     this.musicPlayer.start();
+  }
+
+  /** Called every frame of a match with how tense it is (0..1); silent when it is not called. */
+  matchMusic(dt: number, tension: number) {
+    if (!this.ctx) return;
+    const v = settings.get().matchMusic;
+    if (v <= 0) return;
+    if (!this.score) {
+      // its own way out: the menu volume and the ringing ears do not touch it
+      this.score = new MatchMusic(this.ctx, this.master, this.reverbSend, this.noise);
+      this.score.volume = v;
+    }
+    this.score.update(dt, tension);
+  }
+  restartMatchMusic() {
+    this.score?.restart();
   }
 
   stopMenuMusic() {
