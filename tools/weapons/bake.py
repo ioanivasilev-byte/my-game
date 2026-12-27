@@ -4,7 +4,7 @@ one texture per gun and bakes into it: R shade in the corners, G rubbed edges, B
 Writes <id>.npz (triangles with normals, both uv sets, part and material) and <id>.png."""
 import sys, json, base64, math, time
 import numpy as np, bpy, bmesh
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 raw, out, gid = sys.argv[1:4]
 SIZE = int(sys.argv[4]) if len(sys.argv) > 4 else 1536
@@ -97,19 +97,97 @@ for i in targets:
     bpy.data.objects.remove(o); bpy.data.objects.remove(co)
 
 # ---- soften the edges, one shape at a time
-objs = []
-for i in items:
-    bm = i['bm']; d = np.sort(i['hi'] - i['lo'])
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=3e-6)
-    if closed(bm): bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bmesh.ops.dissolve_limit(bm, angle_limit=0.004, verts=bm.verts, edges=bm.edges, delimit={'NORMAL'})
-    w = min(0.0007, 0.14 * float(d[0]))
+from mathutils.bvhtree import BVHTree
+
+
+def flat(src, i, how):
+    """how: (merge the triangles of a flat face first?, share of the full bevel width)"""
+    bm = src.copy(); d = np.sort(i['hi'] - i['lo'])
+    if how[0]: bmesh.ops.dissolve_limit(bm, angle_limit=0.004, verts=bm.verts, edges=bm.edges, delimit={'NORMAL'})
+    w = min(0.0007, 0.14 * float(d[0])) * how[1]
     if i['mat'] != 'dark' and w > 0.00006:
-        wide = lambda x: math.radians(28) < x.calc_face_angle(0) and x.calc_length() > 0.006 and min(f.calc_area() / max(e.calc_length() for e in f.edges) for f in x.link_faces) > 0.0032
+        def height(f): return 2 * f.calc_area() / max(e.calc_length() for e in f.edges) if len(f.verts) == 3 else f.calc_area() / max(e.calc_length() for e in f.edges)
+        wide = lambda x: math.radians(28) < x.calc_face_angle(0) and x.calc_length() > 0.006 and min(height(f) for f in x.link_faces) > 0.0032
         e = [x for x in bm.edges if len(x.link_faces) == 2 and (x.calc_face_angle(0) > math.radians(52) or wide(x)) and x.calc_length() > w * 0.8]
         if e: bmesh.ops.bevel(bm, geom=e, offset=w, offset_type='OFFSET', segments=1, profile=0.5, affect='EDGES', clamp_overlap=True)
-    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bm.normal_update()
+    return bm
+
+
+SKEW = [Vector(v).normalized() for v in ((0.31, 0.83, 0.47), (-0.72, 0.21, 0.66), (0.43, -0.56, -0.71))]
+
+
+def within(tree, p):
+    n = 0
+    for d in SKEW:
+        q, k = p.copy(), 0
+        for _ in range(60):
+            h = tree.ray_cast(q, d)
+            if h[0] is None: break
+            k += 1; q = h[0] + d * 1e-6
+        n += k % 2
+    return n > 1
+
+
+def faults(bm, tree):
+    """Area (mm2) of faces that lie where the shape has no surface, and the faces folded over their neighbours."""
+    bad, fold = 0.0, []
+    own = BVHTree.FromBMesh(bm); bm.faces.ensure_lookup_table()
+    for f in bm.faces:
+        ar = f.calc_area()
+        if ar < 2e-8 or f.normal.length < 0.5: continue
+        lg = max(f.edges, key=lambda e: e.calc_length()); hi = 2 * ar / lg.calc_length(); c = f.calc_center_median(); n = f.normal
+        if tree and ar > 2e-6 and hi > 4e-4 and (not within(tree, c - n * 8e-5) or within(tree, c + n * 9e-4) and not within(tree, c + n * 9e-4 - n * 1.8e-3)): bad += ar * 1e6
+        if hi < 0.0014 and lg.calc_length() > 0.006:
+            over = 0
+            for t in (0.3, 0.5, 0.7):
+                m = lg.verts[0].co.lerp(lg.verts[1].co, t); m = m.lerp(c, 0.5)
+                for q, qn, j, _ in own.find_nearest_range(m, 4e-5):
+                    g = bm.faces[j]
+                    if g is f or abs(g.normal.dot(n)) < 0.9 or set(g.verts) == set(f.verts): continue
+                    # does the other one really reach under this point, away from its own rim?
+                    vs = [v.co for v in g.verts]
+                    if all((b_ - a_).cross(q - a_).dot(g.normal) / max(1e-9, (b_ - a_).length) > 2e-5 for a_, b_ in zip(vs, vs[1:] + vs[:1])): over += 1; break
+            if over >= 2: fold.append(f)
+    return bad, fold
+
+
+def cleaned(src, near):
+    """The outer skin of a shape that runs through itself, with points closer than `near` made one."""
+    if not closed(src): return None
+    v0 = abs(src.calc_volume()); o = obj_of(src.copy(), 'a')
+    c = bmesh.new(); bmesh.ops.create_cube(c, size=0.01, matrix=Matrix.Translation((5, 5, 5))); co = obj_of(c, 'c')
+    m = o.modifiers.new('b', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.object = co; m.solver = 'EXACT'; m.use_self = True; m.use_hole_tolerant = True
+    applied(o); r = bmesh.new(); r.from_mesh(o.data); bpy.data.objects.remove(o); bpy.data.objects.remove(co)
+    bmesh.ops.triangulate(r, faces=r.faces[:]); bmesh.ops.remove_doubles(r, verts=r.verts, dist=near); bmesh.ops.dissolve_degenerate(r, dist=near * 0.5, edges=r.edges)
+    bmesh.ops.triangulate(r, faces=[f for f in r.faces if len(f.verts) > 3])
+    if closed(r): bmesh.ops.recalc_face_normals(r, faces=r.faces)
+    return r if closed(r) and len(r.faces) > 4 and abs(abs(r.calc_volume()) - v0) < 0.06 * v0 else None
+
+
+objs, sick = [], []
+WAYS = [(True, 1), (False, 1), (True, 0.5), (False, 0.5), (True, 0.25), (True, 0)]
+for i in items:
+    src = i['bm']
+    bmesh.ops.remove_doubles(src, verts=src.verts, dist=3e-6)
+    if closed(src): bmesh.ops.recalc_face_normals(src, faces=src.faces)
+    best = None
+    # a rounded corner tighter than its chamfer crosses itself in the very first shape: such shapes are also tried after having been cleaned
+    for near in (0, 2e-5, 6e-5, 1.5e-4):
+        base = cleaned(src, near) if near else src
+        if base is None: continue
+        tree = BVHTree.FromBMesh(base) if closed(base) else None
+        for how in WAYS:
+            bm = flat(base, i, how); bad, fold = faults(bm, tree); score = bad + len(fold) + (0 if how[1] else 0.5)
+            if best is None or score < best[0] - 1e-9: best = (score, (near, *how), bm, fold, bad)
+            if score == 0: break
+        if best[0] == 0: break
+    score, how, bm, fold, bad = best
+    if score: sick.append((i['mat'], (i['hi'] - i['lo']).round(3).tolist(), how, round(bad, 1), len(fold)))
+    if fold: bmesh.ops.delete(bm, geom=fold, context='FACES_ONLY')
     lay = bm.faces.layers.int.new('part'); idx = PARTS.index(i['part']); mi = MATS.index(i['mat'])
     for f in bm.faces: f[lay] = idx; f.material_index = mi; f.smooth = True
     for e in bm.edges: e.smooth = not (len(e.link_faces) != 2 or e.calc_face_angle(0) > math.radians(56))
@@ -122,8 +200,9 @@ for o in objs:
 bpy.context.view_layer.objects.active = objs[0]
 bpy.ops.object.join()
 o = bpy.context.view_layer.objects.active
+print(gid, f'{time.time()-T0:.0f}s', 'softened otherwise:', *sick, sep='\n  ', flush=True)
+if out == '-': sys.exit()
 # ---- what lies buried inside is never seen: faces from which no ray gets out go (each moving part on its own, as it may be taken out)
-from mathutils.bvhtree import BVHTree
 me = o.data; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.faces.ensure_lookup_table(); bm.normal_update(); lay = bm.faces.layers.int['part']
 ga = np.pi * (3 - np.sqrt(5)); fib = [Vector((math.cos(ga * i) * math.sqrt(1 - ((i + 0.5) / 56) ** 2), math.sin(ga * i) * math.sqrt(1 - ((i + 0.5) / 56) ** 2), (i + 0.5) / 56)) for i in range(56)][::-1]
 gone = []

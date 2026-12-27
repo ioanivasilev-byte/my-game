@@ -46,7 +46,7 @@ function carbine({ p, root, a, moving, fine }: Bench): Moving {
     engraving(root, ['SAFE  SEMI  AUTO'], -0.0177, 0.032, 0.012, 0.04);
     // stock: storage tubes, adjustment lever, sling loop; heat vents along the top of the fore-end
     for (const s of [-1, 1]) p.cylZ('polymerTan', 0.0115, 0.13, s * 0.0165, 0.056, 0.232, 16).cylZ('dark', 0.0085, 0.002, s * 0.0165, 0.056, 0.1665, 12).box('metalWorn', 0.004, 0.012, 0.02, s * 0.0185, 0.03, 0.27, 0, 0, 0, 0.001);
-    for (let i = 0; i < 7; i++) p.box('polymerTan', 0.0375, 0.0025, 0.03, 0, -0.012 - i * 0.008, 0.278 + i * 0.002, 0, 0, 0, 0.001);
+    for (let i = 0; i < 8; i++) p.box('polymerTan', 0.0375, 0.0025, 0.0135, 0, 0.022 - i * 0.0085, 0.2955 + i * 0.0003, 0, 0, 0, 0.001);
     for (const s of [-1, 1]) for (let z = -0.5; z < -0.23; z += 0.05) p.box('dark', 0.011, 0.007, 0.032, s * 0.0172, 0.0785, z, 0, 0, s * -0.785, 0.003);
     p.turn('metalWorn', 0, 0.062, [[0.066, 0.0185], [0.068, 0.0205], [0.073, 0.0205], [0.075, 0.0185]], 24);
     p.screws(0.0445, 0.0034, [-0.23, 0.036], [-0.23, 0.066]);

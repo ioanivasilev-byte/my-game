@@ -128,19 +128,66 @@ interface ProfileOpts {
   holes?: P2[][];
 }
 
-function outline<T extends THREE.Path>(path: T, pts: P2[], r: number): T {
-  const n = pts.length;
+/** The corner points of `pts` moved `by` to the left of the way round, and how far each rounding then reaches along its edges. */
+function inset(pts: P2[], r: number, by: number): { at: P2[]; cut: number[] } | null {
+  const n = pts.length, at: P2[] = [], cut: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], a = pts[(i + n - 1) % n], b = pts[(i + 1) % n], la = Math.hypot(p[0] - a[0], p[1] - a[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
+    const u: P2 = [(p[0] - a[0]) / la, (p[1] - a[1]) / la], v: P2 = [(b[0] - p[0]) / lb, (b[1] - p[1]) / lb], c = u[0] * v[0] + u[1] * v[1];
+    // half the turn at this corner; positive where the outline bulges out
+    const t = ((u[0] * v[1] - u[1] * v[0]) / Math.max(0.05, 1 + c)) * by;
+    at.push([p[0] - u[1] * by - u[0] * t, p[1] + u[0] * by - u[1] * t]);
+    cut.push(Math.max(0, r - t));
+  }
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    // an edge that has shrunk to nothing or turned round: too much
+    if ((at[j][0] - at[i][0]) * (pts[j][0] - pts[i][0]) + (at[j][1] - at[i][1]) * (pts[j][1] - pts[i][1]) <= 1e-9) return null;
+  }
+  return { at, cut };
+}
+
+/** Round the corners: always the same number of points for each, so that two rings fit together. */
+function ring(pts: P2[], cut: number[], seg: number): THREE.Vector2[] {
+  const n = pts.length, out: THREE.Vector2[] = [];
   for (let i = 0; i < n; i++) {
     const p = pts[i], a = pts[(i + n - 1) % n], b = pts[(i + 1) % n];
-    const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
-    const ka = Math.min(0.48, r / la), kb = Math.min(0.48, r / lb);
-    const s: P2 = [p[0] + (a[0] - p[0]) * ka, p[1] + (a[1] - p[1]) * ka], e: P2 = [p[0] + (b[0] - p[0]) * kb, p[1] + (b[1] - p[1]) * kb];
-    if (i) path.lineTo(s[0], s[1]);
-    else path.moveTo(s[0], s[1]);
-    if (r > 0) path.quadraticCurveTo(p[0], p[1], e[0], e[1]);
+    const ka = Math.min(0.48, cut[i] / Math.hypot(a[0] - p[0], a[1] - p[1])), kb = Math.min(0.48, cut[i] / Math.hypot(b[0] - p[0], b[1] - p[1]));
+    for (let k = 0; k <= seg; k++) {
+      const t = k / seg, x = (1 - t) * (1 - t) * ka, y = t * t * kb;
+      out.push(new THREE.Vector2(p[0] + (a[0] - p[0]) * x + (b[0] - p[0]) * y, p[1] + (a[1] - p[1]) * x + (b[1] - p[1]) * y));
+    }
   }
-  path.closePath();
-  return path;
+  return out;
+}
+
+/** A plate of an outline with holes, its rims chamfered. (ExtrudeGeometry folds over itself in corners tighter than the chamfer.) */
+function slab(w: number, bev: number, r: number, pts: P2[], holes: P2[][], seg: number) {
+  const area = (p: P2[]) => p.reduce((s, a, i) => s + a[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * a[1], 0);
+  // the material always lies to the left
+  const loops = [pts, ...holes].map((p, i) => (area(p) > 0 === (i === 0) ? p : [...p].reverse()));
+  const outer = loops.map((p) => ring(p, p.map(() => r), seg));
+  const inner = loops.map((p, i) => {
+    for (let by = bev; bev && by > bev * 0.1; by *= 0.8) { const q = inset(p, r, by); if (q) return ring(q.at, q.cut, seg); }
+    return outer[i];
+  });
+  const pos: number[] = [], z = w / 2, tri = (...v: [THREE.Vector2, number][]) => v.forEach(([p, h]) => pos.push(p.x, p.y, h));
+  const face = (a: [THREE.Vector2, number], b: [THREE.Vector2, number], c: [THREE.Vector2, number], d: [THREE.Vector2, number]) => {
+    if (a[0].distanceToSquared(b[0]) > 1e-12) tri(a, b, c);
+    if (c[0].distanceToSquared(d[0]) > 1e-12) tri(a, c, d);
+  };
+  outer.forEach((o, l) => o.forEach((p, i) => {
+    const j = (i + 1) % o.length, q = o[j], a = inner[l][i], b = inner[l][j], h = z - bev;
+    face([p, -h], [q, -h], [q, h], [p, h]);
+    if (bev) { face([p, h], [q, h], [b, z], [a, z]); face([a, -z], [b, -z], [q, -h], [p, -h]); }
+  }));
+  const cap = inner.map((o) => o.filter((p, i) => p.distanceToSquared(o[(i + 1) % o.length]) > 1e-12)), all = cap.flat();
+  for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(cap[0], cap.slice(1))) { tri([all[a], z], [all[b], z], [all[c], z]); tri([all[c], -z], [all[b], -z], [all[a], -z]); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.computeVertexNormals();
+  return g;
 }
 
 /** Accumulates geometry per material and emits merged meshes. `fine` adds the detail only seen up close. */
@@ -216,11 +263,7 @@ export class Part {
   /** Side view cut out of a plate `w` wide: points are [z, y], the muzzle toward -z. */
   prof(m: MatKey, w: number, pts: P2[], o: ProfileOpts = {}) {
     const bev = this.fine ? Math.min(o.bev ?? 0.0025, w * 0.4) : 0;
-    const shape = outline(new THREE.Shape(), pts, o.r ?? 0.003);
-    for (const h of o.holes ?? []) shape.holes.push(outline(new THREE.Path(), h, o.r ?? 0.003));
-    let g: THREE.BufferGeometry = new THREE.ExtrudeGeometry(shape, { depth: w - bev * 2, steps: 1, curveSegments: this.fine ? 4 : 1, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 1 });
-    if (g.index) g = g.toNonIndexed();
-    g.translate(0, 0, -(w / 2 - bev));
+    const g = slab(w, bev, o.r ?? 0.003, pts, o.holes ?? [], this.fine ? 4 : 1);
     this.rub(m, g, (_a, _b, c) => c > 0.15 && c < 0.95);
     g.rotateY(-Math.PI / 2);
     g.translate(o.x ?? 0, 0, 0);
@@ -268,14 +311,14 @@ export class Part {
   // ---- things most guns have
   /** Pins or rivets right through a part `w` wide, showing on both sides. */
   pins(m: MatKey, w: number, r: number, ...at: P2[]) {
-    if (this.fine) for (const [z, y] of at) this.cylX(m, r, w, 0, y, z, 10);
+    if (this.fine) for (const [z, y] of at) this.cylX(m, r, w, 0, y, z, 16);
     return this;
   }
   /** Slotted screws on both sides. */
   screws(w: number, r: number, ...at: P2[]) {
     if (this.fine)
       for (const [z, y] of at) {
-        this.cylX('metalWorn', r, w, 0, y, z, 12);
+        this.cylX('metalWorn', r, w, 0, y, z, 16);
         this.box('dark', w + 0.0004, r * 0.35, r * 1.6, 0, y, z, 0.6 + z * 40);
       }
     return this;
