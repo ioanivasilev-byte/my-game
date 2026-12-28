@@ -189,6 +189,8 @@ export function locoModel(parent: THREE.Object3D, x: number, z0: number, z1: num
     for (let px = 0.3; px < L - 5.7; px += 1.35) post(px);
     K.rod('metal', Y, [0.3, 2.2, s * 1.36], [L - 5.65, 2.2, s * 1.36], 0.02, 6);
     K.rod('metal', Y, [0.3, 1.7, s * 1.36], [L - 5.65, 1.7, s * 1.36], 0.014, 5);
+    // the steps hang between two flat bars from the frame
+    for (const e of [0.35, L - 0.35, L - 5.8]) for (const d of [-0.22, 0.22]) K.bar('metal', 0x44474a, e + d - 0.012, 0.29, s * 1.36 - 0.1, e + d + 0.012, 1.06, s * 1.36 + 0.1);
     for (const e of [0.35, L - 0.35, L - 5.8]) for (let i = 0; i < 3; i++) K.box('metal', 0x44474a, 0.44, 0.03, 0.22, e, 0.32 + i * 0.28, s * 1.36, 0);
   }
   // long hood: rounded top edges, access doors, louvres, radiator, fan, stack

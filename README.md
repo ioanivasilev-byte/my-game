@@ -156,6 +156,19 @@ The soldiers (`public/assets/soldier/`) are built by the scripts in `tools/soldi
 and gloves of the [MakeHuman community](https://static.makehumancommunity.org/). Vest, helmets, pouches and other gear are modelled by
 the scripts; all movement is computed in code.
 
+The trees and shrubs (`public/assets/trees/`) are baked by `tools/trees/` from **CC0** scans by [Poly Haven](https://polyhaven.com).
+
+The animals (`public/assets/animals/`, baked by `tools/animals/`) are built on these models, all licensed
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); coats, poses and sizes were changed (also listed in SETTINGS → CREDITS):
+
+- Goat: ["goat animation"](https://sketchfab.com/3d-models/6efcfd71eb54471da0ddeccc79336d80) by dinomaster
+- Cow: ["Cow"](https://sketchfab.com/3d-models/99d333e3b4e4470a8d7d38436489c001) by Josué Boisvert
+- Chicken: ["Chicken"](https://sketchfab.com/3d-models/98830a78e8c54354a7fbe5ca8346fbf9) by pooiloui2
+- Pigeon: ["pigeon - 3dModel - Free"](https://sketchfab.com/3d-models/e3ee02557a7d43a59ac030f5292aa2d3) by velvel
+- Pigeon in flight: ["Свободная 3д модель голубя со скилетом"](https://sketchfab.com/3d-models/b541d3a39e0c457eabbb4ddfa801d953) by HAMSTERXP
+- Crow: ["Crow"](https://sketchfab.com/3d-models/d5a9b0df4da3493688b63ce42c8a83e2) by Alexei Ostapenko
+- Seagull: ["Seagull"](https://sketchfab.com/3d-models/dc42ffc81c86480e9e7f7752fa134174) by Dayvable
+
 ## Playing on a phone
 
 Open the game in the phone's browser and turn the phone sideways (landscape). Touch devices get on-screen controls automatically (`?touch=1` forces them on a desktop, `?touch=0` turns them off):

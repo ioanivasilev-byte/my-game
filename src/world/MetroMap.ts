@@ -167,7 +167,7 @@ function hall(ctx: Ctx, info: CityInfo) {
   // lighting: fluorescent strips along both platforms (some dead)
   for (let x = H.x0 + 4; x < H.x1; x += 10) {
     info.interiorLights.push(V(x, ST - 1.4, 10.5));
-    if (x % 20 !== 4) info.interiorLights.push(V(x + 5, ST - 1.4, -10.5));
+    if (x % 20 !== 4 && x + 5 < 38) info.interiorLights.push(V(x + 5, ST - 1.4, -10.5));
   }
 }
 
@@ -449,6 +449,15 @@ function offsetWb(ctx: Ctx, dy: number) {
           if (key === 'collider') return fn(a[0], (a[1] as number) + dy, a[2], a[3], (a[4] as number) + dy, ...a.slice(5));
           return fn(a[0], a[1], (a[2] as number) + dy, a[3], a[4], (a[5] as number) + dy, ...a.slice(6));
         };
+      }
+      if (key === 'mb') {
+        return new Proxy(target.mb, {
+          get(mb, k) {
+            if (k === 'addTransformed') return (mk: string, geo: THREE.BufferGeometry, m: THREE.Matrix4, o?: object) => mb.addTransformed(mk, geo, new THREE.Matrix4().makeTranslation(0, dy, 0).multiply(m), o);
+            const v = (mb as unknown as Record<string | symbol, unknown>)[k];
+            return typeof v === 'function' ? v.bind(mb) : v;
+          },
+        });
       }
       return (target as unknown as Record<string | symbol, unknown>)[key];
     },

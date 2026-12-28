@@ -52,6 +52,8 @@ export interface Mission {
   allies: number;
   /** A captive waits here until a step frees him. */
   captive?: P3;
+  /** Who the captive is (ORION if not said). */
+  hero?: string;
   steps: MissionStep[];
   end: string;
 }
@@ -124,7 +126,47 @@ export const MISSIONS: Mission[] = [
       { title: 'ELIMINATE KOBRA', text: 'East, into the hangar. Aim for the head.', kind: 'clear', guards: [{ at: [56, 0.12, 24], faces: [44, 0.12, 22], gun: 'lmg', boss: 'KOBRA' }, { at: [44, 0.12, 22], faces: [30, 0.12, 14], gun: 'ak' }, { at: [60, 0.12, 9], faces: [40, 0.12, 9], gun: 'carbine' }, { at: [56, 4.2, 33], faces: [44, 4.2, 25], gun: 'dmr' }], radio: 'KOBRA IS DOWN' },
       { title: 'CALL IT IN', text: 'The radio works only in the control tower. Go up to the top.', kind: 'use', at: [[0, 12.15, 39.5]], near: 3, label: 'SEND THE MESSAGE', hold: 3, guards: [{ at: [-6, 0.17, 41], faces: [0, 0.17, 33], gun: 'smg' }, { at: [6, 4.15, 38], faces: [0, 4.15, 43], gun: 'shotgun' }] },
     ],
-    end: 'It is over. The lights in the city come back on, one block at a time.',
+    end: 'The lights in the city come back on, one block at a time. Then KOBRA\'s phone starts to ring: a number from the south.',
+  },
+  {
+    id: 'm6', n: 6, name: 'SIROCCO', map: 'medina', weather: 'dusk', time: '18:20 · MEDINA',
+    brief: 'The number on KOBRA\'s phone belongs to JACKAL, the dealer who paid for everything. His ledger is hidden in one of three houses in the old town. Find it, then find him: he sits in the kasbah with a machine gun.',
+    goals: ['Search three houses', 'Eliminate JACKAL', 'Reach the caravanserai in time'],
+    start: [-55, 0.05, 2], yaw: -Math.PI / 2, allies: 1,
+    steps: [
+      { title: 'INTO THE SOUK', text: 'ORION is with you. Go through the gate and along the covered street to the square.', kind: 'go', at: [[-14, 0.05, 0]], near: 6, guards: [{ at: [-34, 0.05, 0], faces: [-46, 0.05, 0], gun: 'ak' }, { at: [-22, 0.05, 0], faces: [-40, 0.05, 0], gun: 'smg' }] },
+      { title: 'FIND THE LEDGER', text: 'The riad, the tanners\' house and the tea house, in any order. All three are upstairs. Hold USE at each marker.', kind: 'use', at: [[-26, 3.55, -17.4], [-24, 3.6, 36.4], [6, 3.5, -23.6]], near: 2.6, label: 'SEARCH THE ROOM', hold: 3, guards: [{ at: [-30.5, 0.12, -23], faces: [-26, 0.12, -14], gun: 'shotgun' }, { at: [-29, 0.05, 24], faces: [-22, 0.05, 10], gun: 'ak' }, { at: [-24, 3.6, 33], faces: [-30, 3.6, 24], gun: 'smg' }, { at: [6, 0.12, -23.6], faces: [0, 0.05, -10], gun: 'ak' }], radio: 'GOT THE LEDGER · JACKAL IS IN THE KASBAH' },
+      { title: 'ELIMINATE JACKAL', text: 'East to the kasbah. The ramparts give you height. Aim for the head.', kind: 'clear', guards: [{ at: [34, 0.05, -26], faces: [18, 0.05, -28], gun: 'lmg', boss: 'JACKAL' }, { at: [24, 4.1, -40], faces: [30, 0.05, -28], gun: 'dmr' }, { at: [18, 0.05, -28], faces: [4, 0.05, -30], gun: 'ak' }, { at: [34, 0.05, -10], faces: [20, 0.05, 0], gun: 'smg' }], radio: 'JACKAL IS DOWN · THE WHOLE TOWN IS AWAKE' },
+      { title: 'RUN FOR THE TRUCK', text: 'It waits in the yard of the caravanserai in the south. It will not wait for long.', kind: 'go', at: [[33.5, 0.12, 28]], near: 5, seconds: 95, guards: [{ at: [34, 0.05, 0], gun: 'ak' }, { at: [17, 0.05, 2], gun: 'smg' }, { at: [16, 0.05, 30], gun: 'ak' }] },
+    ],
+    end: 'The ledger names a cable-car station high in the mountains. HAWK went ahead to look, and has stopped answering.',
+  },
+  {
+    id: 'm7', n: 7, name: 'THIN AIR', map: 'pass', weather: 'fog', time: '05:10 · MOUNTAIN PASS',
+    brief: 'HAWK is held upstairs in the mountain hut. Cross the gorge, take the sawmill so nobody is behind you, get HAWK out and leave with the cable car. The motor is slow: you will have to hold the station.',
+    goals: ['Cross the gorge', 'Free HAWK', 'Start the cable car'],
+    start: [-57, 2.2, 3], yaw: -Math.PI / 2, allies: 1, captive: [29, 10, -25], hero: 'HAWK',
+    steps: [
+      { title: 'CROSS THE GORGE', text: 'Over the bridge with ORION. The fog hides you until you shoot.', kind: 'go', at: [[14, 3.9, 6.6]], near: 6, guards: [{ at: [-26, 4, 4], faces: [-46, 4, 2], gun: 'ak' }, { at: [-14, 3.95, 9.6], faces: [-26, 4, 4], gun: 'smg' }] },
+      { title: 'TAKE THE SAWMILL', text: 'Everyone in the sawmill, down the slope in the south.', kind: 'clear', guards: [{ at: [28, 2.88, 28], faces: [22, 2.88, 18], gun: 'ak' }, { at: [31, 2.88, 23], faces: [20, 2.88, 14], gun: 'shotgun' }, { at: [37, 3, 17], faces: [24, 3, 10], gun: 'smg' }], radio: 'SAWMILL CLEAR · NOW THE HUT' },
+      { title: 'FREE HAWK', text: 'HAWK is on the upper floor of the hut in the north. Hold USE to cut the ropes.', kind: 'use', at: [[29, 10, -25]], label: 'CUT THE ROPES', hold: 2.5, guards: [{ at: [32, 7.06, -16], faces: [32, 4, 0], gun: 'dmr' }, { at: [30, 7.06, -21.6], faces: [32.5, 7.06, -16], gun: 'shotgun' }, { at: [44, 7, -20], faces: [40, 5, -4], gun: 'ak' }], onDone: 'free', radio: 'HAWK: "TOOK YOU LONG ENOUGH."' },
+      { title: 'START THE CABLE CAR', text: 'Up the hill to the station. Hold USE at the motor.', kind: 'use', at: [[51, 9.06, -36]], near: 3, label: 'START THE MOTOR', hold: 4, guards: [{ at: [51, 9.06, -36.6], faces: [48, 9.06, -32], gun: 'smg' }, { at: [46, 8, -29], faces: [42, 7, -20], gun: 'ak' }], radio: 'MOTOR RUNNING · THE CAR IS ON ITS WAY' },
+      { title: 'HOLD THE STATION', text: 'Stay alive until the car is in. The concrete walls are your cover.', kind: 'defend', seconds: 55, at: [[51, 9.06, -36]], from: [[18, 5.8, -23], [37, 3, 17], [45, 4, 6], [21, 6, -36], [30, 4, 2]], atOnce: 3 },
+    ],
+    end: 'From the car you can see the whole valley, and the castle where the last of them are gathering.',
+  },
+  {
+    id: 'm8', n: 8, name: 'DAYBREAK', map: 'valley', weather: 'dusk', time: '06:30 · RIVER VALLEY',
+    brief: 'Everyone who is left has come to the valley, and MARSHAL gives the orders. Take the farm, cut both of their radios, then storm the castle on the hill and hold it. ORION and HAWK are with you to the end.',
+    goals: ['Take the farm', 'Cut two radios', 'Storm the castle and hold it'],
+    start: [-58, 2.5, -34], yaw: -Math.PI / 2, allies: 2,
+    steps: [
+      { title: 'TAKE THE FARM', text: 'The farmhouse, the yard and the barn. Mind the hens: they give you away.', kind: 'clear', guards: [{ at: [-42, 2.08, -33], faces: [-50, 1.6, -30], gun: 'smg' }, { at: [-31, 2.02, -28], faces: [-46, 1.6, -26], gun: 'ak' }, { at: [-27, 4.62, -31.6], faces: [-31, 2, -24], gun: 'dmr' }], radio: 'THE FARM IS OURS' },
+      { title: 'CUT THE RADIOS', text: 'One is in the water mill, one upstairs in the tavern of the village. Hold USE at each marker.', kind: 'use', at: [[20, 4.12, -1.8], [35, 5.52, -27]], near: 2.6, label: 'CUT THE RADIO', hold: 3, guards: [{ at: [4, 1.5, -10.6], faces: [-10, 1.7, -14], gun: 'ak' }, { at: [20, 1.18, -2.2], faces: [20, 2, -12], gun: 'shotgun' }, { at: [29, 2.4, -20], faces: [14, 2, -18], gun: 'smg' }, { at: [35, 2.68, -28], faces: [31, 2.6, -24], gun: 'ak' }], radio: 'BOTH RADIOS ARE DEAD' },
+      { title: 'STORM THE CASTLE', text: 'Over the stone bridge and up the hill. MARSHAL wears heavy armour: go for the head and use grenades.', kind: 'clear', guards: [{ at: [-6.4, 6.42, 42], faces: [-6.4, 6.42, 34], gun: 'lmg', boss: 'MARSHAL' }, { at: [4, 2.92, 7], faces: [4, 1.5, -10], gun: 'ak' }, { at: [-9.6, 6.42, 33], faces: [-14, 3, 24], gun: 'dmr' }, { at: [-3, 6.42, 34], faces: [4, 4, 22], gun: 'smg' }], radio: 'MARSHAL IS DOWN · THE REST ARE COMING' },
+      { title: 'HOLD THE CASTLE', text: 'The walls are yours now. Hold them until the sun is up.', kind: 'defend', seconds: 60, at: [[-6, 6.42, 35]], from: [[24, 2, 38], [-22, 2.4, 25], [7.4, 0, 14.4], [-40, 1.9, 28.2], [41, 1.9, 29]], atOnce: 4 },
+    ],
+    end: 'The sun comes over the ridge and nobody shoots back. This time it really is over.',
   },
 ];
 export const missionById = (id: string | null) => MISSIONS.find((m) => m.id === id) ?? null;

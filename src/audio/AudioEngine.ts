@@ -1033,6 +1033,91 @@ export class AudioEngine {
     this.rainNodes.push(src, hp, lp, g);
   }
 
+  get ready() {
+    return !!this.ctx && this.ctx.state === 'running';
+  }
+
+  /** Wings of a bird going up: quick beats that get softer. */
+  flutter(pos: THREE.Vector3, pitch = 1) {
+    if (!this.ctx) return;
+    const o = this.out(pos, 0.12, 60);
+    if (!o) return;
+    const ctx = this.ctx, t0 = ctx.currentTime;
+    for (let i = 0; i < 9; i++) {
+      const t = t0 + (i * rand(0.078, 0.09)) / pitch, n = this.noiseSrc(t, 0.09), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+      bp.type = 'bandpass';
+      bp.Q.value = 0.8;
+      bp.frequency.setValueAtTime(rand(900, 1300) * pitch, t);
+      bp.frequency.exponentialRampToValueAtTime(420 * pitch, t + 0.07);
+      this.env(g, t, 0.34 * Math.pow(0.86, i), 0.012, 0.055);
+      n.connect(bp).connect(g).connect(o[0]);
+    }
+  }
+
+  /** A voice through two formants: source pitch and mouth shape move along the call. */
+  animal(kind: 'goat' | 'cow' | 'chicken' | 'pigeon' | 'crow' | 'gull', pos: THREE.Vector3) {
+    if (!this.ctx) return;
+    const o = this.out(pos, 0.3, kind === 'cow' ? 110 : 75);
+    if (!o) return;
+    const ctx = this.ctx, k = rand(0.92, 1.1);
+    const say = (at: number, dur: number, f: [number, number, number], form: [number, number], gain: number, shake = 0, rough = 0, wave: OscillatorType = 'sawtooth') => {
+      const t = ctx.currentTime + at, osc = ctx.createOscillator(), g = ctx.createGain(), end = t + dur;
+      osc.type = wave;
+      osc.frequency.setValueAtTime(f[0] * k, t);
+      osc.frequency.linearRampToValueAtTime(f[1] * k, t + dur * 0.35);
+      osc.frequency.linearRampToValueAtTime(f[2] * k, end);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(gain, t + Math.min(0.06, dur * 0.25));
+      g.gain.setValueAtTime(gain, t + dur * 0.6);
+      g.gain.linearRampToValueAtTime(0.0001, end);
+      const body = ctx.createGain();
+      if (shake) {
+        // the bleat: loudness and pitch tremble together
+        const l = ctx.createOscillator(), a = ctx.createGain(), b = ctx.createGain();
+        l.frequency.value = shake * k;
+        a.gain.value = 0.45;
+        b.gain.value = f[1] * 0.045;
+        l.connect(a).connect(body.gain);
+        l.connect(b).connect(osc.frequency);
+        l.start(t);
+        l.stop(end);
+      }
+      form.forEach((q, i) => {
+        const bp = ctx.createBiquadFilter(), v = ctx.createGain();
+        bp.type = 'bandpass';
+        bp.frequency.value = q * k;
+        bp.Q.value = i ? 6 : 4;
+        v.gain.value = i ? 0.7 : 1;
+        osc.connect(bp).connect(v).connect(body);
+      });
+      if (rough) {
+        const n = this.noiseSrc(t, dur), bp = ctx.createBiquadFilter(), v = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
+        bp.type = 'bandpass';
+        bp.frequency.value = form[0] * k * 1.15;
+        bp.Q.value = 1.6;
+        v.gain.value = rough;
+        l.type = 'sawtooth';
+        l.frequency.value = 62 * k;
+        lg.gain.value = 0.5;
+        l.connect(lg).connect(body.gain);
+        l.start(t);
+        l.stop(end);
+        n.connect(bp).connect(v).connect(body);
+      }
+      body.connect(g).connect(o[0]);
+      osc.start(t);
+      osc.stop(end + 0.02);
+    };
+    if (kind === 'goat') say(0, rand(0.6, 1.0), [330, 365, 300], [780, 1750], 0.5, 9.5, 0.12);
+    else if (kind === 'cow') say(0, rand(1.3, 1.9), [105, 150, 118], [330, 760], 0.8, 0, 0.05);
+    else if (kind === 'chicken') {
+      const n = 2 + Math.floor(rand(0, 4));
+      for (let i = 0; i < n; i++) say(i * rand(0.2, 0.34), i === n - 1 ? 0.24 : 0.09, i === n - 1 ? [430, 620, 480] : [400, 440, 330], [950, 2100], 0.3, 0, 0.1);
+    } else if (kind === 'pigeon') for (let i = 0; i < 3; i++) say(i * 0.42, i === 1 ? 0.36 : 0.24, [330, 390, 320], [390, 800], 0.32, 26, 0, 'sine');
+    else if (kind === 'crow') for (let i = 0, n = 2 + Math.floor(rand(0, 3)); i < n; i++) say(i * 0.42, 0.28, [480, 540, 400], [1250, 2300], 0.34, 0, 0.75);
+    else for (let i = 0, n = 3 + Math.floor(rand(0, 3)); i < n; i++) say(i * 0.3, 0.24, [900, 1350, 820], [1500, 2900], 0.26, 0, 0.12);
+  }
+
   /** Spoken callout through a band-limited "radio" voice (Web Speech API). */
   voice(text: string, opts: { pos?: THREE.Vector3 | null; pitch?: number; rate?: number; radio?: boolean } = {}) {
     if (typeof speechSynthesis === 'undefined') return;

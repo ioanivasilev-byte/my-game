@@ -154,7 +154,7 @@ function soukStreet(ctx: Ctx, cloth: Cloth, info: CityInfo) {
       }
       if (k === 0) {
         wb.solid('cedar', cx - 1.7, 0.14, Math.min(back, back - s * 0.5), cx + 1.7, 1.0, Math.max(back, back - s * 0.5));
-        wb.visual('cedar', cx - 1.7, 1.7, Math.min(back, back - s * 0.3), cx + 1.7, 1.76, Math.max(back, back - s * 0.3), false);
+        wb.visual('cedar', cx - 1.7, 1.7, Math.min(zb - s * 0.35, back - s * 0.34), cx + 1.7, 1.76, Math.max(zb - s * 0.35, back - s * 0.34), false);
         for (let j = 0; j < 7; j++) for (const y of [1.0, 1.76]) prop(ctx, rng.pick(['ceramic_vase_01', 'ceramic_vase_03', 'brass_pot_01', 'antique_ceramic_vase_01'] as const), cx - 1.5 + j * 0.5, y, back - s * 0.18, rng.range(0, 6), rng.range(0.7, 0.95), false);
       } else if (k === 1) {
         for (let j = 0; j < 3; j++) rug(ctx, (i + j) % 4, cx - 1.3 + j * 1.3, 1.75, zb - s * 0.42, s > 0 ? Math.PI : 0, 1.15, 2.4, true);
@@ -263,7 +263,7 @@ function dyeWorks(ctx: Ctx, cloth: Cloth, decor: THREE.Group, info: CityInfo) {
     }
   // dyed cloth drying overhead and hides on the walls
   for (let i = 0; i < 5; i++) {
-    const z = 18.4 + i * 3.6, x0 = -37.6, x1 = -18.8;
+    const z = 18.4 + i * 3.6, x0 = -38.03, x1 = -18.47;
     cable(decor, V(x0, 3.5, z), V(x1, 3.5, z), 0.35);
     for (let x = x0 + 1.4; x < x1 - 2; x += rng.range(1.9, 3.4)) {
       const w = rng.range(1.1, 1.7), q = 3.5 - Math.sin(((x - x0) / (x1 - x0)) * Math.PI) * 0.33, h = rng.range(0.7, 1.05);
@@ -321,7 +321,7 @@ function kasbah(ctx: Ctx, cloth: Cloth, info: CityInfo) {
   wb.solid('cedar', 37.6, 3.98, -31.6, I.x1 - w + 0.1, 4.12, -30.4);
   wb.solid('cedar', 36.4, 3.5, -31.6, 37.6, 3.8, -30.4);
   rug(ctx, 1, 34, 0.135, -30, 0, 2.4, 3.6);
-  prop(ctx, 'old_military_crate', 31.2, 0.12, -32.8, 0.1, 1.3);
+  prop(ctx, 'old_military_crate', 32, 0.12, -32.8, 0.1, 1.3);
   prop(ctx, 'old_military_crate', 41.6, 0, -37.6, 1.4, 1.4);
   prop(ctx, 'wooden_crate_01', 27.4, 0, -20.6, 0.4, 1.5);
   prop(ctx, 'Barrel_01', 28.8, 0, -21.4, 0, 1);
@@ -329,7 +329,10 @@ function kasbah(ctx: Ctx, cloth: Cloth, info: CityInfo) {
   stall(ctx, cloth, 40.5, -22, false, [0xb8281e, 0xf0e4cc], 'pots');
   info.interiorLights.push(V(34, 3, -30), V(22.5, 3.3, -28), V(45.6, 3.3, -22));
   info.lamps.push(V(34, 4.2, -13.8), V(30.6, 3, -23.4));
-  for (const x of [31.6, 36.4]) lantern(ctx, x, 4.2, -14.5, 0.4);
+  for (const x of [31.6, 36.4]) {
+    wb.visual('darkMetal', x - 0.02, 4.18, -15.6, x + 0.02, 4.22, -14.46, false);
+    lantern(ctx, x, 4.2, -14.5, 0.7);
+  }
 }
 
 /** South-east: caravanserai — one storey of rooms around a big yard, roof to fight from. */

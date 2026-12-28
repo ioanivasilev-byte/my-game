@@ -167,7 +167,7 @@ function hamlet(ctx: Ctx, t: Terrain, info: CityInfo) {
   // small stone house
   alpineHouse(ctx, { x0: -29, z0: -31, x1: -20, z1: -23.4, y: 5, h: 2.8, wall: 'fieldstone', inner: 'limewash', roof: 'shingle', ridge: 'x', rise: 2.2, ceiling: true, ops: { s: [door(-26, 1.3, 5), win(-23, 1.1, 5)], n: [win(-27, 1, 5)], e: [door(-28.4, 1.3, 5)], w: [win(-28, 1.1, 5)] } });
   prop(ctx, 'wooden_table_02', -22.4, 5.06, -29.4, 1.57, 1);
-  prop(ctx, 'old_military_crate', -28, 5.06, -30, 0.1, 1.2);
+  prop(ctx, 'old_military_crate', -27.2, 5.06, -30, 0.1, 1.2);
   info.interiorLights.push(V(-24.5, 7.5, -27));
   // barn: open both ends, hay loft
   const B = { x0: -33, z0: 21, x1: -21, z1: 31, y: 2.6 };
@@ -219,6 +219,7 @@ function refuge(ctx: Ctx, t: Terrain, info: CityInfo) {
   }
   // bunks upstairs, a counter downstairs
   for (const z of [-27.4, -20]) for (const k of [0.4, 1.5]) wb.solid('timber', 35, y + 3 + k - 0.08, z - 0.45, 37, y + 3 + k + 0.12, z + 0.45);
+  for (const z of [-27.4, -20]) for (const x of [35, 36.92]) for (const s of [-1, 1]) wb.visual('timber', x, y + 3, z + s * 0.45 - 0.04, x + 0.08, y + 5, z + s * 0.45 + 0.04, false);
   wb.solid('timber', 34.4, y, -21.8, 35, y + 1.1, -18.8);
   wb.solid('fieldstoneDark', 26.5, y, -20, 27.4, y + 2.9, -18.6);
   wb.visual('fieldstoneDark', 26.7, y + 6, -22.2, 27.6, y + 10, -21.2);

@@ -539,6 +539,8 @@ export function lantern(ctx: Ctx, x: number, y: number, z: number, drop = 0.7) {
   }
   const m = trs(x, y - drop + 0.05, z, 0.3);
   ctx.inst.add('lantern', m);
+  // a longer chain where it hangs lower
+  if (drop > 0.72) ctx.wb.visual('darkMetal', x - 0.008, y - drop + 0.6, z - 0.008, x + 0.008, y, z + 0.008, false);
   ctx.inst.add('lanternGlow', m);
 }
 

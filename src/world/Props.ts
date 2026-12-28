@@ -114,7 +114,7 @@ export function dumpster(ctx: Ctx, x: number, z: number, rotY: number) {
     const g = new THREE.BoxGeometry(alongX ? L : 0.05, alongX ? 0.05 : 1, alongX ? 0.05 : W);
     const geo = new THREE.BoxGeometry(alongX ? L : 1.0, 0.05, alongX ? 1.0 : W);
     g.dispose();
-    const m = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(alongX ? 1 : 0, 0, alongX ? 0 : 1), 1.2);
+    const m = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(alongX ? 1 : 0, 0, alongX ? 0 : 1), alongX ? 1.2 : -1.2);
     m.setPosition(x + (alongX ? 0 : -hx - 0.2), H + 0.45, z + (alongX ? -hz - 0.2 : 0));
     ctx.wb.mb.addTransformed('darkMetal', geo, m);
   }
@@ -237,6 +237,8 @@ export function playground(ctx: Ctx, x: number, z: number) {
   for (const dx of [-1.6, 1.6]) {
     wb.visual('paintedMetal', x + dx - r, 0, z - 0.8, x + dx + r, 2.5, z - 0.7, false);
     wb.visual('paintedMetal', x + dx - r, 0, z + 0.7, x + dx + r, 2.5, z + 0.8, false);
+    wb.visual('paintedMetal', x + dx - r, 2.44, z - 0.8, x + dx + r, 2.56, z + 0.8, false);
+    wb.visual('paintedMetal', x + dx - r * 0.7, 1.1, z - 0.8, x + dx + r * 0.7, 1.17, z + 0.8, false);
   }
   wb.visual('paintedMetal', x - 1.65, 2.45, z - 0.06, x + 1.65, 2.55, z + 0.06, false);
   wb.visual('rail', x - 0.5, 0.95, z - 0.01, x - 0.48, 2.45, z + 0.01, false);

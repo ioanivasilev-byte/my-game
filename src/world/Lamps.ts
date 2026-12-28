@@ -51,6 +51,30 @@ export function placeLamps(ctx: Ctx, info: CityInfo): Lamp[] {
     p.copy(at).y -= 0.35;
     out.push({ pos: p, color, bulbs: [bulb(at, 1)], halo: 0.8, indoor: true, ground: null });
   };
+  /** Under an open roof: a tie beam from wall to wall to hang the lamp from. */
+  const tie = (p: THREE.Vector3) => {
+    const y = p.y + 0.55, at = V(p.x, y, p.z);
+    let best: [number, number, boolean] | null = null;
+    for (const X of [true, false]) {
+      const a = col.raycast(at, X ? V(-1, 0, 0) : V(0, 0, -1), 9, solid), b = col.raycast(at, X ? V(1, 0, 0) : V(0, 0, 1), 9, solid);
+      if (a && b && (!best || a.dist + b.dist < best[0] + best[1])) best = [a.dist, b.dist, X];
+    }
+    if (!best) return pendant(p, p.y + 0.6, 0.2, TUNGSTEN, 'steelBlue');
+    const X = best[2];
+    // a pitched roof stops shots in steps: find where the slope itself crosses the beam
+    const reach = (d: number, k: number) => {
+      const dir = X ? V(k, 0, 0) : V(0, 0, k), hit = col.raycast(at, dir, 9, solid)?.box;
+      const over = col.raycast(at.clone().addScaledVector(dir, d - 0.25), V(0, 1, 0), 4, solid)?.box;
+      if (!hit || !over || hit === over) return d + 0.1;
+      const c = (o: typeof hit) => [k * ((X ? (o.minX + o.maxX) / 2 - p.x : (o.minZ + o.maxZ) / 2 - p.z)), (o.minY + o.maxY) / 2];
+      const [u0, v0] = c(over), [u1, v1] = c(hit);
+      if (v0 - v1 < 0.05 || u1 - u0 < 0.05) return d + 0.1;
+      return THREE.MathUtils.clamp(u0 + ((v0 - y - 0.09) * (u1 - u0)) / (v0 - v1) + 0.05, d - 0.2, d + 1);
+    };
+    const a = reach(best[0], -1), b = reach(best[1], 1);
+    wb.visual('timber', X ? p.x - a : p.x - 0.08, y, X ? p.z - 0.08 : p.z - a, X ? p.x + b : p.x + 0.08, y + 0.18, X ? p.z + 0.08 : p.z + b);
+    pendant(p, y + 0.02, 0.2, TUNGSTEN, 'steelBlue');
+  };
   /** Fluorescent batten screwed to the ceiling. */
   const batten = (p: THREE.Vector3, top: number, alongX: boolean) => {
     const L = 0.62, box = (m: string, a: number, y0: number, w: number, y1: number) => wb.visual(m, p.x - (alongX ? a : w), y0, p.z - (alongX ? w : a), p.x + (alongX ? a : w), y1, p.z + (alongX ? w : a), false);
@@ -131,11 +155,16 @@ export function placeLamps(ctx: Ctx, info: CityInfo): Lamp[] {
           for (const s of [-1, 1]) {
             const e = new THREE.Euler(s * -0.62, 0, 0), m = new THREE.Matrix4().makeRotationFromEuler(e).setPosition(p.x + x, top - 0.28, p.z + s * 0.42);
             add('darkMetal', new THREE.BoxGeometry(0.56, 0.16, 0.4).applyMatrix4(m), true);
-            wb.visual('darkMetal', p.x + x - 0.03, top - 0.25, p.z + s * 0.32, p.x + x + 0.03, top + 0.05, p.z + s * 0.38, false);
+            wb.visual('darkMetal', p.x + x - 0.03, top - 0.25, p.z + s * 0.35 - 0.03, p.x + x + 0.03, top + 0.05, p.z + s * 0.35 + 0.03, false);
             const at = V(0, -0.083, 0).applyMatrix4(m);
             m.setPosition(at);
             bulbs.push({ m, shape: 'panel', at });
           }
+        // the frame they are bolted to, on the head of the mast
+        for (const s of [-1, 1]) wb.visual('darkMetal', p.x - 0.95, top, p.z + s * 0.35 - 0.04, p.x + 0.95, top + 0.08, p.z + s * 0.35 + 0.04, false);
+        for (const x of [-0.5, 0, 0.5]) wb.visual('darkMetal', p.x + x - 0.04, top, p.z - 0.4, p.x + x + 0.04, top + 0.08, p.z + 0.4, false);
+        const under = col.raycast(V(p.x, top + 0.02, p.z), V(0, -1, 0), 4, solid);
+        if (under && under.dist > 0.05) wb.visual('darkMetal', p.x - 0.09, top - under.dist, p.z - 0.09, p.x + 0.09, top + 0.04, p.z + 0.09, false);
         p.y = top - 0.9;
         return void out.push({ pos: p, color: FLOOD, bulbs, halo: 1, indoor, ground: pool(V(p.x + 1, 4, p.z + 1)) });
       }
@@ -156,6 +185,8 @@ export function placeLamps(ctx: Ctx, info: CityInfo): Lamp[] {
     const wall = indoor ? null : wallNear(p, 1.3), up = col.raycast(p, UP, indoor ? 3.2 : 1.6, solid);
     if (up && !(wall && wall.d < 0.5)) {
       const top = p.y + up.dist, n = out.length;
+      if (info.fitted?.includes(p)) return void out.push({ pos: p, color: TUBE, bulbs: [], halo: 0, indoor, ground: null });
+      if (theme === 'alpine' && indoor && up.dist > 0.9) return tie(p);
       if (theme) pendant(p, top, 0.2, TUNGSTEN, 'steelBlue');
       else if (up.dist > 0.75) pendant(p, top, 0.27, FLOOD, 'paintedMetal');
       else {

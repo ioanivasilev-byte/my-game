@@ -121,8 +121,129 @@ export class NavGraph {
         }
       }
     }
-    // 4. remove isolated islands smaller than a few nodes
+    // 4. narrow stairs and doorways that fall between the points of the grid
+    this.join();
+    // 5. remove isolated islands smaller than a few nodes
     this.pruneIslands();
+  }
+
+  /**
+   * Rooms and upper floors whose only way in was missed: search from each of them with small steps until a
+   * reached part of the map is met, and lay a chain of nodes along the way found.
+   */
+  private join() {
+    const { col } = this, comp = this.components(), size = new Map<number, number>();
+    for (const c of comp) size.set(c, (size.get(c) ?? 0) + 1);
+    const order = [...size.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c), main = order[0];
+    const D = 0.3, dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    const byComp = new Map<number, NavNode[]>();
+    for (const n of this.nodes) {
+      const l = byComp.get(comp[n.id]);
+      if (l) l.push(n);
+      else byComp.set(comp[n.id], [n]);
+    }
+    const inMain = new Set<number>([main]);
+    let todo = order.slice(1).filter((c) => size.get(c)! >= 3);
+    // a floor may hang on another floor that has to be joined first
+    for (let round = 0; round < 3 && todo.length; round++) {
+      const left: number[] = [];
+      for (const c of todo) {
+        const members = byComp.get(c)!, seen = new Set<string>();
+        const cells: { ix: number; iz: number; y: number; from: number }[] = [], key = (ix: number, iz: number, y: number) => `${ix},${iz},${Math.round(y * 2)}`;
+        const start: NavNode[] = [];
+        for (const n of members) {
+          if (n.links.length >= 8) continue;
+          const ix = Math.round((n.x - this.minX) / D), iz = Math.round((n.z - this.minZ) / D);
+          seen.add(key(ix, iz, n.y));
+          cells.push({ ix, iz, y: n.y, from: -1 });
+          start.push(n);
+        }
+        let found: NavNode | null = null, at = -1;
+        for (let k = 0; k < cells.length && cells.length < 9000 && !found; k++) {
+          const e = cells[k];
+          for (const [dx, dz] of dirs) {
+            const ix = e.ix + dx, iz = e.iz + dz, x = this.minX + ix * D, z = this.minZ + iz * D;
+            const y = col.floorHeight(x, z, 0.12, e.y + 0.5);
+            if (!isFinite(y) || Math.abs(y - e.y) > 0.46) continue;
+            const id = key(ix, iz, y);
+            if (seen.has(id)) continue;
+            seen.add(id);
+            if (!col.capsuleFree(x, y + 0.46, z, 0.33, H - 0.46)) continue;
+            cells.push({ ix, iz, y, from: k });
+            // a node of the reached part right beside it
+            const gx = Math.round((x - this.minX) / SPACING), gz = Math.round((z - this.minZ) / SPACING);
+            for (const q of this.grid.get(this.key(gx, gz)) ?? []) {
+              const n = this.nodes[q];
+              if (inMain.has(comp[n.id]) && Math.abs(n.y - y) < 0.4 && (n.x - x) ** 2 + (n.z - z) ** 2 < 0.1) found = n;
+            }
+            if (found) {
+              at = cells.length - 1;
+              break;
+            }
+          }
+        }
+        if (!found) {
+          left.push(c);
+          continue;
+        }
+        const way: { x: number; y: number; z: number }[] = [];
+        let k = at;
+        while (cells[k].from >= 0) {
+          way.push({ x: this.minX + cells[k].ix * D, y: cells[k].y, z: this.minZ + cells[k].iz * D });
+          k = cells[k].from;
+        }
+        const goal = start[k];
+        // as few points as the walk allows
+        let prev: NavNode = found;
+        const add = (p: { x: number; y: number; z: number }) => {
+          const n: NavNode = { id: this.nodes.length, x: p.x, y: p.y, z: p.z, links: [], cover: [], fullCover: false };
+          this.nodes.push(n);
+          comp.push(main);
+          const g = this.key(Math.round((p.x - this.minX) / SPACING), Math.round((p.z - this.minZ) / SPACING)), l = this.grid.get(g);
+          if (l) l.push(n.id);
+          else this.grid.set(g, [n.id]);
+          return n;
+        };
+        const link = (a: NavNode, b: NavNode) => {
+          a.links.push(b.id);
+          b.links.push(a.id);
+        };
+        for (let i = 0; i < way.length; ) {
+          let j = i;
+          const straight = (to: { x: number; z: number }) => {
+            // the direct line may leave the way found by no more than a hand
+            for (let q = i; q <= j + 1; q++) {
+              const w = way[q], vx = to.x - prev.x, vz = to.z - prev.z, L = Math.hypot(vx, vz) || 1;
+              if (Math.abs((w.x - prev.x) * vz - (w.z - prev.z) * vx) / L > 0.13) return false;
+            }
+            return true;
+          };
+          while (j + 1 < way.length && Math.hypot(way[j + 1].x - prev.x, way[j + 1].z - prev.z) < 1.6 && straight(way[j + 1])) j++;
+          const n = add(way[j]);
+          link(prev, n);
+          prev = n;
+          i = j + 1;
+        }
+        link(prev, goal);
+        inMain.add(c);
+      }
+      if (left.length === todo.length) break;
+      todo = left;
+    }
+  }
+
+  /** Which connected part of the graph every node belongs to. */
+  private components() {
+    const comp: number[] = new Array(this.nodes.length).fill(-1);
+    let c = 0;
+    for (const n of this.nodes) {
+      if (comp[n.id] >= 0) continue;
+      const stack = [n.id];
+      comp[n.id] = c;
+      while (stack.length) for (const l of this.nodes[stack.pop()!].links) if (comp[l] < 0) (comp[l] = c), stack.push(l);
+      c++;
+    }
+    return comp;
   }
 
   private walkable(from: NavNode, x: number, z: number, targetY: number) {

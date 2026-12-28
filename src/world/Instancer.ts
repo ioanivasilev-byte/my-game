@@ -8,6 +8,8 @@ interface Batch {
   matrices: THREE.Matrix4[];
   colors: THREE.Color[];
   castShadow: boolean;
+  /** Own far version (null: nothing) shown beyond the usual distance times `reach`. */
+  far?: { geometry: THREE.BufferGeometry | null; reach: number };
 }
 
 /** Resolves when the mesh simplifier (used to build far LODs) is ready. */
@@ -30,6 +32,8 @@ interface Chunk {
   radius: number;
   hi: THREE.InstancedMesh;
   lo: THREE.InstancedMesh | null;
+  /** Set for batches that bring their own far version. */
+  reach?: number;
 }
 
 /**
@@ -48,10 +52,10 @@ export class InstanceLod {
       f.mesh.visible = s.center.distanceTo(cam) - s.radius < f.far;
     }
     for (const c of this.chunks) {
-      if (!c.lo) continue;
-      const near = c.center.distanceTo(cam) - c.radius < this.distance;
+      if (!c.lo && !c.reach) continue;
+      const near = c.center.distanceTo(cam) - c.radius < this.distance * (c.reach ?? 1);
       c.hi.visible = near;
-      c.lo.visible = !near;
+      if (c.lo) c.lo.visible = !near;
     }
   }
   get triangles() {
@@ -104,8 +108,8 @@ export class Instancer {
   private batches = new Map<string, Batch>();
   private modelParts = new Map<string, { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 }[]>();
 
-  register(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, castShadow = true) {
-    if (!this.batches.has(name)) this.batches.set(name, { geometry, material, matrices: [], colors: [], castShadow });
+  register(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, castShadow = true, far?: Batch['far']) {
+    if (!this.batches.has(name)) this.batches.set(name, { geometry, material, matrices: [], colors: [], castShadow, far });
   }
 
   has(name: string) {
@@ -176,10 +180,10 @@ export class Instancer {
       const n = b.matrices.length;
       if (!n) continue;
       // the far version is made from the full mesh, then the near one replaces it
-      const near = simplified(b.geometry, NEAR_TRIS, 0.006) ?? b.geometry;
-      const lo = simplified(b.geometry, Math.min(FAR_TRIS, Math.ceil(triCount(b.geometry) * 0.2)), 0.03);
+      const near = b.far ? b.geometry : (simplified(b.geometry, NEAR_TRIS, 0.006) ?? b.geometry);
+      const lo = b.far ? b.far.geometry : simplified(b.geometry, Math.min(FAR_TRIS, Math.ceil(triCount(b.geometry) * 0.2)), 0.03);
       const tris = triCount(near);
-      if (tris * n < HEAVY) {
+      if (!b.far && tris * n < HEAVY) {
         parent.add(this.mesh(name, b, near, b.matrices.map((_, i) => i)));
         continue;
       }
@@ -200,7 +204,7 @@ export class Instancer {
           parent.add(loMesh);
         }
         const sphere = hi.boundingSphere!;
-        chunks.push({ center: sphere.center.clone(), radius: sphere.radius, hi, lo: loMesh });
+        chunks.push({ center: sphere.center.clone(), radius: sphere.radius, hi, lo: loMesh, reach: b.far?.reach });
       }
     }
     return new InstanceLod(chunks);

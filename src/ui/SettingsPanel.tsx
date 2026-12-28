@@ -19,12 +19,23 @@ const Q_DESC: Record<QualityLevel, string> = {
   ultra: '4K shadow maps, supersampling, more lights & particles.',
 };
 
-type Tab = 'graphics' | 'screen' | 'controls' | 'audio';
+type Tab = 'graphics' | 'screen' | 'controls' | 'audio' | 'credits';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'graphics', label: 'GRAPHICS' },
   { id: 'screen', label: 'SCREEN & HUD' },
   { id: 'controls', label: 'CONTROLS' },
   { id: 'audio', label: 'AUDIO' },
+  { id: 'credits', label: 'CREDITS' },
+];
+/** The animals are built on these models, licensed CC BY 4.0 (changed: coats, poses, size). */
+const ANIMAL_CREDITS: [string, string, string, string][] = [
+  ['Goat', 'goat animation', 'dinomaster', '6efcfd71eb54471da0ddeccc79336d80'],
+  ['Cow', 'Cow', 'Josué Boisvert', '99d333e3b4e4470a8d7d38436489c001'],
+  ['Chicken', 'Chicken', 'pooiloui2', '98830a78e8c54354a7fbe5ca8346fbf9'],
+  ['Pigeon', 'pigeon - 3dModel - Free', 'velvel', 'e3ee02557a7d43a59ac030f5292aa2d3'],
+  ['Pigeon in flight', 'Свободная 3д модель голубя со скилетом', 'HAMSTERXP', 'b541d3a39e0c457eabbb4ddfa801d953'],
+  ['Crow', 'Crow', 'Alexei Ostapenko', 'd5a9b0df4da3493688b63ce42c8a83e2'],
+  ['Seagull', 'Seagull', 'Dayvable', 'dc42ffc81c86480e9e7f7752fa134174'],
 ];
 /** Stays on the same tab when the settings are opened again. */
 let lastTab: Tab = 'graphics';
@@ -197,6 +208,23 @@ export function SettingsPanel() {
               </>
             )}
           </>
+        )}
+        {tab === 'credits' && (
+          <section className="credits">
+            <h3>ANIMALS</h3>
+            {ANIMAL_CREDITS.map(([kind, title, by, id]) => (
+              <p key={id}>
+                {kind}: “<a href={`https://sketchfab.com/3d-models/${id}`} target="_blank" rel="noreferrer">{title}</a>” by {by}
+              </p>
+            ))}
+            <p>
+              Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. Coats, poses and sizes were changed for the game.
+            </p>
+            <h3>TREES, PROPS, TEXTURES AND SKY</h3>
+            <p>Poly Haven (CC0)</p>
+            <h3>SOLDIERS</h3>
+            <p>Built on the MakeHuman community’s CC0 models</p>
+          </section>
         )}
         {tab === 'audio' && (
           <>

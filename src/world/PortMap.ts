@@ -388,6 +388,9 @@ function crane(ctx: Ctx, decor: THREE.Group) {
   const hangZ = -36;
   cable(decor, V(x - 0.6, 19.4, hangZ), V(x - 0.6, 10.2, hangZ), 0);
   cable(decor, V(x + 0.6, 19.4, hangZ), V(x + 0.6, 10.2, hangZ), 0);
+  // spreader gripping the corners of the box
+  wb.visual('plasterYellow', x - 3, 10.02, hangZ - 0.25, x + 3, 10.24, hangZ + 0.25);
+  for (const s of [-1, 1]) wb.visual('plasterYellow', x + s * 2.9 - 0.12, 9.94, hangZ - 1.2, x + s * 2.9 + 0.12, 10.2, hangZ + 1.2);
   container(ctx, x, 7.4, hangZ, true, 'corrugatedRed');
   // crane cab ladder platform (reachable via stairs: a sniper perch)
   slab(ctx, 'metalPlate', x - 4.6, -30.2, x + 4.6, -27.0, 8, 0.2);

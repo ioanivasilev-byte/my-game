@@ -264,7 +264,8 @@ function airliner(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   wb.solid('darkMetal', 11.95, FLOOR, FC + 0.9, 14.1, FLOOR + 1.05, FC + 1.95, 'metal');
   wb.solid('darkMetal', -15.55, FLOOR, FC - 1.95, -14.4, FLOOR + 1.05, FC - 0.9, 'metal');
   wb.solid('paintedMetal', -12.6, FLOOR, FC - 1.95, -12.0, FLOOR + 1.0, FC - 1.4, 'metal');
-  info.interiorLights.push(V(-6, 3.6, FC), V(7, 3.6, FC));
+  info.fitted = [V(-6, 3.6, FC), V(7, 3.6, FC)];
+  info.interiorLights.push(...info.fitted);
 
   // ---- wings: walkable from the over-wing exits (a raised position overlooking the apron)
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

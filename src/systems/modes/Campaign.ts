@@ -67,11 +67,12 @@ export class Campaign extends GameMode {
       g.bench(b, true);
     }
     const blue = g.bots.filter((b) => b.team === 'blue');
-    // ORION first: he is the one the story is about
-    blue.sort((a, b) => Number(b.name === 'ORION') - Number(a.name === 'ORION'));
+    // ORION first: he is the one the story is about, then HAWK; whoever is held captive cannot help yet
+    const held = this.mission.captive ? this.mission.hero ?? 'ORION' : '', rank = (b: Bot) => (b.name === held ? 3 : b.name === 'ORION' ? 0 : b.name === 'HAWK' ? 1 : 2);
+    blue.sort((a, b) => rank(a) - rank(b));
     for (let i = 0; i < this.mission.allies; i++) this.enlist(blue[i], this.spawnPos!.clone().add(new THREE.Vector3(rand(-2, 2), 0, 1.6 + i * 1.4)));
     if (this.mission.captive) {
-      const c = (this.captive = blue[0]);
+      const c = (this.captive = blue[blue.length - 1]);
       g.bench(c, false);
       c.spawn(this.ground(this.mission.captive), Math.PI, 'pistol');
       c.setCaptive(true);
@@ -123,6 +124,11 @@ export class Campaign extends GameMode {
     );
   }
 
+  /** The enemies get better up to the fifth mission; after that the missions are longer, not meaner. */
+  private get level() {
+    return Math.min(5, this.mission.n);
+  }
+
   /** How strong the enemies are after the deaths in this step. */
   private get ease() {
     return Math.max(0.4, 1 - this.falls * 0.15);
@@ -154,8 +160,8 @@ export class Campaign extends GameMode {
     b.spawn(at, yaw, gd.gun ?? pick(['ak', 'smg', 'carbine']));
     b.escort = false;
     b.post = gd.faces && !hunting ? { at: at.clone(), yaw } : null;
-    b.skill = Math.min(0.95, (gd.boss ? 0.58 : (hunting ? 0.26 : 0.34) + this.mission.n * 0.03) * d.skill * (0.6 + 0.4 * this.ease));
-    b.damageMult = (gd.boss ? 0.6 : 0.4 + this.mission.n * 0.03) * d.damage * this.ease;
+    b.skill = Math.min(0.95, (gd.boss ? 0.58 : (hunting ? 0.26 : 0.34) + this.level * 0.03) * d.skill * (0.6 + 0.4 * this.ease));
+    b.damageMult = (gd.boss ? 0.48 : 0.4 + this.level * 0.03) * d.damage * this.ease;
     // a knife in the back hurts, but is not the end
     b.blade = 0.45 * d.damage * this.ease;
     if (gd.boss) {

@@ -9,10 +9,10 @@ import type { Ctx } from './Structures';
 import { trs } from './Instancer';
 import { crossed, leafMaterial, once, paint, pine, skyNormals, treeParts, twigTexture } from './Scenery';
 import type { Terrain } from './Terrain';
+import { plant, wind } from './Trees';
 
 /** Living and loose things of the landscape maps: meadows, trees, palms and boulders. */
 
-const wind = { value: 0 };
 /** Let foliage move in the wind: the higher above its foot, the further. `fade` shrinks it away at that distance. */
 function sway<T extends THREE.Material>(m: T, amount: number, key: string, fade = 0): T {
   m.onBeforeCompile = (s) => {
@@ -148,9 +148,32 @@ export function meadow(decor: THREE.Group, info: CityInfo, t: Terrain, blocked: 
     }
 }
 
+/** Solid boxes along a stem, which may lean. */
+function stems(ctx: Ctx, got: NonNullable<ReturnType<typeof plant>>, x: number, y: number, z: number) {
+  const p = new THREE.Vector3();
+  got.kind.stem.forEach(([sx, sz, r], i) => {
+    p.set(sx, 0, sz).applyMatrix4(got.m);
+    const q = Math.max(0.1, r * got.scale * 0.85);
+    ctx.wb.collider(p.x - q, y + (i ? 1.35 * got.scale : -0.4), p.z - q, p.x + q, y + (i ? 2.9 : 1.35) * got.scale, p.z + q, 'wood');
+  });
+  void x, z;
+}
+
 /** Broad-leaved tree in full leaf. */
 export function leafTree(ctx: Ctx, x: number, y: number, z: number, scale: number, solid = true, fruit = false) {
-  const { inst } = ctx;
+  const { inst, rng } = ctx;
+  const got = plant(inst, 'leaf', rng, x, y - 0.12, z, 7.6 * scale, new THREE.Color().setHSL(0.16 + rng.range(-0.05, 0.04), 0.3, rng.range(0.84, 1)));
+  if (got) {
+    if (solid) stems(ctx, got, x, y, z);
+    if (!fruit) return;
+    // apples hang where the leaves are
+    if (!inst.has('fruit')) inst.register('fruit', new THREE.IcosahedronGeometry(0.055, 1), once('fruitMat', () => new THREE.MeshStandardMaterial({ color: 0xc8341e, roughness: 0.45 })), false);
+    for (let i = 0; i < 24; i++) {
+      const p = rng.pick(got.kind.spots).clone().applyMatrix4(got.m);
+      inst.add('fruit', trs(p.x + rng.range(-0.12, 0.12), p.y + rng.range(-0.15, 0.05), p.z + rng.range(-0.12, 0.12)));
+    }
+    return;
+  }
   if (!inst.has('leafTree0')) {
     const bark = once('leafBark', () => {
       const w = assets.tex('old_wood_floor');
@@ -179,6 +202,11 @@ export function leafTree(ctx: Ctx, x: number, y: number, z: number, scale: numbe
 /** Spruce without snow. */
 export function spruce(ctx: Ctx, t: Terrain, x: number, z: number, scale: number, rng: Rng, solid = true) {
   const y = t.h(x, z) - 0.15;
+  const got = plant(ctx.inst, 'fir', rng, x, y, z, 8.4 * scale, new THREE.Color(1.12, 1.05, 0.8).multiplyScalar(rng.range(0.85, 1.15)));
+  if (got) {
+    if (solid) stems(ctx, got, x, y, z);
+    return;
+  }
   pine(ctx, x, z, scale, rng, y, 0);
   if (solid) ctx.wb.collider(x - 0.2 * scale, y, z - 0.2 * scale, x + 0.2 * scale, y + 3 * scale, z + 0.2 * scale, 'wood');
 }

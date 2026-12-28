@@ -35,7 +35,7 @@ export const CAMOS: { id: CamoId; name: string; desc: string; kills: number; hea
   { id: 'lava', name: 'MAGMA', desc: '25 headshots with this weapon.', kills: 0, headshots: 25 },
   { id: 'damascus', name: 'DAMASCUS', desc: '200 kills with this weapon.', kills: 200, headshots: 0 },
   { id: 'topo', name: 'CONTOUR', desc: 'Finish 3 campaign missions (all weapons).', kills: 0, headshots: 0, missions: 3 },
-  { id: 'ghost', name: 'GHOST', desc: 'Finish the campaign (all weapons).', kills: 0, headshots: 0, missions: 5 },
+  { id: 'ghost', name: 'GHOST', desc: 'Finish 5 campaign missions (all weapons).', kills: 0, headshots: 0, missions: 5 },
   { id: 'arctic', name: 'ARCTIC', desc: 'Complete 5 daily challenges (all weapons).', kills: 0, headshots: 0, dailies: 5 },
   { id: 'crimson', name: 'CRIMSON', desc: 'Complete 15 daily challenges (all weapons).', kills: 0, headshots: 0, dailies: 15 },
   { id: 'champion', name: 'CHAMPION', desc: 'Finish a season in the top 10 of the leaderboard (all weapons).', kills: 0, headshots: 0, season: true },

@@ -63,7 +63,7 @@ export const TRAINING: ModeInfo[] = [
   { id: 'range', name: 'SHOOTING RANGE', short: 'FREE', desc: 'Every weapon, endless ammunition, still and moving targets from 10 to 150 m, a wall for recoil patterns and a timed drill.', rules: ['All weapons', '10–150 m', 'Timed drill'] },
 ];
 
-export const CAMPAIGN: ModeInfo = { id: 'campaign', name: 'CAMPAIGN', short: 'SOLO', desc: 'Five missions.', rules: [] };
+export const CAMPAIGN: ModeInfo = { id: 'campaign', name: 'CAMPAIGN', short: 'SOLO', desc: 'Story missions.', rules: [] };
 
 /** Instruction card on the HUD. */
 export interface ModeCard {

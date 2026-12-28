@@ -1,4 +1,6 @@
 import { finishStairs } from '../world/Stairs';
+import { treeAssets } from '../world/Trees';
+import { Wildlife } from '../systems/Wildlife';
 import { placeLamps } from '../world/Lamps';
 import { buzz } from './Haptics';
 import { TouchAim } from '../player/TouchAim';
@@ -158,6 +160,7 @@ export class Game {
   private statics: THREE.Group | null = null;
   weather: Weather | null = null;
   info!: CityInfo;
+  readonly wildlife = new Wildlife();
   minimap: HTMLCanvasElement | null = null;
   readonly minimapScale = 3; // pixels per metre
   readonly mapBounds = { minX: -95, maxX: 95, minZ: -82, maxZ: 76 };
@@ -379,6 +382,8 @@ export class Game {
       await assets.loadTheme(def.theme, this.engine.renderer, (p, l) => progress(0.05 + p * 0.1, l));
       initTheme(def.theme);
     }
+    await Promise.all([...def.trees.map((t) => treeAssets.load(t)), Wildlife.load(id)]);
+    this.wildlife.clear();
     if (this.statics) {
       this.scene.remove(this.statics);
       this.statics.traverse((o) => {
@@ -393,6 +398,7 @@ export class Game {
       });
       this.statics = null;
       assets.releaseGpu();
+      treeAssets.releaseGpu();
     }
     this.world.clear();
     this.brk.clear();
@@ -442,6 +448,8 @@ export class Game {
     progress(0.55, 'Generating navigation mesh');
     await tick();
     this.nav.build(this.info.bounds);
+    this.wildlife.build(id, this.world, this.nav);
+    this.scene.add(this.wildlife.root);
     this.sparks.set(this.info.sparks);
     this.damage.dress(def.id.length * 131 + def.id.charCodeAt(0), Math.min(1, Math.max(0.5, qualityFor(settings.get().quality).particlesScale)), this.info.bounds);
     progress(0.8, 'Lighting & atmosphere');
@@ -1404,6 +1412,7 @@ export class Game {
   }
 
   noise(pos: THREE.Vector3, radius: number, source: Combatant | null) {
+    this.wildlife.scare(pos, radius);
     for (const b of this.bots) {
       if (!b.alive) continue;
       if (b.position.distanceToSquared(pos) < radius * radius) b.hear(pos, source);
@@ -1696,6 +1705,7 @@ export class Game {
     this.ballistics.updateBarrels(dt);
     this.sparks.update(dt, this.camera.position);
     this.info.animate?.(this.time, dt);
+    this.wildlife.update(dt, this.camera.position, this._combatants);
     this.wade(dt);
     this.collapse.update(dt, (x, z, y) => this.world.floorHeight(x, z, 0.05, y));
     this.grenades.update(dt);

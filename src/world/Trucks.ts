@@ -100,7 +100,11 @@ function chassis(K: Kit, x0: number, x1: number, hz: number, y: number, r: numbe
         const t = lerp(0.12, 0.88, u) * Math.PI;
         return [a.x + Math.cos(t) * (r + 0.09), Math.min(r + Math.sin(t) * (r + 0.09), y + 0.42), s * lerp(hz, hz - 0.62, v)];
       }, { flip: s > 0 });
-      K.box('matte', 0x111111, 0.02, 0.34, 0.5, a.x - r - 0.06, 0.42, s * (hz - 0.3));
+      {
+        // mud flap hanging from the end of the guard
+        const top = r + Math.sin(0.12 * Math.PI) * (r + 0.09) + 0.02;
+        K.box('matte', 0x111111, 0.02, top - 0.24, 0.5, a.x - Math.cos(0.12 * Math.PI) * (r + 0.09), (top + 0.24) / 2, s * (hz - 0.3));
+      }
     }
   }
   for (const a of axles) {
@@ -112,6 +116,9 @@ function chassis(K: Kit, x0: number, x1: number, hz: number, y: number, r: numbe
   for (const dx of [-0.3, 0.3]) K.box('metal', 0x333537, 0.05, 0.58, 0.58, mid + dx, y - 0.12, hz - 0.36, 0.06);
   K.box('matte', 0x202224, 0.6, 0.42, 0.4, mid, y - 0.1, -(hz - 0.32), 0.03);
   K.cyl('metal', 0x5b5048, 'x', 0.07, 1.1, mid - 1.2, y - 0.16, -(hz - 0.5), 10);
+  // brackets that carry the tank, the battery box and the silencer
+  for (const dx of [-0.2, 0.2]) K.bar('matte', 0x1b1d1e, mid + dx - 0.03, y - 0.08, -(hz - 0.32), mid + dx + 0.03, y - 0.02, hz - 0.36);
+  for (const dx of [-0.35, 0.35]) K.bar('matte', 0x1b1d1e, mid - 1.2 + dx - 0.02, y - 0.14, -(hz - 0.5), mid - 1.2 + dx + 0.02, y - 0.09, -0.4);
   for (let x = x0 + 0.2; x < x1 - 0.4; x += 1.1) K.bar('matte', 0x1b1d1e, x, y - 0.06, -0.4, x + 0.08, y + 0.06, 0.4);
   // tail lamps and underrun bar
   K.bar('metal', 0x33363a, x0 + 0.02, y - 0.35, -hz + 0.15, x0 + 0.1, y - 0.23, hz - 0.15);
@@ -213,7 +220,9 @@ export function cateringTruck(parent: THREE.Object3D, x: number, y: number, z: n
     K.rod('metal', 0x44474a, [-2.2, 0.75, s * 1.1], [-2.2, 0.02, s * 1.25], 0.05, 8);
     K.cyl('metal', 0x44474a, 'y', 0.16, 0.04, -2.2, 0.02, s * 1.25, 10);
   }
-  K.rod('metal', 0xb4b7ba, [-0.9, 1.1, 0], [0.4, 2.7, 0], 0.07, 10);
+  K.rod('metal', 0xb4b7ba, [-1.25, 0.76, 0], [-0.4, 2.12, 0], 0.07, 10);
+  K.cyl('metal', 0x55585a, 'z', 0.05, 1.4, -0.4, 2.12, 0, 10);
+  K.bar('matte', 0x1b1d1e, -1.35, 0.68, -0.45, -1.15, 0.8, 0.45);
   for (let i = 0; i < 12; i++) K.box('metal', 0x9fa2a5, 0.02, 0.16, 2.1, -2.51, 3.4 + i * 0.18, 0, 0.006);
   // loading platform over the cab
   K.box('metal', 0x6a6d70, 1.4, 0.08, 2.2, 2.5, 3.24, 0, 0.01);

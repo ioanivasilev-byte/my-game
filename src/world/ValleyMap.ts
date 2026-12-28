@@ -398,7 +398,7 @@ function castle(ctx: Ctx, t: Terrain, info: CityInfo) {
     s.translate(x, t.h(x, z) + 0.05, z);
     wb.mb.add('fieldstoneDark', s);
   }
-  prop(ctx, 'old_military_crate', -9.4, y, 44.4, 0.2, 1.3);
+  prop(ctx, 'old_military_crate', -8.9, y, 44.4, 0.2, 1.3);
   info.lamps.push(V(-8.4, y + 2.6, 40.2));
 }
 

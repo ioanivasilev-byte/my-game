@@ -3089,3 +3089,7 @@ html.touch .lobby .seg button { font-size: 18px; padding: 12px 16px; white-space
 html.touch .play-page .pp-hint,
 html.touch .play-page .pp-section { font-size: 15px; }
 html.touch .play-page .seg.wrap button { flex: 0 1 auto; }
+
+.credits p { margin: 5px 0; font-size: 14px; line-height: 1.4; opacity: 0.85; }
+.credits a { color: inherit; text-decoration: underline; }
+.credits h3:not(:first-child) { margin-top: 16px; }

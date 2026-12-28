@@ -1,3 +1,4 @@
+import { plant, plantFar, treeAssets } from './Trees';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng, smoothstep } from '../core/math';
@@ -435,6 +436,7 @@ export function treeParts(seed: number, leafy = 1) {
 
 export function plantTree(ctx: Ctx, x: number, y: number, z: number, variant: number, scale: number, bark: () => THREE.Material) {
   const { inst } = ctx;
+  if (plant(inst, 'autumn', ctx.rng, x, y - 0.1, z, 7.4 * scale, undefined, Math.abs(Math.floor(variant)) % 2)) return;
   if (!inst.has('tree0')) {
     const parts = once('treeParts', () => [0, 1, 2].map((i) => treeParts(100 + i * 17)));
     const leaf = once('twigMat', () => leafMaterial(twigTexture(46, 8, AUTUMN), 0.32));
@@ -452,6 +454,13 @@ export function plantTree(ctx: Ctx, x: number, y: number, z: number, variant: nu
 /** Whole trees painted on crossed cards, for beyond the walls. */
 function farTrees(ctx: Ctx, r: Rng, n: number, near: number, far: number, arc: [number, number]) {
   const { inst } = ctx;
+  if (treeAssets.get('autumn')) {
+    for (let i = 0; i < n; i++) {
+      const a = (arc[0] + r.next() * (arc[1] - arc[0])) * Math.PI * 2, d = r.range(near, far);
+      plantFar(inst, 'autumn', r, Math.cos(a) * d, 0, Math.sin(a) * d, r.range(7, 12));
+    }
+    return;
+  }
   if (!inst.has('farTree'))
     inst.register('farTree', crossed(2, 9, 11), once('farTreeMat', () => leafMaterial(twigTexture(150, 21, ['#5d4a34', '#6b5530', '#4c4030'], '#3c342d'), 0.25, 0.62)), false);
   for (let i = 0; i < n; i++) {
@@ -462,6 +471,7 @@ function farTrees(ctx: Ctx, r: Rng, n: number, near: number, far: number, arc: [
 
 /** Leafy, half dry shrub. Kept knee to hip high: nobody can hide in it. */
 export function bush(ctx: Ctx, x: number, y: number, z: number, scale = 1) {
+  if (plant(ctx.inst, 'shrub', ctx.rng, x, y - 0.03, z, scale * ctx.rng.range(0.75, 1.0), new THREE.Color(1, 0.95, 0.85).multiplyScalar(ctx.rng.range(0.8, 1.05)))) return;
   if (!ctx.inst.has('bush'))
     ctx.inst.register('bush', crossed(4, 1.7, 1.0, -0.06, 0.12), once('bushMat', () => leafMaterial(twigTexture(230, 12, ['#5c5b2e', '#6f6a36', '#4a4d28', '#7d6230', '#8a5a2c']), 0.35)), false);
   ctx.inst.add('bush', trs(x, y, z, ctx.rng.range(0, 6.28), scale));
@@ -666,6 +676,7 @@ function registerPines(ctx: Ctx, snow = 1) {
 }
 
 export function pine(ctx: Ctx, x: number, z: number, scale: number, rng: Rng, y = 0, snow = 1) {
+  if (snow && plant(ctx.inst, 'firsnow', rng, x, y - 0.05, z, 8 * scale)) return;
   registerPines(ctx, snow);
   const m = trs(x, y, z, rng.range(0, 6.28), scale), id = snow ? '' : 'Green';
   const c = snow ? undefined : new THREE.Color(1.15, 1.12, 0.8).multiplyScalar(rng.range(0.85, 1.25));
@@ -674,6 +685,7 @@ export function pine(ctx: Ctx, x: number, z: number, scale: number, rng: Rng, y 
 }
 
 export function farPine(ctx: Ctx, x: number, z: number, scale: number, rng: Rng, y = 0, snow = 1) {
+  if (plantFar(ctx.inst, snow ? 'firsnow' : 'fir', rng, x, y, z, 8.2 * scale, new THREE.Color(1, 1, 1).multiplyScalar(rng.range(0.8, 1.1)))) return;
   registerPines(ctx, snow);
   ctx.inst.add('pineFar' + (snow ? '' : 'Green'), trs(x, y, z, rng.range(0, 3), scale));
 }

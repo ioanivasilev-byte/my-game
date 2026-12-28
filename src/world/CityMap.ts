@@ -5,7 +5,7 @@ import type { Ctx } from './Structures';
 import { slab, stairs, railing, wall, panelBlock, facadeWindow, FACADE_WIN } from './Structures';
 import { exteriorWalls, partition, win, door, hole, boardedDoor, breach } from './Layout';
 import { placeCar, createBus } from './Vehicles';
-import { prop, tree, container, dumpster, kiosk, pole, cable, fence, rubble, playground, bench, sandbags } from './Props';
+import { prop, modelSize, tree, container, dumpster, kiosk, pole, cable, fence, rubble, playground, bench, sandbags } from './Props';
 import { signTexture, graffitiTexture, grimeTexture } from '../assets/ProceduralTextures';
 import { assets } from '../assets/AssetManager';
 import { mat } from './Materials';
@@ -24,6 +24,8 @@ export interface CityInfo {
   fires: THREE.Vector3[];
   /** Interior fluorescent lights. */
   interiorLights: THREE.Vector3[];
+  /** Indoor lights that are part of what they are in (an aircraft cabin). */
+  fitted?: THREE.Vector3[];
   /** The lights above with their fittings (filled in after the map is built). */
   fittings?: Lamp[];
   /** Smoke columns. */
@@ -177,8 +179,8 @@ function boulevard(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   for (const [x, z, r] of barriers) prop(ctx, 'concrete_road_barrier', x, 0.02, z, r, 1.2);
   // debris on the road
   for (let i = 0; i < 10; i++) rubble(ctx, ctx.rng.range(-80, 80), ctx.rng.range(-7, 7), 1.5, 8, 0.02);
-  prop(ctx, 'old_tyre', -20, 0.02, 6.5, 0.3, 1, false);
-  prop(ctx, 'old_tyre', 31, 0.02, -6.8, 1.2, 1, false);
+  prop(ctx, 'old_tyre', -20, modelSize('old_tyre').y / 2 + 0.01, 6.5, 0.3, 1, false);
+  prop(ctx, 'old_tyre', 31, modelSize('old_tyre').y / 2 + 0.01, -6.8, 1.2, 1, false);
   // explosive barrels by the bus
   for (const [x, z] of [[18, -6.8], [31, 1.0]]) {
     const b = assets.model('Barrel_01');
@@ -436,7 +438,7 @@ function shopRow(ctx: Ctx, decor: THREE.Group, info: CityInfo) {
   for (const x of [-56, -38, -27]) dumpster(ctx, x, 31.4, 0);
   prop(ctx, 'trashbag', -44, 0.02, 31.2, 0.4);
   prop(ctx, 'trashbag', -43.3, 0.02, 31.6, 2.1);
-  prop(ctx, 'old_tyre', -50, 0.02, 34, 0, 1, false);
+  prop(ctx, 'old_tyre', -50, modelSize('old_tyre').y / 2 + 0.01, 34, 0, 1, false);
   grime(decor, -41, 1.6, B.z1 + 0.02, 0, 12, 3);
   graffiti(decor, -30, 1.8, B.z1 + 0.03, 0, 'ZONA 7', '#40a0d0', 4);
   info.poi.push(V(-54, 0.15, 21), V(-41, 0.15, 21), V(-28, 0.15, 21), V(-41, 0.15, 28), V(-50, 0, 33), V(-30, 0, 33));
@@ -519,7 +521,7 @@ function warehouse(ctx: Ctx, info: CityInfo) {
   // floor clutter for cover
   prop(ctx, 'old_military_crate', 56, 0.15, -30, 0.2, 1.2);
   prop(ctx, 'wooden_crate_01', 57.5, 0.15, -27, 0.5, 1.4);
-  prop(ctx, 'wooden_crate_01', 57.2, 1.5, -27.1, 0.1, 1.1, false);
+  prop(ctx, 'wooden_crate_01', 57.4, 0.13 + modelSize('wooden_crate_01').y * 1.4, -27, 0.1, 1.1, false);
   prop(ctx, 'wooden_crate_01', 76, 0.15, -50, 0, 1.4);
   prop(ctx, 'old_military_crate', 76.5, 0.15, -44, 1.57, 1.2);
   for (const [x, z] of [[54, -36], [77.5, -38.5]]) {
@@ -640,7 +642,7 @@ function garages(ctx: Ctx, info: CityInfo) {
       wb.solid(i % 2 ? 'shutter' : 'rust', X1 - 0.08, 0, z0, X1, H - 0.2, z1, 'metal');
     } else {
       wb.visual('rust', X1 - 0.1, H - 0.6, z0, X1, H - 0.2, z1);
-      prop(ctx, 'old_tyre', X0 + 1, 0.02, z0 + 1.2, 0, 1, false);
+      prop(ctx, 'old_tyre', X0 + 1, modelSize('old_tyre').y / 2 + 0.01, z0 + 1.2, 0, 1, false);
       prop(ctx, 'cardboard_box_01', X0 + 0.8, 0.02, z1 - 0.8, 0.3, 1.3);
       info.poi.push(V(X0 + 3, 0, (z0 + z1) / 2));
     }

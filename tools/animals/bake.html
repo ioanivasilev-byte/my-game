@@ -1,0 +1,326 @@
+<body style="margin:0;background:#9ab"><script type="importmap">{"imports":{"three":"/t/build/three.module.js","three/addons/":"/t/examples/jsm/"}}</script><script type="module">
+// Turns downloaded animal models into small rigged ones with baked bone clips (see bake.mjs).
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptSimplifier as S } from 'three/addons/libs/meshopt_simplifier.module.js';
+await S.ready;
+const V = (x, y, z) => new T.Vector3(x, y, z), PI2 = Math.PI * 2, sin = Math.sin, cos = Math.cos, D = Math.PI / 180;
+const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+/** Value along keyed times: at(t, [[time, value], …]) */
+const at = (t, k) => { if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t <= k[i][0]) return k[i - 1][1] + (k[i][1] - k[i - 1][1]) * ease((t - k[i - 1][0]) / (k[i][0] - k[i - 1][0])); return k[k.length - 1][1]; };
+
+// ------------------------------------------------------------------ reading
+async function read(id, len, rot, pose) {
+  const g = await new GLTFLoader().loadAsync('/m/' + id + '.glb');
+  g.scene.traverse((o) => pose === 'bind' && o.isSkinnedMesh && o.skeleton.pose());
+  const root = new T.Group();
+  root.add(g.scene);
+  root.rotation.y = rot;
+  root.updateMatrixWorld(true);
+  const pos = [], nor = [], uv = [], sk = [], wt = [], idx = [], meshes = [];
+  g.scene.traverse((o) => o.isMesh && meshes.push(o));
+  const v = V(), n = V(), nm = new T.Matrix3();
+  for (const o of meshes) {
+    const a = o.geometry.attributes, base = pos.length / 3;
+    nm.getNormalMatrix(o.matrixWorld);
+    for (let i = 0; i < a.position.count; i++) {
+      if (pose === 'keep') v.fromBufferAttribute(a.position, i);
+      else o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld);
+      n.fromBufferAttribute(a.normal, i);
+      if (o.isSkinnedMesh && pose !== 'keep') { n.w = 0; const q = new T.Vector4(n.x, n.y, n.z, 0); const m = new T.Matrix4(), acc = V(); for (let k = 0; k < 4; k++) { const w = a.skinWeight.getComponent(i, k); if (!w) continue; const j = a.skinIndex.getComponent(i, k); m.multiplyMatrices(o.skeleton.bones[j].matrixWorld, o.skeleton.boneInverses[j]); acc.addScaledVector(V(q.x, q.y, q.z).transformDirection(m), w); } n.copy(acc); if (rot) void 0; }
+      else if (pose !== 'keep') n.applyMatrix3(nm);
+      n.normalize();
+      pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); uv.push(a.uv.getX(i), a.uv.getY(i));
+      if (a.skinIndex) for (let k = 0; k < 4; k++) sk.push(a.skinIndex.getComponent(i, k)), wt.push(a.skinWeight.getComponent(i, k));
+      else sk.push(0, 0, 0, 0), wt.push(1, 0, 0, 0);
+    }
+    const ix = o.geometry.index;
+    for (let i = 0; i < (ix ? ix.count : a.position.count); i++) idx.push(base + (ix ? ix.getX(i) : i));
+  }
+  const M = { pos, nor, uv, sk, wt, idx, g, root, mesh: meshes.find((o) => o.isSkinnedMesh) };
+  if (pose !== 'keep') {
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let i = 0; i < pos.length; i++) (lo[i % 3] = Math.min(lo[i % 3], pos[i])), (hi[i % 3] = Math.max(hi[i % 3], pos[i]));
+    const k = len / (hi[2] - lo[2]);
+    for (let i = 0; i < pos.length; i += 3) (pos[i] = (pos[i] - (lo[0] + hi[0]) / 2) * k), (pos[i + 1] = (pos[i + 1] - lo[1]) * k), (pos[i + 2] = (pos[i + 2] - (lo[2] + hi[2]) / 2) * k);
+  }
+  return M;
+}
+
+/** Fewer triangles, unused vertices dropped, four influences at most. */
+function slim(M, tris) {
+  const n = M.pos.length / 3, P = new Float32Array(M.pos), size = (() => { let a = 1e9, b = -1e9; for (let i = 0; i < P.length; i++) (a = Math.min(a, P[i])), (b = Math.max(b, P[i])); return b - a; })();
+  // weld identical corners first
+  const map = new Map(), re = new Uint32Array(n);
+  for (let i = 0; i < n; i++) { const k = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]].map((x) => Math.round((x / size) * 2e4)).join() + '|' + Math.round(M.uv[i * 2] * 4096) + ',' + Math.round(M.uv[i * 2 + 1] * 4096); if (!map.has(k)) map.set(k, i); re[i] = map.get(k); }
+  let I = new Uint32Array(M.idx.map((i) => re[i]));
+  if (I.length / 3 > tris * 1.05) {
+    const A = new Float32Array(n * 5);
+    for (let i = 0; i < n; i++) A.set([M.nor[i * 3], M.nor[i * 3 + 1], M.nor[i * 3 + 2], M.uv[i * 2], M.uv[i * 2 + 1]], i * 5);
+    [I] = S.simplifyWithAttributes(I, P, 3, A, 5, [0.25, 0.25, 0.25, 0.8, 0.8], null, tris * 3, 0.08, ['Prune']);
+  }
+  const m2 = new Map(), o = { pos: [], nor: [], uv: [], sk: [], wt: [], idx: [] };
+  for (const i of I) {
+    if (!m2.has(i)) {
+      m2.set(i, m2.size);
+      for (let k = 0; k < 3; k++) o.pos.push(M.pos[i * 3 + k]), o.nor.push(M.nor[i * 3 + k]);
+      o.uv.push(M.uv[i * 2], M.uv[i * 2 + 1]);
+      for (let k = 0; k < 4; k++) o.sk.push(M.sk[i * 4 + k]), o.wt.push(M.wt[i * 4 + k]);
+    }
+    o.idx.push(m2.get(i));
+  }
+  return o;
+}
+
+// ------------------------------------------------------------------ own rig
+/** bones: [name, parent, head, tail, radius, side?]; weights fall off with the distance to each bone, smoothed over the skin. */
+function rig(M, bones, smooth) {
+  const n = M.pos.length / 3, B = bones.length, W = new Float32Array(n * B), p = V(), q = V(), seg = new T.Line3();
+  for (let i = 0; i < n; i++) {
+    p.set(M.pos[i * 3], M.pos[i * 3 + 1], M.pos[i * 3 + 2]);
+    let s = 0;
+    bones.forEach((b, j) => {
+      if (b[5] && Math.sign(p.x) !== b[5] && Math.abs(p.x) > (b[6] ?? 0.004)) return;
+      if (b[7] && !b[7](p)) return;
+      seg.set(b[2], b[3]).closestPointToPoint(p, true, q);
+      const w = Math.pow(b[4] / Math.max(q.distanceTo(p), 1e-4), 6);
+      W[i * B + j] = w; s += w;
+    });
+    for (let j = 0; j < B; j++) W[i * B + j] /= s || 1;
+  }
+  const key = new Map(), g = new Uint32Array(n);
+  for (let i = 0; i < n; i++) { const k = [0, 1, 2].map((a) => Math.round(M.pos[i * 3 + a] * 5000)).join(); if (!key.has(k)) key.set(k, i); g[i] = key.get(k); }
+  const E = new Set();
+  for (let i = 0; i < M.idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = g[M.idx[i + k]], b = g[M.idx[i + ((k + 1) % 3)]]; if (a !== b) E.add(Math.min(a, b) * n + Math.max(a, b)); }
+  const ed = [...E].map((e) => [Math.floor(e / n), e % n]), R = new Float32Array(n * B), C = new Float32Array(n);
+  for (let r = 0; r < smooth; r++) {
+    R.fill(0); C.fill(0);
+    for (const [a, b] of ed) { C[a]++; C[b]++; for (let j = 0; j < B; j++) (R[a * B + j] += W[b * B + j]), (R[b * B + j] += W[a * B + j]); }
+    for (let i = 0; i < n; i++) if (C[i]) for (let j = 0; j < B; j++) W[i * B + j] = 0.5 * W[i * B + j] + (0.5 * R[i * B + j]) / C[i];
+  }
+  for (let i = 0; i < n; i++) {
+    const o = Array.from({ length: B }, (_, j) => [W[g[i] * B + j], j]).sort((a, b) => b[0] - a[0]).slice(0, 4), s = o.reduce((a, b) => a + b[0], 0);
+    for (let k = 0; k < 4; k++) (M.sk[i * 4 + k] = o[k]?.[1] ?? 0), (M.wt[i * 4 + k] = (o[k]?.[0] ?? 0) / s);
+  }
+}
+
+/** Mean place of a leg at a height. */
+function legAt(M, y, side, zr, dy) {
+  const c = V(); let n = 0;
+  for (let i = 0; i < M.pos.length; i += 3) if (Math.abs(M.pos[i + 1] - y) < dy && Math.sign(M.pos[i]) === side && M.pos[i + 2] > zr[0] && M.pos[i + 2] < zr[1]) c.add(V(M.pos[i], M.pos[i + 1], M.pos[i + 2])), n++;
+  if (!n) throw new Error('no leg at ' + y + ' ' + side);
+  return c.multiplyScalar(1 / n);
+}
+
+class Pose {
+  constructor(bones) {
+    this.b = bones; this.i = {}; bones.forEach((b, k) => (this.i[b[0]] = k));
+    this.clear();
+  }
+  clear() { this.r = this.b.map(() => new T.Euler(0, 0, 0, 'YXZ')); this.t = this.b.map(() => V()); this.s = this.b.map(() => V(1, 1, 1)); this.fixed = {}; }
+  rot(n, x = 0, y = 0, z = 0) { const e = this.r[this.i[n]]; e.set(e.x + x, e.y + y, e.z + z); return this; }
+  move(n, x, y, z) { this.t[this.i[n]].add(V(x, y, z)); return this; }
+  /** Skin matrix (rest -> posed) of one bone. */
+  mat(n) {
+    const k = this.i[n];
+    if (this.fixed[n]) return this.fixed[n];
+    const b = this.b[k], h = b[2], m = new T.Matrix4().makeTranslation(h.x + this.t[k].x, h.y + this.t[k].y, h.z + this.t[k].z).multiply(new T.Matrix4().makeRotationFromEuler(this.r[k])).multiply(new T.Matrix4().makeScale(this.s[k].x, this.s[k].y, this.s[k].z)).multiply(new T.Matrix4().makeTranslation(-h.x, -h.y, -h.z));
+    return b[1] ? this.mat(b[1]).clone().multiply(m) : m;
+  }
+  /** Legs reach the ground: foot = where the ankle goes, tilt = turn of the foot, hind: the middle joint bends forward. */
+  leg(up, lo, ft, foot, tilt) {
+    const h0 = this.b[this.i[up]][2], k0 = this.b[this.i[lo]][2], a0 = this.b[this.i[ft]][2], H = h0.clone().applyMatrix4(this.mat(this.b[this.i[up]][1])), A = foot;
+    const L1 = k0.distanceTo(h0), L2 = a0.distanceTo(k0), dir = A.clone().sub(H), d = Math.min(dir.length(), (L1 + L2) * 0.9995);
+    dir.normalize();
+    // which way the joint bends at rest
+    const r = a0.clone().sub(h0).normalize(), off = k0.clone().sub(h0), bend = off.sub(r.clone().multiplyScalar(off.dot(r)));
+    bend.x = 0; if (bend.length() < 0.004) bend.set(0, 0, this.b[this.i[lo]][8] ?? 1);
+    if (this.b[this.i[lo]][8]) bend.set(0, 0, this.b[this.i[lo]][8]);
+    bend.sub(dir.clone().multiplyScalar(bend.dot(dir))).normalize();
+    const c = (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), K = H.clone().addScaledVector(dir, L1 * c).addScaledVector(bend, L1 * Math.sqrt(Math.max(0, 1 - c * c)));
+    const seg = (a, b, A2, B2) => { const q = new T.Quaternion().setFromUnitVectors(b.clone().sub(a).normalize(), B2.clone().sub(A2).normalize()); return new T.Matrix4().makeTranslation(A2.x, A2.y, A2.z).multiply(new T.Matrix4().makeRotationFromQuaternion(q)).multiply(new T.Matrix4().makeTranslation(-a.x, -a.y, -a.z)); };
+    const F = H.clone().addScaledVector(dir, d);
+    this.fixed[up] = seg(h0, k0, H, K);
+    this.fixed[lo] = seg(k0, a0, K, F);
+    this.fixed[ft] = new T.Matrix4().makeTranslation(F.x, F.y, F.z).multiply(new T.Matrix4().makeRotationX(tilt)).multiply(new T.Matrix4().makeTranslation(-a0.x, -a0.y, -a0.z));
+  }
+  out() { return this.b.map((b) => this.mat(b[0]).clone()); }
+}
+
+function clips(P, list) {
+  const frames = [], table = {};
+  for (const [name, count, fps, speed, fn] of list) {
+    table[name] = [frames.length, count, fps, speed];
+    for (let f = 0; f < count; f++) { P.clear(); fn(P, f / count, f / fps); frames.push(P.out()); }
+  }
+  return { frames, table };
+}
+
+// ------------------------------------------------------------------ four legs
+function quad(M, q) {
+  const L = [];
+  const bones = [
+    ['hip', null, V(0, ...q.hip), V(0, ...q.mid), q.fat],
+    ['chest', 'hip', V(0, ...q.mid), V(0, ...q.chest), q.fat],
+    ['neck', 'chest', V(0, ...q.neck), V(0, ...q.neck2), q.neckR],
+    ['neck2', 'neck', V(0, ...q.neck2), V(0, ...q.head), q.neckR * 0.85],
+    ['head', 'neck2', V(0, ...q.head), V(0, ...q.nose), q.neckR * 0.95],
+    ['tail', 'hip', V(0, ...q.tail), V(0, ...q.tail2), q.fat * 0.3],
+  ];
+  if (q.poll) bones.push(['poll', 'head', V(0, ...q.poll), V(0, ...q.horn), q.neckR * 0.9]);
+  for (const s of [-1, 1]) for (const f of [0, 1]) {
+    const n = (f ? 'F' : 'H') + (s < 0 ? 'L' : 'R'), z = f ? q.fz : q.hz, l = f ? q.fore : q.hind;
+    const ankle = legAt(M, l.ankle, s, z, l.ankle * 0.35), low = legAt(M, l.knee, s, z, l.ankle * 0.5), x = low.x;
+    const top = V(x * 0.9, ...l.top), toe = ankle.clone().add(V(0, -l.ankle, -l.ankle * 0.9));
+    const below = (y) => (p) => p.y < y;
+    if (f) {
+      bones.push([n + 1, 'chest', top, low, l.r, s, 0.01, below(l.top[0])], [n + 2, n + 1, low, ankle, l.r * 0.62, s, 0.01, below(l.knee * 1.35)], [n + 3, n + 2, ankle, toe, l.r * 0.62, s, 0.01, below(l.knee)]);
+      L.push({ n, up: n + 1, lo: n + 2, ft: n + 3, ankle, front: true });
+    } else {
+      const st = V(x * 1.02, l.stifle[0], low.z + l.stifle[1]);
+      bones.push([n + 0, 'hip', top, st, l.r * 1.25, s, 0.01, below(l.top[0])], [n + 1, n + 0, st, low, l.r, s, 0.01, below(l.stifle[0] * 1.25)], [n + 2, n + 1, low, ankle, l.r * 0.6, s, 0.01, below(l.knee * 1.3)], [n + 3, n + 2, ankle, toe, l.r * 0.62, s, 0.01, below(l.knee)]);
+      L.push({ n, up: n + 0, lo: n + 1, ft: n + 2, hoof: n + 3, ankle, hock: low, front: false });
+    }
+  }
+  rig(M, bones, q.smooth ?? 5);
+  const P = new Pose(bones), size = q.size;
+  /** lean: how far the cannon bone tips when the foot is behind (+) or lifted. */
+  const stand = (P, off) => L.forEach((l) => {
+    const o = off?.(l) ?? [0, 0, 0], foot = l.ankle.clone().add(V(0, o[1], o[0]));
+    if (l.front) return P.leg(l.up, l.lo, l.ft, foot, o[2]);
+    // hind: the cannon keeps its slope, tipped by the step; hip -> stifle -> hock reach it
+    const can = l.hock.clone().sub(l.ankle).applyAxisAngle(V(1, 0, 0), o[2] * 0.55), hock = foot.clone().add(can);
+    P.leg(l.up, l.lo, l.ft, hock, o[2] * 0.55);
+    const c = P.fixed[l.ft], a = l.ankle.clone().applyMatrix4(c);
+    P.fixed[l.hoof] = new T.Matrix4().makeTranslation(a.x, a.y, a.z).multiply(new T.Matrix4().makeRotationX(o[2])).multiply(new T.Matrix4().makeTranslation(-l.ankle.x, -l.ankle.y, -l.ankle.z));
+  });
+  const gait = (t, ph, duty, stride, lift) => (l) => {
+    const u = (((t - ph[l.n]) % 1) + 1) % 1;
+    if (u < duty) { const k = u / duty; return [stride * (k - 0.5), 0, k > 0.8 ? -(k - 0.8) * 2.2 : 0]; }
+    const k = (u - duty) / (1 - duty);
+    return [stride * (0.5 - ease(k)), lift * sin(k * Math.PI) * (1 - 0.3 * k), at(k, [[0, -0.44], [0.35, -1.25], [0.75, -0.2], [1, 0]])];
+  };
+  const breathe = (P, t) => P.rot('neck', 0.012 * sin(t * PI2 * 2));
+  const list = [
+    ['idle', 96, 20, 0, (P, t) => { breathe(P, t); const y = at(t, [[0, 0], [0.12, 0], [0.18, 0.5], [0.42, 0.55], [0.5, -0.1], [0.62, -0.45], [0.86, -0.4], [0.94, 0], [1, 0]]); P.rot('neck', 0, y * 0.35).rot('neck2', 0, y * 0.35).rot('head', 0.05 * sin(t * PI2 * 3) * (t < 0.5 ? 1 : 0.2), y * 0.45, y * 0.1).rot('tail', 0, 0.5 * sin(t * PI2 * 9) * Math.max(0, sin(t * PI2 * 2))); stand(P); }],
+    ['graze', 120, 20, 0, (P, t) => { const w = sin(t * PI2 * 2) * 0.12, nib = sin(t * PI2 * 10) * 0.05, up = at(t, [[0, 0], [0.7, 0], [0.76, 0.32], [0.86, 0.32], [0.93, 0], [1, 0]]);
+      P.rot('hip', -q.bow).move('hip', 0, -size * q.dip, -size * 0.02).rot('neck', -q.down[0] * (1 - up), w * 0.6).rot('neck2', -q.down[1] * (1 - up), w * 0.4).rot('head', q.down[2] * (1 - up) + nib, w * 0.5).rot('tail', 0, 0.35 * sin(t * PI2 * 6) * Math.max(0, sin(t * PI2)));
+      P.s[P.i.neck].set(1, 1, 1 + 0.2 * (1 - up)); stand(P, (l) => (l.front ? [l.n === 'FL' ? -size * 0.06 : size * 0.05, 0, 0] : [0, 0, 0])); }],
+    ['walk', 28, 24, (q.stride * 24) / (28 * 0.64), (P, t) => { P.move('hip', 0, size * 0.008 * sin(t * PI2 * 2), 0).rot('hip', 0.012 * sin(t * PI2 * 2), 0.03 * sin(t * PI2), 0.025 * cos(t * PI2)).rot('chest', 0, -0.05 * sin(t * PI2), 0).rot('neck', -0.12 + 0.07 * sin(t * PI2 * 2 + 0.6)).rot('head', 0.08 - 0.04 * sin(t * PI2 * 2 + 0.6)).rot('tail', 0, 0.12 * sin(t * PI2 * 2)); stand(P, gait(t, { HL: 0, FL: 0.25, HR: 0.5, FR: 0.75 }, 0.64, q.stride, q.lift)); }],
+    ['run', 14, 24, (q.gallop * 24) / (14 * 0.4), (P, t) => { P.move('hip', 0, size * (0.05 * sin(t * PI2 + 1.2) + 0.015), 0).rot('hip', 0.11 * sin(t * PI2)).rot('chest', -0.09 * sin(t * PI2 + 0.5)).rot('neck', -0.22 - 0.1 * sin(t * PI2)).rot('neck2', -0.06 * sin(t * PI2)).rot('head', 0.2 + 0.07 * sin(t * PI2)).rot('tail', 0.5); stand(P, gait(t, { HL: 0, HR: 0.12, FL: 0.48, FR: 0.6 }, 0.4, q.gallop, q.lift * 2)); }],
+  ];
+  return { bones, ...clips(P, list) };
+}
+
+// ------------------------------------------------------------------ hens and pigeons on the ground
+function hen(M, q) {
+  const bones = [
+    ['body', null, V(0, ...q.body), V(0, ...q.breast), q.fat],
+    ['neck', 'body', V(0, ...q.neck), V(0, ...q.neck2), q.neckR],
+    ['neck2', 'neck', V(0, ...q.neck2), V(0, ...q.head), q.neckR * 0.85],
+    ['head', 'neck2', V(0, ...q.head), V(0, ...q.beak), q.neckR * 0.8],
+    ['tail', 'body', V(0, ...q.tail), V(0, ...q.tail2), q.fat * 0.45],
+  ], L = [];
+  for (const s of [-1, 1]) {
+    const n = s < 0 ? 'L' : 'R', a = legAt(M, q.ankle, s, q.lz, q.ankle * 0.4), k = legAt(M, q.hock, s, q.lz, q.ankle * 0.35), top = V(k.x * 1.02, ...q.top);
+    const below = (y) => (p) => p.y < y;
+    bones.push([n + 1, 'body', top, k, q.legR, s, 0, below(q.top[0])], [n + 2, n + 1, k, a, q.legR * 0.55, s, 0, below(q.hock * 1.25), 1], [n + 3, n + 2, a, a.clone().add(V(0, -q.ankle * 0.6, -q.ankle * 1.6)), q.legR * 0.8, s, 0, below(q.ankle * 1.6)]);
+    if (q.wing) { const w = q.wing.map((p) => V(p[0] * s, p[1], p[2])); bones.push([n + 'w', 'body', w[0], w[1], q.wingR, s, 0, (p) => Math.abs(p.x) > q.wingX && p.y > q.wingY && p.z > w[0].z - 0.03]); }
+    L.push({ n, ankle: a });
+  }
+  rig(M, bones, q.smooth ?? 4);
+  const P = new Pose(bones), h = q.size;
+  const stand = (off) => L.forEach((l) => { const o = off?.(l) ?? [0, 0, 0]; P.leg(l.n + 1, l.n + 2, l.n + 3, l.ankle.clone().add(V(0, o[1], o[0])), o[2]); });
+  const step = (t, duty, stride, lift) => (l) => { const u = (((t - (l.n === 'L' ? 0 : 0.5)) % 1) + 1) % 1; if (u < duty) return [stride * (u / duty - 0.5), 0, 0]; const k = (u - duty) / (1 - duty); return [stride * (0.5 - ease(k)), lift * sin(k * Math.PI), at(k, [[0, -0.2], [0.35, -1.3], [0.8, 0.15], [1, 0]])]; };
+  // a bird's head jumps from look to look and stays still in between
+  const look = (t, k) => { let v = 0; for (const [a, b] of k) if (t >= a) v = v + (b - v) * ease((t - a) / 0.025); return v; };
+  const wings = (a, sweep = 0) => { if (q.wing) P.rot('Lw', 0, sweep, a).rot('Rw', 0, -sweep, -a); };
+  const bob = (t) => { const u = (t * 2) % 1; return u < 0.3 ? -1 + 2 * ease(u / 0.3) : 1 - (2 * (u - 0.3)) / 0.7; };
+  const list = [
+    ['idle', 100, 20, 0, (P, t) => { const y = look(t, [[0.08, 0.7], [0.22, -0.2], [0.36, -0.85], [0.52, 0.3], [0.7, 0.95], [0.84, 0]]), x = look(t, [[0.08, 0.1], [0.3, -0.18], [0.52, 0.12], [0.7, -0.05], [0.84, 0]]); P.rot('body', 0.02 * sin(t * PI2)).rot('neck', 0.06 * x, y * 0.3).rot('neck2', x * 0.5, y * 0.35).rot('head', x, y * 0.5, y * 0.12).rot('tail', 0.05 * sin(t * PI2 * 2)); stand(); }],
+    ['peck', 90, 24, 0, (P, t) => { const d = at(t, [[0, 0], [0.08, 0], [0.16, 0.9], [0.19, 1], [0.24, 0.8], [0.28, 1], [0.33, 0.78], [0.37, 1], [0.46, 0.75], [0.5, 1], [0.6, 0], [0.74, 0], [0.8, 0.9], [0.83, 1], [0.92, 0], [1, 0]]), y = at(t, [[0, 0], [0.3, 0.15], [0.45, -0.25], [0.6, -0.3], [0.75, 0.3], [1, 0]]);
+      P.rot('body', -q.peck[0] * d).move('body', 0, -h * q.peck[4] * d, 0).rot('neck', -q.peck[1] * d, y * 0.4).rot('neck2', -q.peck[2] * d, y * 0.4).rot('head', q.peck[3] * d, y * 0.2 * (1 - d)).rot('tail', 0.12 * d); stand(); }],
+    ['walk', 20, 24, (q.stride * 24) / (20 * 0.62), (P, t) => { const b = bob(t); P.move('body', 0, h * 0.008 * cos(t * PI2 * 2), 0).rot('body', 0.02 * sin(t * PI2 * 2), 0.05 * sin(t * PI2), 0.05 * cos(t * PI2)).rot('neck', q.bob * b, -0.05 * sin(t * PI2)).rot('neck2', -q.bob * 0.4 * b).rot('head', -q.bob * 0.6 * b); stand(step(t, 0.62, q.stride, q.lift)); }],
+    ['run', 9, 24, (q.stride * 1.9 * 24) / (9 * 0.45), (P, t) => { P.move('body', 0, h * (0.03 * cos(t * PI2 * 2) + 0.01), 0).rot('body', -0.16, 0.06 * sin(t * PI2), 0.07 * cos(t * PI2)).rot('neck', -0.25).rot('head', 0.3).rot('tail', 0.25); wings(0.75 + 0.5 * sin(t * PI2 * 2), 0.2); stand(step(t, 0.45, q.stride * 1.9, q.lift * 1.6)); }],
+  ];
+  return { bones, ...clips(P, list) };
+}
+
+// ------------------------------------------------------------------ a bird in the air
+function flyer(M, q) {
+  const bones = [
+    ['body', null, V(0, ...q.body), V(0, ...q.breast), q.fat], ['head', 'body', V(0, ...q.neck), V(0, ...q.head), q.fat * 0.9], ['tail', 'body', V(0, ...q.tail), V(0, ...q.tail2), q.fat],
+  ];
+  for (const s of [-1, 1]) { const w = q.wing.map((p) => V(p[0] * s, p[1], p[2])), n = s < 0 ? 'L' : 'R'; bones.push([n + 'a', 'body', w[0], w[1], q.wingR, s, 0, (p) => Math.abs(p.x) > q.wingX], [n + 'b', n + 'a', w[1], w[2], q.wingR, s, 0, (p) => Math.abs(p.x) > q.wingX]); }
+  rig(M, bones, 6);
+  const P = new Pose(bones);
+  // a: raise of the arm from level, b: of the hand; the model rests with its wings high
+  const wings = (a, b, tw) => { P.rot('La', tw, 0, -(a - q.rest[0])).rot('Lb', tw * 0.5, 0, -(b - a - q.rest[1])).rot('Ra', tw, 0, a - q.rest[0]).rot('Rb', tw * 0.5, 0, b - a - q.rest[1]); };
+  return { bones, ...clips(P, [
+    ['fly', 12, 60, 0, (P, t) => { const a = t * PI2; P.move('body', 0, -0.012 * sin(a), 0).rot('body', 0.12).rot('head', -0.15).rot('tail', 0.05 * sin(a)); wings(0.25 + 0.85 * sin(a), 0.1 + 1.05 * sin(a - 0.75), 0.25 * cos(a)); }],
+    ['glide', 24, 20, 0, (P, t) => { P.rot('body', 0.05).rot('head', -0.08); wings(0.26 + 0.03 * sin(t * PI2), 0.12 + 0.05 * sin(t * PI2 + 1), 0); }],
+    ['brake', 12, 48, 0, (P, t) => { const a = t * PI2; P.rot('body', 0.75).rot('head', -0.6).rot('tail', -0.5); wings(0.45 + 0.7 * sin(a), 0.35 + 0.9 * sin(a - 0.7), 0.35); }],
+  ]) };
+}
+
+// ------------------------------------------------------------------ animals that brought their own clips
+function own(M, q) {
+  const { g, root, mesh } = M, mixer = new T.AnimationMixer(g.scene), act = mixer.clipAction(g.animations[0]);
+  act.play();
+  const used = [...new Set(M.slim.sk.filter((_, i) => M.slim.wt[i] > 0.004))].sort((a, b) => a - b), re = new Map(used.map((b, i) => [b, i]));
+  M.slim.sk = M.slim.sk.map((b) => re.get(b) ?? 0);
+  const mats = (t) => { mixer.setTime(t); root.updateMatrixWorld(true); return used.map((b) => new T.Matrix4().multiplyMatrices(mesh.skeleton.bones[b].matrixWorld, mesh.skeleton.boneInverses[b])); };
+  // scale and place by the first clip's first frame
+  const box = (m) => { const b = new T.Box3(), v = V(), a = V(); for (let i = 0; i < M.slim.pos.length / 3; i++) { a.set(0, 0, 0); for (let k = 0; k < 4; k++) { const w = M.slim.wt[i * 4 + k]; if (w) a.addScaledVector(v.set(M.slim.pos[i * 3], M.slim.pos[i * 3 + 1], M.slim.pos[i * 3 + 2]).applyMatrix4(m[M.slim.sk[i * 4 + k]]), w); } b.expandByPoint(a); } return b; };
+  const b0 = box(mats(q.ref)), k = q.len / (b0.max.z - b0.min.z), c = b0.getCenter(V());
+  const N = new T.Matrix4().makeScale(k, k, k).multiply(new T.Matrix4().makeTranslation(-c.x, q.air ? -c.y : -b0.min.y, -c.z));
+  // stored positions stay small: the rest pose is scaled too
+  const pre = new T.Matrix4().makeScale(q.unit, q.unit, q.unit);
+  M.slim.pos = M.slim.pos.map((x) => x * (1 / q.unit));
+  const get = (t) => mats(t).map((m) => N.clone().multiply(m).multiply(pre));
+  const frames = [], table = {};
+  const dist = (a, b) => a.reduce((s, m, i) => s + m.elements.reduce((u, e, j) => u + Math.abs(e - b[i].elements[j]) * (j > 11 ? 8 / q.len : 1), 0), 0);
+  for (const [name, a, b, fps, loop] of q.clips) {
+    let e = b;
+    if (loop) { let best = 1e9; const f0 = get(a); for (let t = a + loop; t <= b; t += 1 / 60) { const d = dist(f0, get(t)); if (d < best) (best = d), (e = t); } }
+    const n = Math.max(2, Math.round((e - a) * fps));
+    table[name] = [frames.length, n, fps, 0];
+    for (let i = 0; i < n; i++) frames.push(get(a + ((e - a) * i) / (loop ? n : n - 1)));
+  }
+  return { bones: used, frames, table };
+}
+
+const SPEC = {
+  goat: { id: '6efcfd71', len: 1.25, rot: Math.PI - 0.25, pose: 'bind', tris: 4200, quad: { size: 0.77, hip: [0.68, 0.38], mid: [0.62, 0.12], chest: [0.6, -0.12], neck: [0.66, -0.2], neck2: [0.76, -0.32], head: [0.87, -0.42], nose: [0.76, -0.58], poll: [0.92, -0.42], horn: [1.0, -0.32], tail: [0.72, 0.5], tail2: [0.65, 0.6], fat: 0.17, neckR: 0.09, fz: [-0.4, 0.1], hz: [0.15, 0.7], fore: { top: [0.55, -0.14], knee: 0.27, ankle: 0.075, r: 0.055 }, hind: { top: [0.6, 0.32], stifle: [0.43, -0.2], knee: 0.3, ankle: 0.085, r: 0.06 }, stride: 0.42, gallop: 0.62, lift: 0.07, bow: 0.2, dip: 0.07, down: [1.15, 0.85, 0.5] } },
+  cow: { id: '99d333e3', len: 2.75, rot: Math.PI, tris: 4800, scale: 2.75 / 2.3, quad: { size: 1.1, hip: [0.88, 0.62], mid: [0.8, 0.15], chest: [0.78, -0.3], neck: [0.84, -0.55], neck2: [0.9, -0.7], head: [0.96, -0.84], nose: [0.74, -1.12], tail: [0.96, 0.8], tail2: [0.46, 1.13], fat: 0.27, neckR: 0.17, fz: [-0.6, 0], hz: [0.6, 0.95], fore: { top: [0.7, -0.32], knee: 0.33, ankle: 0.1, r: 0.09 }, hind: { top: [0.8, 0.66], stifle: [0.55, -0.12], knee: 0.36, ankle: 0.1, r: 0.1 }, stride: 0.5, gallop: 0.7, lift: 0.07, bow: 0.09, dip: 0.03, down: [0.95, 0.7, 0.35] } },
+  chicken: { id: '98830a78', len: 0.42, rot: 1.77, tris: 2600, hen: { size: 0.3, body: [0.2, 0.05], breast: [0.2, -0.08], neck: [0.27, -0.09], neck2: [0.33, -0.12], head: [0.385, -0.135], beak: [0.4, -0.2], tail: [0.27, 0.12], tail2: [0.31, 0.2], fat: 0.09, neckR: 0.045, lz: [-0.12, 0.12], top: [0.15, 0.01], hock: 0.082, ankle: 0.026, legR: 0.03, wing: [[0.075, 0.27, -0.07], [0.09, 0.22, 0.09]], wingR: 0.045, wingX: 0.062, wingY: 0.17, stride: 0.13, lift: 0.045, bob: 0.22, peck: [0.72, 1.05, 0.95, 0.5, 0.08] } },
+  pigeon: { id: 'e3ee0255', len: 0.33, rot: Math.PI / 2, tris: 1700, scale: 1.1, hen: { size: 0.2, body: [0.11, 0.0], breast: [0.11, -0.09], neck: [0.17, -0.08], neck2: [0.2, -0.095], head: [0.225, -0.11], beak: [0.22, -0.15], tail: [0.08, 0.08], tail2: [0.045, 0.14], fat: 0.055, neckR: 0.026, lz: [-0.1, 0.05], top: [0.06, -0.01], hock: 0.026, ankle: 0.011, legR: 0.013, stride: 0.08, lift: 0.02, bob: 0.3, peck: [0.62, 0.7, 0.8, 0.35, 0.04] } },
+  pigeonfly: { id: 'b541d3a3', len: 0.33, rot: Math.PI / 2, tris: 1700, fly: { body: [0.06, 0.04], breast: [0.07, -0.06], neck: [0.1, -0.07], head: [0.12, -0.14], tail: [0.045, 0.07], tail2: [0.035, 0.15], fat: 0.03, wing: [[0.03, 0.105, -0.02], [0.065, 0.19, -0.03], [0.2, 0.21, 0.0]], wingR: 0.045, wingX: 0.032, rest: [1.18, -1.03] } },
+  crow: { id: 'd5a9b0df', rot: Math.PI, pose: 'keep', tris: 2208, own: { ref: 0, len: 0.5, unit: 100, clips: [['idle', 0, 6.4, 15], ['takeoff', 6.5, 7.35, 24], ['fly', 7.35, 8.5, 30, 0.25], ['glide', 9.2, 9.7, 10], ['brake', 9.9, 10.5, 24]] } },
+  gull: { id: 'dc42ffc8', rot: -Math.PI / 2, tris: 1700, pose: 'keep', own: { ref: 0, len: 0.58, unit: 10, air: true, clips: [['fly', 0, 1.5, 20, 0.8], ['glide', 4.2, 5.4, 8]] } },
+};
+
+const b64 = (a) => { const u = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+window.bake = async (name) => {
+  const q = SPEC[name], M = await read(q.id, q.len, q.rot, q.pose);
+  let r, m;
+  if (q.quad || q.hen || q.fly) {
+    m = slim(M, q.tris);
+    if (q.scale) m.pos = m.pos.map((x) => x / q.scale);
+    r = q.quad ? quad(m, q.quad) : q.hen ? hen(m, q.hen) : flyer(m, q.fly);
+    if (q.scale) { m.pos = m.pos.map((x) => x * q.scale); for (const f of r.frames) for (const x of f) for (const k of [12, 13, 14]) x.elements[k] *= q.scale; }
+  } else {
+    // own rig: thin out first, then keep only the bones that still move something
+    M.slim = slim(M, q.tris);
+    r = own(M, q.own);
+    m = M.slim;
+  }
+  for (const [k, a] of Object.entries(r.table)) if (q.scale) a[3] *= q.scale;
+  const F = new Int16Array(r.frames.length * r.bones.length * 12);
+  let o = 0;
+  for (const f of r.frames) for (const x of f) { const e = x.elements; for (const k of [0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14]) F[o++] = Math.max(-32767, Math.min(32767, Math.round(e[k] * 8192))); }
+  const W = new Uint8Array(m.wt.map((x) => Math.round(x * 255)));
+  return JSON.stringify({ bones: r.bones.length, frames: r.frames.length, clips: r.table, tris: m.idx.length / 3, pos: b64(new Int16Array(m.pos.map((x) => Math.round(x * 16384)))), nor: b64(new Int8Array(m.nor.map((x) => Math.round(x * 127)))), uv: b64(new Int16Array(m.uv.map((x) => Math.round(x * 16384)))), sk: b64(new Uint8Array(m.sk)), wt: b64(W), idx: b64(new Uint16Array(m.idx)), mat: b64(F) });
+};
+window.ok = 1;
+</script>

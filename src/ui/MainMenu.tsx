@@ -1,3 +1,4 @@
+import { MISSIONS } from '../systems/campaign/Missions';
 import { keyName } from '../core/Keys';
 import { IS_TOUCH } from '../core/Device';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -24,7 +25,7 @@ import { WEAPONS } from '../weapons/WeaponData';
 
 const ITEMS: { id: MenuPage; label: string; hint: string }[] = [
   { id: 'play', label: 'PLAY', hint: 'Modes, difficulty & online' },
-  { id: 'campaign', label: 'CAMPAIGN', hint: 'Five solo missions' },
+  { id: 'campaign', label: 'CAMPAIGN', hint: `${MISSIONS.length} solo missions` },
   { id: 'training', label: 'TRAINING', hint: 'Basics & shooting range' },
   { id: 'operators', label: 'OPERATORS', hint: 'Choose your operator' },
   { id: 'armory', label: 'ARMORY', hint: 'Configure your loadout' },
