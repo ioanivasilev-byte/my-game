@@ -1,4 +1,6 @@
+import { simplified } from './Instancer';
 import * as THREE from 'three';
+import { lie } from './Terrain';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { IS_TOUCH } from '../core/Device';
 import { Rng } from '../core/math';
@@ -293,8 +295,6 @@ export function palm(ctx: Ctx, x: number, y: number, z: number, h: number, solid
 }
 
 const ROCK: Record<string, { half: [number, number]; top: number; k: number }> = {
-  rock_07: { half: [0.085, 0.16], top: 0.14, k: 12 },
-  rock_09: { half: [0.04, 0.07], top: 0.03, k: 26 },
   namaqualand_boulder_02: { half: [1.26, 0.61], top: 0.82, k: 1.6 },
   namaqualand_boulder_05: { half: [0.68, 0.37], top: 0.53, k: 2.6 },
 };
@@ -303,12 +303,24 @@ export function rock(ctx: Ctx, t: Terrain | null, id: ModelId, x: number, z: num
   const m = assets.models.get(id);
   if (!m) return;
   const R = ROCK[id], s = size / (2 * Math.max(...R.half)), h = R.top * s, g = y ?? (t ? t.h(x, z) : 0);
-  ctx.inst.registerModel(id, m);
-  ctx.inst.addModel(id, trs(x, g - h * 0.16, z, rot, s));
+  // small stones do not need the scan's full detail
+  const small = size < 1.7, name = small ? id + ':small' : id;
+  if (small && !ctx.inst.hasModel(name)) {
+    const low = m.clone(true);
+    low.traverse((o) => {
+      const e = o as THREE.Mesh;
+      if (e.isMesh) e.geometry = simplified(e.geometry, 700, 0.02) ?? e.geometry;
+    });
+    ctx.inst.registerModel(name, low);
+  } else ctx.inst.registerModel(name, m);
+  // boulders lie with the slope and are sunk until the downhill side touches too
+  const on = t && y === undefined ? lie(t, x, z, R.half[0] * s * 0.8, R.half[1] * s * 0.8, rot, 0.6) : null;
+  const foot = on ? Math.min(g, on.y) - Math.min(on.gap, h * 0.45) - h * 0.06 : g;
+  ctx.inst.addModel(name, on ? new THREE.Matrix4().compose(new THREE.Vector3(x, foot - h * 0.16, z), on.q, new THREE.Vector3(s, s, s)) : trs(x, g - h * 0.16, z, rot, s));
   if (!solid) return;
   // three boxes, each a step in, follow the rounded shape
   const c = Math.abs(Math.cos(rot)), q = Math.abs(Math.sin(rot)), hx = (R.half[0] * c + R.half[1] * q) * s, hz = (R.half[0] * q + R.half[1] * c) * s;
-  for (const [k, top] of [[0.82, 0.42], [0.66, 0.62], [0.42, 0.78]] as const) ctx.wb.collider(x - hx * k, g - 0.6, z - hz * k, x + hx * k, g + h * top, z + hz * k, 'concrete');
+  for (const [k, top] of [[0.82, 0.42], [0.66, 0.62], [0.42, 0.78]] as const) ctx.wb.collider(x - hx * k, g - 0.6, z - hz * k, x + hx * k, foot + h * top, z + hz * k, 'concrete');
 }
 
 /** Ferns, small plants: a model set straight on the ground, not solid. */

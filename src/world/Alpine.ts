@@ -604,6 +604,14 @@ export function ropeBridge(ctx: Ctx, a0: number, a1: number, z: number, y0: numb
       wb.mb.add('rope', new THREE.TubeGeometry(c, 24, h < 0.1 ? 0.045 : 0.028, 5));
     }
     for (let i = 1; i < 16; i++) wb.visual('rope', a0 + (L * i) / 16 - 0.012, Y(i / 16), z + s * (w / 2) - 0.012, a0 + (L * i) / 16 + 0.012, Y(i / 16) + 1.05, z + s * (w / 2) + 0.012, false);
-    for (const [a, y] of [[a0, y0], [a1, y1]]) wb.solid('timber', a - 0.13, y - 1.5, z + s * (w / 2 + 0.12) - 0.13, a + 0.13, y + 1.7, z + s * (w / 2 + 0.12) + 0.13);
+    for (const [a, y, e] of [[a0, y0, -1], [a1, y1, 1]]) {
+      // stays from the heads of the posts down to pegs in the ground behind them
+      const zz = z + s * (w / 2 + 0.12), px = a + e * 2.3, pz = zz + s * 0.35, g = (wb.col.terrain?.h(px, pz) ?? y);
+      wb.mb.add('rope', new THREE.TubeGeometry(new THREE.LineCurve3(V(a, y + 1.5, zz), V(px, g + 0.12, pz)), 1, 0.028, 5));
+      wb.visual('timber', px - 0.05, g - 0.4, pz - 0.05, px + 0.05, g + 0.2, pz + 0.05);
+      wb.solid('timber', a - 0.13, y - 1.5, z + s * (w / 2 + 0.12) - 0.13, a + 0.13, y + 1.7, z + s * (w / 2 + 0.12) + 0.13);
+    }
   }
+  // a sill of heavy timber on each bank
+  for (const [a, y, e] of [[a0, y0, -1], [a1, y1, 1]]) wb.solid('timber', Math.min(a - 0.05 * e, a + 0.45 * e), y - 0.7, z - w / 2 - 0.1, Math.max(a - 0.05 * e, a + 0.45 * e), y + 0.01, z + w / 2 + 0.1);
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BASE } from '../assets/manifest';
+import { simplified } from './Instancer';
 
 /**
  * Animal models with baked bone clips (see tools/animals). All animals of a kind are one draw call:
@@ -63,16 +64,19 @@ export async function loadAnimals(ids: SpeciesId[]) {
 export const hasAnimal = (id: SpeciesId) => models.has(id);
 
 const HEAD = `
-  attribute vec4 aBone; attribute vec4 aWeight; uniform highp sampler2D tBones; varying vec3 vRest; varying float vWho;
-  mat4 boneOf(float b) { int x = int(b + 0.5) * 3; vec4 r0 = texelFetch(tBones, ivec2(x, gl_InstanceID), 0), r1 = texelFetch(tBones, ivec2(x + 1, gl_InstanceID), 0), r2 = texelFetch(tBones, ivec2(x + 2, gl_InstanceID), 0); return mat4(r0.x, r1.x, r2.x, 0.0, r0.y, r1.y, r2.y, 0.0, r0.z, r1.z, r2.z, 0.0, r0.w, r1.w, r2.w, 1.0); }
+  attribute vec4 aBone; attribute vec4 aWeight; attribute float aWho; uniform highp sampler2D tBones; varying vec3 vRest; varying float vWho;
+  mat4 boneOf(float b) { int x = int(b + 0.5) * 3; vec4 r0 = texelFetch(tBones, ivec2(x, int(aWho + 0.5)), 0), r1 = texelFetch(tBones, ivec2(x + 1, int(aWho + 0.5)), 0), r2 = texelFetch(tBones, ivec2(x + 2, int(aWho + 0.5)), 0); return mat4(r0.x, r1.x, r2.x, 0.0, r0.y, r1.y, r2.y, 0.0, r0.z, r1.z, r2.z, 0.0, r0.w, r1.w, r2.w, 1.0); }
 `;
-const SKIN = 'mat4 aSkin = boneOf(aBone.x) * aWeight.x + boneOf(aBone.y) * aWeight.y + boneOf(aBone.z) * aWeight.z + boneOf(aBone.w) * aWeight.w; aSkin /= max(aSkin[3][3], 0.01); vRest = position; vWho = float(gl_InstanceID);';
+const SKIN = 'mat4 aSkin = boneOf(aBone.x) * aWeight.x + boneOf(aBone.y) * aWeight.y + boneOf(aBone.z) * aWeight.z + boneOf(aBone.w) * aWeight.w; aSkin /= max(aSkin[3][3], 0.01); vRest = position; vWho = aWho;';
 
-const m4 = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+const m4 = new THREE.Matrix4();
 
 /** Every animal of one kind on the map. */
 export class Herd {
-  readonly mesh: THREE.InstancedMesh;
+  readonly root = new THREE.Group();
+  /** Full detail and a light version for the distance; only the animals in view are in them. */
+  private readonly meshes: THREE.InstancedMesh[];
+  private readonly tints: THREE.Color[];
   readonly model: Model;
   private tex: THREE.DataTexture;
   private data: Float32Array;
@@ -104,20 +108,29 @@ export class Herd {
       }
     };
     mat.customProgramCacheKey = () => 'animal' + (id === 'goat');
-    this.mesh = new THREE.InstancedMesh(m.geometry, mat, count);
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
     depth.onBeforeCompile = (s) => {
       s.uniforms.tBones = u;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + HEAD).replace('#include <begin_vertex>', SKIN + ' vec3 transformed = (aSkin * vec4(position, 1.0)).xyz;');
     };
-    this.mesh.customDepthMaterial = depth;
-    this.mesh.castShadow = true;
-    this.mesh.receiveShadow = true;
-    this.mesh.frustumCulled = false;
-    for (let i = 0; i < count; i++) {
-      this.mesh.setMatrixAt(i, zero);
-      this.mesh.setColorAt(i, tint(i));
-    }
+    this.tints = Array.from({ length: count }, (_, i) => tint(i));
+    const tris = m.geometry.index!.count / 3;
+    this.meshes = [m.geometry, simplified(m.geometry, Math.round(tris * 0.28), 0.03) ?? m.geometry].map((from) => {
+      const g = new THREE.BufferGeometry();
+      for (const [k, a] of Object.entries(from.attributes)) g.setAttribute(k, a);
+      g.setIndex(from.index);
+      g.setAttribute('aWho', new THREE.InstancedBufferAttribute(new Float32Array(count), 1));
+      const im = new THREE.InstancedMesh(g, mat, count);
+      im.name = 'animals:' + id;
+      im.customDepthMaterial = depth;
+      im.castShadow = im.receiveShadow = true;
+      im.frustumCulled = false;
+      for (let i = 0; i < count; i++) im.setColorAt(i, this.tints[i]);
+      im.count = 0;
+      im.visible = false;
+      this.root.add(im);
+      return im;
+    });
   }
 
   /** Bone matrices of one animal: clip a at time ta, mixed with clip b. */
@@ -136,20 +149,32 @@ export class Herd {
     else for (let j = 0; j < n; j++) d[o + j] += m[p + j] * wa + m[q + j] * wb;
   }
 
-  place(i: number, p: THREE.Vector3, q: THREE.Quaternion, s: number) {
-    this.mesh.setMatrixAt(i, m4.compose(p, q, m4s.setScalar(s)));
-    this.mesh.instanceMatrix.needsUpdate = true;
+  /** Start a new picture: nobody is in it yet. */
+  begin() {
+    for (const m of this.meshes) m.count = 0;
   }
-  hide(i: number) {
-    this.mesh.setMatrixAt(i, zero);
-    this.mesh.instanceMatrix.needsUpdate = true;
+  place(i: number, p: THREE.Vector3, q: THREE.Quaternion, s: number, light: boolean) {
+    const m = this.meshes[light ? 1 : 0], k = m.count++;
+    m.setMatrixAt(k, m4.compose(p, q, m4s.setScalar(s)));
+    m.setColorAt(k, this.tints[i]);
+    m.geometry.attributes.aWho.setX(k, i);
+  }
+  end() {
+    for (const m of this.meshes) {
+      m.visible = m.count > 0;
+      if (!m.count) continue;
+      m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = m.geometry.attributes.aWho.needsUpdate = true;
+    }
   }
 
   dispose() {
     this.tex.dispose();
-    this.mesh.dispose();
-    (this.mesh.material as THREE.Material).dispose();
-    this.mesh.customDepthMaterial?.dispose();
+    (this.meshes[0].material as THREE.Material).dispose();
+    this.meshes[0].customDepthMaterial?.dispose();
+    for (const m of this.meshes) {
+      m.geometry.dispose();
+      m.dispose();
+    }
     this.model.map.dispose();
     this.model.normal?.dispose();
     this.model.geometry.dispose();

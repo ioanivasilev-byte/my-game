@@ -7,7 +7,7 @@ import { prop, sandbags, cable } from './Props';
 import { placeCar } from './Vehicles';
 import { armyTruck } from './Trucks';
 import { farPine, mountainRing } from './Scenery';
-import { Terrain, drawTerrain, drawWater, groundMaterial, noise2, pad, rectDist } from './Terrain';
+import { Terrain, drawTerrain, drawWater, groundMaterial, noise2, pad, rectDist, levelSpot } from './Terrain';
 import { Track, alpineHouse, archBridge, bale, dryWall, gableRoof, logPile, railFence, ropeBridge, type Box2 } from './Alpine';
 import { blow, meadow, rock, sprig, spruce } from './Nature';
 import { Rng, smoothstep } from '../core/math';
@@ -121,7 +121,7 @@ function bounds(ctx: Ctx) {
 
 function bridges(ctx: Ctx, t: Terrain, info: CityInfo) {
   archBridge(ctx, 'x', 8, -12.5, 14.5, 6, 3.95, 3.95, 0.5, -2.7, 2);
-  ropeBridge(ctx, -11, 13.6, -22, 5.25, 5.4, 0.9);
+  ropeBridge(ctx, -13.3, 12.6, -22, 5.24, 5.45, 0.9);
   sandbags(ctx, -14.5, 5.8, 2.6, false, 4, 3.92);
   sandbags(ctx, 16.5, 10.2, 2.6, false, 4, 3.92);
   info.lamps.push(V(-12.7, 6.3, 4.6), V(14.7, 6.3, 11.4));
@@ -363,15 +363,15 @@ function nature(ctx: Ctx, t: Terrain, info: CityInfo, clear: (x: number, z: numb
     farPine(ctx, x, z, r.range(1.3, 2.5), r, t.fn(x, z) - 0.4, 0);
   }
   // boulders as cover, more of them in the gorge
-  const B = ['namaqualand_boulder_02', 'namaqualand_boulder_05', 'rock_07', 'rock_09'] as const;
+  const B = ['namaqualand_boulder_02', 'namaqualand_boulder_05'] as const;
   for (const [x, z, s] of [[-8, -8, 3], [9.6, -7, 3.2], [-14, 19, 3.4], [15, 15, 3], [-55, -30, 3.6], [-36, 9.5, 2.8], [20, -5, 3.2], [22, 10.6, 2.8], [52, 16, 3.4], [48, -16, 3.6], [-24, -44, 3], [12, 28, 3], [34, 42, 3.2], [-48, 38, 3.4], [56, -20, 2.8], [30, -40, 3], [-8, 30, 2.6]]) rock(ctx, t, B[r.int(0, 1)], x, z, s, r.range(0, 6));
   for (let i = 0; i < 46; i++) {
     const z = r.range(-46, 46), x = gorgeX(z) + r.range(-4.4, 4.4);
-    rock(ctx, t, B[r.int(1, 3)], x, z, r.range(0.7, 1.9), r.range(0, 6), Math.abs(z) < 34);
+    rock(ctx, t, B[r.int(0, 1)], x, z, r.range(0.7, 1.9), r.range(0, 6), Math.abs(z) < 34);
   }
   for (let i = 0; i < 70; i++) {
     const x = r.range(-62, 62), z = r.range(-46, 46);
-    if (t.slope(x, z) > 0.7 && clear(x, z)) rock(ctx, t, B[r.int(2, 3)], x, z, r.range(0.6, 1.5), r.range(0, 6), false);
+    if (t.slope(x, z) > 0.7 && clear(x, z)) rock(ctx, t, B[r.int(0, 1)], x, z, r.range(0.6, 1.5), r.range(0, 6), false);
   }
   let k = 0;
   for (const [x, z] of put) {
@@ -402,6 +402,12 @@ function layout(ctx: Ctx, t: Terrain, info: CityInfo) {
   sandbags(ctx, 55.4, -3, 4, false, 3, t.h(55.4, -3));
   sandbags(ctx, -22, 2, 4, false, 3, t.h(-22, 2));
   sandbags(ctx, 24, 1, 4, false, 3, t.h(24, 1));
-  for (const [x, z, a] of [[-54, -4, 0.3], [57, 9, 1.2], [24, -13, 0.4], [-32, 12, 0.8]]) prop(ctx, 'old_military_crate', x, t.h(x, z) - 0.03, z, a, 1.35);
-  for (const [x, z] of [[33, 13], [-20, -12]]) prop(ctx, 'wooden_crate_01', x, t.h(x, z) - 0.05, z, 0.4, 1.5);
+  for (const [x, z, a] of [[-54, -4, 0.3], [57, 9, 1.2], [24, -13, 0.4], [-32, 12, 0.8]]) {
+    const [px, pz] = levelSpot(t, x, z);
+    prop(ctx, 'old_military_crate', px, t.h(px, pz) - 0.03, pz, a, 1.35);
+  }
+  for (const [x, z] of [[33, 13], [-20, -12]]) {
+    const [px, pz] = levelSpot(t, x, z);
+    prop(ctx, 'wooden_crate_01', px, t.h(px, pz) - 0.05, pz, 0.4, 1.5);
+  }
 }

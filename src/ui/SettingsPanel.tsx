@@ -25,7 +25,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'screen', label: 'SCREEN & HUD' },
   { id: 'controls', label: 'CONTROLS' },
   { id: 'audio', label: 'AUDIO' },
-  { id: 'credits', label: 'CREDITS' },
 ];
 /** The animals are built on these models, licensed CC BY 4.0 (changed: coats, poses, size). */
 const ANIMAL_CREDITS: [string, string, string, string][] = [
@@ -211,6 +210,7 @@ export function SettingsPanel() {
         )}
         {tab === 'credits' && (
           <section className="credits">
+            <p>The animals, trees and other models are free to use and were made by these people. Nothing here changes the game.</p>
             <h3>ANIMALS</h3>
             {ANIMAL_CREDITS.map(([kind, title, by, id]) => (
               <p key={id}>
@@ -279,6 +279,9 @@ export function SettingsPanel() {
           </button>
         )}
         <span>Your loadout, name and button layout are kept.</span>
+        <button className="cred-link" onClick={() => (audio.ui('click'), setTabState(tab === 'credits' ? 'graphics' : 'credits'))}>
+          {tab === 'credits' ? 'Close' : 'Who made the 3D models'}
+        </button>
       </div>
     </div>
   );

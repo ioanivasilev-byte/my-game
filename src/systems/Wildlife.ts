@@ -25,9 +25,9 @@ const LIFE: Partial<Record<MapId, Group[]>> = {
   airport: [{ kind: 'crow', n: 8 }],
   winter: [{ kind: 'crow', n: 7 }],
   metro: [{ kind: 'pigeon', n: 5 }],
-  medina: [{ kind: 'pigeon', n: 9 }, { kind: 'chicken', n: 5, at: [-30, 20], roam: 8 }, { kind: 'goat', n: 3, at: [34, -26], roam: 9 }],
-  pass: [{ kind: 'goat', n: 7, at: [-22, 22], roam: 15 }, { kind: 'crow', n: 5 }],
-  valley: [{ kind: 'chicken', n: 9, at: [-31, -26], roam: 8 }, { kind: 'cow', n: 4, at: [44, 22], roam: 15 }, { kind: 'goat', n: 4, at: [12, -34], roam: 12 }, { kind: 'crow', n: 6 }],
+  medina: [{ kind: 'pigeon', n: 9, at: [0, 4], roam: 9 }, { kind: 'pigeon', n: 6 }, { kind: 'chicken', n: 6, at: [-30, 20], roam: 8 }, { kind: 'goat', n: 4, at: [34, -26], roam: 9 }, { kind: 'goat', n: 3, at: [-4, 32], roam: 9 }],
+  pass: [{ kind: 'goat', n: 6, at: [-20, 10], roam: 12 }, { kind: 'goat', n: 5, at: [24, -4], roam: 11 }, { kind: 'goat', n: 4, at: [-24, -20], roam: 9 }, { kind: 'cow', n: 4, at: [38, 14], roam: 11 }, { kind: 'chicken', n: 7, at: [-44, -6], roam: 7 }, { kind: 'crow', n: 6 }],
+  valley: [{ kind: 'chicken', n: 9, at: [-31, -26], roam: 8 }, { kind: 'chicken', n: 6, at: [34, 14], roam: 7 }, { kind: 'cow', n: 5, at: [40, 20], roam: 14 }, { kind: 'cow', n: 4, at: [-28, 22], roam: 12 }, { kind: 'goat', n: 5, at: [12, -24], roam: 12 }, { kind: 'goat', n: 4, at: [-8, 16], roam: 11 }, { kind: 'crow', n: 7 }],
 };
 
 const SPEED = { goat: { walk: 0.62, run: 4.6 }, cow: { walk: 0.7, run: 3.4 }, chicken: { walk: 0.32, run: 2.7 }, pigeon: { walk: 0.22, run: 0.9 }, crow: { walk: 0, run: 0 }, gull: { walk: 0, run: 0 } };
@@ -66,7 +66,8 @@ interface Critter {
   turn: number;
   high: number;
   noise: number;
-  shown: boolean;
+  /** Seconds for which distant shots no longer frighten it. */
+  used: number;
 }
 
 /** Birds, goats, cows and hens: they feed and wander, and run or fly from shots and from people. They cannot be hurt. */
@@ -126,7 +127,7 @@ export class Wildlife {
       if (air) this.herds.push(air);
       for (let i = 0; i < g.n; i++) {
         const h = V(home.x, home.y, home.z), first = g.kind === 'gull' ? 'glide' : 'idle';
-        const c: Critter = { g, i, herd, air, pos: h.clone(), vel: V(), home: h, yaw: r.range(0, 6.28), pitch: 0, bank: 0, size: SIZE[g.kind] * r.range(0.9, 1.1), state: 'calm', t: r.range(1, 8), clip: herd.model.clips[first], name: first, ct: r.range(0, 9), rate: r.range(0.9, 1.1), prev: null, pt: 0, mix: 1, path: [], spot: V(), gate: V(), turn: r.next() < 0.5 ? -1 : 1, high: r.range(11, 19), noise: r.range(4, 20), shown: true };
+        const c: Critter = { g, i, herd, air, pos: h.clone(), vel: V(), home: h, yaw: r.range(0, 6.28), pitch: 0, bank: 0, size: SIZE[g.kind] * r.range(0.9, 1.1), state: 'calm', t: r.range(1, 8), clip: herd.model.clips[first], name: first, ct: r.range(0, 9), rate: r.range(0.9, 1.1), prev: null, pt: 0, mix: 1, path: [], spot: V(), gate: V(), turn: r.next() < 0.5 ? -1 : 1, high: r.range(11, 19), noise: r.range(4, 20), used: 0 };
         const at = this.near(h, g.roam ?? 6);
         if (at) c.pos.copy(at);
         if (g.kind === 'gull') {
@@ -139,7 +140,7 @@ export class Wildlife {
         this.all.push(c);
       }
     }
-    for (const h of this.herds) this.root.add(h.mesh);
+    for (const h of this.herds) this.root.add(h.root);
   }
 
   /** Not in the river. */
@@ -185,7 +186,9 @@ export class Wildlife {
     const loud = radius > 20;
     for (const c of this.all) {
       const d = c.pos.distanceTo(p);
-      if (d > (loud ? Math.min(58, radius * 0.75) : Math.min(5, radius * 0.4))) continue;
+      // birds are off at any shot near by; the others get used to a distant fight and only run when it comes close
+      const bird = c.g.kind === 'pigeon' || c.g.kind === 'crow';
+      if (d > (loud ? Math.min(bird ? 34 : c.used > 0 ? 9 : 20, radius * 0.75) : Math.min(5, radius * 0.4))) continue;
       this.alarm(c, p, d * 0.006 + this.rng.range(0, 0.55));
     }
   }
@@ -227,7 +230,7 @@ export class Wildlife {
 
   private climb(c: Critter) {
     c.state = 'fly';
-    c.t = this.rng.range(16, 34);
+    c.t = this.rng.range(7, 15);
     this.play(c, 'fly', 1);
   }
 
@@ -252,18 +255,23 @@ export class Wildlife {
   }
 
   private people: THREE.Vector3[] = [];
+  private look = new THREE.Vector3();
 
-  update(dt: number, cam: THREE.Vector3, fighters: readonly Combatant[]) {
+  update(dt: number, camera: THREE.Camera, fighters: readonly Combatant[]) {
     if (!this.all.length || dt <= 0) return;
     dt = Math.min(dt, 0.1);
     this.people = fighters.filter((f) => f.alive && !(f as { benched?: boolean }).benched).map((f) => f.position);
     this.calls -= dt;
+    const cam = camera.position, look = camera.getWorldDirection(this.look);
+    for (const h of this.herds) h.begin();
     for (const c of this.all) {
       c.t -= dt;
+      c.used -= dt;
       if (this.airborne(c)) this.fly(c, dt);
       else this.ground(c, dt);
-      this.draw(c, dt, cam);
+      this.draw(c, dt, cam, look);
     }
+    for (const h of this.herds) h.end();
   }
 
   // ------------------------------------------------------------------ on the ground
@@ -273,7 +281,8 @@ export class Wildlife {
       if (c.t > 0) return;
       if (bird) return this.takeoff(c);
       c.state = 'flee';
-      c.t = r.range(4, 8);
+      c.t = r.range(2.5, 5);
+      c.used = r.range(25, 45);
       this.route(c, true);
       if (audio.ready && r.chance(0.5)) this.call(c);
       return;
@@ -420,19 +429,14 @@ export class Wildlife {
   }
 
   // ------------------------------------------------------------------ picture
-  private draw(c: Critter, dt: number, cam: THREE.Vector3) {
-    const air = this.airborne(c), use = air && c.air ? c.air : c.herd, other = c.air ? (use === c.air ? c.herd : c.air) : null;
+  private draw(c: Critter, dt: number, cam: THREE.Vector3, look: THREE.Vector3) {
+    const air = this.airborne(c), use = air && c.air ? c.air : c.herd;
     c.ct += dt * c.rate;
     c.pt += dt;
     if (c.mix < 1 && (c.mix += dt / 0.28) >= 1) c.prev = null;
-    const far = c.g.kind === 'goat' || c.g.kind === 'cow' ? 130 : air ? 110 : 55, show = c.pos.distanceToSquared(cam) < far * far;
-    if (other) other.hide(c.i);
-    if (!show) {
-      if (c.shown) use.hide(c.i);
-      c.shown = false;
-      return;
-    }
-    c.shown = true;
+    const far = c.g.kind === 'goat' || c.g.kind === 'cow' ? 100 : air ? 100 : 55, d = c.pos.distanceTo(cam);
+    // not those behind the camera (near ones still throw a shadow into the picture)
+    if (d > far || (d > 14 && tmp2.copy(c.pos).sub(cam).dot(look) < d * 0.4)) return;
     use.pose(c.i, c.clip, c.ct, c.prev, c.pt, c.prev ? 1 - c.mix : 0, c.name !== 'takeoff' && c.name !== 'brake');
     if (!air && (c.g.kind === 'goat' || c.g.kind === 'cow')) {
       // stands along the slope
@@ -444,6 +448,6 @@ export class Wildlife {
       } else tmp2.copy(c.pos);
     } else tmp2.copy(c.pos);
     eul.set(c.pitch, c.yaw, c.bank);
-    use.place(c.i, tmp2, quat.setFromEuler(eul), c.size);
+    use.place(c.i, tmp2, quat.setFromEuler(eul), c.size, d > 17);
   }
 }

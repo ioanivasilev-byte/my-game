@@ -1,4 +1,5 @@
 import { plantTree } from './Scenery';
+import { lie } from './Terrain';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assets } from '../assets/AssetManager';
@@ -38,9 +39,11 @@ export function prop(ctx: Ctx, id: ModelId, x: number, y: number, z: number, rot
   const model = assets.models.get(id);
   if (!model) return;
   ctx.inst.registerModel(id, model);
-  ctx.inst.addModel(id, trs(x, y, z, rotY, scale));
-  if (!collide) return;
   const b = bounds(id);
+  // on open ground it lies with the slope
+  const T = ctx.wb.col.terrain, e = T && Math.abs(T.h(x, z) - y) < 0.2 ? lie(T, x, z, Math.max(0.05, ((b.max.x - b.min.x) / 2) * scale), Math.max(0.05, ((b.max.z - b.min.z) / 2) * scale), rotY) : null;
+  ctx.inst.addModel(id, e ? new THREE.Matrix4().compose(new THREE.Vector3(x, e.y + y - T!.h(x, z) - Math.min(0.15, e.gap), z), e.q, new THREE.Vector3(scale, scale, scale)) : trs(x, y, z, rotY, scale));
+  if (!collide) return;
   const preset = MODEL_COLLIDERS[id];
   const surf: Surface = preset?.[3] ?? 'metal';
   let hx = ((b.max.x - b.min.x) / 2) * scale, hz = ((b.max.z - b.min.z) / 2) * scale;
@@ -274,23 +277,88 @@ export function bench(ctx: Ctx, x: number, z: number, alongX: boolean) {
   wb.visual('darkMetal', x + hx - 0.16, 0, z - hz + 0.05, x + hx - 0.1, 0.42, z + hz - 0.05);
 }
 
-/** Pile of sandbags forming a defensive wall. */
+/** One filled sack lying flat: a soft cushion, fuller in the middle, with a pressed seam and drawn-out corners. */
+function sandbagGeometry() {
+  const nx = 9, nz = 6, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (const side of [1, -1]) {
+    const base = pos.length / 3;
+    for (let j = 0; j <= nz; j++)
+      for (let i = 0; i <= nx; i++) {
+        // points gather towards the seam, where the shape turns
+        const u = Math.sin(((i / nx) * 2 - 1) * 1.45) / Math.sin(1.45), v = Math.sin(((j / nz) * 2 - 1) * 1.4) / Math.sin(1.4);
+        const corner = Math.pow(Math.abs(u * v), 3), fill = Math.pow(1 - Math.pow(Math.abs(u), 5), 0.55) * Math.pow(1 - Math.pow(Math.abs(v), 3.4), 0.55);
+        const lump = 1 + 0.07 * Math.sin(u * 5.1 + v * 2.3 + side) + 0.05 * Math.sin(v * 6.2 - u * 2.2);
+        pos.push(u * (0.29 + corner * 0.012 - v * v * 0.012), side * (side > 0 ? 0.095 : 0.085) * fill * lump, v * (0.172 + corner * 0.014 - (1 - u * u) * 0.006));
+        uv.push(u * 2.4, v * 1.45);
+      }
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
+        const a = base + j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+        if (side > 0) idx.push(a, c, b, b, c, d);
+        else idx.push(a, b, c, b, d, c);
+      }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+let burlap: THREE.CanvasTexture | null = null;
+/** Coarse sackcloth: threads over and under, uneven, with dust in it. */
+function burlapTexture() {
+  if (burlap) return burlap;
+  const S = 256, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d')!, d = g.createImageData(S, S), r = new Rng(41), N = 32, warp = Array.from({ length: N * 2 }, () => r.range(0.8, 1.1));
+  const blot = Array.from({ length: 14 }, () => [r.range(0, S), r.range(0, S), r.range(40, 90), r.range(-0.07, 0.05)]);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const fx = (x / S) * N, fy = (y / S) * N, i = Math.floor(fx), j = Math.floor(fy), over = (i + j) % 2 === 0;
+      const a = Math.sin((fx - i) * Math.PI), b = Math.sin((fy - j) * Math.PI);
+      let k = (over ? a * (0.55 + 0.45 * b) * warp[i] : b * (0.55 + 0.45 * a) * warp[N + j]) * 0.5 + 0.48;
+      for (const [bx, by, br, bk] of blot) {
+        const dx = Math.min(Math.abs(x - bx), S - Math.abs(x - bx)), dy = Math.min(Math.abs(y - by), S - Math.abs(y - by));
+        k += bk * Math.max(0, 1 - Math.hypot(dx, dy) / br);
+      }
+      k *= r.range(0.93, 1.05);
+      const o = (y * S + x) * 4;
+      d.data[o] = 214 * k;
+      d.data[o + 1] = 196 * k;
+      d.data[o + 2] = 160 * k;
+      d.data[o + 3] = 255;
+    }
+  g.putImageData(d, 0, 0);
+  burlap = new THREE.CanvasTexture(c);
+  burlap.wrapS = burlap.wrapT = THREE.RepeatWrapping;
+  burlap.colorSpace = THREE.SRGBColorSpace;
+  burlap.anisotropy = 4;
+  return burlap;
+}
+
+/** Wall of sandbags laid like bricks; on a slope every course follows the ground. */
 export function sandbags(ctx: Ctx, x: number, z: number, length: number, alongX: boolean, rows = 3, y = 0) {
   if (!ctx.inst.has('sandbag')) {
-    const g = new THREE.CapsuleGeometry(0.16, 0.42, 4, 8);
-    g.rotateZ(Math.PI / 2);
-    g.scale(1, 0.55, 1.15);
-    const sm = new THREE.MeshStandardMaterial({ color: 0x8a7d62, roughness: 1, metalness: 0, map: assets.tex('gravel_floor').map, normalMap: assets.tex('gravel_floor').normal });
-    ctx.inst.register('sandbag', g, sm, true);
+    const tex = burlapTexture();
+    ctx.inst.register('sandbag', sandbagGeometry(), new THREE.MeshStandardMaterial({ color: 0xd8cdb4, roughness: 1, metalness: 0, map: tex, bumpMap: tex, bumpScale: 1.2 }), true);
   }
-  const per = Math.floor(length / 0.62);
+  const T = ctx.wb.col.terrain, r0 = ctx.rng, onT = !!T && Math.abs(T.h(x, z) - y) < 0.25, step = 0.56, rise = 0.158;
+  // the lower side of the ground across the wall, so that no bag is left hanging
+  const ground = (o: number) => (onT ? Math.min(...[-0.15, 0.15].map((w) => (alongX ? T!.h(x + o, z + w) : T!.h(x + w, z + o)))) - 0.02 : y);
+  const per = Math.max(rows + 1, Math.floor(length / step)), half = (per * step) / 2, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
   for (let r = 0; r < rows; r++)
-    for (let i = 0; i < per; i++) {
-      const o = -length / 2 + 0.31 + i * 0.62 + (r % 2 ? 0.31 : 0);
-      if (o > length / 2 - 0.2) continue;
-      const px = alongX ? x + o : x, pz = alongX ? z : z + o;
-      ctx.inst.add('sandbag', trs(px, y + 0.09 + r * 0.19, pz, (alongX ? 0 : Math.PI / 2) + ctx.rng.range(-0.08, 0.08)), new THREE.Color().setScalar(ctx.rng.range(0.8, 1.05)));
+    for (let i = 0; i < per - r; i++) {
+      const o = -half + step * (i + 0.5 + r / 2), h = ground(o), p = Math.atan2(ground(o + 0.25) - ground(o - 0.25), 0.5), side = r0.range(-0.02, 0.02);
+      const flip = r0.chance(0.5);
+      e.set(r0.range(-0.05, 0.05), (alongX ? 0 : -Math.PI / 2) + r0.range(-0.07, 0.07) + (flip ? Math.PI : 0), (flip ? -p : p) + r0.range(-0.03, 0.03));
+      m.compose(new THREE.Vector3(alongX ? x + o : x + side, h + 0.075 + r * rise, alongX ? z + side : z + o), q.setFromEuler(e), new THREE.Vector3(1.06, r0.range(0.94, 1.08), 1.05));
+      const k = r0.range(0.72, 1.05);
+      ctx.inst.add('sandbag', m, new THREE.Color(k, k * r0.range(0.97, 1.02), k * r0.range(0.88, 1)));
     }
-  const hx = alongX ? length / 2 : 0.28, hz = alongX ? 0.28 : length / 2;
-  ctx.wb.collider(x - hx, y - 0.3, z - hz, x + hx, y + rows * 0.19 + 0.02, z + hz, 'dirt');
+  const parts = onT ? per : 1, w = (half * 2) / parts;
+  for (let i = 0; i < parts; i++) {
+    const a = -half + i * w, b = a + w, g = ground((a + b) / 2);
+    ctx.wb.collider(alongX ? x + a : x - 0.2, g - 0.3, alongX ? z - 0.2 : z + a, alongX ? x + b : x + 0.2, g + rows * rise + 0.04, alongX ? z + 0.2 : z + b, 'dirt');
+  }
 }

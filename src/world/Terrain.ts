@@ -355,3 +355,33 @@ export function drawWater(decor: THREE.Group, level: number, ground: (x: number,
   decor.add(mesh);
   return mesh;
 }
+
+/**
+ * How something with a flat underside (half sizes hx × hz, turned by `rot`) lies on the ground:
+ * tilted with the slope, and low enough that no corner is left in the air.
+ */
+export function lie(t: Terrain, x: number, z: number, hx: number, hz: number, rot: number, most = 0.5) {
+  const c = Math.cos(rot), s = Math.sin(rot), at = (u: number, v: number) => t.h(x + u * hx * c + v * hz * s, z - u * hx * s + v * hz * c);
+  const K = [-1, 0, 1], cells = K.flatMap((u) => K.map((v) => [u, v, at(u, v)] as const));
+  const mean = cells.reduce((a, q) => a + q[2], 0) / 9, lim = Math.tan(most);
+  const gx = Math.max(-lim, Math.min(lim, cells.reduce((a, q) => a + q[0] * q[2], 0) / 6 / hx));
+  const gz = Math.max(-lim, Math.min(lim, cells.reduce((a, q) => a + q[1] * q[2], 0) / 6 / hz));
+  // the lowest of the ground under it, measured from the tilted plane
+  let gap = 0;
+  for (const [u, v, h] of cells) if (u || v) gap = Math.max(gap, mean + u * hx * gx + v * hz * gz - h);
+  const X = new THREE.Vector3(1, gx, 0).normalize(), Y = new THREE.Vector3(-gx, 1, -gz).normalize(), Z = new THREE.Vector3().crossVectors(X, Y);
+  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+  q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot));
+  return { y: mean, gap, q };
+}
+
+/** The flattest place within a few metres of a point: crates do not stand on steep banks. */
+export function levelSpot(t: Terrain, x: number, z: number, reach = 4): [number, number] {
+  let best: [number, number] = [x, z], low = t.slope(x, z);
+  for (let r = 1; r <= reach && low > 0.12; r++)
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4, u = x + Math.cos(a) * r, v = z + Math.sin(a) * r, s = t.slope(u, v) + r * 0.03;
+      if (s < low && t.depth(u, v) === 0) (low = s), (best = [u, v]);
+    }
+  return best;
+}

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lie } from './Terrain';
 import type { CollisionWorld } from './CollisionWorld';
 import { Kit, type P2, type P3 } from './VehicleKit';
 
@@ -259,7 +260,7 @@ function carKit(style: CarStyle, color: number, burned: boolean, rusty: boolean)
     for (const s of [1, -1]) K.rod('metal', 0x2a2a2a, [b.c1 + 0.1, b.roof + 0.06, s * 0.6], [b.a1 - 0.1, b.roof + 0.06, s * 0.6], 0.014, 5);
   }
   // ---- wheels
-  for (const x of [WB, -WB]) for (const s of [1, -1]) K.wheel(x, burned ? wy - 0.1 : wy, s * (W2 - 0.12), b.wheel, 0.17, s, b.round ? 'car' : 'steel', b.round ? 0x8b8f92 : 0x74777a);
+  for (const x of [WB, -WB]) for (const s of [1, -1]) K.wheel(x, wy, s * (W2 - 0.12), b.wheel, 0.17, s, b.round ? 'car' : 'steel', b.round ? 0x8b8f92 : 0x74777a);
   return K;
 }
 
@@ -278,7 +279,8 @@ export function createCar(o: CarOpts = {}) {
   carKit(o.style ?? 'sedan', o.color ?? 0x7a8a6a, !!o.burned, !!o.rusty).build(group);
   if (o.burned) {
     group.rotation.z = 0.03;
-    group.position.y = -0.06;
+    // down on its bare rims
+    group.position.y = -0.11;
   }
   const root = new THREE.Group();
   root.add(group);
@@ -317,9 +319,12 @@ export function placeCar(parent: THREE.Object3D, col: CollisionWorld, x: number,
   const pick = Math.abs(Math.round(x * 7 + z * 13 + rotY * 5));
   const style = o.style ?? STYLES[pick % STYLES.length];
   const car = createCar({ ...o, style, color: o.color ?? COLORS[(pick >> 1) % COLORS.length] });
-  const y = o.y ?? 0;
+  const T = col.terrain, on = T && Math.abs((o.y ?? 0) - T.h(x, z)) < 0.35 ? lie(T, x, z, WB, 0.7, rotY, 0.35) : null;
+  // all four wheels on the ground
+  const y = on ? on.y - Math.min(0.06, on.gap) : o.y ?? 0;
   car.position.set(x, y, z);
-  car.rotation.y = rotY;
+  if (on) car.quaternion.copy(on.q);
+  else car.rotation.y = rotY;
   parent.add(car);
   const rec: CarRecord | undefined = o.burned ? undefined : { kind: 'car', object: car, x, y, z, rotY, style, health: 320, fuse: -1, destroyed: false, lastAttacker: null, pieces: [], wreck: null, burn: 0 };
   if (rec) {

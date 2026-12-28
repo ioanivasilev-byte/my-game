@@ -411,6 +411,7 @@ export class Game {
     const ctx = { wb, inst, brk: this.brk, rng: new Rng(20251) };
     placedCars.length = 0;
     resetSurfaces();
+    await lodReady;
     this.info = def.build(ctx, decor);
     finishStairs(ctx);
     if (def.theme) {
@@ -1705,7 +1706,7 @@ export class Game {
     this.ballistics.updateBarrels(dt);
     this.sparks.update(dt, this.camera.position);
     this.info.animate?.(this.time, dt);
-    this.wildlife.update(dt, this.camera.position, this._combatants);
+    this.wildlife.update(dt, this.camera, this._combatants);
     this.wade(dt);
     this.collapse.update(dt, (x, z, y) => this.world.floorHeight(x, z, 0.05, y));
     this.grenades.update(dt);

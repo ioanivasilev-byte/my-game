@@ -72,7 +72,7 @@ export class InstanceLod {
 const lodCache = new WeakMap<THREE.BufferGeometry, Map<number, THREE.BufferGeometry | null>>();
 
 /** Copy of an indexed geometry with about `tris` triangles sharing its vertex buffers, or null when not worth it. `error` is relative to its size. */
-function simplified(geo: THREE.BufferGeometry, tris: number, error: number): THREE.BufferGeometry | null {
+export function simplified(geo: THREE.BufferGeometry, tris: number, error: number): THREE.BufferGeometry | null {
   let known = lodCache.get(geo);
   if (!known) lodCache.set(geo, (known = new Map()));
   if (known.has(tris)) return known.get(tris)!;

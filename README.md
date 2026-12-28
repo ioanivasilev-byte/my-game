@@ -159,7 +159,7 @@ the scripts; all movement is computed in code.
 The trees and shrubs (`public/assets/trees/`) are baked by `tools/trees/` from **CC0** scans by [Poly Haven](https://polyhaven.com).
 
 The animals (`public/assets/animals/`, baked by `tools/animals/`) are built on these models, all licensed
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); coats, poses and sizes were changed (also listed in SETTINGS → CREDITS):
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); coats, poses and sizes were changed (also listed in the game: SETTINGS → Who made the 3D models):
 
 - Goat: ["goat animation"](https://sketchfab.com/3d-models/6efcfd71eb54471da0ddeccc79336d80) by dinomaster
 - Cow: ["Cow"](https://sketchfab.com/3d-models/99d333e3b4e4470a8d7d38436489c001) by Josué Boisvert

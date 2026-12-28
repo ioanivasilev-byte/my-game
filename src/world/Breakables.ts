@@ -202,7 +202,7 @@ export class Breakables {
     }
     const wreck = createCar({ burned: true, style: c.style });
     wreck.position.set(c.x, c.y, c.z);
-    wreck.rotation.y = c.rotY;
+    wreck.quaternion.copy(c.object.quaternion);
     this.group.add(wreck);
     c.wreck = wreck;
     c.burn = 30;
