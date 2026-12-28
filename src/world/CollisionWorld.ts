@@ -69,6 +69,7 @@ export class CollisionWorld {
   /** Remove every box (map change). */
   clear() {
     this.boxes.length = 0;
+    this.stairs.length = 0;
     this.terrain = null;
     for (const c of this.cells) c.length = 0;
   }

@@ -148,7 +148,7 @@ function farm(ctx: Ctx, t: Terrain, info: CityInfo) {
   gableRoof(ctx, H, y + 5.4, 3.2, 'x', 'roofTile', 'limewash', 0.6);
   // half-timbering
   for (const x of [H.x0, -41.4, -38, H.x1 - 0.2]) wb.visual('timber', x, y + 2.9, H.z1, x + 0.2, y + 5.4, H.z1 + 0.05, false);
-  for (const h of [2.85, 5.2]) wb.visual('timber', H.x0, y + h, H.z1, H.x1, y + h + 0.2, H.z1 + 0.06, false);
+  for (const [a, b] of [[2.68, 3.05], [5.2, 5.4]]) wb.visual('timber', H.x0, y + a, H.z1, H.x1, y + b, H.z1 + 0.06, false);
   wb.visual('brick', -44.6, y + 6, -35.4, -43.8, y + 9.6, -34.6);
   info.smoke.push(V(-44.2, y + 9.8, -35));
   prop(ctx, 'wooden_table_02', -42, y + 0.06, -36.6, 0, 1.1);
@@ -178,8 +178,8 @@ function farm(ctx: Ctx, t: Terrain, info: CityInfo) {
   dryWall(ctx, t, [[-48, -21], [-31, -20.4]], 0.95, 0.5, 'fieldstone', (x) => x > -41 && x < -37.6);
   dryWall(ctx, t, [[-48, -21], [-48.6, -40]], 0.95);
   railFence(ctx, t, [[-18, -22], [-10, -24], [-6, -36], [-12, -45]], 1.05, (x) => x > -9 && x < -7);
-  logPile(ctx, t, -46.6, -26, 0.55, 5, 1.6, false, 0.095);
-  placeCar(ctx.brk.group, wb.col, -30.6, -21.6 - 0.6, 1.5, { color: 0x7a3a2a, style: 'offroad', y });
+  logPile(ctx, t, -45.8, -26, 0.55, 3.2, 1.35, false, 0.095);
+  placeCar(ctx.brk.group, wb.col, -29.5, -22.1, 1.5, { color: 0x7a3a2a, style: 'offroad', y });
   info.lamps.push(V(-40, y + 2.7, -29.4), V(-24.5, y + 4, -24.4));
 }
 
@@ -205,12 +205,21 @@ function hayCart(ctx: Ctx, x: number, y: number, z: number) {
     wb.visual('timberGrey', x + e * 1.7 - 0.03, y + 0.92, z - 0.85, x + e * 1.7 + 0.03, y + 1.4, z + 0.85);
     for (const s of [-1, 1]) wb.visual('timber', x + e * 1.62 - 0.04, y + 0.7, z + s * 0.92 - 0.04, x + e * 1.62 + 0.04, y + 1.62, z + s * 0.92 + 0.04);
   }
-  for (const s of [-1, 1]) {
-    const p = new THREE.CylinderGeometry(0.045, 0.055, 2.3, 7);
-    p.rotateZ(Math.PI / 2 - 0.29);
-    p.translate(x - 2.75, y + 0.5, z + s * 0.4);
+  const rod = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number) => {
+    const d = b.clone().sub(a), p = new THREE.CylinderGeometry(r1, r0, d.length(), 8);
+    p.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()));
+    p.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
     wb.mb.add('timber', p);
+  };
+  // axles under the bed, each with its bolster
+  for (const a of [-1.05, 1.05]) {
+    rod(V(x + a, y + 0.55, z - 1.09), V(x + a, y + 0.55, z + 1.09), 0.045, 0.045);
+    wb.visual('timber', x + a - 0.07, y + 0.5, z - 0.8, x + a + 0.07, y + 0.76, z + 0.8);
   }
+  // shafts: pinned to the front axle, their tips let down on the ground
+  const tip = x - 3.7, land = (wb.col.terrain?.h(tip, z) ?? y) + 0.05, at = (k: number, s: number) => V(x - 1.02 + (tip - x + 1.02) * k, y + 0.6 + (land - y - 0.6) * k, z + s * (0.36 + k * 0.06));
+  for (const s of [-1, 1]) rod(at(0, s), at(1, s), 0.055, 0.042);
+  rod(at(0.36, -1.12), at(0.36, 1.12), 0.035, 0.035);
   // the load: heaped between the boards, everywhere lower than their edge along the sides
   const NX = 22, NZ = 12, HX = 1.655, HZ = 0.8, top = (u: number, v: number) => {
     const c = (1 - Math.abs(u) ** 4) * (1 - Math.abs(v) ** 2.6);
