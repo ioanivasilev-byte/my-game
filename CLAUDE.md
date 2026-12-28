@@ -13,6 +13,7 @@ First-person co-op horror game. Target: Unreal Engine 5.8, C++ first, Windows. R
 `python Blender/PythonScripts/build_kit.py && python Blender/PythonScripts/verify_kit.py` (needs `bpy`, see `requirements.txt`), then look at a render: `render_preview.py entrance out.png 12 --textures DIR`. Numeric checks have missed visible defects before.
 
 ## Rules
+- The other `claude/*` branches in this repository are separate projects. Never merge, change or delete them.
 - 4 m grid, 5 m storeys, metres, Z up. Names: `SM_`, `M_`, `BP_`, `DA_`; collision `UCX_<mesh>_NN`.
 - To Unreal: multiply by 100, negate Y, negate yaw.
 - The server owns all game state. Every puzzle must be solvable alone. Optional content is never required by the main path.

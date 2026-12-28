@@ -4,7 +4,8 @@ Date: 2026-12-28.
 
 | Question | Finding |
 |---|---|
-| Existing files | One two-line `README.md`, one commit. No game files, so nothing could be overwritten |
+| Existing files | The `main` branch, which this work started from, held only a two-line `README.md` |
+| Other branches | Seven `claude/*` branches hold unrelated projects by the owner, about 230 MB in total. The first version of this audit missed them. They were not changed |
 | `.uproject`, C++ modules, plugins, assets | None |
 | Unreal Engine 5.8 | Not installed in the audited environment |
 | Blender | No application, but Blender 5.3.1 works as the `bpy` Python module: modelling, FBX export and Cycles rendering were all tested |
