@@ -8,3 +8,4 @@
 - Added the design and technical documents.
 - Added a 29-module Gothic kit with collision, export, verification and preview rendering.
 - Added automatic placement of the mansion shell on all five levels.
+- Added exact Unreal 5.8 requirements to the Windows setup steps.

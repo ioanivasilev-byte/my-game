@@ -22,8 +22,11 @@ Measured on 2026-12-28 in the cloud session.
 
 ## Setting up the Windows computer
 
+Epic's [recommended PC](https://dev.epicgames.com/documentation/unreal-engine/hardware-and-software-specifications-for-unreal-engine?application_version=5.8): Windows 11, quad-core CPU at 2.5 GHz or faster, 32 GB memory, DirectX 12 graphics card with 8 GB or more.
+
 1. Install Unreal Engine 5.8 from the Epic Games Launcher.
-2. Install the Visual Studio version and components listed in the [5.8 release notes](https://dev.epicgames.com/documentation/unreal-engine/unreal-engine-5-8-release-notes?lang=en-US).
-3. Install Git with Git LFS, and clone this repository.
-4. Open the folder in Claude Code on that computer and ask it to start Phase 3 from `PROJECT_STATUS.md`.
-5. When the Unreal project exists, enable the `ModelContextProtocol` and `AllToolsets` plugins, start the server with `ModelContextProtocol.StartServer` in the editor console, and create Claude's connection file with `ModelContextProtocol.GenerateClientConfig ClaudeCode`.
+2. Install Visual Studio 2026 (recommended) or 2022 version 17.14 or later. In its installer select *Desktop development with C++*, *Game development with C++*, *.NET desktop development* and *.NET Multi-platform App UI development*. Epic's [setup page](https://dev.epicgames.com/documentation/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.8) lists the compiler (MSVC 14.50) and Windows SDK (10.0.26100) versions it recommends.
+3. Install Git with Git LFS, then clone the working branch into a normal folder:
+   `git clone -b claude/fervent-dijkstra-z8ph08 https://github.com/ioanivasilev-byte/my-game.git`
+4. Open that folder in a Claude Code session that runs on the computer, not in the cloud, and ask it to start Phase 3 from `PROJECT_STATUS.md`.
+5. That session creates the Unreal project, then connects to the editor: enable the `ModelContextProtocol` and `AllToolsets` plugins, run `ModelContextProtocol.StartServer` in the editor console, then `ModelContextProtocol.GenerateClientConfig ClaudeCode`.

@@ -33,6 +33,6 @@ Last updated: 2026-12-28
 
 ## Next
 
-1. Owner: set up a Windows PC as described in `Documentation/ENVIRONMENT_REPORT.md`.
+1. Owner has a Windows PC. Its hardware and installed software are not checked yet, and cloud sessions cannot reach it. Follow `Documentation/ENVIRONMENT_REPORT.md`, then work in a session on that PC and audit it first.
 2. On that PC: create the Unreal 5.8 C++ project in `UnrealProject/`, import one module, then the kit, then place the shell.
 3. Possible without Unreal: guest bedroom set and its changed variant, then the detail pass on the entrance.
