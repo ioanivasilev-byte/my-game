@@ -1,0 +1,902 @@
+{
+ "start_room": "EX_GARDEN",
+ "evidence_required_for_truth": 6,
+ "evidence_mandatory": [
+  "evidence_sealed"
+ ],
+ "chapters": [
+  {
+   "chapter": 1,
+   "title": "The Arrival",
+   "target_minutes": [
+    60,
+    90
+   ],
+   "unreachable_during": [
+    "2F_GALLERY",
+    "3F_ATTIC",
+    "BS_STORAGE",
+    "LB_CHECKPOINT"
+   ],
+   "objectives": [
+    {
+     "id": "C1_01",
+     "title": "Walk the drive to the mansion",
+     "room": "EX_GARDEN",
+     "requires": [],
+     "grants": [],
+     "minutes": 6,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C1_02",
+     "title": "Enter and explore the Grand Entrance",
+     "room": "GF_ENTRANCE",
+     "requires": [],
+     "grants": [],
+     "minutes": 6,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C1_03",
+     "title": "Search the study for the missing fuse",
+     "room": "GF_STUDY",
+     "requires": [],
+     "grants": [
+      "fuse"
+     ],
+     "minutes": 8,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C1_04",
+     "title": "Restore electricity",
+     "room": "GF_SECURITY",
+     "requires": [
+      "fuse"
+     ],
+     "grants": [
+      "power_ground"
+     ],
+     "minutes": 11,
+     "puzzle": "P_FUSEBOX",
+     "optional": false
+    },
+    {
+     "id": "C1_05",
+     "title": "Return to the lit hall: first sight of The Watcher",
+     "room": "GF_HALL",
+     "requires": [
+      "power_ground"
+     ],
+     "grants": [],
+     "minutes": 5,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C1_06",
+     "title": "Find the library key in the piano",
+     "room": "GF_MUSIC",
+     "requires": [
+      "power_ground"
+     ],
+     "grants": [
+      "library_key"
+     ],
+     "minutes": 8,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C1_07",
+     "title": "Take the clock key from the set table",
+     "room": "GF_DINING",
+     "requires": [
+      "power_ground"
+     ],
+     "grants": [
+      "clock_key"
+     ],
+     "minutes": 7,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C1_08",
+     "title": "Solve The Family Clock",
+     "room": "GF_LIBRARY",
+     "requires": [
+      "clock_key",
+      "library_key"
+     ],
+     "grants": [
+      "bookcase_open"
+     ],
+     "minutes": 17,
+     "puzzle": "P_FAMILY_CLOCK",
+     "optional": false
+    },
+    {
+     "id": "C1_09",
+     "title": "Follow the secret corridor",
+     "room": "2F_HIDDEN",
+     "requires": [
+      "bookcase_open"
+     ],
+     "grants": [],
+     "minutes": 7,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C1_10",
+     "title": "Read the family's first letters",
+     "room": "GF_LIVING",
+     "requires": [],
+     "grants": [],
+     "minutes": 5,
+     "puzzle": null,
+     "optional": true
+    },
+    {
+     "id": "C1_11",
+     "title": "Scavenge the kitchen",
+     "room": "GF_KITCHEN",
+     "requires": [
+      "power_ground"
+     ],
+     "grants": [],
+     "minutes": 5,
+     "puzzle": null,
+     "optional": true
+    },
+    {
+     "id": "C1_12",
+     "title": "Search the van (evidence)",
+     "room": "EX_GARAGE",
+     "requires": [],
+     "grants": [
+      "evidence_van"
+     ],
+     "minutes": 8,
+     "puzzle": null,
+     "optional": true
+    },
+    {
+     "id": "C1_13",
+     "title": "Search the servants' ledger (evidence)",
+     "room": "EX_SERVANTS",
+     "requires": [],
+     "grants": [
+      "evidence_ledger"
+     ],
+     "minutes": 10,
+     "puzzle": null,
+     "optional": true
+    }
+   ]
+  },
+  {
+   "chapter": 2,
+   "title": "The Family Secret",
+   "target_minutes": [
+    90,
+    120
+   ],
+   "unreachable_during": [
+    "3F_ATTIC",
+    "BS_STORAGE",
+    "LB_CHECKPOINT"
+   ],
+   "objectives": [
+    {
+     "id": "C2_01",
+     "title": "Solve The Order of the Dead",
+     "room": "2F_PORTRAIT",
+     "requires": [],
+     "grants": [
+      "master_key"
+     ],
+     "minutes": 13,
+     "puzzle": "P_PORTRAITS",
+     "optional": false
+    },
+    {
+     "id": "C2_02",
+     "title": "Open the gallery gate from the inside",
+     "room": "2F_GALLERY",
+     "requires": [],
+     "grants": [
+      "gallery_gate"
+     ],
+     "minutes": 7,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C2_03",
+     "title": "Witness the first transformation: the photograph",
+     "room": "2F_GUEST_A",
+     "requires": [],
+     "grants": [],
+     "minutes": 9,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C2_04",
+     "title": "Search the inspector's room for the office key",
+     "room": "2F_GUEST_B",
+     "requires": [],
+     "grants": [
+      "office_key"
+     ],
+     "minutes": 9,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C2_05",
+     "title": "Find Elena's diary",
+     "room": "2F_MASTER",
+     "requires": [
+      "master_key"
+     ],
+     "grants": [
+      "diary"
+     ],
+     "minutes": 11,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C2_06",
+     "title": "Study the mirrors in the Dressing Room",
+     "room": "2F_DRESSING",
+     "requires": [],
+     "grants": [
+      "mirror_clue"
+     ],
+     "minutes": 8,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C2_07",
+     "title": "Solve The Children's Memory",
+     "room": "2F_CHILDREN",
+     "requires": [
+      "diary",
+      "mirror_clue"
+     ],
+     "grants": [
+      "film_reel",
+      "nursery_key"
+     ],
+     "minutes": 18,
+     "puzzle": "P_CHILDREN",
+     "optional": false
+    },
+    {
+     "id": "C2_08",
+     "title": "Survive The Mourner",
+     "room": "2F_NURSERY",
+     "requires": [
+      "nursery_key"
+     ],
+     "grants": [],
+     "minutes": 10,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C2_09",
+     "title": "Play the film",
+     "room": "2F_OFFICE",
+     "requires": [
+      "film_reel",
+      "office_key"
+     ],
+     "grants": [
+      "attic_key"
+     ],
+     "minutes": 13,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C2_10",
+     "title": "Unlock the third floor",
+     "room": "2F_GALLERY",
+     "requires": [
+      "attic_key"
+     ],
+     "grants": [],
+     "minutes": 4,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C2_11",
+     "title": "Search the bathroom cabinet",
+     "room": "2F_BATH",
+     "requires": [],
+     "grants": [],
+     "minutes": 5,
+     "puzzle": null,
+     "optional": true
+    },
+    {
+     "id": "C2_12",
+     "title": "Signal from the balcony",
+     "room": "2F_BALCONY",
+     "requires": [],
+     "grants": [],
+     "minutes": 6,
+     "puzzle": null,
+     "optional": true
+    },
+    {
+     "id": "C2_13",
+     "title": "Search the empty graves (evidence)",
+     "room": "EX_CEMETERY",
+     "requires": [],
+     "grants": [
+      "evidence_graves"
+     ],
+     "minutes": 12,
+     "puzzle": null,
+     "optional": true
+    }
+   ]
+  },
+  {
+   "chapter": 3,
+   "title": "The Experiment",
+   "target_minutes": [
+    110,
+    130
+   ],
+   "unreachable_during": [
+    "LB_MEMORY",
+    "LB_CORE",
+    "3F_SEALED"
+   ],
+   "objectives": [
+    {
+     "id": "C3_01",
+     "title": "Cross the attic",
+     "room": "3F_ATTIC",
+     "requires": [],
+     "grants": [],
+     "minutes": 8,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C3_02",
+     "title": "Solve Three Voices",
+     "room": "3F_ARCHIVE",
+     "requires": [],
+     "grants": [
+      "basement_key"
+     ],
+     "minutes": 13,
+     "puzzle": "P_ARCHIVE_AUDIO",
+     "optional": false
+    },
+    {
+     "id": "C3_03",
+     "title": "Solve Mihail's Sky",
+     "room": "3F_OBSERVATORY",
+     "requires": [],
+     "grants": [
+      "morgue_code"
+     ],
+     "minutes": 13,
+     "puzzle": "P_STARS",
+     "optional": false
+    },
+    {
+     "id": "C3_04",
+     "title": "Enter the basement",
+     "room": "BS_STORAGE",
+     "requires": [
+      "basement_key"
+     ],
+     "grants": [],
+     "minutes": 5,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C3_05",
+     "title": "Recover the valve crank",
+     "room": "BS_BOILER",
+     "requires": [],
+     "grants": [
+      "crank"
+     ],
+     "minutes": 9,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C3_06",
+     "title": "Solve A Hundred Houses",
+     "room": "BS_GENERATOR",
+     "requires": [
+      "crank"
+     ],
+     "grants": [
+      "power_basement"
+     ],
+     "minutes": 14,
+     "puzzle": "P_GENERATOR",
+     "optional": false
+    },
+    {
+     "id": "C3_07",
+     "title": "Search the morgue for access card A",
+     "room": "BS_MORGUE",
+     "requires": [
+      "morgue_code"
+     ],
+     "grants": [
+      "card_a"
+     ],
+     "minutes": 11,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C3_08",
+     "title": "Take access card B from The Hollow Child's cell",
+     "room": "BS_CELLS",
+     "requires": [
+      "power_basement"
+     ],
+     "grants": [
+      "card_b"
+     ],
+     "minutes": 13,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C3_09",
+     "title": "Solve The Older Faith",
+     "room": "BS_CHAPEL",
+     "requires": [],
+     "grants": [
+      "elevator_found"
+     ],
+     "minutes": 12,
+     "puzzle": "P_CHAPEL",
+     "optional": false
+    },
+    {
+     "id": "C3_10",
+     "title": "Activate the secret elevator",
+     "room": "BS_ELEVATOR",
+     "requires": [
+      "elevator_found",
+      "power_basement",
+      "card_a",
+      "card_b"
+     ],
+     "grants": [
+      "elevator_active"
+     ],
+     "minutes": 4,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C3_11",
+     "title": "Pass the Security Checkpoint",
+     "room": "LB_CHECKPOINT",
+     "requires": [
+      "elevator_active"
+     ],
+     "grants": [],
+     "minutes": 5,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C3_12",
+     "title": "Discover the MEMORY PROJECT",
+     "room": "LB_MAIN",
+     "requires": [],
+     "grants": [
+      "lab_access"
+     ],
+     "minutes": 9,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C3_13",
+     "title": "Enter the Memory Chamber",
+     "room": "LB_MEMORY",
+     "requires": [
+      "lab_access"
+     ],
+     "grants": [
+      "memory_woken"
+     ],
+     "minutes": 6,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C3_14",
+     "title": "Open the cellar trapdoor",
+     "room": "BS_WINE",
+     "requires": [],
+     "grants": [
+      "trapdoor_open"
+     ],
+     "minutes": 6,
+     "puzzle": null,
+     "optional": true
+    },
+    {
+     "id": "C3_15",
+     "title": "Search Family Storage",
+     "room": "3F_STORAGE",
+     "requires": [],
+     "grants": [],
+     "minutes": 8,
+     "puzzle": null,
+     "optional": true
+    },
+    {
+     "id": "C3_16",
+     "title": "Solve 03:17",
+     "room": "3F_CLOCK",
+     "requires": [],
+     "grants": [],
+     "minutes": 14,
+     "puzzle": "P_CLOCKWORK",
+     "optional": true
+    },
+    {
+     "id": "C3_17",
+     "title": "Trace the antenna (evidence)",
+     "room": "3F_ROOF",
+     "requires": [],
+     "grants": [
+      "evidence_antenna"
+     ],
+     "minutes": 8,
+     "puzzle": null,
+     "optional": true
+    },
+    {
+     "id": "C3_18",
+     "title": "Read the death certificates (evidence)",
+     "room": "LB_MEDICAL",
+     "requires": [
+      "elevator_active"
+     ],
+     "grants": [
+      "evidence_certificates"
+     ],
+     "minutes": 8,
+     "puzzle": null,
+     "optional": true
+    }
+   ]
+  },
+  {
+   "chapter": 4,
+   "title": "The House Is Alive",
+   "target_minutes": [
+    120,
+    150
+   ],
+   "unreachable_during": [
+    "LB_CORE",
+    "LB_EXP_A"
+   ],
+   "objectives": [
+    {
+     "id": "C4_01",
+     "title": "Escape into a house that has changed",
+     "room": "GF_HALL",
+     "requires": [
+      "memory_woken"
+     ],
+     "grants": [
+      "forgotten_open"
+     ],
+     "minutes": 12,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C4_02",
+     "title": "Elena's memory: the transformed Music Room",
+     "room": "GF_MUSIC",
+     "requires": [
+      "memory_woken"
+     ],
+     "grants": [
+      "fragment_elena"
+     ],
+     "minutes": 19,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C4_03",
+     "title": "Mihail's memory: the glass labyrinth",
+     "room": "GF_CONSERV",
+     "requires": [
+      "memory_woken"
+     ],
+     "grants": [
+      "fragment_mihail"
+     ],
+     "minutes": 19,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C4_04",
+     "title": "Sofia's memory: the bedroom at child height",
+     "room": "2F_CHILDREN",
+     "requires": [
+      "memory_woken"
+     ],
+     "grants": [
+      "fragment_sofia"
+     ],
+     "minutes": 19,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C4_05",
+     "title": "Anton's memory: the room that is always lit",
+     "room": "3F_FORGOTTEN",
+     "requires": [
+      "forgotten_open"
+     ],
+     "grants": [
+      "fragment_anton"
+     ],
+     "minutes": 19,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C4_06",
+     "title": "Survive The Memory through the false corridors",
+     "room": "BS_TUNNEL",
+     "requires": [
+      "fragment_elena",
+      "fragment_mihail",
+      "fragment_sofia",
+      "fragment_anton"
+     ],
+     "grants": [],
+     "minutes": 15,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C4_07",
+     "title": "Solve The Four Memories",
+     "room": "LB_MEMORY",
+     "requires": [
+      "fragment_elena",
+      "fragment_mihail",
+      "fragment_sofia",
+      "fragment_anton"
+     ],
+     "grants": [
+      "core_access"
+     ],
+     "minutes": 24,
+     "puzzle": "P_FOUR",
+     "optional": false
+    },
+    {
+     "id": "C4_08",
+     "title": "Open the Core Chamber",
+     "room": "LB_CORE",
+     "requires": [
+      "core_access"
+     ],
+     "grants": [],
+     "minutes": 5,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C4_09",
+     "title": "Find a way behind Anton's bed",
+     "room": "3F_FORGOTTEN",
+     "requires": [
+      "fragment_anton"
+     ],
+     "grants": [
+      "sealed_open"
+     ],
+     "minutes": 6,
+     "puzzle": null,
+     "optional": true
+    },
+    {
+     "id": "C4_10",
+     "title": "Enter the Sealed Room (evidence)",
+     "room": "3F_SEALED",
+     "requires": [
+      "sealed_open"
+     ],
+     "grants": [
+      "evidence_sealed"
+     ],
+     "minutes": 12,
+     "puzzle": null,
+     "optional": true
+    },
+    {
+     "id": "C4_11",
+     "title": "Read the subject index (evidence)",
+     "room": "LB_SERVER",
+     "requires": [
+      "memory_woken"
+     ],
+     "grants": [
+      "evidence_index"
+     ],
+     "minutes": 9,
+     "puzzle": null,
+     "optional": true
+    },
+    {
+     "id": "C4_12",
+     "title": "Reach the listening post (evidence)",
+     "room": "EX_CABIN",
+     "requires": [
+      "memory_woken"
+     ],
+     "grants": [
+      "evidence_post"
+     ],
+     "minutes": 14,
+     "puzzle": null,
+     "optional": true
+    }
+   ]
+  },
+  {
+   "chapter": 5,
+   "title": "The Last Memory",
+   "target_minutes": [
+    90,
+    120
+   ],
+   "unreachable_during": [],
+   "objectives": [
+    {
+     "id": "C5_01",
+     "title": "Enter the Core and hear it speak",
+     "room": "LB_CORE",
+     "requires": [
+      "core_access"
+     ],
+     "grants": [],
+     "minutes": 9,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C5_02",
+     "title": "Watch recording A: Sofia",
+     "room": "LB_EXP_A",
+     "requires": [
+      "core_access"
+     ],
+     "grants": [
+      "recording_a"
+     ],
+     "minutes": 11,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C5_03",
+     "title": "Watch recording B: Anton",
+     "room": "LB_EXP_B",
+     "requires": [
+      "core_access"
+     ],
+     "grants": [
+      "recording_b"
+     ],
+     "minutes": 11,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C5_04",
+     "title": "Face The Watcher in its chair",
+     "room": "LB_OBS",
+     "requires": [
+      "recording_a",
+      "recording_b"
+     ],
+     "grants": [
+      "original_index"
+     ],
+     "minutes": 10,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C5_05",
+     "title": "Solve The Last Memory",
+     "room": "LB_CORE",
+     "requires": [
+      "original_index"
+     ],
+     "grants": [
+      "last_memory"
+     ],
+     "minutes": 27,
+     "puzzle": "P_LAST",
+     "optional": false
+    },
+    {
+     "id": "C5_06",
+     "title": "Final confrontation with The Memory",
+     "room": "LB_CORE",
+     "requires": [
+      "last_memory"
+     ],
+     "grants": [
+      "memory_defeated"
+     ],
+     "minutes": 16,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C5_07",
+     "title": "Choose the fate of the mansion",
+     "room": "LB_CORE",
+     "requires": [
+      "memory_defeated"
+     ],
+     "grants": [
+      "final_choice"
+     ],
+     "minutes": 6,
+     "puzzle": null,
+     "optional": false
+    },
+    {
+     "id": "C5_08",
+     "title": "Leave, or stay",
+     "room": "LB_EXIT",
+     "requires": [
+      "final_choice"
+     ],
+     "grants": [],
+     "minutes": 8,
+     "puzzle": null,
+     "optional": false
+    }
+   ]
+  }
+ ]
+}

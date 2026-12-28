@@ -1,0 +1,101 @@
+[
+ {
+  "id": "P_FUSEBOX",
+  "name": "The Dead Panel",
+  "kind": "Electrical circuit",
+  "solution": "Fit the fuse and set four breakers to the wiring diagram without exceeding the load limit",
+  "clues": "Diagram inside the panel door; load figures on appliance plates",
+  "failure": "Overload trips the panel; breakers reset, fuse is kept",
+  "coop": "One reads the diagram at the monitors, one sets the breakers"
+ },
+ {
+  "id": "P_FAMILY_CLOCK",
+  "name": "The Family Clock",
+  "kind": "Clock mechanism",
+  "solution": "Wind the clock with its key and set three dials to the birth hour of each family member still living in the family tree",
+  "clues": "Re-inked family tree; birth announcements in the reading desks",
+  "failure": "Wrong time strikes loudly and dims the lamps; try again",
+  "coop": "Dials and family tree are at opposite ends of the library"
+ },
+ {
+  "id": "P_PORTRAITS",
+  "name": "The Order of the Dead",
+  "kind": "Symbol recognition",
+  "solution": "Turn four portraits to the wall in the order the family disappeared",
+  "clues": "Small details: candle height, clock and window light in each painting",
+  "failure": "Portraits return to face the player",
+  "coop": "Each portrait only shows its clue from another player's position; solo players use a mirror"
+ },
+ {
+  "id": "P_CHILDREN",
+  "name": "The Children's Memory",
+  "kind": "Memory sequence",
+  "solution": "Rebuild one evening in the dollhouse: place four dolls, then play the lullaby notes in order",
+  "clues": "Elena's diary, the dressing-room mirrors and the night-light shadows",
+  "failure": "The dollhouse lights go out and the last step resets",
+  "coop": "One sees shadows on the wall, one places the dolls"
+ },
+ {
+  "id": "P_ARCHIVE_AUDIO",
+  "name": "Three Voices",
+  "kind": "Audio recording",
+  "solution": "Splice three reels into chronological order and note the spoken cabinet number",
+  "clues": "Background sounds date each reel: rain, piano, generator",
+  "failure": "Wrong order plays a distorted voice; reels are returned",
+  "coop": "Two playback decks can run at once; solo players can record one"
+ },
+ {
+  "id": "P_STARS",
+  "name": "Mihail's Sky",
+  "kind": "Environmental clue",
+  "solution": "Align the telescope to three constellations; read their numbers as the morgue code",
+  "clues": "Star charts and the date on his last letter",
+  "failure": "No penalty; the dome creaks and draws attention",
+  "coop": "One turns the dome, one sights the telescope; solo dome stays where it is set"
+ },
+ {
+  "id": "P_CLOCKWORK",
+  "name": "03:17",
+  "kind": "Clock mechanism",
+  "solution": "Free the jammed gears and set the tower clock to 03:17",
+  "clues": "Every stopped clock in the house",
+  "failure": "Bell tolls and alerts nearby entities",
+  "coop": "One holds the escapement; a wedge does this solo"
+ },
+ {
+  "id": "P_GENERATOR",
+  "name": "A Hundred Houses",
+  "kind": "Electrical circuit",
+  "solution": "Open fuel valves with the crank, then balance three output needles",
+  "clues": "Painted safe-range marks; engineer's log",
+  "failure": "Generator stalls after a warning; valves stay open",
+  "coop": "Valves and gauges are apart; solo gauges hold for 20 seconds"
+ },
+ {
+  "id": "P_CHAPEL",
+  "name": "The Older Faith",
+  "kind": "Symbol recognition",
+  "solution": "Light four candles matching the symbols that survive in both the crypt and the Lethe logo",
+  "clues": "Stained glass, sarcophagi, crate stencils",
+  "failure": "Candles blow out",
+  "coop": "Players stand on separate stones; solo players weigh stones with statues"
+ },
+ {
+  "id": "P_FOUR",
+  "name": "The Four Memories",
+  "kind": "Memory sequence",
+  "solution": "Seat each fragment in the right chair, then choose the true version of each contradictory memory",
+  "clues": "Facts found in the fragments' own rooms",
+  "failure": "The false memory plays out and The Memory hunts; fragment returns",
+  "coop": "Each player views a different memory; solo players visit them in turn"
+ },
+ {
+  "id": "P_LAST",
+  "name": "The Last Memory",
+  "kind": "Memory sequence",
+  "solution": "Walk through the final night and correct five details the Core has altered",
+  "clues": "Recordings A and B, plus everything seen in earlier chapters",
+  "failure": "The night restarts at the last corrected detail",
+  "coop": "Players occupy different family members' viewpoints; solo players switch viewpoint"
+ }
+]

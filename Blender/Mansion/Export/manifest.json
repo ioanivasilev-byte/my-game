@@ -1,0 +1,519 @@
+{
+ "SM_Wall_4m": {
+  "min": [
+   -2.0,
+   -0.25,
+   0.0
+  ],
+  "max": [
+   2.0,
+   0.25,
+   5.0
+  ],
+  "triangles": 36,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Stone_Wall",
+   "M_Stone_Trim"
+  ]
+ },
+ "SM_Wall_2m": {
+  "min": [
+   -1.0,
+   -0.25,
+   0.0
+  ],
+  "max": [
+   1.0,
+   0.25,
+   5.0
+  ],
+  "triangles": 36,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Stone_Wall",
+   "M_Stone_Trim"
+  ]
+ },
+ "SM_Wall_Door_4m": {
+  "min": [
+   -2.0,
+   -0.3,
+   0.0
+  ],
+  "max": [
+   2.0,
+   0.3,
+   5.0
+  ],
+  "triangles": 692,
+  "collision_hulls": 8,
+  "materials": [
+   "M_Stone_Wall",
+   "M_Stone_Trim"
+  ]
+ },
+ "SM_Wall_Archway_4m": {
+  "min": [
+   -2.0,
+   -0.3,
+   0.0
+  ],
+  "max": [
+   2.0,
+   0.3,
+   5.0
+  ],
+  "triangles": 692,
+  "collision_hulls": 8,
+  "materials": [
+   "M_Stone_Wall",
+   "M_Stone_Trim"
+  ]
+ },
+ "SM_Wall_Window_4m": {
+  "min": [
+   -2.0,
+   -0.36,
+   0.0
+  ],
+  "max": [
+   2.0,
+   0.36,
+   5.0
+  ],
+  "triangles": 2136,
+  "collision_hulls": 10,
+  "materials": [
+   "M_Stone_Wall",
+   "M_Stone_Trim",
+   "M_Iron_Aged",
+   "M_Glass_Dusty"
+  ]
+ },
+ "SM_Wall_Portal_8m": {
+  "min": [
+   -4.0,
+   -0.3,
+   0.0
+  ],
+  "max": [
+   4.0,
+   0.3,
+   5.0
+  ],
+  "triangles": 692,
+  "collision_hulls": 8,
+  "materials": [
+   "M_Stone_Wall",
+   "M_Stone_Trim"
+  ]
+ },
+ "SM_Door_Leaf": {
+  "min": [
+   0.0,
+   -0.085,
+   0.02
+  ],
+  "max": [
+   1.51,
+   0.085,
+   3.4082
+  ],
+  "triangles": 4844,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Wood_Dark",
+   "M_Iron_Aged"
+  ]
+ },
+ "SM_Portal_Leaf_L": {
+  "min": [
+   0.0,
+   -0.085,
+   0.02
+  ],
+  "max": [
+   1.55,
+   0.085,
+   4.1844
+  ],
+  "triangles": 4872,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Wood_Dark",
+   "M_Iron_Aged"
+  ]
+ },
+ "SM_Portal_Leaf_R": {
+  "min": [
+   -1.55,
+   -0.085,
+   0.02
+  ],
+  "max": [
+   0.0,
+   0.085,
+   4.1844
+  ],
+  "triangles": 4872,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Wood_Dark",
+   "M_Iron_Aged"
+  ]
+ },
+ "SM_Corner_Pier": {
+  "min": [
+   -0.36,
+   -0.36,
+   0.0
+  ],
+  "max": [
+   0.36,
+   0.36,
+   5.0
+  ],
+  "triangles": 24,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Stone_Trim"
+  ]
+ },
+ "SM_Column_Vault": {
+  "min": [
+   -0.34,
+   -0.34,
+   0.0
+  ],
+  "max": [
+   0.34,
+   0.34,
+   3.05
+  ],
+  "triangles": 1004,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Stone_Trim"
+  ]
+ },
+ "SM_Column_5m": {
+  "min": [
+   -0.442,
+   -0.442,
+   0.0
+  ],
+  "max": [
+   0.442,
+   0.442,
+   5.0
+  ],
+  "triangles": 1004,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Stone_Trim"
+  ]
+ },
+ "SM_Floor_4x4": {
+  "min": [
+   -2.0,
+   -2.0,
+   -0.3
+  ],
+  "max": [
+   2.0,
+   2.0,
+   0.0
+  ],
+  "triangles": 12,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Stone_Floor"
+  ]
+ },
+ "SM_Floor_2x2": {
+  "min": [
+   -1.0,
+   -1.0,
+   -0.3
+  ],
+  "max": [
+   1.0,
+   1.0,
+   0.0
+  ],
+  "triangles": 12,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Stone_Floor"
+  ]
+ },
+ "SM_Floor_Stairwell_4x4": {
+  "min": [
+   -2.0,
+   -2.0,
+   -0.3
+  ],
+  "max": [
+   2.0,
+   2.0,
+   0.0
+  ],
+  "triangles": 24,
+  "collision_hulls": 2,
+  "materials": [
+   "M_Stone_Floor"
+  ]
+ },
+ "SM_Vault_4x4": {
+  "min": [
+   -2.0707,
+   -2.0707,
+   2.06
+  ],
+  "max": [
+   2.0707,
+   2.0707,
+   4.7
+  ],
+  "triangles": 4972,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Stone_Trim",
+   "M_Gold_Antique",
+   "M_Plaster"
+  ]
+ },
+ "SM_Vault_8x8": {
+  "min": [
+   -4.0707,
+   -4.0707,
+   2.06
+  ],
+  "max": [
+   4.0707,
+   4.0707,
+   4.7
+  ],
+  "triangles": 4972,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Stone_Trim",
+   "M_Gold_Antique",
+   "M_Plaster"
+  ]
+ },
+ "SM_Stair_Grand": {
+  "min": [
+   -2.05,
+   -0.3,
+   0.0
+  ],
+  "max": [
+   2.05,
+   7.5,
+   6.0867
+  ],
+  "triangles": 6016,
+  "collision_hulls": 5,
+  "materials": [
+   "M_Stone_Trim",
+   "M_Wood_Dark",
+   "M_Carpet_Runner"
+  ]
+ },
+ "SM_Stair_Spiral": {
+  "min": [
+   -1.2,
+   -1.2,
+   0.0
+  ],
+  "max": [
+   1.2,
+   1.2,
+   6.0
+  ],
+  "triangles": 1832,
+  "collision_hulls": 26,
+  "materials": [
+   "M_Stone_Trim",
+   "M_Iron_Aged"
+  ]
+ },
+ "SM_Ladder": {
+  "min": [
+   -0.28,
+   -0.03,
+   0.0
+  ],
+  "max": [
+   0.28,
+   0.03,
+   6.0
+  ],
+  "triangles": 556,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Iron_Aged"
+  ]
+ },
+ "SM_Railing_2m": {
+  "min": [
+   -1.0,
+   -0.13,
+   0.0
+  ],
+  "max": [
+   1.0,
+   0.13,
+   1.1
+  ],
+  "triangles": 1468,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Stone_Trim"
+  ]
+ },
+ "SM_Buttress": {
+  "min": [
+   -0.35,
+   -1.2,
+   0.0
+  ],
+  "max": [
+   0.35,
+   0.0,
+   5.0
+  ],
+  "triangles": 28,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Stone_Trim"
+  ]
+ },
+ "SM_Roof_4m": {
+  "min": [
+   -2.0,
+   -0.4,
+   -0.5
+  ],
+  "max": [
+   2.0,
+   4.0,
+   5.25
+  ],
+  "triangles": 12,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Slate_Roof"
+  ]
+ },
+ "SM_Tower_Spire": {
+  "min": [
+   -2.5,
+   -2.5,
+   0.0
+  ],
+  "max": [
+   2.5,
+   2.5,
+   11.2
+  ],
+  "triangles": 212,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Stone_Trim",
+   "M_Iron_Aged",
+   "M_Slate_Roof"
+  ]
+ },
+ "SM_Bench": {
+  "min": [
+   -1.0,
+   -0.24,
+   0.0
+  ],
+  "max": [
+   1.0,
+   0.26,
+   1.2942
+  ],
+  "triangles": 1812,
+  "collision_hulls": 2,
+  "materials": [
+   "M_Wood_Dark"
+  ]
+ },
+ "SM_Table_Long": {
+  "min": [
+   -1.5,
+   -0.5,
+   0.0
+  ],
+  "max": [
+   1.5,
+   0.5,
+   0.79
+  ],
+  "triangles": 1012,
+  "collision_hulls": 3,
+  "materials": [
+   "M_Wood_Dark"
+  ]
+ },
+ "SM_Chandelier": {
+  "min": [
+   -0.81,
+   -0.81,
+   -1.62
+  ],
+  "max": [
+   0.81,
+   0.81,
+   0.0
+  ],
+  "triangles": 3196,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Iron_Aged",
+   "M_Gold_Antique",
+   "M_Candle_Wax"
+  ]
+ },
+ "SM_Sconce": {
+  "min": [
+   -0.19,
+   -0.22,
+   -0.2
+  ],
+  "max": [
+   0.19,
+   0.0,
+   0.24
+  ],
+  "triangles": 376,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Iron_Aged",
+   "M_Candle_Wax"
+  ]
+ },
+ "SM_Umbrella_Stand": {
+  "min": [
+   -0.18,
+   -0.1816,
+   0.0
+  ],
+  "max": [
+   0.18,
+   0.2051,
+   1.1121
+  ],
+  "triangles": 452,
+  "collision_hulls": 1,
+  "materials": [
+   "M_Wood_Dark",
+   "M_Iron_Aged"
+  ]
+ }
+}

@@ -1,0 +1,1864 @@
+{
+ "units": "metres; x east, y north, origin at south-west corner of the mansion",
+ "grid": 4,
+ "floors": {
+  "third": {
+   "name": "Third Floor",
+   "z": 10,
+   "prefix": "3F"
+  },
+  "second": {
+   "name": "Second Floor",
+   "z": 5,
+   "prefix": "2F"
+  },
+  "ground": {
+   "name": "Ground Floor",
+   "z": 0,
+   "prefix": "GF"
+  },
+  "basement": {
+   "name": "Basement",
+   "z": -5,
+   "prefix": "BS"
+  },
+  "lab": {
+   "name": "Underground Laboratory",
+   "z": -25,
+   "prefix": "LB"
+  },
+  "exterior": {
+   "name": "Exterior",
+   "z": 0,
+   "prefix": "EX"
+  }
+ },
+ "voids": [
+  {
+   "floor": "second",
+   "x": 16,
+   "y": 8,
+   "w": 16,
+   "d": 12,
+   "reason": "Upper half of the double-height Main Hall"
+  }
+ ],
+ "rooms": [
+  {
+   "id": "3F_ATTIC",
+   "name": "Main Attic",
+   "floor": "third",
+   "x": 12,
+   "y": 16,
+   "w": 24,
+   "d": 8,
+   "h": 4.5,
+   "condition": "decayed",
+   "gameplay": "Hub of the third floor; first low-cover stealth space",
+   "story": "Dust sheets hide the family's life, packed in one night",
+   "lighting": "Moon shafts through roof holes, one swinging bulb",
+   "assets": [
+    "roof trusses",
+    "dust-sheeted furniture",
+    "trunks"
+   ],
+   "entities": [
+    "MEMORY"
+   ]
+  },
+  {
+   "id": "3F_ARCHIVE",
+   "name": "Old Archive",
+   "floor": "third",
+   "x": 0,
+   "y": 16,
+   "w": 12,
+   "d": 8,
+   "h": 4.5,
+   "condition": "decayed",
+   "gameplay": "Audio-reel puzzle and basement key",
+   "story": "Anton's correspondence with the Lethe Institute",
+   "lighting": "Green banker's lamps, otherwise black",
+   "assets": [
+    "filing cabinets",
+    "reel-to-reel recorder",
+    "ledgers"
+   ],
+   "entities": []
+  },
+  {
+   "id": "3F_STORAGE",
+   "name": "Family Storage",
+   "floor": "third",
+   "x": 36,
+   "y": 16,
+   "w": 12,
+   "d": 8,
+   "h": 4.5,
+   "condition": "decayed",
+   "gameplay": "Optional scavenging and hiding places",
+   "story": "Birthday presents wrapped for years that never came",
+   "lighting": "Flashlight only",
+   "assets": [
+    "crates",
+    "toys",
+    "wardrobe",
+    "wrapped gifts"
+   ],
+   "entities": [
+    "CHILD"
+   ]
+  },
+  {
+   "id": "3F_CLOCK",
+   "name": "Clock Room",
+   "floor": "third",
+   "x": 20,
+   "y": 8,
+   "w": 8,
+   "d": 8,
+   "h": 4.5,
+   "condition": "decayed",
+   "gameplay": "Optional clockwork puzzle opening a shortcut",
+   "story": "The tower clock stopped at 03:17, when the Core first woke",
+   "lighting": "Backlit clock face throws a moving numeral shadow",
+   "assets": [
+    "clock mechanism",
+    "bell",
+    "giant dial"
+   ],
+   "entities": [
+    "WATCHER"
+   ]
+  },
+  {
+   "id": "3F_OBSERVATORY",
+   "name": "Observatory",
+   "floor": "third",
+   "x": 24,
+   "y": 24,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Star-alignment puzzle for the morgue code",
+   "story": "Mihail's refuge; his star charts are coded diary entries",
+   "lighting": "Cold starlight through the open dome",
+   "assets": [
+    "brass telescope",
+    "orrery",
+    "star charts"
+   ],
+   "entities": []
+  },
+  {
+   "id": "3F_FORGOTTEN",
+   "name": "Forgotten Bedroom",
+   "floor": "third",
+   "x": 12,
+   "y": 24,
+   "w": 8,
+   "d": 8,
+   "h": 4.5,
+   "condition": "preserved",
+   "gameplay": "Anton's memory fragment in Chapter 4",
+   "story": "Anton slept here after Sofia died, hiding from Elena",
+   "lighting": "Warm lamp that is always lit",
+   "assets": [
+    "narrow bed",
+    "desk",
+    "dead flowers"
+   ],
+   "entities": [
+    "MEMORY"
+   ]
+  },
+  {
+   "id": "3F_SEALED",
+   "name": "Sealed Room",
+   "floor": "third",
+   "x": 4,
+   "y": 24,
+   "w": 8,
+   "d": 8,
+   "h": 4.5,
+   "condition": "preserved",
+   "gameplay": "Secret room holding key evidence for The Truth",
+   "story": "Sofia's deathbed, kept exactly as it was; the first memory taken",
+   "lighting": "Candles that never shorten",
+   "assets": [
+    "child's bed",
+    "early memory apparatus",
+    "candles"
+   ],
+   "entities": [
+    "MOURNER"
+   ]
+  },
+  {
+   "id": "3F_ROOF",
+   "name": "Roof Access",
+   "floor": "third",
+   "x": 20,
+   "y": 24,
+   "w": 4,
+   "d": 8,
+   "h": 4.5,
+   "condition": "decayed",
+   "gameplay": "Optional vista and evidence cache",
+   "story": "The Lethe signal antenna, still transmitting",
+   "lighting": "Open storm light and lightning",
+   "assets": [
+    "ladder",
+    "hatch",
+    "antenna",
+    "gargoyles"
+   ],
+   "entities": [
+    "WATCHER"
+   ]
+  },
+  {
+   "id": "2F_MASTER",
+   "name": "Master Bedroom",
+   "floor": "second",
+   "x": 8,
+   "y": 24,
+   "w": 12,
+   "d": 8,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Elena's diary",
+   "story": "Two pillows, one slept on",
+   "lighting": "Low firelight with no fire",
+   "assets": [
+    "four-poster bed",
+    "vanity",
+    "fireplace"
+   ],
+   "entities": [
+    "MOURNER"
+   ]
+  },
+  {
+   "id": "2F_CHILDREN",
+   "name": "Children's Bedroom",
+   "floor": "second",
+   "x": 36,
+   "y": 16,
+   "w": 12,
+   "d": 8,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "The Children's Memory puzzle; Sofia's fragment",
+   "story": "Shared by Sofia and Mihail until 1995",
+   "lighting": "Rotating night-light casts animal shadows",
+   "assets": [
+    "two beds",
+    "dollhouse",
+    "music box",
+    "night-light"
+   ],
+   "entities": [
+    "CHILD"
+   ]
+  },
+  {
+   "id": "2F_GUEST_A",
+   "name": "Guest Bedroom A",
+   "floor": "second",
+   "x": 0,
+   "y": 8,
+   "w": 12,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "First room transformation: the photograph shows the player",
+   "story": "Prepared for a guest who has not arrived yet: you",
+   "lighting": "Grey window light, then candlelight after the change",
+   "assets": [
+    "bed",
+    "framed photograph",
+    "suitcase"
+   ],
+   "entities": []
+  },
+  {
+   "id": "2F_GUEST_B",
+   "name": "Guest Bedroom B",
+   "floor": "second",
+   "x": 0,
+   "y": 0,
+   "w": 16,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Office key; route to the balcony",
+   "story": "Lethe's inspector lived here for four months",
+   "lighting": "Torn curtains, moving tree shadows",
+   "assets": [
+    "bed",
+    "typewriter",
+    "surveillance notes"
+   ],
+   "entities": [
+    "WATCHER"
+   ]
+  },
+  {
+   "id": "2F_BATH",
+   "name": "Bathroom",
+   "floor": "second",
+   "x": 20,
+   "y": 24,
+   "w": 4,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Optional medical supplies; mirror scare",
+   "story": "Elena's sedatives, prescribed by Lethe",
+   "lighting": "One buzzing mirror light",
+   "assets": [
+    "clawfoot tub",
+    "mirror",
+    "cabinet"
+   ],
+   "entities": [
+    "MOURNER"
+   ]
+  },
+  {
+   "id": "2F_DRESSING",
+   "name": "Dressing Room",
+   "floor": "second",
+   "x": 0,
+   "y": 24,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Required clue for the children's puzzle",
+   "story": "Child-sized mourning clothes bought before Sofia died",
+   "lighting": "Warm vanity bulbs reflected in mirrors",
+   "assets": [
+    "wardrobes",
+    "triple mirror",
+    "mannequins"
+   ],
+   "entities": [
+    "MOURNER"
+   ]
+  },
+  {
+   "id": "2F_GALLERY",
+   "name": "Family Gallery",
+   "floor": "second",
+   "x": 12,
+   "y": 20,
+   "w": 24,
+   "d": 4,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Hub of the second floor, overlooking the hall",
+   "story": "Every portrait's date of death is the same night",
+   "lighting": "Picture lights that turn off one at a time",
+   "assets": [
+    "portraits",
+    "runner carpet",
+    "balustrade"
+   ],
+   "entities": [
+    "WATCHER"
+   ]
+  },
+  {
+   "id": "2F_NURSERY",
+   "name": "Nursery",
+   "floor": "second",
+   "x": 32,
+   "y": 8,
+   "w": 16,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "First encounter with The Mourner",
+   "story": "Prepared for a third child who was never born",
+   "lighting": "Blue moonlight, slow mobile shadow",
+   "assets": [
+    "crib",
+    "rocking chair",
+    "mobile"
+   ],
+   "entities": [
+    "MOURNER"
+   ]
+  },
+  {
+   "id": "2F_OFFICE",
+   "name": "Private Office",
+   "floor": "second",
+   "x": 24,
+   "y": 24,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Film projector sequence and attic key",
+   "story": "Anton films himself agreeing to Lethe's terms",
+   "lighting": "Projector beam is the main light",
+   "assets": [
+    "desk",
+    "projector",
+    "screen",
+    "safe"
+   ],
+   "entities": []
+  },
+  {
+   "id": "2F_HIDDEN",
+   "name": "Hidden Corridor",
+   "floor": "second",
+   "x": 12,
+   "y": 8,
+   "w": 4,
+   "d": 12,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "First secret route, linking the library and second floor",
+   "story": "Peepholes: someone watched the family for years",
+   "lighting": "Pin-holes of light from the hall",
+   "assets": [
+    "spiral stair head",
+    "peepholes",
+    "cobwebs"
+   ],
+   "entities": [
+    "WATCHER"
+   ]
+  },
+  {
+   "id": "2F_PORTRAIT",
+   "name": "Portrait Room",
+   "floor": "second",
+   "x": 0,
+   "y": 16,
+   "w": 12,
+   "d": 8,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Portrait-order puzzle for the master key",
+   "story": "The unfinished portrait has the player's coat",
+   "lighting": "Single skylight on an easel",
+   "assets": [
+    "easel",
+    "portraits",
+    "plinths"
+   ],
+   "entities": []
+  },
+  {
+   "id": "2F_BALCONY",
+   "name": "Balcony",
+   "floor": "second",
+   "x": 16,
+   "y": 4,
+   "w": 20,
+   "d": 4,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Optional loop from guest wing to nursery",
+   "story": "Where Mihail signalled the village for help",
+   "lighting": "Open night sky and rain",
+   "assets": [
+    "stone balustrade",
+    "gargoyles",
+    "lantern"
+   ],
+   "entities": [
+    "WATCHER"
+   ],
+   "open_air": true
+  },
+  {
+   "id": "GF_ENTRANCE",
+   "name": "Grand Entrance",
+   "floor": "ground",
+   "x": 20,
+   "y": 0,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Arrival, movement and interaction tutorial",
+   "story": "Four umbrellas in the stand, still wet",
+   "lighting": "Lightning through the doors, two dying sconces",
+   "assets": [
+    "heavy doors",
+    "vaulting",
+    "columns",
+    "umbrella stand"
+   ],
+   "entities": []
+  },
+  {
+   "id": "GF_HALL",
+   "name": "Main Hall",
+   "floor": "ground",
+   "x": 16,
+   "y": 8,
+   "w": 16,
+   "d": 16,
+   "h": 10,
+   "condition": "decayed",
+   "gameplay": "Central hub around the ceremonial stair",
+   "story": "The house rearranges this room last; it is proud of it",
+   "lighting": "Huge dead chandelier; lit once power returns",
+   "assets": [
+    "grand stair",
+    "chandelier",
+    "columns",
+    "fireplace"
+   ],
+   "entities": [
+    "WATCHER",
+    "MEMORY"
+   ]
+  },
+  {
+   "id": "GF_LIBRARY",
+   "name": "Library",
+   "floor": "ground",
+   "x": 0,
+   "y": 8,
+   "w": 16,
+   "d": 16,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "The Family Clock puzzle and secret bookcase",
+   "story": "The family tree has been re-inked in fresh ink",
+   "lighting": "Reading lamps in pools of dark",
+   "assets": [
+    "bookshelves",
+    "longcase clock",
+    "ladder",
+    "reading desks"
+   ],
+   "entities": [
+    "WATCHER"
+   ]
+  },
+  {
+   "id": "GF_DINING",
+   "name": "Dining Room",
+   "floor": "ground",
+   "x": 32,
+   "y": 8,
+   "w": 12,
+   "d": 8,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Clock key hidden in a set table",
+   "story": "Laid for five; the family was four",
+   "lighting": "Candles lit when the player turns away",
+   "assets": [
+    "long table",
+    "place settings",
+    "candelabra"
+   ],
+   "entities": [
+    "MEMORY"
+   ]
+  },
+  {
+   "id": "GF_KITCHEN",
+   "name": "Kitchen",
+   "floor": "ground",
+   "x": 32,
+   "y": 16,
+   "w": 12,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Batteries, trapdoor shortcut to the cellar",
+   "story": "The last meal was never cleared",
+   "lighting": "Fridge light and pilot flame",
+   "assets": [
+    "range",
+    "sink",
+    "trapdoor",
+    "hanging pans"
+   ],
+   "entities": [
+    "MEMORY"
+   ]
+  },
+  {
+   "id": "GF_LIVING",
+   "name": "Living Room",
+   "floor": "ground",
+   "x": 8,
+   "y": 0,
+   "w": 12,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Optional exploration and first document set",
+   "story": "Television still plays a 1996 broadcast",
+   "lighting": "Flickering television static",
+   "assets": [
+    "sofas",
+    "fireplace",
+    "television"
+   ],
+   "entities": []
+  },
+  {
+   "id": "GF_MUSIC",
+   "name": "Music Room",
+   "floor": "ground",
+   "x": 16,
+   "y": 24,
+   "w": 16,
+   "d": 8,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Library key; Elena's fragment",
+   "story": "Elena's piano, retuned recently",
+   "lighting": "Moonlit piano centre stage",
+   "assets": [
+    "grand piano",
+    "gramophone",
+    "music stands"
+   ],
+   "entities": [
+    "MOURNER"
+   ]
+  },
+  {
+   "id": "GF_STUDY",
+   "name": "Study Room",
+   "floor": "ground",
+   "x": 0,
+   "y": 0,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Main fuse for the electrical panel",
+   "story": "Mihail's homework about his father's work",
+   "lighting": "Rain-streaked window light",
+   "assets": [
+    "desk",
+    "globe",
+    "books"
+   ],
+   "entities": []
+  },
+  {
+   "id": "GF_CONSERV",
+   "name": "Conservatory",
+   "floor": "ground",
+   "x": 0,
+   "y": 24,
+   "w": 16,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Mihail's fragment; glass-noise stealth space",
+   "story": "Plants grow in the pattern of neurons",
+   "lighting": "Moonlight through vines and dirty glass",
+   "assets": [
+    "iron and glass frame",
+    "overgrown planters",
+    "fountain"
+   ],
+   "entities": [
+    "CHILD"
+   ]
+  },
+  {
+   "id": "GF_GUEST",
+   "name": "Guest Room",
+   "floor": "ground",
+   "x": 28,
+   "y": 0,
+   "w": 12,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Route to security; hiding tutorial",
+   "story": "A guest book signed by the player's own hand",
+   "lighting": "Hall light through the door crack",
+   "assets": [
+    "bed",
+    "wardrobe",
+    "guest book"
+   ],
+   "entities": []
+  },
+  {
+   "id": "GF_SERVANT",
+   "name": "Servant Corridor",
+   "floor": "ground",
+   "x": 44,
+   "y": 8,
+   "w": 4,
+   "d": 16,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Service route to basement and nursery",
+   "story": "Bell board: the sealed room keeps ringing",
+   "lighting": "Emergency bulbs, long gaps of dark",
+   "assets": [
+    "bell board",
+    "linen carts",
+    "service stairs"
+   ],
+   "entities": [
+    "MEMORY"
+   ]
+  },
+  {
+   "id": "GF_SECURITY",
+   "name": "Security Room",
+   "floor": "ground",
+   "x": 40,
+   "y": 0,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Restore electricity; camera monitors",
+   "story": "Installed by Lethe, not the family",
+   "lighting": "CRT monitor glow",
+   "assets": [
+    "fuse panel",
+    "monitors",
+    "key safe"
+   ],
+   "entities": [
+    "WATCHER"
+   ]
+  },
+  {
+   "id": "BS_BOILER",
+   "name": "Boiler Room",
+   "floor": "basement",
+   "x": 32,
+   "y": 8,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Valve crank; steam-timed stealth",
+   "story": "Records burned here on the final night",
+   "lighting": "Furnace orange and steam",
+   "assets": [
+    "boiler",
+    "pipes",
+    "valves"
+   ],
+   "entities": [
+    "MEMORY"
+   ]
+  },
+  {
+   "id": "BS_GENERATOR",
+   "name": "Generator Room",
+   "floor": "basement",
+   "x": 24,
+   "y": 8,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Generator circuit puzzle",
+   "story": "Rated for a hundred houses",
+   "lighting": "Red emergency lamps, then sodium work lights",
+   "assets": [
+    "diesel generator",
+    "breaker panels"
+   ],
+   "entities": []
+  },
+  {
+   "id": "BS_WINE",
+   "name": "Wine Cellar",
+   "floor": "basement",
+   "x": 32,
+   "y": 20,
+   "w": 12,
+   "d": 8,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Trapdoor shortcut back to the kitchen",
+   "story": "Bottles are labelled with memories, not vintages",
+   "lighting": "One lantern among racks",
+   "assets": [
+    "wine racks",
+    "barrels",
+    "ladder"
+   ],
+   "entities": [
+    "CHILD"
+   ]
+  },
+  {
+   "id": "BS_STORAGE",
+   "name": "Storage Room",
+   "floor": "basement",
+   "x": 40,
+   "y": 8,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Basement entry and supply cache",
+   "story": "Crates stencilled LETHE",
+   "lighting": "Stairwell spill light",
+   "assets": [
+    "crates",
+    "shelves",
+    "service stairs"
+   ],
+   "entities": []
+  },
+  {
+   "id": "BS_CELLS",
+   "name": "Prison Cells",
+   "floor": "basement",
+   "x": 12,
+   "y": 8,
+   "w": 12,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Hollow Child encounter; access card B",
+   "story": "Medieval cells reused for volunteers",
+   "lighting": "Barred light from the tunnel",
+   "assets": [
+    "cell doors",
+    "cots",
+    "scratched walls"
+   ],
+   "entities": [
+    "CHILD"
+   ]
+  },
+  {
+   "id": "BS_TUNNEL",
+   "name": "Maintenance Tunnel",
+   "floor": "basement",
+   "x": 8,
+   "y": 16,
+   "w": 40,
+   "d": 4,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Spine of the basement; long chase route",
+   "story": "Old stone meets modern conduit",
+   "lighting": "Caged lamps, every third one working",
+   "assets": [
+    "conduits",
+    "cable trays",
+    "caged lamps"
+   ],
+   "entities": [
+    "MEMORY",
+    "CHILD"
+   ]
+  },
+  {
+   "id": "BS_MORGUE",
+   "name": "Old Morgue",
+   "floor": "basement",
+   "x": 20,
+   "y": 20,
+   "w": 12,
+   "d": 8,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Access card A behind a code",
+   "story": "Drawers labelled with future dates",
+   "lighting": "Clinical white in a stone vault",
+   "assets": [
+    "mortuary drawers",
+    "slab",
+    "lamp"
+   ],
+   "entities": [
+    "MOURNER"
+   ]
+  },
+  {
+   "id": "BS_ELEVATOR",
+   "name": "Secret Elevator",
+   "floor": "basement",
+   "x": 8,
+   "y": 20,
+   "w": 4,
+   "d": 4,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Gate to the laboratory",
+   "story": "The only machine in the house that is maintained",
+   "lighting": "Clean fluorescent strip",
+   "assets": [
+    "elevator car",
+    "card reader"
+   ],
+   "entities": []
+  },
+  {
+   "id": "BS_CHAPEL",
+   "name": "Underground Chapel",
+   "floor": "basement",
+   "x": 0,
+   "y": 12,
+   "w": 8,
+   "d": 16,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Symbol puzzle revealing the elevator",
+   "story": "The crypt predates the mansion by centuries",
+   "lighting": "Candles and coloured glass lit from behind",
+   "assets": [
+    "altar",
+    "pews",
+    "sarcophagi",
+    "stained glass"
+   ],
+   "entities": [
+    "MOURNER"
+   ]
+  },
+  {
+   "id": "LB_CHECKPOINT",
+   "name": "Security Checkpoint",
+   "floor": "lab",
+   "x": 8,
+   "y": 16,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Laboratory arrival and safe room",
+   "story": "Sign-in sheet ends mid-word",
+   "lighting": "Failing fluorescent panels",
+   "assets": [
+    "turnstile",
+    "guard booth",
+    "scanner"
+   ],
+   "entities": []
+  },
+  {
+   "id": "LB_MAIN",
+   "name": "Main Laboratory",
+   "floor": "lab",
+   "x": 16,
+   "y": 12,
+   "w": 20,
+   "d": 16,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Laboratory hub",
+   "story": "MEMORY PROJECT: goals, subjects, results",
+   "lighting": "Cold panels, warm Core pulse through cables",
+   "assets": [
+    "workbenches",
+    "terminals",
+    "cable trunks"
+   ],
+   "entities": [
+    "MEMORY"
+   ]
+  },
+  {
+   "id": "LB_MEMORY",
+   "name": "Memory Chamber",
+   "floor": "lab",
+   "x": 36,
+   "y": 12,
+   "w": 12,
+   "d": 12,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "The Four Memories puzzle",
+   "story": "Where a person became a recording",
+   "lighting": "Four coloured projections in darkness",
+   "assets": [
+    "four memory chairs",
+    "projection rings"
+   ],
+   "entities": [
+    "MEMORY"
+   ]
+  },
+  {
+   "id": "LB_EXP_A",
+   "name": "Experiment Room A",
+   "floor": "lab",
+   "x": 16,
+   "y": 28,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Final recording A",
+   "story": "Sofia's transfer, 1995",
+   "lighting": "Surgical light, still warm",
+   "assets": [
+    "transfer chair",
+    "camera",
+    "instruments"
+   ],
+   "entities": [
+    "CHILD"
+   ]
+  },
+  {
+   "id": "LB_EXP_B",
+   "name": "Experiment Room B",
+   "floor": "lab",
+   "x": 28,
+   "y": 28,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Final recording B",
+   "story": "Anton's transfer, performed on himself",
+   "lighting": "Surgical light, broken",
+   "assets": [
+    "transfer chair",
+    "camera",
+    "restraints"
+   ],
+   "entities": [
+    "MEMORY"
+   ]
+  },
+  {
+   "id": "LB_OBS",
+   "name": "Observation Room",
+   "floor": "lab",
+   "x": 24,
+   "y": 28,
+   "w": 4,
+   "d": 8,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Overlooks both experiments; Watcher resolution",
+   "story": "Lethe's observer never left the chair",
+   "lighting": "One-way glass glow",
+   "assets": [
+    "one-way mirrors",
+    "chair",
+    "tape deck"
+   ],
+   "entities": [
+    "WATCHER"
+   ]
+  },
+  {
+   "id": "LB_SERVER",
+   "name": "Server Room",
+   "floor": "lab",
+   "x": 16,
+   "y": 4,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "preserved",
+   "gameplay": "Memory index; evidence",
+   "story": "Subject list includes the players' names",
+   "lighting": "Blue status lights",
+   "assets": [
+    "server racks",
+    "terminal"
+   ],
+   "entities": [
+    "WATCHER"
+   ]
+  },
+  {
+   "id": "LB_MEDICAL",
+   "name": "Medical Room",
+   "floor": "lab",
+   "x": 8,
+   "y": 24,
+   "w": 8,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Medical supplies; evidence",
+   "story": "Death certificates signed in advance",
+   "lighting": "Flickering cabinet light",
+   "assets": [
+    "gurneys",
+    "cabinets",
+    "files"
+   ],
+   "entities": [
+    "MOURNER"
+   ]
+  },
+  {
+   "id": "LB_CORE",
+   "name": "Core Chamber",
+   "floor": "lab",
+   "x": 48,
+   "y": 8,
+   "w": 16,
+   "d": 16,
+   "h": 10,
+   "condition": "preserved",
+   "gameplay": "Finale: last memory, confrontation and choice",
+   "story": "The Core has grown Gothic arches of its own",
+   "lighting": "The Core is the only light",
+   "assets": [
+    "Memory Core",
+    "bone-like arches",
+    "catwalk"
+   ],
+   "entities": [
+    "MEMORY"
+   ]
+  },
+  {
+   "id": "LB_EXIT",
+   "name": "Emergency Exit",
+   "floor": "lab",
+   "x": 48,
+   "y": 24,
+   "w": 4,
+   "d": 12,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Ending escape sequence",
+   "story": "The bolts are on the outside",
+   "lighting": "Strobing exit beacons",
+   "assets": [
+    "ladder shaft",
+    "beacons",
+    "bolted door"
+   ],
+   "entities": []
+  },
+  {
+   "id": "EX_GARDEN",
+   "name": "Main Garden",
+   "floor": "exterior",
+   "x": -16,
+   "y": -48,
+   "w": 80,
+   "d": 48,
+   "h": 0,
+   "condition": "decayed",
+   "gameplay": "Arrival walk and exterior hub",
+   "story": "Topiary has been trimmed recently",
+   "lighting": "Storm moonlight and fog",
+   "assets": [
+    "gates",
+    "fountain",
+    "topiary",
+    "gravel drive"
+   ],
+   "entities": [
+    "WATCHER"
+   ]
+  },
+  {
+   "id": "EX_FOREST",
+   "name": "Dark Forest",
+   "floor": "exterior",
+   "x": -150,
+   "y": -150,
+   "w": 350,
+   "d": 350,
+   "h": 0,
+   "condition": "decayed",
+   "gameplay": "Boundary space; paths curve back to the house",
+   "story": "No birdsong for thirty years",
+   "lighting": "Near-black, fog glow",
+   "assets": [
+    "trees",
+    "fog cards",
+    "old signposts"
+   ],
+   "entities": [
+    "WATCHER"
+   ]
+  },
+  {
+   "id": "EX_GARAGE",
+   "name": "Old Garage",
+   "floor": "exterior",
+   "x": 72,
+   "y": -20,
+   "w": 12,
+   "d": 8,
+   "h": 4,
+   "condition": "decayed",
+   "gameplay": "Optional evidence",
+   "story": "Lethe's van, engine cold, keys inside",
+   "lighting": "Flashlight only",
+   "assets": [
+    "van",
+    "tools",
+    "workbench"
+   ],
+   "entities": []
+  },
+  {
+   "id": "EX_GREENHOUSE",
+   "name": "Greenhouse",
+   "floor": "exterior",
+   "x": -32,
+   "y": 24,
+   "w": 16,
+   "d": 8,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Optional route to the conservatory",
+   "story": "Source of the sedative plants",
+   "lighting": "Moon through broken panes",
+   "assets": [
+    "planters",
+    "broken glass",
+    "still"
+   ],
+   "entities": [
+    "CHILD"
+   ]
+  },
+  {
+   "id": "EX_SERVANTS",
+   "name": "Servants' House",
+   "floor": "exterior",
+   "x": 64,
+   "y": 8,
+   "w": 16,
+   "d": 12,
+   "h": 5,
+   "condition": "decayed",
+   "gameplay": "Optional evidence and staff history",
+   "story": "Staff were paid to forget",
+   "lighting": "One lit upstairs window",
+   "assets": [
+    "bunks",
+    "stove",
+    "pay ledger"
+   ],
+   "entities": [
+    "MOURNER"
+   ]
+  },
+  {
+   "id": "EX_CEMETERY",
+   "name": "Cemetery",
+   "floor": "exterior",
+   "x": -40,
+   "y": 40,
+   "w": 24,
+   "d": 24,
+   "h": 0,
+   "condition": "decayed",
+   "gameplay": "Optional evidence; blocked crypt passage to the chapel",
+   "story": "Four family graves, all empty",
+   "lighting": "Fog and votive candles",
+   "assets": [
+    "tombs",
+    "iron fence",
+    "crypt door"
+   ],
+   "entities": [
+    "MOURNER"
+   ]
+  },
+  {
+   "id": "EX_WELL",
+   "name": "Old Well",
+   "floor": "exterior",
+   "x": 48,
+   "y": 28,
+   "w": 8,
+   "d": 8,
+   "h": 0,
+   "condition": "decayed",
+   "gameplay": "Emergency exit surfaces here",
+   "story": "Voices heard here are the lab's ventilation",
+   "lighting": "Moonlight, light from below in Chapter 5",
+   "assets": [
+    "well",
+    "winch",
+    "ladder shaft"
+   ],
+   "entities": []
+  },
+  {
+   "id": "EX_CABIN",
+   "name": "Forest Cabin",
+   "floor": "exterior",
+   "x": 90,
+   "y": 60,
+   "w": 8,
+   "d": 8,
+   "h": 4,
+   "condition": "preserved",
+   "gameplay": "Optional evidence for The Truth",
+   "story": "Lethe's listening post, abandoned mid-shift",
+   "lighting": "Radio dial glow",
+   "assets": [
+    "radio",
+    "maps",
+    "stove"
+   ],
+   "entities": [
+    "WATCHER"
+   ]
+  }
+ ],
+ "links": [
+  {
+   "a": "EX_GARDEN",
+   "b": "GF_ENTRANCE",
+   "type": "door",
+   "requires": null,
+   "portal": true
+  },
+  {
+   "a": "GF_ENTRANCE",
+   "b": "GF_HALL",
+   "type": "door",
+   "requires": null,
+   "portal": true
+  },
+  {
+   "a": "GF_ENTRANCE",
+   "b": "GF_LIVING",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "GF_ENTRANCE",
+   "b": "GF_GUEST",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "GF_LIVING",
+   "b": "GF_STUDY",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "GF_LIVING",
+   "b": "GF_HALL",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "GF_STUDY",
+   "b": "GF_LIBRARY",
+   "type": "door",
+   "requires": "library_key"
+  },
+  {
+   "a": "GF_HALL",
+   "b": "GF_LIBRARY",
+   "type": "door",
+   "requires": "library_key"
+  },
+  {
+   "a": "GF_HALL",
+   "b": "GF_MUSIC",
+   "type": "door",
+   "requires": "power_ground"
+  },
+  {
+   "a": "GF_HALL",
+   "b": "GF_DINING",
+   "type": "door",
+   "requires": "power_ground"
+  },
+  {
+   "a": "GF_LIBRARY",
+   "b": "GF_CONSERV",
+   "type": "door",
+   "requires": "library_key"
+  },
+  {
+   "a": "GF_CONSERV",
+   "b": "GF_MUSIC",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "GF_DINING",
+   "b": "GF_KITCHEN",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "GF_DINING",
+   "b": "GF_SERVANT",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "GF_KITCHEN",
+   "b": "GF_SERVANT",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "GF_SECURITY",
+   "b": "GF_SERVANT",
+   "type": "door",
+   "requires": "power_ground"
+  },
+  {
+   "a": "GF_GUEST",
+   "b": "GF_SECURITY",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "GF_HALL",
+   "b": "2F_GALLERY",
+   "type": "vertical",
+   "requires": "gallery_gate"
+  },
+  {
+   "a": "GF_LIBRARY",
+   "b": "2F_HIDDEN",
+   "type": "vertical",
+   "requires": "bookcase_open"
+  },
+  {
+   "a": "GF_SERVANT",
+   "b": "2F_NURSERY",
+   "type": "vertical",
+   "requires": "nursery_key"
+  },
+  {
+   "a": "GF_SERVANT",
+   "b": "BS_STORAGE",
+   "type": "vertical",
+   "requires": "basement_key"
+  },
+  {
+   "a": "GF_KITCHEN",
+   "b": "BS_WINE",
+   "type": "vertical",
+   "requires": "trapdoor_open"
+  },
+  {
+   "a": "2F_HIDDEN",
+   "b": "2F_PORTRAIT",
+   "type": "secret",
+   "requires": "bookcase_open"
+  },
+  {
+   "a": "2F_PORTRAIT",
+   "b": "2F_GALLERY",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "2F_PORTRAIT",
+   "b": "2F_GUEST_A",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "2F_GUEST_A",
+   "b": "2F_GUEST_B",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "2F_GUEST_B",
+   "b": "2F_BALCONY",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "2F_BALCONY",
+   "b": "2F_NURSERY",
+   "type": "door",
+   "requires": "nursery_key"
+  },
+  {
+   "a": "2F_GALLERY",
+   "b": "2F_MASTER",
+   "type": "door",
+   "requires": "master_key"
+  },
+  {
+   "a": "2F_GALLERY",
+   "b": "2F_BATH",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "2F_GALLERY",
+   "b": "2F_OFFICE",
+   "type": "door",
+   "requires": "office_key"
+  },
+  {
+   "a": "2F_GALLERY",
+   "b": "2F_CHILDREN",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "2F_MASTER",
+   "b": "2F_DRESSING",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "2F_MASTER",
+   "b": "2F_BATH",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "2F_CHILDREN",
+   "b": "2F_NURSERY",
+   "type": "door",
+   "requires": "nursery_key"
+  },
+  {
+   "a": "2F_GALLERY",
+   "b": "3F_ATTIC",
+   "type": "vertical",
+   "requires": "attic_key"
+  },
+  {
+   "a": "3F_ATTIC",
+   "b": "3F_ARCHIVE",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "3F_ATTIC",
+   "b": "3F_STORAGE",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "3F_ATTIC",
+   "b": "3F_CLOCK",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "3F_ATTIC",
+   "b": "3F_OBSERVATORY",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "3F_ATTIC",
+   "b": "3F_FORGOTTEN",
+   "type": "door",
+   "requires": "forgotten_open"
+  },
+  {
+   "a": "3F_ATTIC",
+   "b": "3F_ROOF",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "3F_ROOF",
+   "b": "3F_OBSERVATORY",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "3F_FORGOTTEN",
+   "b": "3F_SEALED",
+   "type": "secret",
+   "requires": "sealed_open"
+  },
+  {
+   "a": "BS_STORAGE",
+   "b": "BS_TUNNEL",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "BS_STORAGE",
+   "b": "BS_BOILER",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "BS_BOILER",
+   "b": "BS_TUNNEL",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "BS_GENERATOR",
+   "b": "BS_TUNNEL",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "BS_BOILER",
+   "b": "BS_GENERATOR",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "BS_CELLS",
+   "b": "BS_TUNNEL",
+   "type": "door",
+   "requires": "power_basement"
+  },
+  {
+   "a": "BS_MORGUE",
+   "b": "BS_TUNNEL",
+   "type": "door",
+   "requires": "morgue_code"
+  },
+  {
+   "a": "BS_WINE",
+   "b": "BS_TUNNEL",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "BS_CHAPEL",
+   "b": "BS_TUNNEL",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "BS_CHAPEL",
+   "b": "BS_ELEVATOR",
+   "type": "secret",
+   "requires": "elevator_found"
+  },
+  {
+   "a": "BS_ELEVATOR",
+   "b": "LB_CHECKPOINT",
+   "type": "vertical",
+   "requires": "elevator_active"
+  },
+  {
+   "a": "LB_CHECKPOINT",
+   "b": "LB_MAIN",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "LB_CHECKPOINT",
+   "b": "LB_MEDICAL",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "LB_MAIN",
+   "b": "LB_MEDICAL",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "LB_MAIN",
+   "b": "LB_SERVER",
+   "type": "door",
+   "requires": null
+  },
+  {
+   "a": "LB_MAIN",
+   "b": "LB_MEMORY",
+   "type": "door",
+   "requires": "lab_access"
+  },
+  {
+   "a": "LB_MAIN",
+   "b": "LB_EXP_A",
+   "type": "door",
+   "requires": "core_access"
+  },
+  {
+   "a": "LB_MAIN",
+   "b": "LB_EXP_B",
+   "type": "door",
+   "requires": "core_access"
+  },
+  {
+   "a": "LB_MAIN",
+   "b": "LB_OBS",
+   "type": "door",
+   "requires": "core_access"
+  },
+  {
+   "a": "LB_EXP_A",
+   "b": "LB_OBS",
+   "type": "door",
+   "requires": "core_access"
+  },
+  {
+   "a": "LB_EXP_B",
+   "b": "LB_OBS",
+   "type": "door",
+   "requires": "core_access"
+  },
+  {
+   "a": "LB_MEMORY",
+   "b": "LB_CORE",
+   "type": "door",
+   "requires": "core_access"
+  },
+  {
+   "a": "LB_CORE",
+   "b": "LB_EXIT",
+   "type": "door",
+   "requires": "final_choice"
+  },
+  {
+   "a": "LB_EXIT",
+   "b": "EX_WELL",
+   "type": "vertical",
+   "requires": "final_choice"
+  },
+  {
+   "a": "EX_GARDEN",
+   "b": "EX_FOREST",
+   "type": "path",
+   "requires": null
+  },
+  {
+   "a": "EX_GARDEN",
+   "b": "EX_GARAGE",
+   "type": "path",
+   "requires": null
+  },
+  {
+   "a": "EX_GARDEN",
+   "b": "EX_SERVANTS",
+   "type": "path",
+   "requires": null
+  },
+  {
+   "a": "EX_GARDEN",
+   "b": "EX_GREENHOUSE",
+   "type": "path",
+   "requires": null
+  },
+  {
+   "a": "EX_GREENHOUSE",
+   "b": "GF_CONSERV",
+   "type": "path",
+   "requires": "library_key"
+  },
+  {
+   "a": "EX_GREENHOUSE",
+   "b": "EX_CEMETERY",
+   "type": "path",
+   "requires": null
+  },
+  {
+   "a": "EX_CEMETERY",
+   "b": "BS_CHAPEL",
+   "type": "path",
+   "requires": "elevator_found"
+  },
+  {
+   "a": "EX_SERVANTS",
+   "b": "EX_WELL",
+   "type": "path",
+   "requires": null
+  },
+  {
+   "a": "EX_WELL",
+   "b": "GF_KITCHEN",
+   "type": "path",
+   "requires": "power_ground"
+  },
+  {
+   "a": "EX_FOREST",
+   "b": "EX_CABIN",
+   "type": "path",
+   "requires": null
+  }
+ ],
+ "annexes": [
+  {
+   "floor": "second",
+   "x": 32,
+   "y": 16,
+   "w": 4,
+   "d": 4,
+   "room": "2F_GALLERY",
+   "reason": "Stair turret to the attic, so the stair does not block the 4 m wide gallery"
+  }
+ ],
+ "stairs": [
+  {
+   "a": "GF_HALL",
+   "b": "2F_GALLERY",
+   "kind": "grand",
+   "x": 24,
+   "y": 12.5
+  },
+  {
+   "a": "GF_LIBRARY",
+   "b": "2F_HIDDEN",
+   "kind": "spiral",
+   "x": 12,
+   "y": 8
+  },
+  {
+   "a": "GF_SERVANT",
+   "b": "2F_NURSERY",
+   "kind": "spiral",
+   "x": 44,
+   "y": 12
+  },
+  {
+   "a": "GF_SERVANT",
+   "b": "BS_STORAGE",
+   "kind": "spiral",
+   "x": 44,
+   "y": 12
+  },
+  {
+   "a": "GF_KITCHEN",
+   "b": "BS_WINE",
+   "kind": "ladder",
+   "x": 40,
+   "y": 20
+  },
+  {
+   "a": "2F_GALLERY",
+   "b": "3F_ATTIC",
+   "kind": "spiral",
+   "x": 32,
+   "y": 16
+  },
+  {
+   "a": "BS_ELEVATOR",
+   "b": "LB_CHECKPOINT",
+   "kind": "elevator",
+   "x": 8,
+   "y": 20
+  },
+  {
+   "a": "LB_EXIT",
+   "b": "EX_WELL",
+   "kind": "shaft",
+   "x": 48,
+   "y": 28
+  }
+ ]
+}
