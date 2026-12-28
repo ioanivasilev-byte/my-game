@@ -90,12 +90,18 @@ export class GunGame extends GameMode {
     const n = d as { s: Record<Team, number>; t: number; l: [number, number][] };
     this.score = n.s;
     this.timeLeft = n.t;
+    // compare with what we had before: only a real change of level swaps the weapon
+    const mine = this.lvl(this.g.player);
     this.level.clear();
     for (const [id, l] of n.l) {
       const c = this.g.byRef(id);
       if (!c) continue;
       // our own level went up on the host: swap to the new weapon here
-      if (c.isPlayer && l !== this.lvl(c) && l < LADDER.length) this.g.giveWeapon(c, LADDER[l]);
+      if (c.isPlayer && l !== mine && l < LADDER.length) {
+        this.g.giveWeapon(c, LADDER[l]);
+        if (l > mine) this.g.message(`LEVEL ${l + 1} / ${LADDER.length}`, WEAPONS[LADDER[l]].name, 'objective');
+        else this.g.message('HUMILIATED', 'YOU LOST A LEVEL', 'warning');
+      }
       this.level.set(c, l);
     }
   }

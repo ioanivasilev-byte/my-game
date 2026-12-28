@@ -33,45 +33,77 @@ function mats() {
   return shared;
 }
 
-/** Spray-painted tags for the outside of the cars. */
+/**
+ * A spray-painted piece: a soft cloud, fat overlapping letters with a colour fade, dark outline, highlights,
+ * runs that start at the letters, and scrubbed patches where the car shows through.
+ */
 function graffitiTex(seed: number) {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 192;
+  const W = 1024, H = 288, c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
   const g = c.getContext('2d')!;
   const r = new Rng(seed * 31 + 7);
-  const palettes = [['#e8412c', '#ffd23f', '#101010'], ['#2bb3e6', '#f2f2f2', '#1b1b40'], ['#8ee04a', '#f04aa8', '#101010'], ['#f2f2f2', '#c03030', '#202020']];
-  const [fill, hi, line] = palettes[seed % palettes.length];
-  const words = ['BLKOUT', 'ZONA', 'DEPO', 'NOVA', 'KRAI', 'METRO'];
-  const word = words[(seed * 3 + 1) % words.length];
-  g.translate(256, 104);
-  g.rotate(r.range(-0.12, 0.12));
-  g.font = `900 ${r.range(92, 118)}px Impact, Arial Black, sans-serif`;
+  const [top, low, line, cloud] = [['#d9b25a', '#a8402c', '#15110f', '120,150,160'], ['#b9c8cc', '#3f6f8c', '#10141c', '150,70,60'], ['#a9b860', '#3f6a48', '#121410', '190,180,150'], ['#c9c4bc', '#7c7a78', '#141414', '110,40,36']][seed % 4];
+  const word = ['ZONA', 'KRAI', 'DEPO', 'NOVA'][seed % 4];
+  // each spray dot is soft: overspray thins out towards the rim
+  const mist = (x: number, y: number, q: number, col: string, a: number) => {
+    const k = g.createRadialGradient(x, y, 0, x, y, q);
+    k.addColorStop(0, `rgba(${col},${a})`);
+    k.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = k;
+    g.fillRect(x - q, y - q, q * 2, q * 2);
+  };
+  for (let i = 0; i < 60; i++) mist(r.range(150, W - 150), r.range(100, H - 100), r.range(40, 95), cloud, 0.13);
+  const size = 190, step = 176, x0 = W / 2 - ((word.length - 1) * step) / 2;
+  const put = word.split('').map((ch, i) => ({ ch, x: x0 + i * step + r.range(-8, 8), y: H / 2 - 6 + r.range(-12, 12), a: r.range(-0.13, 0.13), s: r.range(0.94, 1.08) }));
+  g.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
-  g.lineWidth = 22;
-  g.strokeStyle = line;
-  g.strokeText(word, 0, 0);
-  g.lineWidth = 8;
-  g.strokeStyle = hi;
-  g.strokeText(word, 0, 0);
-  g.fillStyle = fill;
-  g.fillText(word, 0, 0);
-  // drips and overspray
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  for (let i = 0; i < 14; i++) {
-    g.fillStyle = fill;
-    g.globalAlpha = 0.8;
-    g.fillRect(r.range(70, 440), r.range(120, 150), 3, r.range(10, 40));
+  const each = (f: (ch: string) => void) => {
+    for (const p of put) {
+      g.save();
+      g.translate(p.x, p.y);
+      g.rotate(p.a);
+      g.scale(p.s * 1.12, p.s);
+      f(p.ch);
+      g.restore();
+    }
+  };
+  // runs first: the letters cover where they start
+  for (let i = 0; i < 9; i++) {
+    const p = r.pick(put), x = p.x + r.range(-50, 50), y = p.y + 50, l = r.range(25, 70);
+    g.strokeStyle = r.next() < 0.5 ? line : low;
+    g.lineWidth = r.range(2, 4);
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x, Math.min(H - 6, y + l));
+    g.stroke();
   }
-  g.globalAlpha = 0.12;
-  for (let i = 0; i < 400; i++) {
-    g.fillStyle = i % 2 ? fill : hi;
-    g.fillRect(r.range(30, 480), r.range(20, 175), 2, 2);
-  }
+  g.shadowColor = line;
+  g.shadowBlur = 10;
+  each((ch) => { g.lineWidth = 34; g.strokeStyle = line; g.strokeText(ch, 5, 6); });
+  g.shadowBlur = 0;
+  const fill = g.createLinearGradient(0, -80, 0, 80);
+  fill.addColorStop(0, top);
+  fill.addColorStop(0.45, top);
+  fill.addColorStop(0.75, low);
+  each((ch) => { g.lineWidth = 12; g.strokeStyle = line; g.strokeText(ch, 0, 0); g.fillStyle = fill; g.fillText(ch, 0, 0); });
+  // bubbles and glints
+  g.globalAlpha = 0.5;
+  for (const p of put) for (let i = 0; i < 2; i++) { g.fillStyle = '#f0ece2'; g.beginPath(); g.ellipse(p.x + r.range(-40, 30), p.y - r.range(20, 60), r.range(5, 13), 3.5, -0.4, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+  // worn off: long wipes, chips and a thin film of dirt
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${r.range(0.3, 1)})`; g.fillRect(r.range(0, W), r.range(0, H), r.range(1, 7), r.range(1, 4)); }
+  for (let i = 0; i < 16; i++) mist(r.range(100, W - 100), r.range(30, H - 30), r.range(20, 70), '0,0,0', 0.4);
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = 'rgba(58,50,40,0.24)';
+  g.fillRect(0, 0, W, H);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -98,6 +130,8 @@ function rod(parent: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, r: numb
 export interface CarOpts {
   /** Ceiling lights still working. */
   lit?: boolean;
+  /** Left edges of the 1.4 m doorways: graffiti keeps clear of them. */
+  doors?: number[];
   seed?: number;
 }
 
@@ -130,23 +164,30 @@ export function metroCar(parent: THREE.Object3D, x0: number, x1: number, z: numb
       p.position.y -= 0.18;
     }
   }
-  // outside: graffiti
+  // outside: a piece now and then, always on a solid panel between two doorways, below the windows
   for (const sz of [-1, 1]) {
-    const face = z + sz * (w + 0.034);
-    for (let i = 0; i < 2; i++) {
-      if (r.next() < 0.35) continue;
-      const g = new THREE.PlaneGeometry(r.range(2.6, 3.6), r.range(0.9, 1.2));
-      const gm = mesh(parent, g, M.graffiti[r.int(0, 3)], x0 + r.range(1.5, len - 1.5), y + r.range(0.35, 0.6), face);
+    const face = z + sz * (w + 0.033);
+    let from = 0;
+    for (const d of [...(o.doors ?? []).map((k) => k - x0), len]) {
+      const room = d - from - 0.3, mid = (from + d) / 2;
+      from = d + 1.4;
+      if (room < 1.7 || r.next() < 0.5) continue;
+      const pw = Math.min(room, 2.75), gm = mesh(parent, new THREE.PlaneGeometry(pw, (pw * 288) / 1024), M.graffiti[r.int(0, 3)], x0 + mid, y + 0.42, face);
       gm.rotation.y = sz > 0 ? 0 : Math.PI;
       gm.renderOrder = 1;
     }
   }
 }
 
-/** Gangway bellows between two cars. */
+/** Gangway bellows between two cars: folded rubber on the sides and overhead, open to walk through. */
 export function gangway(parent: THREE.Object3D, x: number, z: number, y: number) {
-  const rubber = mat('rubber').material;
-  for (let i = -2; i <= 2; i++) mesh(parent, new THREE.BoxGeometry(0.08, 2.3, 1.5), rubber, x + i * 0.1, y + 1.15, z);
+  const rubber = mat('rubber').material, steel = mat('darkMetal').material;
+  for (let i = -2; i <= 2; i++) {
+    const k = i % 2 ? 0.05 : 0, px = x + i * 0.11;
+    for (const s of [-1, 1]) mesh(parent, new THREE.BoxGeometry(0.075, 2.34, 0.1), rubber, px, y + 1.15, z + s * (0.72 + k));
+    mesh(parent, new THREE.BoxGeometry(0.075, 0.1, 1.54 + k * 2), rubber, px, y + 2.29 + k, z);
+  }
+  for (const s of [-1, 1]) for (const e of [-1, 1]) mesh(parent, new THREE.BoxGeometry(0.05, 2.45, 0.09), steel, x + e * 0.24, y + 1.18, z + s * 0.84);
 }
 
 /** A sagging cable between two points (thicker than the street power lines). */

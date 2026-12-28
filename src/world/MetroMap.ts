@@ -85,7 +85,7 @@ function ground(ctx: Ctx) {
   slab(ctx, 'pavers', MAP.x0, MAP.z0, MAP.x1, MAP.z1, ST, ST - BED, [HALL, tunnelW, tunnelE, SHAFT_W, SHAFT_E], true, false);
   // tunnel roofs
   for (const t of [tunnelW, tunnelE]) {
-    slab(ctx, 'pavers', t.x0, t.z0, t.x1, t.z1, ST, 1.6, [], true, false);
+    slab(ctx, 'pavers', t.x0, t.z0, t.x1, t.z1, ST, 1.6, [], true, true);
     wb.visual('concreteDark', t.x0, ST - 1.62, t.z0, t.x1, ST - 1.6, t.z1, false);
   }
   // street surfaces painted over the block top
@@ -102,18 +102,18 @@ function hall(ctx: Ctx, info: CityInfo) {
   // platforms (top at 0) on both sides of the trench
   wb.solid('floorConcrete', H.x0, BED, TRENCH.z1, H.x1, 0, H.z1);
   wb.solid('floorConcrete', H.x0, BED, H.z0, H.x1, 0, TRENCH.z0);
-  wb.visual('tiles', H.x0, 0, TRENCH.z1, H.x1, 0.01, H.z1, false);
-  wb.visual('tiles', H.x0, 0, H.z0, H.x1, 0.01, TRENCH.z0, false);
+  wb.visual('pavers', H.x0, 0, TRENCH.z1, H.x1, 0.01, H.z1, false);
+  wb.visual('pavers', H.x0, 0, H.z0, H.x1, 0.01, TRENCH.z0, false);
   // yellow safety lines at the platform edges
   for (const z of [TRENCH.z1 + 0.35, TRENCH.z0 - 0.5]) wb.visual('plasterYellow', H.x0, 0.01, z, H.x1, 0.02, z + 0.15, false);
-  // wall cladding (tiles) on the four sides of the hall, above platform level
+  // wall cladding (tiles) on the four sides of the hall, above platform level; they cast shadow, or the low sun would shine in through the ground
   const c = 0.06;
-  wb.visual('tiles', H.x0, 0, H.z1 - c, H.x1, ST - 0.5, H.z1, false);
-  wb.visual('tiles', H.x0, 0, H.z0, H.x1, ST - 0.5, H.z0 + c, false);
-  wb.visual('tiles', H.x0, 0, H.z0, H.x0 + c, ST - 0.5, TRENCH.z0, false);
-  wb.visual('tiles', H.x0, 0, TRENCH.z1, H.x0 + c, ST - 0.5, H.z1, false);
-  wb.visual('tiles', H.x1 - c, 0, H.z0, H.x1, ST - 0.5, TRENCH.z0, false);
-  wb.visual('tiles', H.x1 - c, 0, TRENCH.z1, H.x1, ST - 0.5, H.z1, false);
+  wb.visual('metroTile', H.x0, 0, H.z1 - c, H.x1, ST - 0.5, H.z1);
+  wb.visual('metroTile', H.x0, 0, H.z0, H.x1, ST - 0.5, H.z0 + c);
+  wb.visual('metroTile', H.x0, 0, H.z0, H.x0 + c, ST - 0.5, TRENCH.z0);
+  wb.visual('metroTile', H.x0, 0, TRENCH.z1, H.x0 + c, ST - 0.5, H.z1);
+  wb.visual('metroTile', H.x1 - c, 0, H.z0, H.x1, ST - 0.5, TRENCH.z0);
+  wb.visual('metroTile', H.x1 - c, 0, TRENCH.z1, H.x1, ST - 0.5, H.z1);
   wb.visual('plasterBlue', H.x0, 2.2, H.z1 - c - 0.01, H.x1, 2.6, H.z1 - c, false);
   wb.visual('plasterBlue', H.x0, 2.2, H.z0 + c, H.x1, 2.6, H.z0 + c + 0.01, false);
   // ceiling slab with stairwells and light wells
@@ -124,7 +124,7 @@ function hall(ctx: Ctx, info: CityInfo) {
   for (let x = H.x0 + 6; x < H.x1 - 3; x += 8) {
     if (Math.abs(x) < 4) continue;
     for (const z of [TRENCH.z1 + 1.6, TRENCH.z0 - 1.6]) {
-      wb.solid('tiles', x - 0.45, 0, z - 0.45, x + 0.45, ST - 0.6, z + 0.45);
+      wb.solid('metroTile', x - 0.45, 0, z - 0.45, x + 0.45, ST - 0.6, z + 0.45);
       wb.visual('darkMetal', x - 0.5, 0, z - 0.5, x + 0.5, 0.2, z + 0.5, false);
     }
   }
@@ -134,7 +134,7 @@ function hall(ctx: Ctx, info: CityInfo) {
     stairs(ctx, 'floorConcrete', start, w.z, w.dir, 3.2, 0, ST, 10);
     // side wall between the stairs and the platform
     const inner = w.z > 0 ? w.z0 - 0.15 : w.z1;
-    wb.solid('tiles', w.x0, 0, inner, w.x1, ST - 0.6, inner + 0.15);
+    wb.solid('metroTile', w.x0, 0, inner, w.x1, ST - 0.6, inner + 0.15);
     railing(ctx, w.x0, w.z > 0 ? w.z0 - 0.1 : w.z1 + 0.1, w.x1, w.z > 0 ? w.z0 - 0.1 : w.z1 + 0.1, ST, 1.0);
   }
   for (const l of LIGHTWELLS) {
@@ -194,7 +194,7 @@ function train(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
   const z = TRACKS[1];
   const W = 1.45;
   for (const [x0, x1, cabW, cabE] of [[-37, -21.5, true, false], [-21, -5.5, false, true], [6, 21.5, true, true]] as const) {
-    metroCar(decor, x0, x1, z, W, 0, { lit: x0 > 0 });
+    metroCar(decor, x0, x1, z, W, 0, { lit: x0 > 0, doors: [2.2, 7.1, 12].map((d) => x0 + d) });
     const B = { x0, z0: z - W, x1, z1: z + W };
     // car floor at platform level bridges the trench
     wb.collider(x0, BED + 0.2, z - W, x1, 0, z + W, 'metal');
@@ -207,8 +207,9 @@ function train(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
       s: [...doors(x0), ...wins(x0)],
       w: [door(z - 0.5, 1.0, 0, 1.95)],
       e: [door(z - 0.5, 1.0, 0, 1.95)],
-    });
+    }, 'metroFrame');
     wb.solid('metroLining', x0, 2.5, z - W, x1, 2.76, z + W, 'metal');
+    for (const s of [-1, 1]) wb.visual('metroSkin', x0, 2.5, z + s * (W + 0.004) - 0.004, x1, 2.76, z + s * (W + 0.004) + 0.004, false);
     // seats inside along the windows
     for (const s of [-1, 1]) for (const a of [0.6, 4.2, 9.1, 13.9]) wb.collider(x0 + a, 0, z + s * (W - 0.55), x0 + a + 1.2, 0.48, z + s * (W - 0.08), 'wood');
     metroModel(decor, x0, x1, z, W, 0, [2.2, 7.1, 12].map((d) => x0 + d), [0.6, 4.2, 9.1, 13.9].map((d) => x0 + d), { cabW, cabE, rail: BED + 0.14 });
@@ -231,7 +232,7 @@ function mezzanine(ctx: Ctx) {
   slab(ctx, 'metalPlate', -2.8, HALL.z0 + 0.1, 2.8, HALL.z1 - 0.1, Y, 0.3);
   railing(ctx, -2.8, TRENCH.z0 - 1, -2.8, TRENCH.z1 + 1, Y, 1.1);
   railing(ctx, 2.8, TRENCH.z0 - 1, 2.8, TRENCH.z1 + 1, Y, 1.1);
-  for (const x of [-2.6, 2.6]) for (const zz of [TRENCH.z1 + 0.3, TRENCH.z0 - 0.3]) wb.solid('tiles', x - 0.2, 0, zz - 0.2, x + 0.2, Y - 0.3, zz + 0.2);
+  for (const x of [-2.6, 2.6]) for (const zz of [TRENCH.z1 + 0.3, TRENCH.z0 - 0.3]) wb.solid('metroTile', x - 0.2, 0, zz - 0.2, x + 0.2, Y - 0.3, zz + 0.2);
   // side plates: partial cover up on the bridge
   for (const x of [-2.84, 2.78]) wb.visual('paintedMetal', x, Y, TRENCH.z0, x + 0.06, Y + 0.6, TRENCH.z1, false);
   stairs(ctx, 'metalPlate', 8.5, HALL.z1 - 2.6, 'x-', 2.4, 0, Y, 5.7);
@@ -248,13 +249,13 @@ function tunnels(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
     const gap = west ? SHAFT_W : SHAFT_E;
     for (const [a, b] of [[x0, gap.x0], [gap.x1, x1]] as const) {
       if (west) {
-        wb.visual('concreteDark', a, BED, TRENCH.z1 - 0.06, b, ST - 1.6, TRENCH.z1, false);
+        wb.visual('concreteDark', a, BED, TRENCH.z1 - 0.06, b, ST - 1.6, TRENCH.z1);
       } else {
-        wb.visual('concreteDark', a, BED, TRENCH.z0, b, ST - 1.6, TRENCH.z0 + 0.06, false);
+        wb.visual('concreteDark', a, BED, TRENCH.z0, b, ST - 1.6, TRENCH.z0 + 0.06);
       }
     }
-    if (west) wb.visual('concreteDark', x0, BED, TRENCH.z0, x1, ST - 1.6, TRENCH.z0 + 0.06, false);
-    else wb.visual('concreteDark', x0, BED, TRENCH.z1 - 0.06, x1, ST - 1.6, TRENCH.z1, false);
+    if (west) wb.visual('concreteDark', x0, BED, TRENCH.z0, x1, ST - 1.6, TRENCH.z0 + 0.06);
+    else wb.visual('concreteDark', x0, BED, TRENCH.z1 - 0.06, x1, ST - 1.6, TRENCH.z1);
     // cable trays and pipes on the walls
     for (const z of [TRENCH.z1 - 0.2, TRENCH.z0 + 0.1]) {
       wb.visual('darkMetal', x0, 2.4, z, x1, 2.5, z + 0.1, false);
@@ -298,8 +299,9 @@ function tunnels(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
     s: [...tDoors, ...tWins],
     w: [door(z - 0.5, 1.0, 0, 1.95)],
     e: [door(z - 0.5, 1.0, 0, 1.95)],
-  });
+  }, 'metroFrame');
   wb.solid('metroLining', x0, 2.5, z - W, x1, 2.76, z + W, 'metal');
+    for (const s of [-1, 1]) wb.visual('metroSkin', x0, 2.5, z + s * (W + 0.004) - 0.004, x1, 2.76, z + s * (W + 0.004) + 0.004, false);
   for (const s of [-1, 1]) for (const a of [0.6, 4.2, 9.1]) wb.collider(x0 + a, 0, z + s * (W - 0.55), x0 + a + 1.2, 0.48, z + s * (W - 0.08), 'wood');
   metroModel(decor, x0, x1, z, W, 0, [x0 + 2.2, x0 + 7.1], [x0 + 0.6, x0 + 4.2, x0 + 9.1], { cabW: true, cabE: true, rail: BED + 0.14 });
   // steps up to the doors (the floor is 1.3 m above the track bed)
@@ -312,7 +314,7 @@ function tunnels(ctx: Ctx, info: CityInfo, decor: THREE.Group) {
       }
     }
   }
-  metroCar(decor, x0, x1, z, W, 0, { lit: false });
+  metroCar(decor, x0, x1, z, W, 0, { lit: false, doors: [x0 + 2.2, x0 + 7.1] });
   info.interiorLights.push(V((x0 + x1) / 2, 2.3, z));
   info.smoke.push(V(-63, 1, 0));
 }

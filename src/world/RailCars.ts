@@ -318,16 +318,23 @@ function metroUnder(K: Kit, len: number, rail: number) {
 
 /** Dressing for a walk-through metro car whose walls the map builds: floor at y, walls at z ± w, doors 1.4 m wide at `doors`. */
 export function metroModel(parent: THREE.Object3D, x0: number, x1: number, z: number, w: number, y: number, doors: number[], seats: number[], o: { cabW?: boolean; cabE?: boolean; rail: number }) {
-  const len = x1 - x0, K = new Kit({}).place(x0, y, z);
+  const len = x1 - x0, K = new Kit({ indoor: true }).place(x0, y, z);
   metroRoof(K, len, w, 2.76);
   metroUnder(K, len, o.rail - y);
   // outside: ribbed lower panels between the doors, belt, window frames, number
   const cuts = [0, ...doors.flatMap((d) => [d - x0, d - x0 + 1.4]), len];
   for (const s of [1, -1]) {
+    // dark corner posts and end frames: the open gap between two cars
+    for (const [e, d] of [[0, 1], [len, -1]]) {
+      if (d > 0 ? o.cabW : o.cabE) continue;
+      K.box('matte', 0x1f2426, 0.05, 2.78, 0.1, e + d * 0.02, 1.3, s * (w - 0.03), 0.012);
+      K.box('matte', 0x2a3032, 0.02, 2.62, w - 0.6, e - d * 0.012, 1.3, s * (0.55 + (w - 0.6) / 2), 0.004);
+      K.box('metal', 0x5a6062, 0.03, 0.04, w - 0.7, e - d * 0.03, 0.9, s * (0.6 + (w - 0.7) / 2), 0.006);
+    }
     for (let i = 0; i < cuts.length; i += 2) {
       const a = cuts[i], b = cuts[i + 1];
       if (b - a < 0.05) continue;
-      K.grid('paint', BLUE, Math.max(1, Math.round((b - a) / 0.6)), 3, (u, v) => [s > 0 ? lerp(a, b, u) : lerp(b, a, u), lerp(-0.14, 0.88, v), s * (w + 0.012)], { tint: rusty(BLUE, x0 + s) });
+      K.grid('paint', BLUE, Math.max(1, Math.round((b - a) / 0.6)), 3, (u, v) => [s > 0 ? lerp(a, b, u) : lerp(b, a, u), lerp(-0.14, 0.88, v), s * (w + 0.012)], { tint: (_x, h) => (h < 0.1 ? 0x1d2f42 : BLUE) });
       for (let k = 0; k < 5; k++) K.box('paint', 0x30567d, b - a, 0.03, 0.02, (a + b) / 2, 0.05 + k * 0.13, s * (w + 0.018), 0.006);
       K.box('metal', 0xa9adad, b - a, 0.05, 0.028, (a + b) / 2, 0.88, s * (w + 0.016), 0.008);
       K.box('metal', 0xa9adad, b - a, 0.03, 0.028, (a + b) / 2, 2.06, s * (w + 0.016), 0.008);
@@ -370,7 +377,7 @@ export function metroModel(parent: THREE.Object3D, x0: number, x1: number, z: nu
 
 /** A closed, derailed metro car resting on the track bed: the envelope is x0..x1, half width w, floor at y, 2.6 m high. */
 export function metroHulk(parent: THREE.Object3D, x0: number, x1: number, z: number, w: number, y: number) {
-  const len = x1 - x0, K = new Kit({ dirt: [0.9, 0.6] }).place(x0, y, z), ww = w - 0.05;
+  const len = x1 - x0, K = new Kit({ dirt: [0.9, 0.6], indoor: true }).place(x0, y, z), ww = w - 0.05;
   const col = rusty(CREAM, 4), blue = rusty(BLUE, 6);
   for (const s of [1, -1]) {
     K.grid('paint', CREAM, 20, [0, 0.05, 0.42, 0.43, 0.8, 1], (u, v) => [lerp(0, len, u) * 1, lerp(0.02, 2.3, v), s * (ww - (v === 0 ? 0.08 : 0) - (v === 1 ? 0.05 : 0))], { flip: s < 0, tint: (a, b, c) => (b < 0.98 ? blue(a, b, c) : col(a, b, c)) });

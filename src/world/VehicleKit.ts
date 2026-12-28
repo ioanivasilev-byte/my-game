@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { underground } from './Materials';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { IS_TOUCH } from '../core/Device';
@@ -112,6 +113,14 @@ export function vehicleMaterials() {
   return mats;
 }
 
+const indoor = new Map<VMat, THREE.Material>();
+function indoorMaterial(m: VMat) {
+  const src = vehicleMaterials()[m];
+  if (!(src instanceof THREE.MeshStandardMaterial)) return src;
+  if (!indoor.has(m)) indoor.set(m, underground(src.clone()));
+  return indoor.get(m)!;
+}
+
 const _c = new THREE.Color(), _k = new THREE.Color(), _v = new THREE.Vector3(), _n = new THREE.Vector3();
 const noise = (x: number, y: number, z: number) => 0.5 + 0.25 * Math.sin(x * 2.7 + y * 4.1) + 0.25 * Math.sin(z * 3.7 - x * 1.9 + y * 2.3);
 
@@ -120,6 +129,8 @@ export interface KitOpts {
   burned?: boolean;
   /** Road dirt creeping up from the ground to this height, and how much. */
   dirt?: [height: number, amount: number, color?: number];
+  /** Stands below ground: hardly mirrors the sky. */
+  indoor?: boolean;
   /** Metres per repeat of the finish. */
   scale?: number;
 }
@@ -366,7 +377,7 @@ export class Kit {
     for (const [m, l] of this.geos) {
       const g = mergeGeometries(l, false)!;
       for (const x of l) x.dispose();
-      const o = new THREE.Mesh(g, vehicleMaterials()[m]);
+      const o = new THREE.Mesh(g, this.o.indoor ? indoorMaterial(m) : vehicleMaterials()[m]);
       o.castShadow = m !== 'glass' && m !== 'glow' && m !== 'lamp';
       o.receiveShadow = true;
       parent.add(o);

@@ -35,6 +35,134 @@ function def(key: string, material: THREE.Material, scale: number, surface: Surf
   lib.set(key, { material, scale, surface });
 }
 
+/** For surfaces below ground: they mirror little of the sky, which cannot be seen from there. */
+export function underground<T extends THREE.MeshStandardMaterial>(m: T) {
+  m.onBeforeCompile = (s) => {
+    const chunk = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(/(getIBLRadiance[\s\S]*?\* envMapIntensity)/, '$1 * 0.2');
+    s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', chunk);
+  };
+  m.customProgramCacheKey = () => 'underground';
+  return m;
+}
+
+/** Painted steel of a metro car, 5 m a side and lined up with the car floor: panel joints, rivets, soot and rain streaks. */
+function carSkin() {
+  const S = 1024, c = document.createElement('canvas'), r = new Rng(81), m = S / 5;
+  c.width = c.height = S;
+  const g = c.getContext('2d')!;
+  const Y = (h: number) => S - h * m;
+  g.fillStyle = '#b4bab6';
+  g.fillRect(0, 0, S, S);
+  // uneven fading
+  for (let i = 0; i < 90; i++) {
+    const x = r.range(0, S), y = r.range(0, S), q = r.range(40, 170), d = r.next() < 0.5;
+    for (const o of [-S, 0, S]) {
+      const k = g.createRadialGradient(x + o, y, 0, x + o, y, q);
+      k.addColorStop(0, d ? 'rgba(92,90,80,0.13)' : 'rgba(225,230,226,0.13)');
+      k.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = k;
+      g.fillRect(x + o - q, y - q, q * 2, q * 2);
+    }
+  }
+  // soot below the gutter and above the belt
+  const fade = (a: number, b: number, col: string, al: number) => {
+    const k = g.createLinearGradient(0, Y(a), 0, Y(b));
+    k.addColorStop(0, `rgba(${col},${al})`);
+    k.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = k;
+    g.fillRect(0, Math.min(Y(a), Y(b)), S, Math.abs(Y(a) - Y(b)));
+  };
+  fade(2.8, 2.25, '44,40,34', 0.55);
+  fade(0.86, 1.15, '60,52,42', 0.4);
+  fade(0.86, 0.5, '60,52,42', 0.4);
+  fade(0, 0.3, '40,36,30', 0.5);
+  // rain streaks from the gutter, rust runs from the rivets
+  for (let i = 0; i < 260; i++) {
+    const x = r.range(0, S), rust = r.next() < 0.22, y = rust ? Y(r.pick([2.06, 2.42])) : Y(r.range(2.3, 2.76)), l = r.range(0.12, rust ? 0.45 : 1.1) * m;
+    const k = g.createLinearGradient(0, y, 0, y + l);
+    k.addColorStop(0, rust ? `rgba(120,64,32,${r.range(0.25, 0.6)})` : `rgba(48,44,38,${r.range(0.08, 0.3)})`);
+    k.addColorStop(1, 'rgba(60,50,40,0)');
+    g.fillStyle = k;
+    g.fillRect(x, y, r.range(1, rust ? 4 : 6), l);
+  }
+  // panel joints and rivets
+  for (let i = 0; i < 4; i++) {
+    const x = (i + 0.5) * (S / 4);
+    g.fillStyle = 'rgba(30,30,28,0.55)';
+    g.fillRect(x, 0, 2, S);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.fillRect(x + 2, 0, 1, S);
+    for (let y = 6; y < S; y += 20) for (const o of [-9, 11]) {
+      g.fillStyle = 'rgba(40,38,34,0.5)';
+      g.fillRect(x + o, y, 3, 3);
+      g.fillStyle = 'rgba(255,255,255,0.4)';
+      g.fillRect(x + o, y, 2, 1);
+    }
+  }
+  // chips and scratches down to primer
+  for (let i = 0; i < 240; i++) {
+    g.fillStyle = r.next() < 0.5 ? 'rgba(104,62,38,0.7)' : 'rgba(70,72,70,0.6)';
+    g.fillRect(r.range(0, S), r.range(0, S), r.range(1, 5), r.range(1, 3));
+  }
+  return wallTex(c);
+}
+
+/** Glazed station tiles, 2.4 m a side: cream with worn grout, a few cracked, stained and missing ones. */
+function stationTile() {
+  const S = 1024, N = 16, c = document.createElement('canvas'), r = new Rng(52), t = S / N;
+  c.width = c.height = S;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#5b554a';
+  g.fillRect(0, 0, S, S);
+  for (let j = 0; j < N * 2; j++) for (let i = -1; i < N; i++) {
+    const h = t / 2, x = i * t + (j % 2 ? h : 0), y = j * h, l = r.range(0.86, 1.03), miss = r.next() < 0.018;
+    if (i === -1 && !(j % 2)) continue;
+    const box = (ox: number) => {
+      g.fillStyle = miss ? '#6f685c' : `rgb(${(198 * l) | 0},${(192 * l) | 0},${(172 * l) | 0})`;
+      g.fillRect(x + ox + 1.5, y + 1.5, t - 3, h - 3);
+      if (miss) return;
+      g.fillStyle = 'rgba(255,255,255,0.22)';
+      g.fillRect(x + ox + 2, y + 2, t - 4, 2);
+      g.fillStyle = 'rgba(40,34,24,0.2)';
+      g.fillRect(x + ox + 2, y + h - 4, t - 4, 2);
+    };
+    box(0);
+    if (i === -1 || (i === N - 1 && j % 2)) box(i === -1 ? S : -S);
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = r.range(0, S), y = r.range(0, S), q = r.range(140, 380);
+    for (const o of [-S, 0, S]) for (const p of [-S, 0, S]) {
+      if (x + o + q < 0 || x + o - q > S || y + p + q < 0 || y + p - q > S) continue;
+      const k = g.createRadialGradient(x + o, y + p, 0, x + o, y + p, q);
+      k.addColorStop(0, 'rgba(72,58,38,0.15)');
+      k.addColorStop(1, 'rgba(72,58,38,0)');
+      g.fillStyle = k;
+      g.fillRect(x + o - q, y + p - q, q * 2, q * 2);
+    }
+  }
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = `rgba(66,50,32,${r.range(0.05, 0.16)})`;
+    g.fillRect(r.range(0, S), r.range(0, S), r.range(1, 6), r.range(40, 260));
+  }
+  g.strokeStyle = 'rgba(45,38,28,0.7)';
+  for (let i = 0; i < 26; i++) {
+    let x = r.range(0, S), y = r.range(0, S);
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let k = 0; k < 4; k++) g.lineTo((x += r.range(-22, 22)), (y += r.range(4, 22)));
+    g.stroke();
+  }
+  return wallTex(c);
+}
+
+function wallTex(c: HTMLCanvasElement) {
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
 /** Build the world material library. Requires assets to be loaded. */
 export function initMaterials() {
   if (lib.size) return;
@@ -74,8 +202,11 @@ export function initMaterials() {
   def('paintedMetal', new THREE.MeshStandardMaterial({ color: 0x3c4a3e, roughness: 0.6, metalness: 0.5 }), 1, 'metal');
   def('shipWhite', new THREE.MeshStandardMaterial({ color: 0xc9c7be, roughness: 0.5, metalness: 0.15 }), 1, 'metal');
   def('shipBuff', new THREE.MeshStandardMaterial({ color: 0xb58a45, roughness: 0.55, metalness: 0.15 }), 1, 'metal');
-  def('metroSkin', new THREE.MeshStandardMaterial({ color: 0xb9c0bd, roughness: 0.55, metalness: 0.3 }), 1, 'metal');
-  def('metroLining', new THREE.MeshStandardMaterial({ color: 0x9d9a86, roughness: 0.7, metalness: 0.05 }), 1, 'metal');
+  const skin = carSkin();
+  def('metroSkin', underground(new THREE.MeshStandardMaterial({ map: skin, roughness: 0.5, metalness: 0.15 })), 5, 'metal');
+  def('metroFrame', underground(new THREE.MeshStandardMaterial({ color: 0x17191a, roughness: 0.7, metalness: 0.2 })), 1, 'metal');
+  def('metroTile', underground(new THREE.MeshStandardMaterial({ map: stationTile(), roughness: 0.32, metalness: 0 })), 2.4, 'tile');
+  def('metroLining', underground(new THREE.MeshStandardMaterial({ map: skin, color: 0xded8bc, roughness: 0.7, metalness: 0.05 })), 5, 'metal');
   def('frame', new THREE.MeshStandardMaterial({ color: 0x5b4f44, roughness: 0.75, metalness: 0.05 }), 1, 'wood');
   def('frameWhite', new THREE.MeshStandardMaterial({ color: 0xb8b4aa, roughness: 0.6, metalness: 0.05 }), 1, 'wood');
   def('interior', new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 1, metalness: 0 }), 1, 'concrete');

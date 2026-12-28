@@ -54,7 +54,7 @@ export const MODES: ModeInfo[] = [
   { id: 'dom', name: 'DOMINATION', short: 'DOM', desc: 'Capture and hold three zones. Every held zone keeps scoring for your team.', rules: ['3 capture zones', 'First to 150', 'Killstreaks on'] },
   { id: 'snd', name: 'SEARCH & DESTROY', short: 'S&D', desc: 'No respawns. Attackers plant the charge at A or B, defenders stop them.', rules: ['One life per round', 'First to 4 rounds', 'Sides swap at half'] },
   { id: 'survival', name: 'SURVIVAL', short: 'SURV', desc: 'Hold out against endless waves with two allies. Earn cash, buy guns from wall stations.', rules: ['Waves get harder', 'Buy with [F]', 'Survive as long as you can'] },
-  { id: 'gungame', name: 'GUN GAME', short: 'GUN', desc: 'Every kill swaps your weapon. Finish the ladder first. Knife kills demote.', rules: ['8 weapon ladder', 'Knife = steal a level', 'No killstreaks'] },
+  { id: 'gungame', name: 'GUN GAME', short: 'GUN', desc: 'Every kill swaps your weapon. Finish the ladder first. Knife kills demote.', rules: ['10 weapon ladder', 'Knife = steal a level', 'No killstreaks'] },
 ];
 
 /** Played alone on the training ground; never offered for matches. */

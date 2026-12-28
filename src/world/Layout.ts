@@ -26,11 +26,12 @@ export function exteriorWalls(
   outMat: string,
   inMat: string | undefined,
   ops: Partial<Record<Side, Opening[]>>,
+  frameMat?: string,
 ) {
-  wall(ctx, { axis: 'x', a0: b.x0, a1: b.x1, c: b.z0 + t / 2, y0, y1, t, outMat, inMat, outSide: -1, openings: ops.n });
-  wall(ctx, { axis: 'x', a0: b.x0, a1: b.x1, c: b.z1 - t / 2, y0, y1, t, outMat, inMat, outSide: 1, openings: ops.s });
-  wall(ctx, { axis: 'z', a0: b.z0 + t, a1: b.z1 - t, c: b.x0 + t / 2, y0, y1, t, outMat, inMat, outSide: -1, openings: ops.w });
-  wall(ctx, { axis: 'z', a0: b.z0 + t, a1: b.z1 - t, c: b.x1 - t / 2, y0, y1, t, outMat, inMat, outSide: 1, openings: ops.e });
+  wall(ctx, { axis: 'x', a0: b.x0, a1: b.x1, c: b.z0 + t / 2, y0, y1, t, outMat, inMat, outSide: -1, openings: ops.n, frameMat });
+  wall(ctx, { axis: 'x', a0: b.x0, a1: b.x1, c: b.z1 - t / 2, y0, y1, t, outMat, inMat, outSide: 1, openings: ops.s, frameMat });
+  wall(ctx, { axis: 'z', a0: b.z0 + t, a1: b.z1 - t, c: b.x0 + t / 2, y0, y1, t, outMat, inMat, outSide: -1, openings: ops.w, frameMat });
+  wall(ctx, { axis: 'z', a0: b.z0 + t, a1: b.z1 - t, c: b.x1 - t / 2, y0, y1, t, outMat, inMat, outSide: 1, openings: ops.e, frameMat });
 }
 
 /** Interior partition wall with door openings ([from,to] ranges). */

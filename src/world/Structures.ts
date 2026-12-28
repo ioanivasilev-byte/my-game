@@ -44,6 +44,8 @@ export interface WallOpts {
   collide?: boolean;
   surface?: Surface;
   frames?: boolean;
+  /** Rail and bus stock: slim frames of this material, no window sill. */
+  frameMat?: string;
 }
 
 /** Wall with rectangular openings (windows/doors). Builds visuals, collision and window frames/glass. */
@@ -89,10 +91,10 @@ export function wall(ctx: Ctx, o: WallOpts) {
 
 function openingFrame(ctx: Ctx, o: WallOpts, op: Opening) {
   const { wb } = ctx;
-  const ft = 0.07; // frame thickness
+  const ft = o.frameMat ? 0.045 : 0.07; // frame thickness
   const fd = Math.min(0.14, o.t * 0.6);
   const c0 = o.c - fd / 2, c1 = o.c + fd / 2;
-  const fm = 'frame';
+  const fm = o.frameMat ?? 'frame';
   const vbox = (a0: number, y0: number, a1: number, y1: number, m = fm, cc0 = c0, cc1 = c1) => {
     if (o.axis === 'x') wb.visual(m, a0, y0, cc0, a1, y1, cc1, false);
     else wb.visual(m, cc0, y0, a0, cc1, y1, a1, false);
@@ -112,7 +114,7 @@ function openingFrame(ctx: Ctx, o: WallOpts, op: Opening) {
     // sill protruding outward
     const out = (o.outSide ?? 1) * (o.t / 2);
     const s0 = o.c + out - 0.02 * (o.outSide ?? 1), s1 = o.c + out + 0.08 * (o.outSide ?? 1);
-    vbox(op.from - 0.05, op.bottom - 0.06, op.to + 0.05, op.bottom, 'concreteDark', Math.min(s0, s1), Math.max(s0, s1));
+    if (!o.frameMat) vbox(op.from - 0.05, op.bottom - 0.06, op.to + 0.05, op.bottom, 'concreteDark', Math.min(s0, s1), Math.max(s0, s1));
     // mullion
     const mid = (op.from + op.to) / 2;
     if (op.to - op.from > 1.0) vbox(mid - ft / 2, op.bottom, mid + ft / 2, op.top);

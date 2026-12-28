@@ -2334,7 +2334,7 @@ html.touch .w-slots,
 html.touch .w-hint {
   display: none;
 }
-/* phones: ammunition at the bottom in the middle, kill feed beside SCORE, frame rate beside the map: no button is ever there by default */
+/* phones: ammunition at the bottom in the middle, kill feed under the frame rate, frame rate beside the map: no button is ever there by default */
 html.touch .weapon {
   right: auto;
   left: 50%;
@@ -2350,7 +2350,8 @@ html.touch .weapon {
 }
 html.touch .weapon .w-name { font-size: 18px; color: var(--fg); }
 html.touch .weapon .w-mag { font-size: 46px; }
-html.touch .killfeed { right: 282px; top: 20px; }
+html.touch .killfeed { right: auto; left: 256px; top: 48px; max-width: 290px; align-items: flex-start; }
+html.touch .kf-name { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
 html.touch .hud-top .bar { width: 34px; }
 html.touch .hud-top { gap: 12px; }
 html.touch .score { min-width: 128px; }
